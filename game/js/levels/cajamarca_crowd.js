@@ -21,7 +21,7 @@ export function createPlazaCrowd() {
     A('inca_guard', 380, 352, 10, { x0: -52, z0: 12, x1: -14, z1: 62 });
     A('inca_noble', 140, 292, 8, { x: 1, z: 0, r0: 10, r: 19 });
     A('gold_bearer', 110, 262, 8, { x0: 24, z0: -30, x1: 52, z1: -8 });
-    A('inca_servant', 1150, 236, 11, { ...TRI, mask: (x, z) => (x > 22 && !(x > 50 && z < -4 && z > -36)) || Math.abs(z) > 66 || x < -80 ? 1 : 0 });
+    A('inca_servant', 980, 236, 11, { ...TRI, mask: (x, z) => (x > 22 && !(x > 50 && z < -4 && z > -36)) || Math.abs(z) > 66 || x < -80 ? 1 : 0 });
   };
   C.hush = () => { for (const g of C.groups) safe('hush', () => g?.setAnim?.('idle', { spread: 3 })); safe('gaze', () => G.crowd.gaze?.({ x: 1, z: 0 })); };
   C.lane = (path, width = 6) => safe('lane', () => G.crowd.part(path, width, { speed: 2 })) || { close() { } };
@@ -34,7 +34,7 @@ export function createPlazaCrowd() {
   };
   C.closeUp = () => safe('closeUp', () => C.lords?.setAnim?.('carry', { spread: 0.8 }));
   C.recoil = () => { safe('recoil', () => C.lords?.scatterFrom(0, 3, { speed: 3, radius: 40, vanish: false })); safe('recoil', () => C.mill?.scatterFrom(0, 3, { speed: 2.6, vanish: false })); };
-  C.press = (x, z) => { C.crush = safe('press', () => G.crowd.add({ kind: 'inca_servant', count: N(380), area: { x: x - 9, z: z + 7, r: 17 }, yaw: { x: x + 6, z: z - 5 }, ground: () => F, anim: 'panic', seed: 14 })); };
+  C.press = (x, z) => { C.crush = safe('press', () => G.crowd.add({ kind: 'inca_servant', count: N(380), jitter: 1, spacing: 0.9, area: { x: x - 7.5, z: z + 6, r: 13 }, yaw: { x: x + 6, z: z - 5 }, ground: () => F, anim: 'panic', seed: 14 })); };
   C.breach = (x, z) => { safe('breach', () => C.crush?.scatterFrom(x - 20, z + 16, { speed: 4.2, exits: [{ x: x + 40, z: z - 34, r: 5 }], vanish: true, panic: 0.8 })); for (const g of [...C.groups, C.mill]) safe('breach', () => g?.scatterFrom(1, 0, { speed: 3.6, exits: [{ x: x + 6, z: z - 5, r: 5 }, { x: 121, z: 17, r: 4 }], vanish: true })); };
   return C;
 }

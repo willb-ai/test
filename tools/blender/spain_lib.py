@@ -43,7 +43,15 @@ def colour(E, n):
     u = [0] * n; c = np.zeros(len(E), int)
     for k, (i, j) in enumerate(E.tolist()): m = u[i] | u[j]; b = (~m & (m + 1)); c[k] = b.bit_length() - 1; u[i] |= b; u[j] |= b
     return c
-def drape(P, E, L0, soft, pin, col, thick=.004, steps=260, dt=1 / 120, it=6, g=3.2, mu=.45, damp=.985, tether=None, cinch=None, floor=.006, wind=None, slack=None):
+import hashlib
+def drape(P, E, L0, soft, pin, col, *a, **k):
+    """solve() with a disk cache: the same cloth on the same body is dropped only once"""
+    h = hashlib.sha1()
+    for v in [P, E, L0, soft, pin, col.F[::7, ::7, ::7] if col else 0, *[k[q] for q in sorted(k) if q not in ('wind', 'tether', 'cinch')], *a, str([(i.sum(), e) for i, e in k.get('cinch') or []]), 'w' if k.get('wind') else '']: h.update(np.round(v, 5).tobytes() if isinstance(v, np.ndarray) and v.dtype.kind == 'f' else v.tobytes() if isinstance(v, np.ndarray) else repr(v).encode())
+    f = f'{CACHE}/drape_{h.hexdigest()[:16]}.npy'
+    if os.path.exists(f): return np.load(f)
+    r = solve(P, E, L0, soft, pin, col, *a, **k); np.save(f, r.astype(np.float32)); return r
+def solve(P, E, L0, soft, pin, col, thick=.004, steps=260, dt=1 / 120, it=6, g=3.2, mu=.45, damp=.985, tether=None, cinch=None, floor=.006, wind=None, slack=None):
     """P (n,3) start, E (m,2) links with rest length L0 and softness `soft` (0 stiff .. 1 limp bending link), pin: bool, col: SDF or None. tether=(anchor ids, max length). cinch=[(ids, distance)]: held against the body, a belt"""
     p = P.copy(); v = np.zeros_like(p); w = (~pin).astype(float); c = colour(E, len(p)); G_ = [(E[c == k, 0], E[c == k, 1], L0[c == k], soft[c == k]) for k in range(c.max() + 1)]; fr = ~pin; a0 = p.copy()
     for s in range(steps):
@@ -161,7 +169,7 @@ def strap(on, pts, w=.03, h=.004, slot=0, wfn=None, n=24, d=(0, 0, -1), lift=.00
 def studs(P, N, r=.004, h=.0025, slot=0, wfn=None, n=5):
     """rivet heads, buttons: little domes at P facing N"""
     o = []
-    for p, nn in zip(P, N): a = unit(np.cross(nn, [.3, 1, .2])); b = np.cross(nn, a); an = np.arange(n) / n * 2 * PI; R = np.stack([p + np.outer(np.cos(an) * k, a) * r + np.outer(np.sin(an) * k, b) * r + nn * z_ for k, z_ in ((.01, h), (.7, h * .75), (1, -.001))]); o.append(loft(R, flip=True))
+    for p, nn in zip(np.asarray(P, float), np.asarray(N, float)): a = unit(np.cross(nn, [.3, 1, .2])); b = np.cross(nn, a); an = np.arange(n) / n * 2 * PI; R = np.stack([p + np.outer(np.cos(an) * k, a) * r + np.outer(np.sin(an) * k, b) * r + nn * z_ for k, z_ in ((.01, h), (.7, h * .75), (1, -.001))]); o.append(loft(R, flip=True))
     if not o: return []
     m = Mesh(np.vstack([q.P for q in o]), np.vstack([q.T + i * len(o[0].P) for i, q in enumerate(o)])); m.UV = np.concatenate([q.UV for q in o]); m.slot = slot; m.wfn = wfn; return [m]
 def buckle(c, N, up, w=.034, h=.03, r=.0028, slot=1, wfn=None, tongue=True):

@@ -157,3 +157,6 @@ Sources: `docs/research/07` (arms, dress), 03, 04, 06, 11.
 
 ## Atahualpa is owned separately
 `cast_atahualpa.js`, `patterns_atahualpa.js`, `tools/blender/garments_atahualpa.py`, outfit ids `sapa_*`. It is imported LAST in `cast.js` so its `addPerson('atahualpa', ...)` wins. Other agents: do not restyle him. See DIRECTION.md "THE SAPA INCA".
+
+## Generated heroes
+Source models `game/assets/people/hero/*_src.glb` (Higgsfield: Meshy 7 / Tripo H3.1 from generated pictures). They are SOURCES: never publish them; ship only the rigged, compressed versions.

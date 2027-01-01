@@ -15,17 +15,22 @@ WAIST = 1.0
 def spine_w(a=1.12, b=1.3): return lambda P, Wb: (lambda t: dense(len(P), ('chest', t), ('spine', 1 - t)))(ss(a, b, P[:, 1]))
 def front_line(on, x0, y0, y1, n, z_=.6): return on(np.stack([np.full(n, x0), np.linspace(y0, y1, n), np.full(n, z_)], 1))
 # ================================================================== cloth under the armour
+def level(M, yy): M.clip(np.where(field(M, ARMS) > .3, 1., (M.P[:, 1] - yy) * 20)); return M   # waist cut that spares the sleeves
+def outside(R, ease):
+    """hanging rings must clear what is worn on the legs: pushes each ring out to the outline of hips and thighs plus ease"""
+    o = []
+    for q in np.array(R):
+        yy = float(np.median(q[:, 1])); h = smooth_ring(hull_ring(max(yy, .5), len(q), ease, ARMS < .3, .025), 2); c = h.mean(0) * [1, 0, 1]; rq, rh = np.hypot(*(q - c)[:, [0, 2]].T), np.hypot(*(h - c)[:, [0, 2]].T); k = np.maximum(rq, rh + (rq - rq.mean()) * .8) / rq; w = ss(.0, .035, R[0][:, 1].mean() - yy); k = 1 + (k - 1) * w; o.append(np.stack([c[0] + (q[:, 0] - c[0]) * k, q[:, 1], c[2] + (q[:, 2] - c[2]) * k], 1))
+    o = np.array(o); o[1:-1] = .5 * o[1:-1] + .25 * (o[2:] + o[:-2]); return o
 def jubon(L, key='jubon'):
     """the padded doublet body shared by every version: bodice and sleeves with real wrinkles at the elbow, armpit and waist"""
     pin = (y > 1.43) | ((ARMS < .3) & (y < 1.0)) | ((ARMS > .3) & (sum(np.where(ARM[S] > .3, FA[S], 0) for S in 'LR') > .86)) | (HEADW > .3)
-    P = loose(key, lambda B_: .010 + .008 * on_limb(ARM, UA, .0, .4) * (1 - .8 * on_limb(ARM, FA, .3, .9)), 10, BODICE(fa=1.0), ease=lambda B_: 1.015 + .075 * (ARMS > .3) + .02 * ss(1.15, 1.05, y) * (ARMS < .3), pin=pin, thick=.006, soft=.55, g=2.)
-    M = cut(L, P); M.clip(field(M, neckline(.064, 1.438, 1.490))); M.clip(field(M, limb(ARM, FA, .90))); M.clip(field(M, np.where(ARMS > .3, 1., (y - WAIST) * 20))); M.uv_by(limb_axes(M, ['arm'])); return M
-def arm_pattern(M, trunk=None):
-    """pattern uv: each sleeve, unrolled, fills the sheet (v: cuff 0, shoulder 1); the trunk takes `trunk` window or a plain corner"""
-    M.pattern(-.17, .17, -.0, .52); g = field(M, ARMS)[M.T].mean(1) < .5
-    if trunk is None: M.PU[g] = .5
-    else: u0, u1, v0, v1 = trunk; M.PU[g] = np.stack([(M.UV[g][..., 0] - u0) / (u1 - u0), (M.UV[g][..., 1] - v0) / (v1 - v0)], -1)
-    return M
+    P = loose(key, lambda B_: .012 + .012 * on_limb(ARM, UA, .06, .4) * (1 - .9 * on_limb(ARM, FA, .2, .8)), 26, BODICE(fa=1.0), ease=lambda B_: 1.02 + .07 * (ARMS > .3) + .02 * ss(1.15, 1.05, y) * (ARMS < .3), pin=pin, thick=.006, soft=.7, g=2., steps=120)
+    M = cut(L, P, True); M.clip(field(M, neckline(.064, 1.438, 1.490))); M.clip(field(M, limb(ARM, FA, .90))); level(M, WAIST); M.uv_by(limb_axes(M, ['arm'])); return M
+def arm_pattern(M):
+    """pattern uv: each sleeve, unrolled, fills the left half of the sheet (v: cuff 0, shoulder 1)"""
+    M.pattern(-.17, .17, 0, .52); g = field(M, ARMS)[M.T].mean(1) < .5; M.PU[..., 0] = np.clip(M.PU[..., 0], .004, .996) * .5; u, v = M.UV[g][..., 0], M.UV[g][..., 1] + .6   # the trunk, front and back mirrored, fills the right half: middle of breast and spine at .5 / 1
+    M.PU[g] = np.stack([.502 + .496 * np.clip(np.abs(u) / .60, 0, 1), np.clip((v - 1.0) / .5, 0, 1)], -1); return M
 def collar(L, h=.034, e=.010, slot_=0, flare=.003):
     """standing collar: follows the base of the neck (low at the throat, high at the nape)"""
     nu = NU[L]; c = loft([yoke(9 + 10 * v, 49 + 11 * v, 47 + 13 * v, e + flare * v, nu) for v in np.linspace(0, 1, [5, 3, 2][L]) * h / .034]); c.wfn = rigid_w(('neck', .6), ('chest', .4)); c.slot = slot_; return c
@@ -42,7 +47,7 @@ def tabs(M, L, n=10, depth=.075, flare=.10, slot_=0, e=.0, top=WAIST):
     """short skirt of a doublet: overlapping tabs, each a little lifted"""
     nu = [160, 60, 20][L]; r0 = resample(loop_ring(M, top, 200, sel=field(M, ARMS) < .3), nu); a = np.arange(nu) / nu * n; fr = a % 1; c = r0.mean(0) * [1, 0, 1]; d = unit((r0 - r0.mean(0)) * [1, 0, 1]); R = []
     for v in np.linspace(0, 1, [6, 3, 2][L]): R.append(r0 + d * (flare * depth / .1 * v + e + .010 * fr * v)[:, None] * .6 - np.outer(np.full(nu, depth * v) - .012 * np.exp(-(np.minimum(fr, 1 - fr) / .05) ** 2) * v, [0, 1, 0]))
-    m = loft(R); m.slot = slot_; m.wfn = skirt_w(1.0, .8, False); return m.rim(.005)
+    m = loft(outside(R, .030)); m.slot = slot_; m.wfn = skirt_w(1.0, .8, False); return m.rim(.005)
 def buttons(on, L, y0, y1, n, slot_=2, r=.006, x0=0., wfn=None):
     if L: return []
     q, N = front_line(on, x0, y0, y1, n); return studs(q, N, r, .0055, slot_, wfn or spine_w(), 7)
@@ -51,28 +56,28 @@ def placket(on, L, y0, y1, slot_=0, w=.022, x0=0.):
     return [strap(on, [[x0, y0, .5], [x0, (y0 + y1) / 2, .5], [x0, y1, .5]], w, .0025, slot_, None, [16, 7][L])]
 @garment(layer=3, slots=[slot('cloth', 'velvet', '#171412', True), slot('linen', 'linen', '#e6dfd0'), slot('buttons', 'gold', '#a98a4c')], hide=.05)
 def doublet(L):   # jubon: padded and close, standing collar, shirt at neck and wrist, short tabs laid over the points of the hose
-    M = jubon(L); M.pattern(-.6, .6, .9, 1.5); col = collar(L); on = Onto([M]); o = placket(on, L, 1.425, 1.0) + buttons(on, L, 1.415, 1.02, 13); arm_pattern(M, (-.6, .6, 1.0, 1.5))
-    sk = tabs(M, L); return [M.rim(.004), sk, col.rim(.004)] + (pipe(col, .0028, 5, sel=lambda p: p[:, 1].mean() > 1.49) if L == 0 else []) + frill(L) + cuffs(L) + o
+    M = jubon(L); col = collar(L); on = Onto([M]); o = placket(on, L, 1.425, 1.0) + buttons(on, L, 1.415, 1.02, 13); arm_pattern(M)
+    sk = tabs(M, L); return [M.rim(.004), sk, col.rim(.004)] + [q for S in 'LR' if L < 2 for q in wing(S, L, 0, .022, .040)] + (pipe(col, .0028, 5, sel=lambda p: p[:, 1].mean() > 1.49) if L == 0 else []) + frill(L) + cuffs(L) + o
 # ================================================================== cotton armour and mail
 @garment(layer=4, slots=[slot('cotton', 'quilt', '#cbbd99', True), slot('edge', 'linen', '#a8966c'), slot('lace', 'leather', '#4a3220')], hide=.09, erode=1)
 def escaupil(L):   # ichcahuipilli taken over by the Spaniards: three fingers of quilted cotton to mid thigh, laced down the breast. Most men in Peru wore this, not steel
     bump = lambda B_, P: .0035 * vnoise(P, 14, 4) + .004 * np.cos(np.arctan2(P[:, 0], P[:, 2]) * 26) * (ARMS < .5)
-    once('jubon', lambda: jubon(0)); M = shell(L, over('jubon', .014, .026), taut=26, mask=BODICE() > 0, fold=bump, fine=True); M.clip(field(M, neckline(.076, 1.415, 1.475))); M.clip(field(M, limb(ARM, UA, .38))); M.clip(field(M, np.where(ARMS > .3, 1., (y - WAIST) * 20))); M.uv_by(limb_axes(M, ['arm']))
+    once('jubon', lambda: jubon(0)); M = shell(L, over('jubon', .014, .026), taut=26, mask=BODICE() > 0, fold=bump, fine=True); M.clip(field(M, neckline(.076, 1.415, 1.475))); M.clip(field(M, limb(ARM, UA, .38))); level(M, WAIST); M.uv_by(limb_axes(M, ['arm']))
     nu = [112, 40, 16][L]; r0 = resample(loop_ring(M, WAIST, 200, sel=field(M, ARMS) < .3), nu); a = np.arange(nu) / nu * 2 * PI; d = unit((r0 - r0.mean(0)) * [1, 0, 1]); R = []
     for v in np.linspace(0, 1, [14, 6, 3][L]): lob = .004 * np.cos(a * 26) + .010 * np.sin(a * 3 + 1) * v + .006 * np.sin(a * 7) * v; R.append(r0 + d * (.055 * v ** .8 - .006 * np.exp(-(v / .08) ** 2) + lob)[:, None] - np.outer(np.full(nu, .27 * v), [0, 1, 0]))
-    sk = loft(R); sk.wfn = skirt_w(1.0, .74, False); o = [M, sk]
+    sk = loft(outside(R, .044)); sk.wfn = skirt_w(1.0, .74, False); o = [M, sk]
     for m in (M, sk):
         if L < 2: o += pipe(m, [.0075, .007][L], [7, 4][L], 1, sel=lambda p: not (abs(p[:, 1] - WAIST) < .004).all(), step=.016, inset=-.004)
     if L == 0:
         on = Onto([M, sk])
         for yb in np.linspace(1.40, 1.03, 9): q, N = on(np.array([[-.02, yb + .012, .6], [0, yb, .6], [.02, yb - .012, .6]]), lift=.002); o.append(sweep(q, FLAT(.005, .003), N, slot=2)); q, N = on(np.array([[.02, yb + .012, .6], [0, yb, .6], [-.02, yb - .012, .6]]), lift=.003); o.append(sweep(q, FLAT(.005, .003), N, slot=2))
     return o
-def mail(L, key, sleeve, hem, full, ease=1.05):
-    pin = (y > 1.43) | (HEADW > .3) | ((ARMS < .3) & (y < 1.0)); once('jubon', lambda: jubon(0)); P = loose(key, over('jubon', .007, .013), 12, BODICE(fa=1.0), ease=ease, pin=pin, thick=.012, soft=.95, g=4., steps=70)
-    M = cut(L, P, fine=True); M.clip(field(M, neckline(.070, 1.43, 1.484))); t = field(M, limb(ARM, *sleeve)); M.clip(t); M.clip(field(M, np.where(ARMS > .3, 1., (y - WAIST) * 20))); M.uv_by(limb_axes(M, ['arm']))
-    H = once(key + 'H', lambda: fall(resample(loop_ring(cut(0, P, True).clip(field(cut(0, P, True), np.where(ARMS > .3, 1., (y - WAIST) * 20))), WAIST, 200, sel=None), 96), WAIST - hem, full, 1.04, sdf('A', .012), nv=41, seed=5, pleats=9, bu=.95, bv=.97, amp=.006)); sk = sheet(H, L, rim=0)
+def mail(L, key, sleeve, hem, full, ease=1.025):
+    pin = (y > 1.43) | (HEADW > .3) | ((ARMS < .3) & (y < 1.0)); once('jubon', lambda: jubon(0)); P = loose(key, over('jubon', .007, .013), 30, BODICE(fa=1.0), ease=ease, pin=pin, thick=.012, soft=.95, g=4., steps=70)
+    M = cut(L, P, fine=True); M.clip(field(M, neckline(.070, 1.43, 1.484))); t = field(M, limb(ARM, *sleeve)); M.clip(t); level(M, WAIST); M.uv_by(limb_axes(M, ['arm']))
+    H = once(key + 'H', lambda: fall(resample(loop_ring(level(cut(0, P, True), WAIST), WAIST, 200, sel=None), 96), WAIST - hem, full, 1.04, sdf('A', (.014, 0, .040)), nv=41, seed=5, pleats=9, bu=.95, bv=.97, amp=.006)); sk = sheet(H, L, rim=0)
     sk.clip(sk.P[:, 1] - (hem + .012 + .022 * tri(ang(sk) * 22)) if L == 0 else np.ones(len(sk.P))); sk.uv_tube([0, 0, 0], [0, 1.5, 0], R=.20); sk.wfn = skirt_w(1.0, .74); return [M.rim(.003), sk.rim(.003)]
-@garment(layer=4, slots=[slot('mail', 'mail', '#7d7f80', True), slot('edge', 'leather', '#4a3220')], hide=.06, erode=1)
+@garment(layer=4, slots=[slot('mail', 'mail', '#5e564a', True), slot('edge', 'leather', '#4a3220')], hide=.06, erode=1)
 def cota(L):   # riveted mail to the thigh, sleeves to the elbow, a dagged hem
     return mail(L, 'cota', (UA, .92), .76, 1.55) + [q for q in pipe(collar(L, .030, .013), .0035, 5, 1)] + [collar(L, .030, .013)]
 # ================================================================== plate: munition breast and back, hammered, worn
@@ -94,7 +99,7 @@ def lames(r0, L, n, step, flare, slot_=0, wfn=None, arc=None, seed=1, ov=.012, c
         if L == 0: o += pipe(m, .0026, 5, sel=lambda p: True, step=.016)
         o.append(m.rim(.004))
     return o
-def spaudler(S, L, e=.034, n=5, t0=-.36, t1=.50, slot_=0, rolled=True):
+def spaudler(S, L, e=.026, n=5, t0=-.36, t1=.50, slot_=0, rolled=True):
     """shoulder and upper arm in narrow lames that follow the arm: no great smooth shell"""
     sh, el = B.P['upperArm' + S], B.P['foreArm' + S]; ax = unit(el - sh); out_ = unit(np.array([SG[S], .25, 0]) - ax * (np.array([SG[S], .25, 0]) @ ax)); fw = np.cross(ax, out_); nu = [22, 12, 7][L]; o = []; ts = np.linspace(t0, t1, n + 1)
     def sec(t, k, v):   # an arc over the outside of the arm
@@ -129,7 +134,7 @@ def shoulder_straps(on, L, slot_=2, bslot=1, w=.032):
         o.append(sweep(q, FLAT(w, .004), N, slot=slot_, wfn=rigid_w(('chest', .8), ('clav' + 'RL'[s > 0], .2))))
         if L == 0: o += buckle(q[1] + N[1] * .003, N[1], unit(q[2] - q[0]), w + .008, .03, .0026, bslot, rigid_w(('chest', 1)))
     return o
-STEEL = [slot('steel', 'steel', '#868b90', True), slot('trim', 'steel', '#6d7074'), slot('strap', 'leather', '#3a2416')]
+STEEL = [slot('steel', 'steel', '#8f816a', True), slot('trim', 'steel', '#75694f'), slot('strap', 'leather', '#3a2416')]
 @garment(layer=5, slots=STEEL, hide=.09, erode=2)
 def cuirass(L):   # a captain's harness: breast and back with rolled edges, gorget, laminated shoulders, fauld and tassets
     o, pl = breast_back(L); nu = [72, 32, 14][L]; r0 = smooth_ring(hull_ring(1.035, nu, .034, TRUNK, .03), 3); W = skirt_w(1.03, .78, False); o += lames(r0, L, 4, .036, .30, 0, W) + gorget(L, 0)
@@ -150,7 +155,7 @@ def tassets(L, r0, n=3, step=.05, top=.90):
 def smooth_line(p, k=4):
     for _ in range(k): p[1:-1] = .5 * p[1:-1] + .25 * (p[:-2] + p[2:])
     return p
-def cloak_drape(rmax, half=1.75, arc=3.3, r0=.17, nu=97, nv=57, infl=(.026, .014, .01), ring_=(4, 42, 40), ease=.03, steps=330, seed=2, key=None, sweepback=0., tilt=0.):
+def cloak_drape(rmax, half=1.75, arc=3.3, r0=.17, nu=97, nv=57, infl=(.032, .034, .012), ring_=(4, 42, 40), ease=.03, steps=330, seed=2, key=None, sweepback=0., tilt=0.):
     """a part-circle of cloth hung from the neck over the shoulders. half: where its front edges start, radians from the spine; arc: angle of the cut circle (pi = half circle); rmax - r0: length"""
     a = np.linspace(-1, 1, nu); top = smooth_line(yoke(ring_[0], ring_[1], ring_[2], ease, nu, a=a * half)); c = top.mean(0); c[2] = -.02
     r = np.random.default_rng(seed); dr = np.stack([np.sin(a * half), 0 * a, -np.cos(a * half)], 1); w = sum(np.sin(n * a * 2.4 + r.random() * 6.28) * k for n, k in ((5, 1.), (8, .8), (13, .5))) / 2; t = np.linspace(0, 1, nv); ln = rmax - r0; rows = [top]
@@ -158,7 +163,7 @@ def cloak_drape(rmax, half=1.75, arc=3.3, r0=.17, nu=97, nv=57, infl=(.026, .014
     P = np.array(rows); rr = r0 + ln * t; L_ = np.linalg.norm(np.diff(top, axis=0), axis=1); lu = np.zeros((nv, nu)); lu[:, :-1] = np.outer(rr, np.full(nu - 1, arc / (nu - 1))); lu[:, -1] = lu[:, -2]; k0 = L_.sum() / arc / r0; lu *= np.where(t < .15, 1 + (k0 - 1) * (1 - t / .15), 1)[:, None]; lv = np.full((nv, nu), ln / (nv - 1)); E, L0, S1 = grid_links(nv, nu, False, lu, lv, .80, .86, .3); pin = np.zeros(nv * nu, bool); pin[:nu] = True
     Wh = B.W; col = sdf('H', infl); an = np.tile(np.arange(nu), nv); ml = np.repeat(t * ln * 1.01, nu); back = (lambda p, s: np.array([0, 0, -1.4 * (1 - ss(.45, .7, s))])) if sweepback else None
     return drape(P.reshape(-1, 3), E, L0, S1, pin, col, .006, steps, mu=.5, tether=(an, ml), wind=back, g=3.4, damp=.98).reshape(nv, nu, 3)
-def mantle_w(lift=.35):
+def mantle_w(lift=.55):
     """cloak bones down the back; what lies on the upper arm also rides with it"""
     def f(P, Wb): W = cloak_w(P, Wb); a = lift * ss(.17, .235, np.abs(P[:, 0])) * ss(1.44, 1.36, P[:, 1]) * ss(1.0, 1.2, P[:, 1]); W *= (1 - a)[:, None]; W[:, BI['upSwL']] += a * (P[:, 0] > 0); W[:, BI['upSwR']] += a * (P[:, 0] <= 0); return W
     return f
@@ -179,7 +184,7 @@ def cape(L):   # the Spanish capa to below the hip, a half circle thrown behind 
 LONG_ = [(2, 1), (4, 3), (8, 8)]
 @garment(layer=7, slots=CLOAK, hide=0)
 def cloak(L):   # long riding cloak to the calf, heavy wool: the governor's and the men of Chile
-    H = once('cloak', lambda: cloak_drape(1.27, half=2.0, arc=3.3, seed=4, nu=113, nv=77, infl=(.036, .020, .012), steps=380)); m = cloak_mesh(L, H, mantle_w(), st=LONG_); c = cloak_cord(L, m); return [m.rim(.006)] + c + fold_collar(L)
+    H = once('cloak', lambda: cloak_drape(1.27, half=2.0, arc=3.3, seed=4, nu=113, nv=77, infl=(.042, .046, .014), steps=380)); m = cloak_mesh(L, H, mantle_w(), st=LONG_); c = cloak_cord(L, m); return [m.rim(.006)] + c + fold_collar(L)
 @garment(layer=7, slots=CLOAK[:2], hide=0)
 def cape_ragged(L):   # what two years on the coast leave of a cloak: hem eaten away, a tear
     H = once('cape_r', lambda: cloak_drape(.84, half=1.8, arc=3.2, seed=11)); m = cloak_mesh(L, H, mantle_w()); return rag(m, L, H) + cloak_cord(L, m0_(L, H), tassel=False)
@@ -194,7 +199,7 @@ def fold_collar(L, slot_=0, e=.046, w=.05, fab=None):
     nu = [64, 28, 12][L]; a = np.linspace(-2.05, 2.05, nu); R = [smooth_line(yoke(*[f0 + (f1 - f0) * v for f0, f1 in zip((14, 56, 52), (-4, 33, 24))], e + .010 * np.sin(v * PI) + .004 * v, nu, a=a)) for v in np.linspace(0, 1, [7, 4, 2][L])]; m = loft(np.array(R), closed=False); m.slot = slot_; m.wfn = mantle_w(); return [m.rim(.005)]
 @garment(layer=7, slots=[slot('cloth', 'wool', '#e6dfcf', True, pattern=None), slot('cord', 'plait', '#b8a36a'), slot('lining', 'linen', '#d8ceb8')], hide=0)
 def mantle_santiago(L):   # the white mantle of a knight of Santiago, red sword-cross on the left shoulder (pattern 'santiago')
-    H = once('santiago', lambda: cloak_drape(1.33, half=2.35, arc=3.9, seed=6, nu=129, nv=77, infl=(.026, .020, .012), steps=380)); m = cloak_mesh(L, H, mantle_w(), st=LONG_); c = cloak_cord(L, m, r=.005, sag=.06); return [m.rim(.005)] + c + fold_collar(L)
+    H = once('santiago', lambda: cloak_drape(1.33, half=2.35, arc=3.9, seed=6, nu=129, nv=77, infl=(.032, .038, .014), steps=380)); m = cloak_mesh(L, H, mantle_w(), st=LONG_); c = cloak_cord(L, m, r=.005, sag=.06); return [m.rim(.005)] + c + fold_collar(L)
 # ================================================================== hose, breeches, shirts
 def legs(L, key, off, taut, top, lo, ease=1.08, infl=0., thick=.005, fold=None, steps=120, soft=.8, g=3.):
     """leg wear from the waist to field `lo`>0 (limb(LEG, ...)); arms always cut away"""
@@ -202,17 +207,17 @@ def legs(L, key, off, taut, top, lo, ease=1.08, infl=0., thick=.005, fold=None, 
 @garment(layer=1, slots=[slot('cloth', 'wool', '#2a2522', True)], hide=.03)
 def hose(L):   # bias-cut wool hose, waist to ankle, wrinkled at knee and ankle
     return [legs(L, 'hose', .004, 2, 1.0, limb(LEG, SH, .95), ease=1.035, thick=.0035, steps=70)]
-def puffs(k0, k1, full): return lambda B_: .008 + full * np.where(LEGS > .3, ss(k1, k1 - .16, sum(np.where(LEG[S] > .3, TH[S], 0) for S in 'LR')) * ss(-.2, .2, sum(np.where(LEG[S] > .3, TH[S], 0) for S in 'LR')), ss(1.02, .9, y))
+def puffs(k0, k1, full): return lambda B_: .010 + full * np.where(LEGS > .3, ss(k1, k1 - .16, sum(np.where(LEG[S] > .3, TH[S], 0) for S in 'LR')) * ss(-.2, .2, sum(np.where(LEG[S] > .3, TH[S], 0) for S in 'LR')), ss(1.02, .9, y))
 def knee_band(L, t, seg='TH', e=.013, slot_=0, h=.022):
     o = []; A = {'TH': ('thigh', 'shin'), 'SH': ('shin', 'foot')}[seg]; nu = [28, 14, 8][L]
     for S in 'LR': a, b = B.P[A[0] + S], B.P[A[1] + S]; ax = unit(b - a); ln = np.linalg.norm(b - a); R = [hull_slice(a + ax * (ln * t + d), -ax, [0, 0, -1], nu, e + k, LEG[S] > .5, .016) for d, k in ((-h / 2, -.002), (-h / 2 + .003, .002), (h / 2 - .003, .002), (h / 2, -.002))]; m = loft(np.array(R)); m.slot = slot_; o.append(m)
     return o
 @garment(layer=2, slots=[slot('cloth', 'wool', '#3a2c24', True), slot('band', 'wool', '#2a201a')], hide=.06, erode=2)
 def breeches(L):   # calzas enteras, upper stocks: easy at the hip, drawn into a band above the knee. Not the later pumpkin hose
-    return [legs(L, 'breeches', puffs(0, .80, .016), 8, 1.012, limb(LEG, TH, .76), ease=1.13, thick=.010).rim(.005)] + knee_band(L, .765, e=.011, slot_=1)
+    return [legs(L, 'breeches', puffs(0, .84, .012), 22, 1.012, limb(LEG, TH, .76), ease=1.06, thick=.010, g=2.).rim(.005)] + knee_band(L, .765, e=.011, slot_=1)
 @garment(layer=2, slots=[slot('cloth', 'velvet', '#1d1712', True), slot('band', 'velvet', '#14100d')], hide=.07, erode=2)
 def breeches_paned(L):   # court hose: panes over a contrasting silk (pattern 'panes:#cloth,#silk')
-    M = legs(L, 'paned', puffs(0, .66, .030), 8, 1.012, limb(LEG, TH, .60), ease=1.12, thick=.016); M.pattern(-.30, .30, .30, .90); return [M.rim(.005)] + knee_band(L, .605, e=.013, slot_=1)
+    M = legs(L, 'paned', puffs(0, .66, .026), 20, 1.012, limb(LEG, TH, .60), ease=1.06, thick=.016); M.pattern(-.30, .30, .30, .90); return [M.rim(.005)] + knee_band(L, .605, e=.013, slot_=1)
 @garment(layer=2, slots=[slot('cloth', 'linen', '#a8977a', True), slot('band', 'linen', '#8a7a60')], hide=.06, erode=2)
 def calzones(L):   # a mariner's wide linen breeches, open below the knee
     M = legs(L, 'calzones', lambda B_: .012 + .034 * np.where(LEGS > .3, ss(.0, .9, sum(np.where(LEG[S] > .3, TH[S], 0) for S in 'LR')), .2), 14, 1.012, limb(LEG, SH, .16), ease=1.10, thick=.012, soft=.9); return [M.rim(.004)]
@@ -233,10 +238,10 @@ def patch(on, c, d, s_, slot_, L, rot=.25):
     return o
 def shirt(L, key, top=(.072, 1.415, 1.475), v=.17, hem=.80, sl=(FA, .93), sleeve=.026, full=1.45, tear=0.):
     pin = (np.hypot(x, z - NZ) < .085) & (y > 1.40) | (HEADW > .3) | ((ARMS < .3) & (y < 1.0)) | ((ARMS > .3) & (sum(np.where(ARM[S] > .3, FA[S], 0) for S in 'LR') > .90)); arm_ = sum(np.where(ARM[S] > .3, 1, 0) for S in 'LR')
-    P = loose(key, lambda B_: .009 + sleeve * on_limb(ARM, UA, .05, .7) * (1 - .9 * on_limb(ARM, FA, .55, .92)), 14, BODICE(fa=1.0), ease=lambda B_: 1.02 + .20 * arm_, pin=pin, thick=.008, soft=.92, g=4., steps=160); M0 = lambda l: cut(l, P, l == 0).clip(field(cut(l, P, l == 0), np.where(ARMS > .3, 1., (y - WAIST) * 20)))
+    P = loose(key, lambda B_: .009 + sleeve * on_limb(ARM, UA, .05, .7) * (1 - .9 * on_limb(ARM, FA, .55, .92)), 14, BODICE(fa=1.0), ease=lambda B_: 1.02 + .20 * arm_, pin=pin, thick=.008, soft=.92, g=4., steps=160); M0 = lambda l: level(cut(l, P, l == 0), WAIST)
     M = cut(L, P, True); M.clip(field(M, neckline(*top))); M.clip(field(M, np.where((z > .03) & (ARMS < .5), np.abs(x) - .034 * ss(1.43 - v, 1.44, y), 1)))
-    t = limb(ARM, *sl); t = t + (.10 * vnoise(X, 30, 8) + .06 * vnoise(X, 60, 2)) * (np.abs(t) < .3) * tear; M.clip(field(M, t)); M.clip(field(M, np.where(ARMS > .3, 1., (y - WAIST) * 20))); M.uv_by(limb_axes(M, ['arm']))
-    H = once(key + 'H', lambda: fall(resample(loop_ring(M0(0), WAIST, 200), 96), WAIST - hem, full, 1.12, sdf('A', .018), nv=33, seed=8, pleats=13, bu=.9, bv=.92, amp=.008)); sk = sheet(H, L, rim=0); sk.wfn = skirt_w(1.0, .76)
+    t = limb(ARM, *sl); t = t + (.10 * vnoise(X, 30, 8) + .06 * vnoise(X, 60, 2)) * (np.abs(t) < .3) * tear; M.clip(field(M, t)); level(M, WAIST); M.uv_by(limb_axes(M, ['arm']))
+    H = once(key + 'H', lambda: fall(resample(loop_ring(M0(0), WAIST, 200), 96), WAIST - hem, full, 1.12, sdf('A', (.016, 0, .036)), nv=33, seed=8, pleats=13, bu=.9, bv=.92, amp=.008)); sk = sheet(H, L, rim=0); sk.wfn = skirt_w(1.0, .76)
     if tear and L < 2: a = ang(sk); sk.clip(sk.P[:, 1] - hem - .03 - .05 * vnoise(np.stack([np.cos(a), np.sin(a), 0 * a], 1), 4.3, 5) - .025 * vnoise(np.stack([np.cos(a), np.sin(a), 0 * a], 1), 12, 6)); sk.uv_tube([0, 0, 0], [0, 1.5, 0], R=.2); sk.wfn = skirt_w(1.0, .76)
     return M, sk
 LINEN = [slot('linen', 'linen', '#ded3ba', True), slot('tie', 'plait', '#b8a888')]
@@ -255,11 +260,11 @@ def shirt_ragged(L):   # Gallo: salt-stiff, sleeves torn at the elbow, hem gone 
 # ================================================================== jerkins, coats
 LEA = [slot('leather', 'suede', '#7a5431', True), slot('welt', 'leather', '#4a3018'), slot('buttons', 'leather', '#2e1d10')]
 def jerkin(L, key='cuera', skirt_=.20, v=.10, wings=True, closed=True, lay=None, e=.019, top=(.078, 1.405, 1.474), full=1.42):
-    M = shell(L, lambda B_: e + 0 * y, taut=26, mask=BODICE() > 0, fold=lambda B_, P: .003 * vnoise(P * [1, 1.6, 1], 18, 6) + .0045 * np.sin(P[:, 1] * 95 + 5 * vnoise(P, 7, 2)) * ss(1.10, 1.03, P[:, 1]), fine=True); M.clip(field(M, neckline(*top))); M.clip(field(M, limb(ARM, UA, .02))); M.clip(field(M, np.where(ARMS > .3, 1., (y - WAIST) * 20)))
+    M = shell(L, lambda B_: e + 0 * y, taut=26, mask=BODICE() > 0, fold=lambda B_, P: .003 * vnoise(P * [1, 1.6, 1], 18, 6) + .0045 * np.sin(P[:, 1] * 95 + 5 * vnoise(P, 7, 2)) * ss(1.10, 1.03, P[:, 1]), fine=True); M.clip(field(M, neckline(*top))); M.clip(field(M, limb(ARM, UA, .02))); level(M, WAIST)
     if v: M.clip(np.where((M.P[:, 2] > .0), np.abs(M.P[:, 0]) - .035 * ss(1.43 - v, 1.43, M.P[:, 1]), 1))
     M.uv_by(limb_axes(M, ['arm'])); nu = [96, 40, 16][L]; r0 = resample(loop_ring(M, WAIST, 200, sel=field(M, ARMS) < .3), nu); a = np.arange(nu) / nu * 2 * PI; d = unit((r0 - r0.mean(0)) * [1, 0, 1]); R = []
     for t in np.linspace(0, 1, [9, 5, 2][L]): R.append(r0 + d * ((full * 1.05 - 1.05) / 6.28 * t ** .8 + .008 * np.sin(a * 9 + 1) * t + .005 * np.sin(a * 14) * t - .004 * np.exp(-(t / .08) ** 2))[:, None] - np.outer(np.full(nu, skirt_ * t), [0, 1, 0]))
-    sk = loft(R); sk.clip(np.where(sk.P[:, 2] > 0, np.abs(sk.P[:, 0]) - .004 - .035 * (WAIST - sk.P[:, 1]), 1) if L < 2 else np.ones(len(sk.P))); sk.uv_tube([0, 0, 0], [0, 1.5, 0], R=.2); sk.wfn = skirt_w(1.0, .78, False); o = [M, sk]
+    sk = loft(outside(R, .040)); sk.clip(np.where(sk.P[:, 2] > 0, np.abs(sk.P[:, 0]) - .004 - .035 * (WAIST - sk.P[:, 1]), 1) if L < 2 else np.ones(len(sk.P))); sk.uv_tube([0, 0, 0], [0, 1.5, 0], R=.2); sk.wfn = skirt_w(1.0, .78, False); o = [M, sk]
     if L < 2:
         for m in (M, sk): o += pipe(m, .0034, 5, 1, sel=lambda p: not (np.abs(p[:, 1] - WAIST) < .004).all(), step=.014)
     if wings and L < 2:
@@ -281,8 +286,8 @@ def jerkin_torn(L):   # the same, open at the breast, patched, half its buttons 
     return o
 @garment(layer=6, slots=[slot('cloth', 'velvet', '#7a2226', True), slot('rivets', 'gold', '#a88a50'), slot('strap', 'leather', '#2e1d12')], hide=.09, erode=1)
 def brigandine(L):   # cloth outside, small plates inside: rows of rivets in threes, buckled in front
-    once('jubon', lambda: jubon(0)); M = shell(L, .034, taut=34, mask=BODICE() > 0, fold=lambda B_, P: .0022 * np.abs(np.sin(P[:, 1] * PI / .046)) ** .5, fine=True); M.clip(field(M, neckline(.082, 1.40, 1.468))); M.clip(field(M, limb(ARM, UA, -.02))); M.clip(field(M, np.where(ARMS > .3, 1., (y - WAIST) * 20))); M.uv_by(limb_axes(M, ['arm']))
-    nu = [96, 40, 16][L]; r0 = resample(loop_ring(M, WAIST, 200, sel=field(M, ARMS) < .3), nu); d = unit((r0 - r0.mean(0)) * [1, 0, 1]); R = [r0 + d * (.05 * t + .0022 * abs(np.sin(t * PI * 3)) ** .5)[:, None] * 1. - np.outer(np.full(nu, .14 * t), [0, 1, 0]) if False else r0 + d * (.05 * t + .0022 * abs(np.sin(t * PI * 3)) ** .5) - np.outer(np.full(nu, .14 * t), [0, 1, 0]) for t in np.linspace(0, 1, [10, 5, 2][L])]; sk = loft(R); sk.wfn = skirt_w(1.0, .76, False); o = [M, sk]
+    once('jubon', lambda: jubon(0)); M = shell(L, .034, taut=34, mask=BODICE() > 0, fold=lambda B_, P: .0022 * np.abs(np.sin(P[:, 1] * PI / .046)) ** .5, fine=True); M.clip(field(M, neckline(.082, 1.40, 1.468))); M.clip(field(M, limb(ARM, UA, -.02))); level(M, WAIST); M.uv_by(limb_axes(M, ['arm']))
+    nu = [96, 40, 16][L]; r0 = resample(loop_ring(M, WAIST, 200, sel=field(M, ARMS) < .3), nu); d = unit((r0 - r0.mean(0)) * [1, 0, 1]); R = [r0 + d * (.05 * t + .0022 * abs(np.sin(t * PI * 3)) ** .5)[:, None] * 1. - np.outer(np.full(nu, .14 * t), [0, 1, 0]) if False else r0 + d * (.05 * t + .0022 * abs(np.sin(t * PI * 3)) ** .5) - np.outer(np.full(nu, .14 * t), [0, 1, 0]) for t in np.linspace(0, 1, [10, 5, 2][L])]; sk = loft(outside(R, .044)); sk.wfn = skirt_w(1.0, .76, False); o = [M, sk]
     if L < 2:
         for m in (M, sk): o += pipe(m, .004, 5, 2, sel=lambda p: not (np.abs(p[:, 1] - WAIST) < .004).all(), step=.016)
     if L == 0:
@@ -300,9 +305,9 @@ def breastplate(L):   # peto: an old breast and back, dented, over whatever a ma
     o, pl = breast_back(L, seed=21, e=.026); nu = [72, 32, 14][L]; r0 = smooth_ring(hull_ring(1.035, nu, .036, TRUNK, .03), 3); return o + lames(r0, L, 2, .036, .30, 0, skirt_w(1.03, .78, False)) + shoulder_straps(Onto(pl), L)
 def robe(L, key, seam, hem, full, e=.018, cin=None, sleeves=None, top=(.070, 1.43, 1.482), gather=1.0, infl=.012, nu=128, nv=73, pleats=12, steps=300, top_field=None, arm=None, wf=None, bv=.8):
     """long coats and habits: a close yoke down to height `seam`, cloth falling free from there to `hem`, optionally belted. cin: [(distance below seam from, to, slack)]"""
-    once('jubon', lambda: jubon(0)); cutb = np.where(ARMS > .3, 1., (y - seam) * 20); a = arm or limb(ARM, FA, .9)
-    def body_(l): M = shell(l, over('jubon', e - .010, e), taut=24, mask=np.minimum(BODICE(), 1) > 0, fold=lambda B_, P: .003 * vnoise(P * [1, .5, 1], 20, 7)); M.clip(field(M, neckline(*top))); M.clip(field(M, a)); M.clip(field(M, cutb)); return M
-    M = body_(L); M.uv_by(limb_axes(M, ['arm'])); H = once(key + 'H', lambda: (lambda b: fall(resample(loop_ring(b, seam, 200, sel=field(b, ARMS) < .3), nu), seam - hem, full, gather, sdf('A', infl, sel=ARMS < .3, key='noarm'), nv=nv, seed=len(key), pleats=pleats, steps=steps, cinch=cin, bv=bv))(body_(0)))
+    once('jubon', lambda: jubon(0)); a = limb(ARM, FA, .9) if arm is None else arm
+    def body_(l): M = shell(l, over('jubon', e - .010, e), taut=24, mask=np.minimum(BODICE(), 1) > 0, fold=lambda B_, P: .003 * vnoise(P * [1, .5, 1], 20, 7)); M.clip(field(M, neckline(*top))); M.clip(field(M, a)); level(M, seam); return M
+    M = body_(L); M.uv_by(limb_axes(M, ['arm'])); H = once(key + 'H', lambda: (lambda b: fall(resample(loop_ring(b, seam, 200, sel=field(b, ARMS) < .3), nu), seam - hem, full, gather, sdf('A', (infl, 0, max(infl, .034)), sel=ARMS < .3, key='noarm'), nv=nv, seed=len(key), pleats=pleats, steps=steps, cinch=cin, bv=bv))(body_(0)))
     sk = sheet(H, L, rim=0, st=[(2, 1), (4, 4), (8, 8)]); sk.wfn = wf or robe_w(seam); return M, sk, H
 def robe_w(seam):
     sw = skirt_w(.99, .72)
@@ -362,7 +367,7 @@ def alb(L):   # a bishop's white linen to the foot
     return o + belt_on(L, Onto([M, sk]), 1.0, .016, 1, e=.002, bk=False)
 @garment(layer=7, slots=[slot('silk', 'velvet', '#8e1626', True), slot('orphrey', 'gold', '#b8934a'), slot('clasp', 'gold', '#d8b25c')], hide=0)
 def cope(L):   # crimson cope with gold orphreys down both edges and a shield-shaped hood on the back
-    H = once('cope', lambda: cloak_drape(1.42, half=2.62, arc=3.3, seed=13, nu=129, nv=77, infl=(.040, .04, .02), ease=.040, steps=380)); W = mantle_w(.5); m = cloak_mesh(L, H, W, st=LONG_); Hb = CASE[('bind', id(H))]; o = [m.rim(.006)]; st = LONG_[L]; nrm_ = loft(H, closed=False); NH = nrm_.normals().reshape(H.shape); NH *= np.sign((NH * (H - [0, 1, 0]) * [1, 0, 1]).sum()); T_ = cKDTree(Hb.reshape(-1, 3)); WW = W(H.reshape(-1, 3), None); wf = lambda P, Wb: WW[T_.query(P)[1]]; HB = Hb + NH * .005
+    H = once('cope', lambda: cloak_drape(1.42, half=2.62, arc=3.3, seed=13, nu=129, nv=77, infl=(.042, .05, .02), ease=.040, steps=380)); W = mantle_w(.5); m = cloak_mesh(L, H, W, st=LONG_); Hb = CASE[('bind', id(H))]; o = [m.rim(.006)]; st = LONG_[L]; nrm_ = loft(H, closed=False); NH = nrm_.normals().reshape(H.shape); NH *= np.sign((NH * (H - [0, 1, 0]) * [1, 0, 1]).sum()); T_ = cKDTree(Hb.reshape(-1, 3)); WW = W(H.reshape(-1, 3), None); wf = lambda P, Wb: WW[T_.query(P)[1]]; HB = Hb + NH * .005
     for c in (slice(0, 10), slice(-10, None)): q = HB[::st[0], c][:, ::[3, 3, 9][L]]; k = loft(q, closed=False); k.slot = 1; k.wfn = wf; o.append(k.rim(.006))
     mid = H.shape[1] // 2; s_ = HB[3:30:[2, 4, 8][L], mid - 22:mid + 23:[2, 4, 11][L]]; k = loft(s_, closed=False); uu = np.linspace(-1, 1, s_.shape[1])[None].repeat(len(s_), 0).ravel(); vv = np.linspace(0, 1, len(s_))[:, None].repeat(s_.shape[1], 1).ravel(); k.clip(1.02 - vv - .55 * np.abs(uu) ** 3 * 1. - .0 if L < 2 else np.ones(len(k.P))); k.uv_planar(); k.slot = 1; k.P += np.array([0, 0, -.006]); k.wfn = wf; o.append(k.rim(.006))
     q, N = Onto()(np.array([[0, 1.36, .6]]), lift=.062); W1 = rigid_w(('chest', 1)); return o + studs(q, N, .035, .014, 2, W1, [12, 8, 5][L])
@@ -392,7 +397,7 @@ def gown(L):   # a captain's loose gown, fur at the collar and down the front, s
 def gown_plain(L):   # a secretary's gown, velvet facings
     return gown_(L, 'gown', .47, False)
 # ================================================================== belts and what hangs from them
-def belt_on(L, on, yb, w, slot_, e=.0, bk=True, bslot=None, wfn=None, tilt=0., r=.4):
+def belt_on(L, on, yb, w, slot_, e=.0, bk=True, bslot=None, wfn=None, tilt=0., r=.25):
     nu = [72, 32, 16][L]; a = np.arange(nu) / nu * 2 * PI; d = np.stack([np.sin(a), 0 * a, -np.cos(a)], 1); P = np.array([0, yb, .01]) + d * r; P[:, 1] += tilt * np.sin(a); q, N = on(P, -d, .002 + e)
     rd = np.linalg.norm((q - [0, 0, .01]) * [1, 0, 1], axis=1); rd = np.maximum(rd, smooth_ring(rd, 6)); q = np.array([0, 0, .01]) + d * rd[:, None] + np.outer(q[:, 1], [0, 1, 0]); W = wfn or rigid_w(('spine', .5), ('hips', .5)); m = sweep(q, [[-w / 2, 0], [-w / 2 + .002, .004], [w / 2 - .002, .004], [w / 2, 0]], d, closed=True, slot=slot_, wfn=W); return [m] + ([] if not bk or L > 1 else buckle(q[nu // 2] + [0, 0, .004], np.array([0, 0, 1.]), np.array([0, 1., 0]), w * 1.25, w * 1.35, .0026, bslot if bslot is not None else slot_, W) if L == 0 else [])
 BELT = [slot('leather', 'leather', '#3b2515', True), slot('buckle', 'gold', '#8f7440'), slot('steel', 'steel', '#7d8084')]
@@ -402,8 +407,8 @@ def hull_on(ease):   # stands in for clothes of a known thickness
     return H_()
 def scabbard(L, top, slot_=0):
     """sword sheath on a hanger at the left hip, slanting back"""
-    a = np.array(top, float); d = unit(np.array([.10, -.80, -.42])); ln = .80; n_ = [9, 5, 3][L]; p = a + np.outer(np.linspace(0, ln, n_), d) ; w = np.linspace(1, .55, n_); N = unit(np.cross(d, np.cross([1., .1, 0], d))); s_ = np.cross(N, d); k = [8, 6, 4][L]; R = [pp + np.outer(np.cos(np.arange(k) / k * 2 * PI) * .024 * ww, s_) + np.outer(np.sin(np.arange(k) / k * 2 * PI) * .0085, N) for pp, ww in zip(p, w)]; c = R[-1].mean(0) + d * .02; W = rigid_w(('hips', .75), ('thighL', .25)); m = loft(np.array(R + [c + (R[-1] - c) * .2])); m = m if (m.normals() * (m.P - m.P.mean(0) - np.outer((m.P - m.P.mean(0)) @ d, d))).sum() > 0 else loft(np.array(R + [c + (R[-1] - c) * .2]), flip=True); m.slot = slot_; m.wfn = W; o = [m]
-    for t, h in ((0., .035), (.955, .05)): q = [a + d * (ln * t + x_) for x_ in (0, h * .5, h)]; R2 = [pp + np.outer(np.cos(np.arange(k) / k * 2 * PI) * .0265 * (1 - .45 * t), s_) + np.outer(np.sin(np.arange(k) / k * 2 * PI) * .0108, N) for pp in q]; r_ = loft(np.array(R2)); r_.slot = 2; r_.wfn = W; o.append(r_)
+    a = np.array(top, float); d = unit(np.array([.03, -.80, -.50])); ln = .80; n_ = [9, 5, 3][L]; p = a + np.outer(np.linspace(0, ln, n_), d) ; w = np.linspace(1, .55, n_); N = unit(np.cross(d, np.cross([1., .1, 0], d))); s_ = np.cross(N, d); k = [8, 6, 4][L]; R = [pp + np.outer(np.cos(np.arange(k) / k * 2 * PI) * .027 * ww, s_) + np.outer(np.sin(np.arange(k) / k * 2 * PI) * .0105, N) for pp, ww in zip(p, w)]; c = R[-1].mean(0) + d * .02; W = rigid_w(('hips', .75), ('thighL', .25)); m = loft(np.array(R + [c + (R[-1] - c) * .2])); m = m if (m.normals() * (m.P - m.P.mean(0) - np.outer((m.P - m.P.mean(0)) @ d, d))).sum() > 0 else loft(np.array(R + [c + (R[-1] - c) * .2]), flip=True); m.slot = slot_; m.wfn = W; o = [m]
+    for t, h in ((0., .035), (.955, .05)): q = [a + d * (ln * t + x_) for x_ in (0, h * .5, h)]; R2 = [pp + np.outer(np.cos(np.arange(k) / k * 2 * PI) * .0295 * (1 - .45 * t), s_) + np.outer(np.sin(np.arange(k) / k * 2 * PI) * .0128, N) for pp in q]; r_ = loft(np.array(R2)); r_.slot = 2; r_.wfn = W; o.append(r_)
     return o, d
 def sword_belt(L, ease, pouch=False, sword=True, dagger=True):
     nu = [72, 32, 16][L]; on = hull_on(ease); W = rigid_w(('spine', .5), ('hips', .5)); o = belt_on(L, on, 1.008, .034, 0, 0., True, 1); q = hull_ring(.975, 64, ease + .006, TRUNK, .03); a = q[16]
@@ -461,6 +466,16 @@ def neckcloth(L):   # a mariner's kerchief knotted at the throat
     nu = [44, 20, 10][L]; p = yoke(-2, 46, 44, .016, nu); a = np.arange(nu) / nu * 2 * PI; N = unit(p - [0, 1.42, .01]); W = rigid_w(('chest', .8), ('neck', .2)); o = [sweep(p + N * .003 * np.sin(a * 6)[:, None], np.array([[-.020, -.002], [-.012, .009], [0, .005], [.010, .010], [.018, -.002]]), N, closed=True, wfn=W)]; on = Onto(); k, n_ = on(np.array([[0, 1.405, .6]]), lift=.024); o += studs(k, n_, .016, .014, 0, W, 8)
     for s_ in (-1, 1): q, n2 = on(np.stack([s_ * np.linspace(.004, .034, 5), np.linspace(1.40, 1.325, 5), np.full(5, .6)], 1), lift=.022); o.append(sweep(q, np.array([[-.014, 0], [0, .006], [.014, 0]]) * 1., n2, wfn=W))
     return o
+@garment(layer=5, slots=[slot('cloth', 'wool', '#24486e', True), slot('welt', 'wool', '#1a2a3c'), slot('buttons', 'leather', '#2e1d10')], hide=.09, erode=1)
+def surcoat(L):   # a horseman's sleeveless cloth coat over his mail, skirts cut for the saddle
+    once('jubon', lambda: jubon(0)); return jerkin(L, skirt_=.27, v=.13, wings=False, e=.031, top=(.084, 1.40, 1.468), full=1.75)
+@garment(layer=6, slots=STEEL, hide=0)
+def gorget_(L): return gorget(L, 0, .028)
+@garment(layer=4, slots=[slot('leather', 'suede', '#6b4528', True), slot('welt', 'leather', '#3a2616')], hide=.03, erode=1)
+def gloves(L):   # riding gloves with a short gauntlet
+    M = shell(L, .0026, taut=1, mask=ARMS > .3); M.clip(field(M, np.minimum(ARMS - .5, limb(ARM, FA, .90, False)))); M.uv_by(limb_axes(M, ['arm'])); o = [M]; nu = [30, 16, 8][L]
+    for S in 'LR': e, h = B.P['foreArm' + S], B.P['hand' + S]; ax = unit(h - e); R = [hull_slice(e + (h - e) * t, -ax, [0, 0, -1], nu, q, ARM[S] > .5, .012) for t, q in ((.70, .030), (.78, .025), (.86, .018), (.93, .009), (.96, .003))]; c = loft([r_ for r_ in R if r_ is not None]); o += (pipe(c, .003, 5, 1, sel=lambda p: True) if L == 0 else []) + [c.rim(.004)]
+    return o
 # ================================================================== boots and shoes
 def foot_rings(S, L, ease, th0=0., toe=.012, broad=.006):
     """rings that run down the leg, turn over the instep and go out to the toe: one skin, like a real boot. Starts at plane angle th0 (0 = level at the ankle)"""
@@ -486,7 +501,7 @@ def boot(L, top, ease=.011, cuff=None, slouch=.5, slot_=0, spur=False, seed=1):
         rr2 = rr.copy(); 
         for _ in range(3): rr2[1:-5] = .5 * rr2[1:-5] + .25 * (rr2[2:-4] + rr2[:-6])
         R = c + d / np.maximum(rr, 1e-6) * rr2
-        if L == 0: P = R.reshape(-1, 3); al = P[:, 1]; w = slouch * (ss(.10, .15, al) * ss(.30, .17, al) * 1.0 + .7 * ss(k[1] - .10, k[1] - .02, al) * ss(k[1] + .12, k[1] + .03, al) + .22 * ss(.2, .3, al)); an = np.arctan2(P[:, 0] - c.repeat(nu, 1).reshape(-1, 3)[:, 0], P[:, 2] - c.repeat(nu, 1).reshape(-1, 3)[:, 2]); wv = np.sin(al * 190 + 1.6 * np.cos(an + seed) + 2 * vnoise(P, 9, seed)); dd = (d / np.maximum(rr, 1e-6)).reshape(-1, 3); R = (P + dd * (wv * .0042 * w)[:, None]).reshape(R.shape)
+        if L == 0: P = R.reshape(-1, 3); al = P[:, 1]; w = slouch * (ss(.10, .15, al) * ss(.30, .17, al) * 1.0 + .7 * ss(k[1] - .10, k[1] - .02, al) * ss(k[1] + .12, k[1] + .03, al) + .22 * ss(.2, .3, al)); an = np.arctan2(P[:, 0] - c.repeat(nu, 1).reshape(-1, 3)[:, 0], P[:, 2] - c.repeat(nu, 1).reshape(-1, 3)[:, 2]); wv = np.sin(al * 190 + 1.6 * np.cos(an + seed) + 2 * vnoise(P, 9, seed)); dd = (d / np.maximum(rr, 1e-6)).reshape(-1, 3); R = (P + dd * (wv * .0026 * w)[:, None]).reshape(R.shape)
         m = loft(R); m.slot = slot_; m.uv_tube([a[0], 0, 0], [k[0], .6, 0], R=.055); o.append(m)
         if cuff:   # turned-over top, lining outward
             r0 = R[0]; c0 = r0.mean(0); dr = unit((r0 - c0) * [1, 0, 1]); dn = unit(R[min(3, len(R) - 1)].mean(0) - c0); C = [r0 + dr * e_ + dn * v * cuff for v, e_ in ((.03, 0), (-.03, .004), (-.03, .010), (.05, .015), (.5, .019), (.97, .022), (1., .019), (.9, .014))]; cf = loft(np.array(C)[:, ::-1] if False else np.array(C), flip=True); nn = cf.normals(); cf = cf if (nn * (cf.P - np.tile(c0, (len(cf.P), 1))) * [1, 0, 1]).sum() > 0 else loft(np.array(C)); cf.slot = 2; o.append(cf)
@@ -522,7 +537,7 @@ def hring(yy, e, nu, tilt=0., sq=1.0):
 def bowl(L, prof, e, nu=None, tilt=0., base=1.632, ridge=0., slot_=0, dents=0, st=None):
     """skull of a hat: prof [(height, width factor, shift back)] from the rim up"""
     nu = nu or [56, 28, 14][L]; r0 = hring(base, e, nu, 0.); c = np.array([0, 0, r0[:, 2].mean()]); R = []
-    for h, k, dz in prof: q = c + (r0 - c) * [k, 0, k] + [0, h, -dz]; q[:, 1] += tilt * (r0[:, 2] - c[2]) / .1; q[:, 1] += ridge * np.exp(-(q[:, 0] / .012) ** 2) * (1 - k * .5); R.append(q)
+    for h, k, dz in prof: q = c + (r0 - c) * [k, 0, k] + [0, h, -dz]; q[:, 1] += tilt * (r0[:, 2] - c[2]) / .1; q[:, 1] += ridge * np.exp(-(q[:, 0] / .014) ** 2) * (1 - k * .5) * ss(.0, .6, k); R.append(q)
     m = loft(np.array(R[::-1])); m.slot = slot_; m.wfn = rigid_w(('head', 1))
     if dents and L == 0: m.P = dent(m.P, m.normals(), dents, 6, .003, .024)
     m.uv_tube([0, 1.5, HZ0], [0, 1.8, HZ0], R=.1); return m, R
@@ -541,7 +556,7 @@ def chin_strap(L, slot_=1, y0=1.625):
 def ring_studs(L, r, n, slot_, r_=.0036, up=.0, out_=.0):
     if L: return []
     i = (np.arange(n) * len(r) // n); c = r.mean(0); N = unit((r[i] - c) * [1, 0, 1]); return studs(r[i] + N * out_ + [0, up, 0], N, r_, .0026, slot_, rigid_w(('head', 1)), 6)
-IRON = [slot('steel', 'steel', '#767b80', True), slot('strap', 'leather', '#3a2618'), slot('rivets', 'steel', '#8a8d90'), slot('plume', 'feather', '#b02a2a')]
+IRON = [slot('steel', 'steel', '#8a7c66', True), slot('strap', 'leather', '#3a2618'), slot('rivets', 'steel', '#8a8d90'), slot('plume', 'feather', '#b02a2a')]
 HAT = dict(hide=.07, erode=0, hat=True)
 def cap_lining(L, e=.008, slot_=1, lo=1.618, tilt=.02): r = hring(lo, e, [40, 20, 10][L]); c = r.mean(0); return []
 @garment(layer=8, slots=IRON, **HAT)

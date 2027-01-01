@@ -37,6 +37,10 @@ function makeLitter(L, s) {
   o.place(s); return o;
 }
 
+/** his face, level, from where a man would have to stand to be looked at */
+const _h = new THREE.Vector3();
+function face(L, a, dist, side, dy, fov, dur) { let h = null; try { h = a.human.headPos(_h); } catch (e) { /* */ } const x = h?.x ?? a.pos.x, y = h?.y ?? a.pos.y + 1.2, z = h?.z ?? a.pos.z; shot(L, { from: [x - dist, y + dy, z + side], to: [x - dist * 0.86, y + dy, z + side * 0.8], look: [x, y - 0.06, z], fov, dur }); }
+
 export const REST = [
   // ================================================================ V. the wait. Hours compressed: the sun crawling over an empty, colossal square.
   {
@@ -79,10 +83,10 @@ export const REST = [
     id: 'procession',
     async enter(L, { fresh }) {
       installBot(); const st = stand(), C = G.progress.choices || {};
-      const p = begin(L, fresh, { sky: { ...DAY, sunAz: 265, sunEl: 29, dust: 0.1, shafts: 0.2 }, x: st.in.x, z: st.in.z, yaw: st.yaw, y: F, music: 'procession', amb: 'plaza', inside: 'day' });
+      const p = begin(L, fresh, { sky: { ...DAY, sunAz: 265, sunEl: 29, dust: 0.1, shafts: 0.2 }, x: st.in.x, z: st.in.z, yaw: st.yaw, y: F, music: 'procession', amb: 'plaza', inside: 'dayx' });
       const Z = L.state.z = { camp: camp(L, { lit: false }), st, sp: auto() ? 14 : 1 }, sp = Z.sp;
       ranks('P', 'ready', 5, 2); ranks('N', 'ready', 3, 3); riders('N', 4); riders('S', 5);
-      Z.val = npc(L, 'valverde', 'valverde', st.in.x - st.nx * 2 + st.nz * 1.6, st.in.z - st.nz * 2 - st.nx * 1.6, st.yaw); Z.mar = npc(L, 'martinillo', 'martinillo', st.in.x - st.nx * 3 - st.nz * 1.4, st.in.z - st.nz * 3 + st.nx * 1.4, st.yaw);
+      Z.val = npc(L, 'valverde', 'valverde', st.in.x - st.nx * 0.6 + st.nz * 2.5, st.in.z - st.nz * 0.6 - st.nx * 2.5, st.yaw); Z.mar = npc(L, 'martinillo', 'martinillo', st.in.x - st.nx * 0.9 - st.nz * 2.5, st.in.z - st.nz * 0.9 + st.nx * 2.5, st.yaw);
       if (C.caja_guns === 'hall') { const d = door('S', 0); dyn(L, P.falconet({}), d.x - Math.sin(d.yaw) * 1.5, d.z - Math.cos(d.yaw) * 1.5, d.yaw); npc(L, 'candia', 'candia', d.x - Math.sin(d.yaw) * 2.5 + 1.2, d.z - Math.cos(d.yaw) * 2.5, d.yaw); } else npc(L, 'candia', 'candia', W.A.usnuTop.x + 2, W.A.usnuTop.z - 2, -PI / 2, { y: W.A.usnuTop.y, stance: 'crouch' });
       // everyone who is coming, waiting out on the causeway in the order of march
       Z.crowd = createPlazaCrowd(); Z.crowd.enter({ path: PATH, speed: 1.2 * sp });
@@ -110,12 +114,12 @@ export const REST = [
         await say(L, S.book_2, { own: true });
         // he takes it shut, strikes the helping arm away, opens it himself, and looks
         V.play?.('offer_book'); await L.wait(1.6); lit.ata.human?.equip?.('R', 'breviary'); V.human?.equip?.('L', null); V.play?.('hit'); G.audio.sfx('page', { vol: 0.8 });
-        L.cam.closeup(lit.ata, { dist: 2.1, side: 0.5, dur: 12, fov: 28 }); lit.ata.play?.('read'); await L.wait(6);
+        face(L, lit.ata, 2.3, 0.75, -0.12, 30, 12); lit.ata.play?.('read'); await L.wait(6);
         shot(L, { from: [-9.4, 1.5, 1.2], to: [-9.0, 1.55, 1.6], look: [1, 3.1, 0.2], fov: 34, dur: 30 }); await say(L, S.book_3, { own: true });
         // thrown, not in rage: as one returns a thing. Open, face down, five paces off.
-        lit.ata.play?.('throw_book'); await L.wait(0.7); lit.ata.human?.equip?.('R', null); G.audio.sfx('page', { vol: 1, rate: 0.7 }); const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -9.5, 7.2, 0.7, F + 0.09); Z.book = true; unlock(L, 'book');
-        shot(L, { from: [-10.6, 0.5, 8.6], to: [-10.4, 0.6, 8.4], look: [-6, 1.2, 4], fov: 34, dur: 6 }); await L.wait(3.5);
-        L.cam.closeup(lit.ata, { dist: 1.7, side: -0.4, dur: 14, fov: 26 }); await say(L, S.book_4, { own: true });
+        lit.ata.play?.('throw_book'); await L.wait(0.7); lit.ata.human?.equip?.('R', null); G.audio.sfx('page', { vol: 1, rate: 0.7 }); const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -8.6, 5.3, 0.7, F + 0.09); Z.book = true; unlock(L, 'book');
+        shot(L, { from: [-10.3, 0.42, 6.3], to: [-10.2, 0.5, 6.2], look: [-5.6, 1.1, 3.7], fov: 34, dur: 6 }); await L.wait(3.5);
+        face(L, lit.ata, 1.9, -0.55, -0.02, 27, 14); await say(L, S.book_4, { own: true });
         V.moveTo(st.out.x, st.out.z, { speed: 5.6 }); M.moveTo(st.out.x + 2, st.out.z + 2, { speed: 5.2 });
         shot(L, { from: [st.in.x, 1.7, st.in.z], look: () => [V.pos.x, 1.5, V.pos.z], fov: 30, dur: 30 }); await L.wait(2.5); await say(L, S.salid);
       });
@@ -131,7 +135,7 @@ export const REST = [
     id: 'storm',
     async enter(L, { fresh }) {
       installBot(); const st = stand(), C = G.progress.choices || {}, a = W.A;
-      const p = begin(L, fresh, { sky: { ...DAY, sunAz: 266, sunEl: 29, dust: 0.07, dustH: 9, shafts: 0.12 }, x: st.out.x, z: st.out.z, yaw: Math.atan2(1 - st.out.x, -st.out.z), y: F, music: 'ambush', amb: null, inside: 'day' });
+      const p = begin(L, fresh, { sky: { ...DAY, sunAz: 266, sunEl: 29, dust: 0.2, dustH: 9, shafts: 0.3 }, x: st.out.x, z: st.out.z, yaw: Math.atan2(1 - st.out.x, -st.out.z), y: F, music: 'ambush', amb: null, inside: 'day' });
       const Z = L.state.z = { st }; G.pipeline.duotone?.({ keep: ['red', 'gold'], amount: 1, dur: 0.4 }); try { p.human?.equip?.('L', 'adarga'); } catch (e) { /* */ }
       // the gun, and the Apostle's name
       const gun = C.caja_guns === 'hall' ? { x: door('S', 0).x, y: 1.2, z: door('S', 0).z } : { x: a.usnuTop.x - 3, y: a.usnuTop.y + 1, z: a.usnuTop.z }; Z.gun = gun;
@@ -143,8 +147,8 @@ export const REST = [
       const ends = C.caja_horse === 'ends', charge = (tag, i, delay, loop) => { const d = door(tag, i), s = tag === 'N' ? 1 : -1, pts = [[d.x - Math.sin(d.yaw) * 6, d.z - Math.cos(d.yaw) * 6], [d.x + Math.sin(d.yaw) * 10, d.z + Math.cos(d.yaw) * 10], ...loop]; L.wait(delay).then(() => { try { const g = G.crowd.add({ kind: 'horseman', positions: Array.from({ length: N(6) }, () => ({ x: pts[0][0], z: pts[0][1] })), ground: () => F, seed: i + (s > 0 ? 10 : 20), anim: 'march' }); g.flow(pts, 9.5, { width: 5, gap: 4.5, start: 4, onEnd: 'loop' }); G.audio.sfx('horse_gallop', { vol: 0.7 }); } catch (e) { console.warn(e.message); } }, () => { }); };
       for (const [tag, s] of [['N', -1], ['S', 1]]) { charge(tag, 9, 0.5, [[96, s * 14], [70, s * 4], [30, s * 26], [60, s * 40]]); charge(tag, 0, ends ? 0.5 : 0.8, [[-70, s * 40], [-40, s * 12], [-84, s * 6], [-90, s * 60]]); charge(tag, 5, ends ? 11 : 1.1, [[20, s * 30], [44, s * 14], [-20, s * 16], [-30, s * 44]]); }
       // twenty foot at his back
-      Z.foot = [0, 1, 2, 3].map(i => { const m = npc(L, 'foot' + i, i % 2 ? 'rodelero' : 'piquero', st.out.x - st.nx * (1 + i) + st.nz * (i % 2 ? 1.4 : -1.4), st.out.z - st.nz * (1 + i) - st.nx * (i % 2 ? 1.4 : -1.4), st.yaw); m.follow(p, { dist: 2.4 + i * 1.1, side: (i % 2 ? 1 : -1) * (1.3 + i * 0.4), speed: 6.4 }); return m; });
-      Z.men = men(grid(0, 0, 1, 1, 4, 4, 0), 'march', { seed: 31 }); Z.men?.flow([[st.out.x, st.out.z], [-40, -6], [-8, -3]], 4.6, { width: 5, start: 2, gap: 1.5, onEnd: 'stop' });
+      Z.foot = [0, 1, 2, 3].map(i => { const m = npc(L, 'foot' + i, i % 2 ? 'rodelero' : 'ballestero', st.out.x - st.nx * (1 + i) + st.nz * (i % 2 ? 1.4 : -1.4), st.out.z - st.nz * (1 + i) - st.nx * (i % 2 ? 1.4 : -1.4), st.yaw); m.follow(p, { dist: 2.4 + i * 1.1, side: (i % 2 ? 1 : -1) * (1.3 + i * 0.4), speed: 6.4 }); return m; });
+      Z.men = men(grid(0, 0, 1, 1, 4, 4, 0), 'march', { seed: 31, weapon: 'sword' }); Z.men?.flow([[st.out.x, st.out.z], [-40, -6], [-8, -3]], 4.6, { width: 5, start: 2, gap: 1.5, onEnd: 'stop' });
       fadeIn(fresh);
     },
     async run(L) {
@@ -169,24 +173,24 @@ export const REST = [
       await scene(L, async () => {
         shot(L, { from: [-9.5, 0.9, 10], to: [-8.8, 0.95, 9.4], look: [0.6, 2.7, 1], lookTo: [-0.2, 1.4, 3.4], fov: 46, dur: 3.4 }); await L.wait(0.4); want = -0.98; rate = 2.2; G.audio.sfx('stone_hit', { vol: 0.8 }); L.cam.shake(0.5); lit.drop(); Z.crowd.recoil(); await L.wait(1.3);
         try { G.fx.burst('dust', { x: 0, y: F, z: 3.5 }, { n: 14, size: 2 }); } catch (e) { /* */ } L.cam.shake(0.4); ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit'); await L.wait(1.2);
-      }); unlock(L, 'hand');
+      });
       // and then a soldier's blade, from the side: your own men
       const blades = [[-9, 10, 'rodelero'], [5.5, 11.5, 'rodelero'], [-9.5, 2.5, 'piquero']].map(([x, z, c], i) => npc(L, 'blade' + i, c, x, z, 0, { weapon: 'sword' }));
       let saved = 0, hand = false; onEv(L, 'protect-calmed', () => saved++); onEv(L, 'hand-wound', () => { hand = true; });
       G.combat.setRules({ protect: ata, attackers: blades, protectHits: 6, saneAfter: 2, invincible: true }); G.cajGuard = true;
-      goal(L, 'Keep their blades off him', ata, [], 'Stand over him. Guard.'); p.place(-2.4, 6.5, 0, F); p.resetCamera?.(0.2);
-      let T = 0; tick(L, dt => { T += dt; }); await L.until(() => hand || saved >= 2 || T > (auto() ? 6 : 45));
+      goal(L, 'Keep their blades off him', ata, [], 'Stand over him. Guard.'); p.place(-2.4, 6.7, PI, F); p.resetCamera?.(PI - 0.35);
+      let T = 0; tick(L, dt => { T += dt; }); await L.until(() => saved >= 2 || (hand && T > 7) || T > (auto() ? 6 : 45));
       G.combat.setRules({}); G.cajGuard = false; for (const b of blades) { b.brain = null; b.stop(); b.face(p); } Z.quiet = true;
       if (!hand) { p.play?.('hit'); G.audio.sfx('hit_flesh', { vol: 0.9 }); L.cam.shake(0.35); } G.timeScale = 0.55; G.audio.music(null, { fade: 0.6 });
-      await scene(L, async () => { L.cam.closeup(p, { dist: 1.5, side: 0.5, dur: 8, fov: 30 }); await say(L, S.hand); G.timeScale = 1;
+      await scene(L, async () => { p.stop?.(); p.place(-2.4, 6.9, -0.7, F); shot(L, { from: [-4.1, 1.5, 9.3], to: [-3.9, 1.52, 9.0], look: [-2.3, 1.5, 6.9], fov: 30, dur: 9 }); await L.wait(0.7); await say(L, S.hand); G.timeScale = 1;
         // the two men on the ground, faces a hand apart, noise gone
         ata.place(-1.8, 5.2, 0, F); p.stop?.(); p.place(-2.62, 5.84, 2.233, F); p.anim?.stop?.(0.1); p.anim?.setStance?.('kneel'); ata.face(p); p.face?.(ata); p.anim?.lookAt?.(ata); ata.anim?.lookAt?.(p); ata.anim?.setStance?.('kneel');
-        shot(L, { from: [-0.6, 1.0, 7.75], to: [-0.95, 1.02, 7.3], look: [-2.2, 1.0, 5.5], fov: 30, dur: 30 }); await L.wait(3.4); await say(L, S.hand_after, { own: true }); await L.wait(2.5); p.anim?.setStance?.('relaxed'); });
+        shot(L, { from: [-0.6, 1.0, 7.75], to: [-0.95, 1.02, 7.3], look: [-2.2, 1.0, 5.5], fov: 30, dur: 30 }); await L.wait(3.4); await say(L, S.hand_after, { own: true }); unlock(L, 'hand'); await L.wait(2.5); p.anim?.setStance?.('relaxed'); });
       // the wall: very many people trying to go the same way
       const bx = a.breach?.x ?? 108, bz = a.breach?.z ?? -49; Z.crowd.press(bx, bz);
       G.ui.setObjective(''); G.ui.marker(null); await L.wait(1.5);
       await scene(L, async () => {
-        shot(L, { from: [bx - 15.5, 11, bz + 20], to: [bx - 14.5, 9.6, bz + 18.5], look: [bx - 1, 2.4, bz - 0.5], fov: 50, dur: 9 }); G.audio.sfx('crowd_panic', { vol: 1 }); await L.wait(5.5);
+        shot(L, { from: [bx - 5.5, 11.5, bz + 23], to: [bx - 5, 9.8, bz + 21], look: [bx - 1, 2.4, bz - 0.5], fov: 50, dur: 9 }); G.audio.sfx('crowd_panic', { vol: 1 }); await L.wait(5.5);
         CW.setBreach(true); L.cam.shake(0.7); G.audio.sfx('stone_hit', { vol: 1, rate: 0.5 }); G.audio.sfx('thunder', { vol: 0.4, rate: 0.6 }); Z.crowd.breach(bx, bz);
         const wx = Math.cos(W.A.breach.yaw), wz = -Math.sin(W.A.breach.yaw); for (let i = 0; i < 6; i++) try { G.fx.burst('dust', { x: bx + (i - 2.5) * 2.6 * wx, y: F + 1, z: bz + (i - 2.5) * 2.6 * wz }, { n: 18, size: 4 }); } catch (e) { /* */ }
         await L.wait(3.5);
@@ -208,11 +212,11 @@ export const REST = [
       const r = CW.W.rngDusk = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
       for (let i = 0; i < N(26); i++) { const x = -60 + r() * 150, z = (r() - 0.5) * 80; const o = i % 3 === 0 ? P.pot_aribalo({ h: 0.5 + r() * 0.5 }) : P.rug({ w: 1.2 + r() * 1.6, d: 0.9 + r() }); if (i % 3 === 0) o.rotation.z = 1.5; dyn(L, o, x, z, r() * 6.3, F + (i % 3 === 0 ? 0.22 : 0.02)); }
       try { for (let i = 0; i < N(9); i++) dyn(L, P.goldware(['cup', 'plate', 'disc'][i % 3], {}), -20 + r() * 60, (r() - 0.5) * 30, r() * 6, F + 0.03); G.fx.ambient?.('ash', { amount: 0.5 }); G.fx.ambient?.('feathers', { amount: 0.35 }); } catch (e) { /* */ }
-      { const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -9.5, 7.2, 0.7, F + 0.09); }
+      { const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -8.6, 5.3, 0.7, F + 0.09); }
       // torches moving slowly
       try { Z.tor = [0, 1, 2].map(i => { const g = G.crowd.add({ kind: 'spaniard', positions: [0, 1, 2].map(k => ({ x: 20 + i * 20, z: -20 + k })), ground: () => F, torches: 1, weapon: 'torch', seed: 40 + i, anim: 'march' }); g.flow([[30 + i * 22, -34 + i * 9], [70 - i * 30, 30 - i * 8], [-30 + i * 26, 40 - i * 30], [30 + i * 22, -34 + i * 9]], 0.7, { width: 3, gap: 2.2, start: 6 + i * 9, onEnd: 'loop' }); return g; }); } catch (e) { console.warn(e.message); }
       const bx = a.breach?.x ?? 108, bz = a.breach?.z ?? -49; Z.her = npc(L, 'hernando', 'hernando', bx - 5.4, bz + 8.4, 2.4); Z.juan = npc(L, 'juan', 'juan', bx - 3.4, bz + 9.6, -2.2);
-      Z.val = npc(L, 'valverde', 'valverde', -12.5, 9.4, 2.2, { weapon: 'torch', offhand: null }); light(Z.val, { color: '#ff9a50', intensity: 2.2, range: 9, flicker: 0.4, dy: 1.9 });
+      Z.val = npc(L, 'valverde', 'valverde', -11.6, 7.6, 2.2, { weapon: 'torch', offhand: null }); light(Z.val, { color: '#ff9a50', intensity: 2.2, range: 9, flicker: 0.4, dy: 1.9 });
       // the table, still laid. Two places.
       dyn(L, P.table({ w: 2.6, d: 1.1, cloth: true, set: true }), -128, -54, PI / 2); dyn(L, P.chair({}), -128, -52.2, PI); dyn(L, P.chair({}), -128, -55.8, 0); dyn(L, P.candle({ lit: true, n: 3 }), -128, -54, 0, F + 0.8); light({ x: -128, y: F + 1.5, z: -54 }, { color: '#ffb868', intensity: 2.6, range: 10, flicker: 0.25 });
       const d0 = door('P', 0); Z.ata = npc(L, 'ata_c', 'atahualpa_captive', d0.x + 3.2, d0.z + 0.6, -PI / 2); Z.ata.nonCombat = true; Z.page = npc(L, 'page', 'page', d0.x + 1.6, d0.z - 1.6, PI / 2); npc(L, 'guard0', 'rodelero', d0.x + 4.6, d0.z + 2.2, -PI / 2);

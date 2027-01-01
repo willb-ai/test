@@ -10,6 +10,7 @@ import { PRESETS } from '../render/sky.js';
 import { createHorse, createAnimal } from '../chars/animals.js';
 import { CAST } from '../chars/cast.js';
 
+const sapaMod = import('../chars/sapa.js').catch(() => null);   // his presence and his veil, when that file exists
 export const SKIP = Symbol('skip'), SCENES = {}, PI = Math.PI;
 const V3 = THREE.Vector3, D2R = PI / 180, ASP = 2.39, v0 = new V3(), v1 = new V3(), v2 = new V3(), v3 = new V3(), q0 = new THREE.Quaternion(), e0 = new THREE.Euler();
 // ------------------------------------------------------------------ easing. A cut lands on a camera that is already moving, so 'linear' is the default.
@@ -81,7 +82,7 @@ function dom() {
 const nameOf = w => typeof w === 'object' ? w.name : w === 'voice' ? '' : w === 'pizarro' ? 'Pizarro' : CAST[w]?.name || w;
 export const readTime = t => clamp(1.15 + t.length * 0.056, 1.9, 7.5);
 // ------------------------------------------------------------------ the set: everything a scene may touch
-let RUN_ = null, SAPA;
+let RUN_ = null;
 class Set_ {
   constructor(L, spec, a) { this.L = L; this.spec = spec; this.a = a; this.t = 0; this.dead = null; this.made = []; this.back = []; this.seen = new Set(); this.hold = 0; this.hint = 0; this.veil = 0; this.rng = rng(168); this.mode0 = G.mode; this.q = [0.45, 1, 1.35][G.quality] ?? 1; this.sky0 = { ...skyRec }; this.held = false; this.fx = G.fx; this.S = a.script; }
   n(k) { return Math.max(1, Math.round(k * this.q)); }
@@ -94,7 +95,7 @@ class Set_ {
   tick(fn) { const f = dt => this.dead ? false : fn(dt, this.t); this.L.ticks.add(f); this.made.push(() => this.L.ticks.delete(f)); return () => this.L.ticks.delete(f); }
   // ---- camera
   /** CUT to a shot and return at once. See docs/api_cinema.md for every option */
-  shot(o) { if (this.dead) throw this.dead; RIG.foc = o.dof ? { a: o.dof === true ? o.look : o.dof, range: o.range } : null; G.pipeline.setDof(RIG.foc ? Object.assign(RIG.focus, { amount: o.blur ?? 1 }) : null); startShot({ ...o }); return this; }
+  shot(o) { if (this.dead) throw this.dead; RIG.foc = o.dof ? { a: o.dof === true ? o.look : o.dof, range: o.range } : null; G.pipeline.setDof(RIG.foc ? Object.assign(RIG.focus, { amount: o.blur ?? 1 }) : null); startShot({ ...o }); this._key(o); return this; }
   /** CUT, then hold for its length (or `hold` if shorter, to cut away while it is still moving) */
   take(o) { this.shot(o); return this.wait(o.hold ?? o.dur ?? 8); }
   rack(to, dur = 1.2, range) { const F = RIG.foc; if (F) { F.a = F.b || F.a; F.b = to; F.t = 0; F.dur = dur; if (range) F.range = range; } }
@@ -107,7 +108,7 @@ class Set_ {
   /** rider and horse together. -> {horse, man} */
   rider(id, cast, x, z, yaw, coat, o = {}) { const h = this.horse(id + ':h', x, z, yaw, coat, { y: o.y }), m = this.cast(id, cast, x, z, yaw, { stance: 'ride', ...o }); m.anchor = h.human.seat || h.root; return { horse: h, man: m, pos: h.pos }; }
   /** the Sapa Inca: his own look when it exists (cast `want`), stillness always. chars/sapa.js presence() is used when present */
-  async sapa(id, want, x, z, yaw, o = {}) { const a = this.cast(id, CAST[want] ? want : want.includes('captive') ? 'atahualpa_captive' : 'atahualpa', x, z, yaw, { hold: null, off: null, ...o }); try { if (SAPA === undefined) SAPA = await import('../chars/sapa.js').catch(() => null); const p = SAPA?.presence?.(a); if (p) this._own(p); } catch (e) { /* his look is somebody else's work */ } return a; }
+  async sapa(id, want, x, z, yaw, o = {}) { const a = this.cast(id, CAST[want] ? want : want.includes('captive') ? 'atahualpa_captive' : 'atahualpa', x, z, yaw, { hold: null, off: null, ...o }); try { const SAPA = await sapaMod; const p = SAPA?.presence?.(a); if (p) this._own(p); } catch (e) { /* his look is somebody else's work */ } return a; }
   /** use someone who is already on the set; he goes back where he was unless end() moves him */
   borrow(w) { const a = typeof w === 'string' ? actorById(w) : w; if (!a || this.back.some(b => b.a === a)) return a || null; const s = { a, x: a.pos.x, y: a.pos.y, z: a.pos.z, yaw: a.yaw, anchor: a.anchor, brain: a.brain, control: a.control, follow: a._follow, ghost: a.ghost, stance: a.anim?.stance, expr: a.human?.expr, vis: a.root.visible }; a.brain = null; if (a !== G.player) a.control = null; a._follow = null; a.stop?.(); this.back.push(s); return a; }
   hide(...list) { for (const o of list.flat()) { if (!o) continue; if (o.root && o.pos) { this.borrow(o); o.root.visible = false; } else if (o.setVisible) { o.setVisible(false); this.made.push(() => o.setVisible(true)); } else if (o.isObject3D && o.visible) { o.visible = false; this.made.push(() => { o.visible = true; }); } } }
@@ -122,6 +123,8 @@ class Set_ {
   prop(o, x, z, ry = 0, y) { o.position.set(x, y ?? this.floor(x, z), z); o.rotation.y = ry; this.L.dyn.add(o); this.made.push(() => { o.parent?.remove(o); o.traverse?.(m => { if (m.geometry && !m.geometry.userData.shared && m.geometry.userData.cine) m.geometry.dispose(); }); }); return o; }
   crowd(o) { try { const g = G.crowd.add({ ...o, count: o.count ? this.n(o.count) : undefined }); this.made.push(() => g.remove?.()); return g; } catch (e) { console.warn('cinema crowd', this.spec.id, e.message); return null; } }
   fires(o) { try { const g = G.crowd.fires({ ...o, count: o.count ? this.n(o.count) : undefined }); this.made.push(() => g.remove?.()); return g; } catch (e) { console.warn('cinema fires', e.message); return null; } }
+  /** a face gets a small soft key from the lens's shoulder unless the shot says fill:0. fill: strength, fillColor */
+  _key(o) { this.key?.remove?.(); this.key = null; const a = o.look?.pos ? o.look : null, k = o.fill ?? (a && (o.lens || 0) >= 55 ? 1 : 0); if (!k || !a || !G.fx.light) return; eyes(a, v0); v1.copy(G.camera.position).sub(v0); const d = v1.length(); if (d > 9) return; v1.normalize(); v3.set(v1.z, 0, -v1.x).multiplyScalar((o.fillSide ?? 1) * 0.75); v0.addScaledVector(v1, Math.min(1.25, d * 0.8)).add(v3); v0.y += 0.45; this.key = G.fx.light(v0, { color: o.fillColor || '#ffe0bd', intensity: 1.5 * k, range: 5 }); if (!this.keyed) { this.keyed = true; this.made.push(() => this.key?.remove?.()); } }
   _own(h) { if (h) this.made.push(() => { try { (h.remove || h.stop)?.call(h, true); } catch (e) { /* already gone */ } }); return h; }
   light(p, o) { return this._own(G.fx.light?.(p, o)); } fire(p, o) { return this._own(G.fx.fire?.(p, o)); } emit(k, p, o) { return this._own(G.fx.emitter?.(k, p, o)); } air(k, o) { return this._own(G.fx.ambient?.(k, o)); }
   beam(o) { const m = this._own(G.fx.shaft?.(o)); return m; } burst(k, p, o) { G.fx.burst?.(k, p, o); }

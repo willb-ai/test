@@ -105,7 +105,8 @@ function cullHalls(p) {
 /** what a lens can see of the town, the rafters and the small shadows. Runs a few times a second. */
 let lodT = 0; const _d = new THREE.Vector3();
 export function lod(dt = 1) { if ((lodT -= dt) > 0) return; lodT = 0.15; const c = G.camera.position; G.camera.getWorldDirection(_d);
-  if (W.town) { W.town.visible = c.x < -112 || _d.x < 0.25; const near = c.x < -112; if (W.town.userData.near !== near) { W.town.userData.near = near; W.town.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; o.castShadow = near && o.userData.cs; } }); } }
+  for (const k of ['near', 'mid', 'far']) { const m = G.scene.getObjectByName('crowd:tent:' + k); if (m) m.castShadow = false; }
+  if (W.town) { W.town.visible = c.x < -150 || _d.x < 0.25; const near = c.x < -150; if (W.town.userData.near !== near) { W.town.userData.near = near; W.town.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; o.castShadow = near && o.userData.cs; } }); } }
   for (const a of G.actors) { const r = a.human?.root || a.visual?.root; if (!r) continue; const on = Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 24; if (a.cajSh === on) continue; a.cajSh = on; r.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; let w = false; for (let q = o.parent; q && q !== r; q = q.parent) if (/^weapon:/.test(q.name)) { w = true; break; } o.castShadow = on && o.userData.cs && !(w && /gold|paint|glaze/.test(o.material.name || '')); } }); }
   for (const h of W.halls || []) { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw), dx = c.x - h.x, dz = c.z - h.z, on = Math.abs(dx * nx + dz * nz) < 26 && Math.abs(dx * nz - dz * nx) < 75; for (const m of h.far) m.visible = on; } }
 function slimShadows(root) { root.traverse(o => { if (o.isMesh && /rope|paint|flat|glow/.test(o.material?.name || '')) o.castShadow = false; }); }
@@ -115,7 +116,7 @@ export function fuse(L, group) {
   for (const list of by.values()) { if (list.length < 2) continue; try { const gs = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.morphAttributes = {}; return g.applyMatrix4(o.matrixWorld); }), m = new THREE.Mesh(mergeGeometries(gs), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.name = 'fused'; (group || L.group).add(m); for (const o of list) o.parent.remove(o); gs.forEach(g => g.dispose()); } catch (e) { console.warn('fuse', e.message); } }
 }
 /** the halls are lit by what comes in at the doors: nothing at night but firelight, a blade at dawn, a furnace at noon */
-const INSIDE = { night: ['#5a3a2c', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#4a4038', 1], dusk: ['#c86a4a', 0.5] };
+const INSIDE = { night: ['#5a3a2c', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#4a4038', 1], dayx: ['#4a4038', 0], dusk: ['#c86a4a', 0.5] };
 export function interior(mode = 'night', k = 1) {
   const [hex, beams] = INSIDE[mode] || INSIDE.night, c = new THREE.Color(hex).multiplyScalar(k); if (!W.plaza) return;
   W.plaza.traverse(o => { if (!o.isMesh) return; if (/^mon:i/.test(o.material.name || '')) o.material.color.copy(c); else if (o.name === 'beam' || o.name === 'pools') { o.visible = beams > 0; } });

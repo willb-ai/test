@@ -31,7 +31,8 @@ export function scope(L) {
 export async function begin(L, fresh, o) {
   if (!fresh) { await L.fade(true, .7); L.state.sc?.end(); for (const a of [...G.actors]) a.remove(); G.player = null; disposeTree(L.dyn); L.dyn.clear(); G.crowd?.clear?.(); G.combat.reset(); G.party.reset(); G.fx?.reset?.(); L.cam.release(); G.ui.letterbox?.(false); G.timeScale = 1; }
   const sc = L.state.sc = scope(L), C = L.state.C; L.state.hush = false; G.ui.setObjective?.('', ''); G.ui.marker?.(null);
-  setSky(o.sky || 'morning', o.skyX); await C.mummies(!!o.mummies); C.smoke(o.smoke ?? 1);
+  setSky(o.sky || 'morning', o.skyX); await C.mummies(!!o.mummies); if (o.mummies) for (const g of C.group.children) if (g.type === 'Group' && !g.name && g.children[0]?.name === 'cusco') L.state.T?.adopt(g, .05, 13); C.smoke(o.smoke ?? 1);
+  if (o.grade) G.pipeline?.setGrade?.({ ...(G.pipeline.grades?.cusco || {}), ...o.grade }, 0);
   if (L.state.north) L.state.north.visible = !!o.north; if (L.state.flames) L.state.flames.visible = !!o.flames; if (L.state.post) L.state.post.visible = !!o.post; if (L.state.camp) L.state.camp.visible = o.camp !== false;
   const p = createPlayer({ cast: o.cast || 'pizarro', x: o.x, z: o.z, yaw: o.yaw || 0 }); if (o.y != null) p.place(o.x, o.z, o.yaw || 0, o.y);
   if (o.phase) C.populate(o.phase, o.pop); sc.tick(dt => { C.update(dt); });

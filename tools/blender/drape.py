@@ -73,9 +73,9 @@ class Cloth:
             while len(C) <= c: C.append([])
             C[c].append((u, v, L, k))
         return [(np.array([e[0] for e in c]), np.array([e[1] for e in c]), np.array([e[2] for e in c]), np.array([e[3] for e in c])) for c in C]
-    def sim(s, frames=150, arm=(1.42, ARM0), lower=70, over=(), shear=.25, bend=.06, gap=.006, self_=True, sub=8, damp=.985, fric=.5, grav=9.8, body_=True, fold=.0, fling=None, key=''):
+    def sim(s, frames=150, arm=(1.42, ARM0), lower=70, over=(), shear=.25, bend=.06, gap=.006, self_=True, sub=8, damp=.985, fric=.5, grav=9.8, comp=.12, body_=True, fold=.0, fling=None, key=''):
         """position based dynamics; frames of 1/60 s. arm: sideways angle of the arms at the start and at the end, lowered during the first `lower` frames. over: Cloth already on the body"""
-        h = hashlib.md5(pickle.dumps((6, getattr(s, 'cinch', 0), getattr(s, 'tie', 0), s.P.round(5), s.uv.round(5), s.map, s.pin, s.sew, frames, arm, lower, shear, bend, gap, self_, sub, damp, fric, grav, body_, fold, key, [o.X.round(4) for o in over]))).hexdigest()[:16]; fn = f'{CACHE}/drape_{h}.npy'
+        h = hashlib.md5(pickle.dumps((7, comp, getattr(s, 'cinch', 0), getattr(s, 'tie', 0), s.P.round(5), s.uv.round(5), s.map, s.pin, s.sew, frames, arm, lower, shear, bend, gap, self_, sub, damp, fric, grav, body_, fold, key, [o.X.round(4) for o in over]))).hexdigest()[:16]; fn = f'{CACHE}/drape_{h}.npy'
         if os.path.exists(fn): s.X = np.load(fn); return s
         C = s.links(shear, bend); X = s.P.copy(); X = X + fold * np.stack([vnoise(s.P, 9, 1), 0 * X[:, 0], vnoise(s.P, 9, 2)], 1); V = np.zeros_like(X); u = np.unique(s.map); free = (1 - s.pin)[:, None]; im = 1 - s.pin; im[[s.map[t[0]] for t in getattr(s, 'tie', ())]] = 0; free = im[:, None]; sk = np.where(B.skin & (B.W[:, [BI[f] for f in FINGERS]].sum(1) < .5))[0]; fk = np.isin(B.T, sk).all(1); oT = [(o, np.array(o.solid()[1])) for o in over]; dt = 1 / 60 / sub; at = None; rng = np.random.default_rng(1)
         ex = [(o.X[o.u], unit_out(o)) for o in over]; ring_ = set()
@@ -89,7 +89,7 @@ class Cloth:
             for _ in range(sub):
                 V[:, 1] -= grav * dt; V *= damp ** (8 / sub); X0 = X.copy(); X = X + V * dt * free
                 for p, q, L, k in C:
-                    d = X[q] - X[p]; l = np.sqrt((d * d).sum(1)) + 1e-9; w = im[p] + im[q] + 1e-9; c = (l - L); c = d * (c / l * np.where(c > 0, k, k * (k < 1) + .6 * (k == 1)) / w)[:, None]; X[p] += c * im[p][:, None]; X[q] -= c * im[q][:, None]
+                    d = X[q] - X[p]; l = np.sqrt((d * d).sum(1)) + 1e-9; w = im[p] + im[q] + 1e-9; c = (l - L); c = d * (c / l * np.where(c > 0, k, np.where(k == 1, comp, k)) / w)[:, None]; X[p] += c * im[p][:, None]; X[q] -= c * im[q][:, None]
                 for a_, pos_, k_ in getattr(s, 'tie', ()): X[s.map[a_]] += np.clip(np.array(pos_) - X[s.map[a_]], -k_, k_)   # a hand that holds the cloth
                 if self_ and len(pr):
                     d = X[pr[:, 1]] - X[pr[:, 0]]; l = np.sqrt((d * d).sum(1)) + 1e-9; m = l < r0; c = d[m] * ((l[m] - r0[m]) / l[m] * .25)[:, None]; np.add.at(X, pr[m, 0], c); np.add.at(X, pr[m, 1], -c)
@@ -108,7 +108,7 @@ class Cloth:
         u, F = s.solid(); X = s.X[u]; A = adjacency(len(u), np.array(F)); pb = posed(B.X, B.W, STAND); bad = ARMB + HEADB + ([BI[b] for b in BONES if b[:-1] in ('upperArm', 'upSw', 'shl')] if noarm else []); ok = B.skin & (B.W[:, bad].sum(1) < .3); idx = np.where(ok)[0]; d, j = cKDTree(pb[idx]).query(X, k=6); w = 1 / (d + .01) ** 2; W = (B.W[idx[j]] * (w / w.sum(1, keepdims=True))[..., None]).sum(1); W[:, bad] = 0; W /= W.sum(1, keepdims=True)
         for _ in range(sm): W = .5 * W + .5 * (A @ W)
         W /= W.sum(1, keepdims=True)
-        if skirt: W = skirt_w(*skirt)(X, W)
+        if skirt: W = bell_w(*skirt)(X, W)
         if cloak is not None: k = cloak[u][:, None]; W = W * (1 - k) + cloak_w(X, W) * k
         i = np.argsort(-W, 1)[:, :4]; Q = np.zeros_like(W); np.put_along_axis(Q, i, np.take_along_axis(W, i, 1), 1); s.W = (Q / Q.sum(1, keepdims=True))[s.inv]; return s
     def mesh(s, stride=1, lift=0., keep=None, tile=None):
@@ -125,6 +125,17 @@ class Cloth:
         return m
     def out(s, m, X): N = normals(X, m.T); c = X.mean(0); return ((X - c) * N)[:, [0, 2]].sum() < 0
 
+def bell_w(top=1.0, lo=.74, leg=.34):
+    """a loose hem swings as one bell: front and back bones carry it, the thighs only push its sides, so it never divides between the legs"""
+    LG = [BI[b] for b in BONES if b[:-1] in ('thigh', 'shin', 'foot', 'hip', 'thSw', 'kne')]
+    def f(P, Wb):
+        x, y, z = P.T; t = ss(top, lo, y); s = ss(.04, .17, np.abs(x)) * leg; fr = ss(-.10, .12, z); sn = ss(.55, .15, y) * .5; W = dense(len(P), ('skirtF', t * (1 - s) * fr), ('skirtB', t * (1 - s) * (1 - fr)), ('thighL', t * s * (x > 0) * (1 - sn)), ('thighR', t * s * (x <= 0) * (1 - sn)), ('shinL', t * s * (x > 0) * sn), ('shinR', t * s * (x <= 0) * sn)); up = Wb.copy(); l = up[:, LG].sum(1); up[:, LG] = 0; up[:, BI['hips']] += l; return W + up * (1 - t)[:, None]
+    return f
+class Solid:
+    """a finished mesh (stiff armour, helmet) other cloth may fall on"""
+    def __init__(s, *ms): s.X = np.vstack([m.P for m in ms]); s.u = np.arange(len(s.X)); o = 0; s.F = []; [(s.F.append(m.T + k)) for m, k in zip(ms, np.cumsum([0] + [len(m.P) for m in ms[:-1]]))]; s.F = np.vstack(s.F)
+    def solid(s): return s.u, [(a, b, c, c) for a, b, c in s.F]
+    def out(s, m, X): return False
 def unit_out(o):
     u, F = o.solid(); F = np.array(F); T = np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]); N = normals(o.X[u], T); return N * (-1 if o.out(Mesh(o.X[u], T), o.X[u]) else 1)
 def flatrow(w, h): n = int(round(w / h)); return np.linspace(-w / 2, w / 2, n + 1)

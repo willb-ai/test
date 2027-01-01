@@ -65,7 +65,7 @@ export const play_procession = scene({
     // 9. Nobody breathes. Held far longer than is comfortable. The shadow of the gate has reached him.
     C.skyTo({ sunEl: 15 }, 12); await C.take({ from: [-103, 27, 0], to: [-102, 25.5, 0], look: [40, 0, 2], lens: 26, dur: 10, free: true, tag: 'the lock is full' });
     // 10. From the ground. There is a black sky, and there is him, with the light going off his face. Then, for the first time, he looks at something: the dark doorways. At us.
-    if (C.a.lines) { C.skyTo({ sunEl: 11 }, 9); C.shot({ from: [-7.2, 0.7, 2.6], to: [-6.6, 0.65, 2.3], look: { of: lit.g, off: [0, 4.9, 0] }, lens: 40, dur: 18, dof: lit.lord, free: true, tag: 'from the ground' }); await C.wait(4); await C.say(S.empty_square, { own: true }); await C.wait(1); C.look(lit.lord, { pos: new THREE.Vector3(-114, 1.6, -31) });
+    if (C.a.lines) { C.skyTo({ sunEl: 11 }, 9); C.shot({ from: [-7.2, 0.7, 2.6], to: [-6.6, 0.65, 2.3], look: { of: lit.g, off: [0, 4.9, 0] }, lens: 40, dur: 18, dof: lit.lord, free: true, tag: 'from the ground' }); await C.wait(4); await C.say(S.empty_square, { own: true }); await C.wait(1); C.look(lit.lord, new THREE.Vector3(-114, 1.6, -31));
       await C.take({ from: [-6.2, 2.7, -3.6], to: [-5.6, 2.8, -3.2], look: lit.lord, lens: 85, dur: 6, dof: lit.lord, frame: [0.06, 0.05], free: true, tag: 'the look' }); }
   },
   end(C) { C.a.onEnd?.(C); C.music(null, 0.5); },
@@ -98,14 +98,14 @@ export const play_silence = scene({
   async run(C) {
     const A = anc(C), d = door(C, C.a.hall || 'P', 0), T = A.usnuTop || { x: 78, y: 8.5, z: -19 }, lord = C.lit?.lord || C.a.lit?.ata;
     // 1. The gunner: a slow match, and nothing else moving. Far under his hand, the square.
-    { const c = C.cast('candia', 'candia', T.x - 2.2, T.z + 1.4, -PI / 2, { y: T.y, stance: 'crouch', hold: 'torch' }); C.emit('smoke', { x: T.x - 2.6, y: T.y + 1.1, z: T.z + 1.1 }, { rate: 2, size: 0.3 }); await C.take({ from: [T.x + 1.6, T.y + 1.35, T.z + 3.1], to: [T.x + 1.2, T.y + 1.3, T.z + 2.9], look: [-20, 2, 8], lens: 40, dur: 6.5, dof: c, free: true, frame: [0, -0.1], tag: 'the match' }); }
+    { const c = C.cast('candia', 'candia', T.x - 1.1, T.z + 1.5, -PI / 2, { y: T.y, stance: 'crouch', hold: 'torch' }); c.noGravity = true; C.emit('smoke', { x: T.x - 1.6, y: T.y + 1.1, z: T.z + 1.1 }, { rate: 2, size: 0.3 }); await C.take({ from: [T.x + 1.6, T.y + 1.35, T.z + 3.1], to: [T.x + 1.2, T.y + 1.3, T.z + 2.9], look: [-20, 2, 8], lens: 40, dur: 6.5, dof: c, free: true, frame: [0, -0.1], tag: 'the match' }); }
     // 2. The horse, behind the door. Rags in the bells.
     { C.sky({ dust: 0.05, shafts: 0.15 }); const e = door(C, 'N', 4), p = into(e, 4.2, 0), h = C.horse('h', p[0], p[1], e.yaw, 'black'), q = into(e, 3.2, 1.25); C.cast('groom', 'jinete', q[0], q[1], e.yaw - 1.3, { y: F, hold: null, off: null }); C.sfx('horse_snort', { vol: 0.25, rate: 0.8 });
       const f = into(e, 7.6, -1.5), t = into(e, 7.1, -1.3); await C.take({ from: [f[0], 1.5, f[1]], to: [t[0], 1.5, t[1]], look: [e.x, 1.75, e.z], lens: 40, dur: 5.5, tag: 'the horse' }); void h; }
     // 3. All of them, and not a sound. One shred of straw the brooms missed.
     C.sky({ dust: 0.3, shafts: 0.35 }); C.burst('leaves', { x: -20, y: 0.6, z: 30 }, { n: 3, dir: new THREE.Vector3(-1, 0.2, 0) }); await C.take({ from: [-98, 1.1, -24], to: [-96, 1.1, -24], look: [10, 4.2, 0], lens: 60, dur: 7, tag: 'not a sound' });
     // 4. He is looking at the door.
-    if (lord) { C.look(lord, { pos: new THREE.Vector3(d.x, 1.6, d.z) }); await C.take({ from: [-8.4, 2.2, -3.4], to: [-7.4, 2.3, -3], look: lord, lens: 100, dur: 6, dof: lord, free: true, frame: [0.05, 0.05], tag: 'he looks back' }); }
+    if (lord) { C.look(lord, new THREE.Vector3(d.x, 1.6, d.z)); await C.take({ from: [-8.4, 2.2, -3.4], to: [-7.4, 2.3, -3], look: lord, lens: 100, dur: 6, dof: lord, free: true, frame: [0.05, 0.05], tag: 'he looks back' }); }
     // 5. One breath.
     { C.sky({ dust: 0.06, shafts: 0.2 }); const h = C.hero(...into(d, 1.9, 0.2), d.yaw); await C.take({ from: at(h, -0.5, 1.35, 1.6), to: at(h, -0.42, 1.05, 1.61), look: h, lens: 75, dur: 7, dof: h, frame: [0.32, 0.08], tag: 'one breath' }); }
   },
@@ -117,11 +117,11 @@ export const play_gun = scene({
   async run(C) {
     const A = anc(C), T = A.usnuTop || { x: 78, y: 8.5, z: -19 }, gun = C.a.gun || { x: T.x - 3, y: T.y + 1, z: T.z };
     C.cast('candia', 'candia', gun.x + 2, gun.z + 1.6, -PI / 2, { y: T.y, hold: 'torch' }); C.shot({ from: [T.x + 5, T.y + 1.9, T.z + 7], look: [gun.x - 2, gun.y + 0.3, gun.z], lens: 42, dur: 3, free: true, tag: 'the gun' }); await C.wait(0.9);
-    G.fx.blast?.(gun, new THREE.Vector3(-1, 0.05, 0.2), { size: 3.4 }); C.sfx('falconet', { vol: 1 }); G.pipeline.flash('#ffffff', 0.35); C.shake(0.5); await C.wait(1.4);
+    G.fx.blast?.(gun, new THREE.Vector3(-1, 0.05, 0.2), { size: 2.1 }); C.sfx('falconet', { vol: 1 }); G.pipeline.flash('#ffffff', 0.35); C.shake(0.5); await C.wait(1.4);
     // the whole length of the dark hall, and every door with a horse in it
-    const out = []; for (const t of ['N', 'S']) for (let i = 0; i < 10; i++) { const e = door(C, t, i), g = C.crowd({ kind: 'horseman', positions: Array.from({ length: 3 }, () => ({ x: into(e, 9)[0], z: into(e, 9)[1] })), ground, seed: i }), s = t === 'N' ? -1 : 1; g?.flow([into(e, 9), into(e, -12), [lerp(e.x, 1, 0.45), e.z * 0.55], [lerp(e.x, 1, 0.6) + s * 20, s * 12]], 8.5, { width: 2.5, gap: 4, start: 5, onEnd: 'loop' }); out.push(g); }
-    C.sfx('trumpet', { vol: 0.9 }); C.sfx('horse_gallop', { vol: 0.9 }); C.full.forEach((g, i) => g?.scatterFrom?.(i % 2 ? -30 : 20, i % 2 ? 60 : -60, { speed: 3.2, exits: [{ x: 121, z: 17, r: 4 }, { x: 104, z: -46, r: 2 }], vanish: false, panic: 0.6 })); C.duo({ keep: ['red', 'gold'], amount: 1, dur: 0.3 });
-    { const e = door(C, 'N', 5), f = into(e, -15, 7), t = into(e, -14, 6.4); for (let i = 3; i < 8; i++) C.burst('dust', { x: door(C, 'N', i).x, y: 0.4, z: door(C, 'N', i).z + 2 }, { n: 16, size: 4 }); await C.take({ from: [f[0], 0.7, f[1]], to: [t[0], 0.75, t[1]], look: [e.x, 2.1, e.z], lens: 40, dur: 3.2, hand: 2, tag: 'the doors' }); }
+    const out = []; for (const t of ['N', 'S']) for (let i = 0; i < 10; i++) { const e = door(C, t, i), g = C.crowd({ kind: 'horseman', positions: Array.from({ length: i === 5 && t === 'N' ? 11 : 4 }, () => ({ x: into(e, 9)[0], z: into(e, 9)[1] })), ground, seed: i }), s = t === 'N' ? -1 : 1; g?.flow([into(e, 9), into(e, -12), [lerp(e.x, 1, 0.45), e.z * 0.55], [lerp(e.x, 1, 0.6) + s * 20, s * 12]], 8.5, { width: 3.2, gap: 3.1, start: 6, onEnd: 'stop' }); out.push(g); }
+    C.sky({ dust: 0.08, shafts: 0.1, exposure: 0.82 }); C.sfx('trumpet', { vol: 0.9 }); C.sfx('horse_gallop', { vol: 0.9 }); C.full.forEach((g, i) => g?.scatterFrom?.(i % 2 ? -30 : 20, i % 2 ? 60 : -60, { speed: 3.2, exits: [{ x: 121, z: 17, r: 4 }, { x: 104, z: -46, r: 2 }], vanish: false, panic: 0.6 })); C.duo({ keep: ['red', 'gold'], amount: 1, dur: 0.3 });
+    { const e = door(C, 'N', 5), f = into(e, -11, 4.6), t = into(e, -10.4, 4.1); for (let i = 3; i < 8; i++) C.burst('dust', { x: door(C, 'N', i).x, y: 0.4, z: door(C, 'N', i).z + 2 }, { n: 9, size: 2.5 }); await C.take({ from: [f[0], 0.7, f[1]], to: [t[0], 0.75, t[1]], look: [e.x, 2.3, e.z], lens: 30, dur: 3.2, hand: 3, tag: 'the doors' }); }
     C.sfx('crowd_panic', { vol: 1 }); await C.take({ from: [-60, 44, 74], to: [-54, 47, 70], look: [14, 0, -12], lens: 30, dur: 5, free: true, tag: 'the square breaks' });
   },
   end(C) { C.a.onEnd?.(C); },
@@ -137,7 +137,7 @@ export const play_table = scene({
     // 2. Two men and a door. One of them is holding his hand shut.
     C.walk(a, d.x - 3, d.z + 0.5, { speed: 0.8 }); C.go(() => C.walk(h, d.x + 2.4, d.z - 1, { speed: 0.8 })); C.shot({ from: [d.x + 17, 1.3, d.z - 1], to: [d.x + 15.6, 1.35, d.z - 0.8], look: [d.x, 2.1, d.z + 0.3], lens: 50, dur: 15, tag: 'two men' }); await C.wait(4.5); await C.say(S.table, { hold: 1.5 }); await C.wait(1.5);
     // 3. The table. It has been laid since yesterday. Nobody is in the picture.
-    C.skyTo({ sunEl: 1.5, sunI: 0.5 }, 12); C.shot({ from: [t.x + 6.4, 1.45, t.z - 2.2], to: [t.x + 4.3, 1.32, t.z - 1.6], look: [t.x, 0.95, t.z], lens: 42, dur: 15, ease: 'settle', tag: 'the table' }); await C.wait(11); await C.black(1, 3); await C.wait(1);
+    C.skyTo({ sunEl: 1.5, sunI: 0.5 }, 12); C.shot({ from: [t.x + 4.9, 1.38, t.z - 1.8], to: [t.x + 3.7, 1.3, t.z - 1.4], look: [t.x, 0.95, t.z], lens: 42, dur: 15, ease: 'settle', tag: 'the table' }); await C.wait(11); await C.black(1, 3); await C.wait(1);
   },
   end(C) { C.a.onEnd?.(C); },
 });

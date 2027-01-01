@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, emit } from '../core/ctx.js';
 import { I, N, GROUPS, GROUP_OF, copy, sample, solve, clamp, lerp, ss, sstep } from './anim_core.js';
+import { createIdle } from './idle.js';
 import { STANCES, stancePose, classOf, breathe, swimCycle, climbCycle, locomotion, gait } from './anim_loco.js';
 import { CLIPS, variant, crossTilt, CROSS_PIVOT, DIE_CROSS } from './anim_clips.js';
 import { createCloth } from './anim_cloth.js';
@@ -15,7 +16,7 @@ const PROP_Q = new THREE.Quaternion(), XAX = new THREE.Vector3(1, 0, 0), YAX = n
 let uid = 0, warned = new Set();
 const NOOP = { dur: 0.5, hit: 0.25, marks: {}, done: Promise.resolve(false), stop() {} };
 export function createAnimator(h) {
-  const B = h.bones, root = h.root, k = (h.height || 1.7) / 1.7, seed = (uid++ * 2.399) % 6.283, cloth = createCloth(B, k);
+  const B = h.bones, root = h.root, k = (h.height || 1.7) / 1.7, seed = (uid++ * 2.399) % 6.283, cloth = createCloth(B, k), idle = createIdle(h, seed);
   let time = seed * 3, stance = 'relaxed', seat = 0.45, gSpeed = 0, speed = 0, turn = 0, grounded = true, phase = (seed / PI2) % 1, crawl = 0, climbPh = 0, moveMix = 0, W = 0, legClip = 1, clsR = 'none', clsL = 'none', refR, refL, air = 0, vyAir = 0, lean = 0, bank = 0, yawRate = 0, lastV = 0, idleT = 0, lastClipName = null;
   let gunQ = null, gunA = 0; const GQ = new THREE.Quaternion();
   let clip = null, snapW = 0, snapT = 1, look = null, lookYaw = 0, lookPitch = 0, lookW = 0, aimYaw = 0, aimPitch = 0, aimY = 0, aimP = 0, skip = 0, acc = 0, init = false, actor = null, hidden = [];
@@ -45,7 +46,7 @@ export function createAnimator(h) {
     get busy() { return !!clip && !clip.ending && !clip.loop && !(clip.hold && clip.t >= clip.def.dur && !clip.def.dead); },
     get clip() { return clip && !clip.ending ? clip.name : null; }, get clipTime() { return clip ? clip.t : 0; }, get phase() { return phase; }, get speed() { return speed; },
     get current() { if (clip && !clip.ending) return clip.name; if (!grounded && !STANCES[stance].air) return 'fall'; if (STANCES[stance].raw) return stance; return speed < 0.15 ? 'idle' : speed < 2 ? 'walk' : speed < 3.2 ? 'jog' : speed < 5 ? 'run' : 'sprint'; },
-    onFoot: null, update, reset() { clip && finish(false); unhide(); clip = null; snapW = 0; sq.y = sq.v = 0; resetFeet(); cloth.reset(); },
+    onFoot: null, idle: idle.out, update, reset() { clip && finish(false); unhide(); clip = null; snapW = 0; sq.y = sq.v = 0; resetFeet(); cloth.reset(); },
     /** jump straight to a pose (posing statues, crowds, thumbnails) */
     seek(t) { if (clip) { clip.t = t; clip.w = 1; snapW = 0; } resetFeet(); },
   };
@@ -63,7 +64,7 @@ export function createAnimator(h) {
     const accel = (speed - lastV) / dt; lastV = speed; lean += (clamp(accel * 0.028, -0.2, 0.22) - lean) * dampK(7, dt); bank += (clamp((yawRate + turn) * speed * 0.016, -0.3, 0.3) - bank) * dampK(7, dt);
     // ---- base: stance + breathing
     const target = stancePose(stance, clsR, clsL), kb = dampK(S.raw ? 7 : 9, dt); if (!init) copy(base, target); else for (let i = 0; i < N; i++) base[i] += (target[i] - base[i]) * kb;
-    copy(P, base); if (stance === 'sit') P[1] += seat - 0.45; breathe(P, stance, time, seed, speed, clsR);
+    copy(P, base); if (stance === 'sit') P[1] += seat - 0.45; breathe(P, stance, time, seed, speed, clsR); idle.apply(P, dt, stance === 'relaxed' && speed < 0.15 && grounded && !(clip && !clip.ending) && !look ? 1 : stance === 'relaxed' && speed < 0.15 && grounded && look && !(clip && !clip.ending) ? 0.8 : 0, clsR === 'none', clsL === 'none');
     climbPh += (Math.abs(lv.y) + Math.abs(lv.x) * 0.8 + (real < 0.02 && Math.abs(lv.y) < 0.02 ? gSpeed : 0)) * dt / 1.05; if (stance === 'climb') climbCycle(P, climbPh % 1, clamp(lv.x)); else if (stance === 'swim') swimCycle(P, time, speed);
     // ---- locomotion
     const moving = !S.raw && speed > 0.22; W += ((moving ? 1 : 0) - W) * dampK(moving ? 11 : 9, dt); moveMix += ((moving ? 1 : 0) - moveMix) * dampK(moving ? 16 : 30, dt); const side = Math.abs(dir.x), ga = gait(Math.max(0.25, speed), side);

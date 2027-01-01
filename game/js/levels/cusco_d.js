@@ -5,23 +5,24 @@ import { reply, echo } from '../data/script/index.js';
 import * as props from '../world/props.js';
 import { mat } from '../render/materials.js';
 import { Actor } from '../core/actor.js';
+import { weldStatic } from './cusco_opt.js';
 import { S, V3, gy, dist, P, begin, npc, sit, kneel, scene, barks, vista, stillFor, glow, NIGHT } from './cusco_kit.js';
 const KEEP = 'Keeper of Huayna Capac', inside = { indoor: 1, dust: 0, shafts: 0 }, hands = (L, k, name, spread, from) => { for (const h of L.state.C.people?.[k] || []) try { h.setAnim?.(name, { spread, from }); } catch { } };
 const fire = (x, y, z, size, light) => { try { return G.fx.fire(new V3(x, y, z), { size, light, smoke: 1 }); } catch { return null; } };
 /** what the dead are given: cloths, jars, plates of maize and a small fire before each, burning the food for them */
-function table(L) { const seats = L.state.C.mummySeats || [], put = (o, x, y, z, ry = 0) => { if (o) L.addDyn(o, x, y, z, ry); }; seats.forEach((s, i) => { const k = s.yaw ? -1 : 1, z = s.z + k * 2.5; try { if (i % 2 === 0) put(props.rug({ w: 2.2, d: 1.5 }), s.x, .03, z); put(props.pot_aribalo({ h: .55 + (i % 3) * .14, c: ['#8a2a1c', '#d8b070', '#5a1a24'][i % 3] }), s.x + .9 - (i % 2) * 1.8, .05, z - k * .3, i); if (i % 3 === 0) put(props.basket({ fill: 'maize' }), s.x - .2, .05, z + k * .2, i); } catch { } }); for (const [x, z] of [[13, -2.4], [13, -9.6], [-2, -6], [28, -6], [43, -6]]) fire(x, .05, z, .55, x === 13 || x === 28 ? 1 : false); }
+function table(L) { const grp = new THREE.Group(), seats = L.state.C.mummySeats || [], put = (o, x, y, z, ry = 0) => { if (o) { o.position.set(x, y, z); o.rotation.y = ry; grp.add(o); } }; L.dyn.add(grp); seats.forEach((s, i) => { const k = s.yaw ? -1 : 1, z = s.z + k * 2.5; try { if (i % 4 === 0) put(props.rug({ w: 2.2, d: 1.5 }), s.x, .03, z); put(props.pot_aribalo({ h: .55 + (i % 3) * .14, c: ['#8a2a1c', '#d8b070', '#5a1a24'][i % 3] }), s.x + .9 - (i % 2) * 1.8, .05, z - k * .3, i); if (i % 3 === 0) put(props.basket({ fill: 'maize' }), s.x - .2, .05, z + k * .2, i); } catch { } }); for (const [x, z] of [[13, -2.4], [13, -9.6], [-2, -6], [28, -6], [43, -6]]) { try { put(props.brazier({ h: .42, lit: false }), x, .03, z); } catch { } fire(x, .42, z, .5, x === 13 || x === 28 ? 1 : false); } weldStatic(grp); }
 
 // ------------------------------------------------------------------ 9. MUMMIES. Pale sand, two lines of seated lords under parasols. It takes him a while to notice that none of them breathes.
 export const mummies = {
   id: 'mummies',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'noon', x: -50, z: -6.4, yaw: Math.PI / 2, y: .05, phase: 'noon', mummies: true, smoke: .5, amb: null }); L.state.hush = true; table(L);
+    await begin(L, fresh, { sky: 'noon', x: -42, z: 25, yaw: 2.1, y: .05, phase: 'noon', pop: { n: .8 }, mummies: true, grade: { drown: .06, adapt: .4, sat: 1.1 }, smoke: .5, amb: null }); L.state.hush = true; table(L);
     npc(L, 'keeper', 'priest_sun', 6.2, -14.6, 0, { name: KEEP, y: .04 }); npc(L, 'crier', 'inca_noble', 48.5, -6, -Math.PI / 2, { y: .04 }); npc(L, 'page', 'page', 57, -3.5, -Math.PI / 2, { y: .04 });
   },
   async run(L) {
-    const keeper = L.actor('keeper'), page = L.actor('page'), crier = L.actor('crier'); L.objective('Cross the square', { x: 64, y: .1, z: 0 });
-    await L.until(() => P().x > -17); const give = vista({ yaw: Math.PI / 2, pitch: -.015, dist: 6.5, fov: 60, height: .55, pace: 1.35 }); L.objective('', null); G.audio.sfx('fire', { vol: .5 });
-    await Promise.race([L.until(() => P().x > -7), L.wait(7)]);
+    const keeper = L.actor('keeper'), page = L.actor('page'), crier = L.actor('crier'); L.objective('Cross the square', { x: -4, y: .1, z: -5.4 });
+    await L.until(() => P().x > -9 && Math.abs(P().z + 6) < 7); const give = vista({ yaw: Math.PI / 2, pitch: -.015, dist: 6.5, fov: 60, height: .55, pace: 1.35 }); L.objective('', null); G.audio.sfx('fire', { vol: .5 });
+    await Promise.race([L.until(() => P().x > 3), L.wait(7)]);
     // food burns; a man cries out; the whole square sits, and does not cough
     crier.play?.('beckon'); G.audio.sfx('shout_m', { pos: crier.pos, vol: .9 }); await L.wait(1.1); for (const k of ['square', 'nobles', 'steps', 'singers']) hands(L, k, 'sit', 1.6, crier.pos); G.audio.sfx('step_sand', { vol: .8 }); await L.wait(2.4);
     L.objective('Be still'); await Promise.race([stillFor(L, 5), L.wait(40)]); L.objective('', null); L.unlock('mummies');
