@@ -81,12 +81,18 @@ export function puna(L, WD) {
   man(L, 'keeper_dust', 'priest_sun', d.x, d.z, Math.atan2(cw.at(96, {}).x - d.x, cw.at(96, {}).z - d.z), { name: 'Old man', sit: true });
 }
 export function pass(L, WD) { const rd = WD.roads.pass, q = rd.at(60, {}); man(L, 'relay1', 'chasqui', q.x + q.nx * 2.4, q.z + q.nz * 2.4, q.yaw - PI / 2, { clip: 'blow_pututu', every: 14 }); herd('condor', 2, { x: -300, z: -180, r: 80, h: 50 }); herd('vicuna', 6, { x: -250, z: -150, r: 14 }); }
-/** beyond the last pass: white tents for half a league, and the fires that will be lit at dusk */
+/** beyond the last pass: white tents for half a league, pitched by nations: each block its own rows, its own square, lanes wide enough for a column between them. The fires lie in the lanes */
+function camp1532() {
+  const R = rng(1532), tents = [], fires = [], men = [], P = { x0: -470, x1: -96, z0: -566, z1: -352 }, town = (x, z) => Math.hypot(x + 208, z + 442) < 66, ok = (x, z) => { const y = gy(x, z); return y < 176 && !town(x, z) && Math.hypot(gy(x + 4, z) - y, gy(x, z + 4) - y) < 2.4 && Math.hypot(x + 351, z + 358) > 24; };
+  for (let j = 0, z = P.z1; z > P.z0; z -= 30 + R() * 5, j++) for (let x = P.x0 + (j % 2) * 16; x < P.x1; x += 36 + R() * 8) {
+    const cx = x + R() * 5, cz = z + (R() - .5) * 6, yaw = Math.sin(x * .013 + z * .02) * .5 + (R() - .5) * .18, c = Math.cos(yaw), s = Math.sin(yaw), nx = 5 + (R() * 2.4 | 0), nz = 4 + (R() * 1.6 | 0), hollow = R() > .42; if (R() < .07) continue;
+    for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const hole = hollow && a > 0 && a < nx - 1 && b > 0 && b < nz - 1; const u = (a - (nx - 1) / 2) * 5.3 + (R() - .5) * 1.1, v = (b - (nz - 1) / 2) * 5.1 + (R() - .5) * 1.1, X = cx + u * c + v * s, Z = cz - u * s + v * c; if (!ok(X, Z)) continue; if (hole) { if (R() < .5) men.push({ x: X, z: Z, yaw: R() * 6.3 }); continue; } tents.push({ x: X, z: Z, yaw: yaw + (b < nz / 2 ? 0 : PI) }); if (R() < .46) fires.push({ x: X + s * 2.7 + c * 1.4, z: Z + c * 2.7 - s * 1.4 }); }
+    if (hollow) fires.push({ x: cx, z: cz }); }
+  return { tents, fires: fires.filter(p => ok(p.x, p.z)), men };
+}
 export function valley(L, WD) {
-  const area = { x0: -476, z0: -492, x1: -236, z1: -350 }, mask = (x, z) => gy(x, z) < 157 ? 1 : 0;
-  tryy(() => G.crowd.add({ kind: 'tent_row', area, count: G.quality ? 1500 : 800, mask, seed: 4 })); tryy(() => G.crowd.add({ kind: 'tent_row', area: { x0: -236, z0: -492, x1: -120, z1: -442 }, count: 260, mask, seed: 6 }));
-  tryy(() => G.crowd.add({ kind: 'inca_army', area: { x0: -430, z0: -440, x1: -280, z1: -360 }, count: G.quality ? 700 : 300, mask, anim: 'idle', seed: 8 }));
-  WD.fires = tryy(() => G.crowd.fires({ area, count: 620, mask, lit: false, size: 1.5, glow: true, seed: 3 })); herd('condor', 2, { x: -330, z: -300, r: 70, h: 40 });
+  const C = WD.camp1532 ||= camp1532(), lim = G.quality ? 1700 : 900; tryy(() => G.crowd.add({ kind: 'tent_row', positions: C.tents.length > lim ? C.tents.filter((_, i) => i % C.tents.length < lim) : C.tents, seed: 4 }));
+  tryy(() => G.crowd.add({ kind: 'inca_army', positions: C.men.slice(0, G.quality ? 420 : 200), anim: 'idle', seed: 8 })); WD.fires = tryy(() => G.crowd.fires({ positions: C.fires, lit: false, size: 1.5, glow: true, seed: 3 })); herd('condor', 2, { x: -330, z: -300, r: 70, h: 40 });
 }
 /** headless driver: steer the real player with the stick toward a point. await G.sierra.go(t, x, z, {r, max, sprint}) */
 export async function testDrive(t, x, z, o = {}) {

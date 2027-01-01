@@ -10,8 +10,10 @@ import * as P from '../world/props.js';
 import { PRESETS } from '../render/sky.js';
 
 // The island's light. Slate and deep jade over a strip of warm gold in the west: the yellow is kept for the strip, never for the air.
-Object.assign(PRESETS.gallo, { time: 16.9, cloud: 0.9, deck: 0.72, cirrus: 0, bands: 0.25, sunEl: 7, sunAz: 258, zenith: '#0a1c28', mid: '#2a6a6a', horizon: '#ecc48c', glow: '#ffcf98', aerial: '#3f706e', fogColor: '#7c9e94', sunColor: '#ffd2a0', sunI: 1.5, ambSky: '#5c9c9c', ambGround: '#5c5a44', ambI: 1.15, cloudLit: '#a8b0a0', cloudMid: '#1f4f54', cloudShade: '#0a1e26', fogNear: 30, fogFar: 1300, dust: 0.16, dustH: 20, shafts: 0.6, wet: 0.6, cloudShadow: 0.2, wind: 2, sunSize: 1.1, sunDisc: 0.8,
-  grade: { con: 0.3, sat: 1.1, gam: 1, exp: 1.04, bloom: 0.6, vig: 0.34, lift: 0, ds: '#0c2c34', dm: '#3a7470', dh: '#ffdca6', drown: 0.15, keep: ['red', 'gold', 'orange'], hal: 0.5 } });
+const DAY = { time: 16.9, cloud: 0.9, deck: 0.72, cirrus: 0, bands: 0.25, sunEl: 7, sunAz: 258, zenith: '#0a1c28', mid: '#2a6a6a', horizon: '#ecc48c', glow: '#ffcf98', aerial: '#3f706e', fogColor: '#7c9e94', sunColor: '#ffd2a0', sunI: 1.5, ambSky: '#5c9c9c', ambGround: '#5c5a44', ambI: 1.15, cloudLit: '#a8b0a0', cloudMid: '#1f4f54', cloudShade: '#0a1e26', fogNear: 30, fogFar: 1300, dust: 0.16, dustH: 20, shafts: 0.6, wet: 0.6, cloudShadow: 0.2, wind: 2, sunSize: 1.1, sunDisc: 0.8, moon: 0,
+  grade: { con: 0.3, sat: 1.1, gam: 1, exp: 1.04, bloom: 0.6, vig: 0.34, lift: 0, ds: '#0c2c34', dm: '#3a7470', dh: '#ffdca6', drown: 0.15, keep: ['red', 'gold', 'orange'], hal: 0.5 } };
+/** call with more colours before a filmed scene that should play in another hour; with none, to put the day back */
+export const palette = more => Object.assign(PRESETS.gallo, DAY, more); palette();
 /** the shared sea's breakers are one flat white shape: break them into lace, thin where the wave has spent itself */
 export function calmSea() {
   const w = G.terrain?.group.getObjectByName('water'), m = w?.material, tag = 'foam = clamp(foam * wP.y, 0., 1.);'; if (!m || m.userData.lace || !m.fragmentShader.includes(tag)) return; m.userData.lace = true;
@@ -47,7 +49,7 @@ export function height(x, z) {
 }
 export const terrain = {
   size: 440, get segments() { return [200, 288, 352][G.quality] ?? 288; }, height, palette: { base: 'jungle', sand: ['#77786a', '#a09f88', '#c4c1a4'], rock: ['#1d2624', '#394541', '#68736a'] },
-  water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
+  water: { level: 0, color: '#24666a', deep: '#082430', shallow: '#7fb4b0', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
   splat(x, z, h, slope, n) {
     const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
     if (dn < 30 && h > -3 && Math.abs(x + 4) < 92) { o.sand = 1 - smooth(21, 29, dn + n * 6); o.rock = 0; o.dirt = smooth(20, 27, dn + n * 5) * 0.9; o.grass = smooth(24, 31, dn + n * 6); }
@@ -86,7 +88,7 @@ export function plant() {
 /** beach coordinates: x along the shore, d metres up the sand from the waterline */
 export const Z = (x, d) => shoreZ(x) + d;
 export const SPOT = {
-  wake: [-16, 15], shelters: [[-36, 21.5, 3.0], [-29, 22.5, 3.2], [-22, 21.5, 3.3], [-9, 22, 3.05]], sick: [[-47, 20.5, 2.9], [-41, 21.5, 3.1]], molina: [-54, 19.5, 2.75],
+  wake: [-16, 15], shelters: [[-36, 21.5, 3.0], [-29, 22.5, 3.2], [-22, 21.5, 3.3], [-15, 22.4, 3.05]], sick: [[-47, 20.5, 2.9], [-41, 21.5, 3.1]], molina: [-54, 19.5, 2.75],
   dead: [-14, 20.5], ruiz: [1, 17.5], fire: [-66, 14], water: [21.5, 24.5], line: [-2, 9.5], boats: [[-9, -1.2, 0.25], [2, -1.6, -0.2], [12, -1.0, 0.1]], ship: [6, -92], hut: [-6, 60], shellRocks: [[45, 1.5], [49, 3.5], [53.5, 1], [57, 4], [50.5, 6.5], [60, 2]],
 };
 export function dress(L) {

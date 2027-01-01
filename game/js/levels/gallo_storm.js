@@ -11,12 +11,12 @@ const SHOW_V = 'varying vec3 vD; void main(){ vD = position; vec4 p = projection
 const SHOW_F = `varying vec3 vD; uniform sampler2D tS, uN; uniform float uTime, uK, uAz, uMir, uFlash, uHaze; uniform vec3 uLit, uMid, uDark, uGlow, uLow, uBolt; uniform vec4 uCell;
 void main(){
   vec3 d = normalize(vD); float el = asin(clamp(d.y, -1., 1.)); if (el < -.01) discard; el = max(el, 0.);
-  float a = (atan(d.x, d.z) - uAz) * uMir, v = sqrt(el / 1.5708), u = a * .159155 + .5;
+  float a = atan(d.x, d.z) - uAz; a = (a - 6.28318 * floor(a / 6.28318 + .5)) * uMir; float v = sqrt(el / 1.5708), u = a * .159155 + .5;
   // it turns: two phases of a slow flow, crossing over, so nothing ever snaps back
   float core = exp(-a * a * 2.6), sp = (.0016 + .0052 * core * smoothstep(.10, .32, v)) ; float f1 = fract(uTime * .021), f2 = fract(f1 + .5), k = abs(f1 * 2. - 1.); vec2 o = vec2(sp * 6., .0035 * core);
   vec2 wb = (texture2D(uN, vec2(u * 9., v * 3.) + uTime * .0016).rg - .5) * .0042;
   vec4 s = mix(texture2D(tS, vec2(u, v) - o * f1 + o * .5 + wb), texture2D(tS, vec2(u, v) - o * f2 + o * .5 + wb), k);
-  float g = texture2D(uN, vec2(u * 26., v * 11.)).r - .5; s.r = clamp(s.r * (1. + g * .5), 0., 1.); s.a = smoothstep(.02, .97, s.a);
+  float g = texture2D(uN, vec2(u * 15. + v * 3., v * 7. - u * 4.)).b - .5; s.r = clamp(s.r * (1. + g * .36), 0., 1.); s.a = smoothstep(.02, .97, s.a);
   vec3 c = mix(uDark, uMid, smoothstep(.05, .75, s.g)); c = mix(c, uLow, (1. - smoothstep(.0, .30, v)) * .35); c += uLit * (pow(s.r, 2.1) * .78 + .05 * s.r); c *= .82 + .36 * s.g;
   // what goes on inside it
   vec2 q = (vec2(a, el) - uCell.xy) / uCell.zw; float in_ = exp(-dot(q, q)); c += uBolt * uFlash * in_ * (.35 + 1.3 * s.g + .8 * s.b);

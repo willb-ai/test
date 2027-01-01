@@ -8,7 +8,7 @@ import { createHero } from './hero.js';
 import { lookFor } from './vary.js';
 export const HEROES = { pizarro: {}, guard: {}, soldier: {}, soto: {}, valverde: {} };
 export const ROLES = {
-  pizarro: { m: 'pizarro', rest: { press: .1 } }, pizarro_1527: { m: 'pizarro', wear: .95, tint: '#8a7a66' }, pizarro_gala: { m: 'pizarro', cloak: 1 }, pizarro_1541: { m: 'pizarro', wear: .25, hairK: 1.12 },
+  pizarro: { m: 'pizarro', cloak: 1, rest: { press: .1 } }, pizarro_1527: { m: 'pizarro', wear: .95, tint: '#8a7a66' }, pizarro_gala: { m: 'pizarro', cloak: 1 }, pizarro_1541: { m: 'pizarro', wear: .25, hairK: 1.12 },
   soto: { m: 'soto' }, valverde: { m: 'valverde', iris: '#3a3226' },
   rodelero: { m: 'soldier', squad: 1 }, ballestero: { m: 'soldier', squad: 2 }, arcabucero: { m: 'soldier', squad: 3 }, piquero: { m: 'soldier', squad: 4 }, chileno: { m: 'soldier', squad: 5, wear: .8 },
   // the brothers: the family face, younger men

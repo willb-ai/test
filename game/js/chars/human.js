@@ -8,6 +8,7 @@ import { createHuman as createBody, preloadHumans as preloadBody, PEOPLE, person
 import './body/cast.js';
 import { SAPA, sapaFor, preloadSapa } from './sapa_cast.js';
 import { createFrom, preloadHeroes, ROLES } from './hero/roster.js';
+import { createOld, preloadOld } from './hero/old.js';
 import { loadCrowdPeople } from './crowd_geo.js';
 import { LEVEL_PEOPLE, ALWAYS } from './level_people.js';
 export { PEOPLE, LEVEL_PEOPLE };
@@ -48,7 +49,8 @@ const hatOf = v => v == null ? null : typeof v === 'string' ? HAT[v] || v : v;
 export function createHuman(spec = {}) {
   const s = typeof spec === 'string' ? { person: spec } : spec, id = partOf(s); let h = null;
   if (SAPA[id]) h = sapaFor(id, s);
-  else if (ROLES[id] && id !== 'pizarro_1541' && !s.outfit && s.heroId !== null) h = createFrom(id, s.seed, s);
+  else if (id === 'pizarro_1541' && s.heroId !== null) { h = createOld(translate({ ...s, person: id })); if (h) { const set = h.setHat; h.setHat = k => set(hatOf(k)); } }
+  else if (ROLES[id] && !s.outfit && s.heroId !== null) h = createFrom(id, s.seed, s);
   if (!h) { h = createBody(translate({ ...s, person: id })); const set = h.setHat; h.setHat = k => set(hatOf(k)); }
   h.castId = id; return h;
 }
@@ -58,7 +60,7 @@ export function createHuman(spec = {}) {
 export async function preloadHumans(ids, lods, onStep) {
   if (typeof lods === 'function') { onStep = lods; lods = null; } ids = Array.isArray(ids) ? ids : ids && LEVEL_PEOPLE[ids] ? [...ALWAYS, ...LEVEL_PEOPLE[ids]] : ALWAYS;
   const sapa = ids.some(i => SAPA[partOf(i)]), body = ids.filter(i => !SAPA[partOf(i)]).map(i => typeof i === 'string' ? i : translate(i)).filter(i => PEOPLE[partOf(i)]); let a = 0, b = 0; const step = () => onStep?.(.35 * a + .65 * b);
-  await Promise.all([loadCrowdPeople(), sapa ? preloadSapa().catch(e => console.warn('sapa', e.message)) : null, preloadHeroes(ids.map(partOf), k => { a = k; step(); }), preloadBody(body, lods || [1, 2], k => { b = k; step(); })]); onStep?.(1);
+  await Promise.all([loadCrowdPeople(), sapa ? preloadSapa().catch(e => console.warn('sapa', e.message)) : null, ids.some(i => partOf(i) === 'pizarro_1541') ? preloadOld().catch(() => {}) : null, preloadHeroes(ids.map(partOf), k => { a = k; step(); }), preloadBody(body, lods || [1, 2], k => { b = k; step(); })]); onStep?.(1);
 }
 /** the people of a level, by id: called by core/level.js before the level is built */
 export const preloadLevel = (id, onStep) => preloadHumans(id, null, onStep);

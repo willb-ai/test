@@ -20,8 +20,8 @@ export const LIVERY = {
   bearer_worn: { a: '#33496b', b: '#a08a5a', trim: '#22304a', hat: '#2a3c5c', mantle: '#1d2b48', pattern: 'tocapu_band' },
   // lords who walk: dark fine cloth, the colour kept for a belt and a border
   court: { a: '#4a1420', b: '#a9822e', trim: '#a8925c', hat: '#5e1822', mantle: '#8f826a', pattern: 'tocapu_band' },
-  court_dark: { a: '#241a2c', b: '#9a7a34', trim: '#8c2430', hat: '#5e1822', mantle: '#35202a', pattern: 'tocapu' },
-  court_ochre: { a: '#8a6424', b: '#4a1420', trim: '#c8b88c', hat: '#5e1822', mantle: '#4c1a22', pattern: 'tocapu_band' },
+  court_dark: { a: '#241a2c', b: '#9a7a34', trim: '#8c2430', hat: '#5e1822', mantle: '#1d1b2c', pattern: 'tocapu' },
+  court_ochre: { a: '#8a6424', b: '#4a1420', trim: '#c8b88c', hat: '#5e1822', mantle: '#262238', pattern: 'tocapu_band' },
   white: { a: '#f4eedd', b: '#f4eedd', trim: '#d8b050', hat: '#f4eedd', mantle: '#f4eedd', pattern: 'plain' },
   lord: { a: '#a51c30', b: '#f0bc34', trim: '#f0bc34', hat: '#b5232e', mantle: '#f2e8d0', pattern: 'tocapu_band' },
   lord_gold: { a: '#dfa326', b: '#8a1626', trim: '#f6e6b0', hat: '#b5232e', mantle: '#a51c30', pattern: 'tocapu' },

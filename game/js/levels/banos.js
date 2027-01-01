@@ -19,7 +19,7 @@ let X = null; // everything that dies with a stage restart
 function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart = 'pillion', amb = 'puna_wind' } = {}) {
   const B = L.B;
   if (fresh) {
-    X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); B.veil(0); B.populate({ night, army, guards: true, n: army ? [6000, 9500, 20000][G.quality | 0] ?? 9500 : undefined }); if (army) lane(L, night);
+    X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); if (night) G.sky.set(NIGHT); B.veil(0); B.populate({ night, army, guards: true, n: army ? [6000, 9500, 20000][G.quality | 0] ?? 9500 : undefined }); if (army) lane(L, night);
     G.combat?.setRules?.({ noAttack: true, invincible: true }); thin(L, at.x > 150 || !army, night);
     const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = .55; p.canAim = false; p.canLock = false; if (!night) p.dismount = () => {}; // an ambassador does not get down if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
     L.tick(dt => { B.update(dt); if (X) X.t += dt; lods(); }); X.H = createHandling(L); discoveries(L); G.audio?.ambience?.(amb);
@@ -30,12 +30,18 @@ function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart 
   if (mart === 'pillion') { if (p.horse && m.pillion !== p.horse) pillion(m, p.horse); } else if (mart) { if (m.anchor) unpillion(m, mart.x, mart.z, mart.yaw ?? yaw); else if (fresh) m.place(mart.x, mart.z, mart.yaw ?? yaw); m.human?.expression?.('fear'); }
   return p;
 }
+// dark, but a dark you can ride in: starlight on wet ground, and the boy behind you with a torch
+const NIGHT = { ambI: 1.5, ambSky: '#33408c', ambGround: '#2a2030', exposure: 1.3, sunI: .55 };
+function torchOn(L, m) {
+  opt(() => m.human.equip?.('R', 'torch')); const l = new THREE.PointLight('#ff9a48', 26, 17, 1.7); L.addDyn(l); let t = 0;
+  L.tick(dt => { t += dt; const a = m.pillion || m, y = a.yaw; l.position.set(a.pos.x + Math.cos(y) * -.75 - Math.sin(y) * .9, a.pos.y + 3.0, a.pos.z + Math.sin(y) * .75 - Math.cos(y) * .9); l.intensity = 26 * (.86 + .1 * Math.sin(t * 11) + .08 * Math.sin(t * 17.3 + 1)); }); return l;
+}
 /** what need not be drawn twice, or so finely: paving and far ranks throw no shadow worth a second pass, and the terraces seen from a quarter mile are a coarser cloth */
 function thin(L, close, night) {
   const T = L.B.parts?.terraces, q = G.quality | 0; if (T) {
     const g = T.geometry, U = T.userData; if (!U.fine) { const P = g.attributes.position, nx = (() => { let i = 1; while (i < P.count && P.getX(i) > P.getX(i - 1)) i++; return i; })(), nz = P.count / nx | 0, st = 4, ix = []; U.fine = g.index; const ok = new Set(g.index.array); for (let j = 0; j + st < nz; j += st) for (let i = 0; i + st < nx; i += st) { const a = j * nx + i, b = a + st, c = a + st * nx, d = c + st; if (ok.has(a) && ok.has(d)) ix.push(a, c, b, b, c, d); } U.coarse = new THREE.BufferAttribute(new Uint32Array(ix), 1); }
     g.setIndex(close ? U.fine : U.coarse); T.castShadow = close && !night && q > 0; }
-  let t = 0, n = 0; L.tick(dt => { if ((t -= dt) > 0) return; t = 1.5; if (++n > 12) return false; L.group.traverse(o => { if (o.isMesh && o.castShadow && (o.name === 'caster' || o.userData.roadPiece || within(o, 'road'))) o.castShadow = false; }); G.crowd?.root?.traverse(o => { if (o.isMesh && o.castShadow && (/tent/.test(o.name) || (q < 2 && /:mid$/.test(o.name)))) o.castShadow = false; }); });
+  let t = 0, n = 0; L.tick(dt => { if ((t -= dt) > 0) return; t = 1.5; n++; for (const k of L.group.children) if (n < 12 || k.name === 'road' || k.children.some(c => c.name === 'road')) k.traverse(o => { if (o.isMesh && o.castShadow && (o.name === 'caster' || o.userData.roadPiece || within(o, 'road'))) o.castShadow = false; }); G.crowd?.root?.traverse(o => { if (o.isMesh && o.castShadow && (/tent/.test(o.name) || (q < 2 && /:mid$/.test(o.name)))) o.castShadow = false; }); });
 }
 const within = (o, name) => { for (let i = 0; o && i < 4; i++, o = o.parent) if (o.name === name) return true; return false; };
 // full faces for the film shots, the lighter figure while you ride: nobody is nearer than five metres to the lens then
@@ -172,13 +178,13 @@ const court = {
   async run(L) {
     const B = L.B, an = B.anchors, p = G.player, H = X.H, C = X.court, mart = L.actor('martinillo'), ata = C.ata;
     G.audio?.ambience?.('court'); music(null); H.onShy = null; H.zone({ walk: true, walkCap: 2.0, jog: 3.4, settle: .08, stress: () => .016 });
-    mart.follow(p, { dist: .6, side: 1.9, speed: 2.6 });
+    mart.follow(p, { dist: .5, side: 1.02, speed: 2.8 });
     // AWE: nobody speaks; the lens sinks and goes wide; the player rides the stone line between the two waters into the sun
     L.objective('', null); p.setCameraMode?.('vista', { yaw: WEST, pitch: -.05, dist: 10.5, fov: 78, pace: 1.1, height: 1.1 }); G.audio?.stinger?.('vista'); await L.wait(6);
     L.objective('Ride in. Slowly', an.parley);
     await L.until(() => lz() < 34); p.setCameraMode?.('vista', { yaw: WEST, pitch: -.12, dist: 6.5, fov: 70, pace: 1.1 });
     await L.until(() => lz() < 9); p.setCameraMode?.('follow');
-    await L.until(() => Math.hypot(p.pos.x - an.parley.x, p.pos.z - an.parley.z) < 2.6 || lz() < 3.5);
+    await L.until(() => Math.hypot(p.pos.x - an.parley.x, p.pos.z - an.parley.z) < 2.9 || lz() < 6.5);
     // ---- the veil
     L.cutscene(true); L.objective('', null); mart.follow(null); mart.place(an.interpreter.x, an.interpreter.z, WEST + .25); p.place(an.parley.x, an.parley.z, WEST);
     await cam(L, { from: W(5.5, 12, 1.5), to: W(4.2, 10.5, 1.6), look: W(0, -12, 3.1), fov: 40, dur: 4 });
@@ -193,7 +199,7 @@ const court = {
     L.cutscene(true); L.objective('', null); cam(L, { from: W(7.5, -9, 2.6), to: W(7, -8.4, 2.6), look: () => [C.noble.pos.x, C.noble.pos.y + 1.5, C.noble.pos.z], fov: 30, dur: 6 }); await beat(L, 'veil_silence'); L.cutscene(false);
     // ---- hooves: the brother
     H.zone({ still: true, cap: 0, settle: 0, stress: () => .1 }); G.audio?.sfx?.('horse_gallop', { vol: .8 }); const arr = hernandoIn(L, false); H.T = Math.min(.9, H.T + .3);
-    await L.guard(Promise.race([arr, new Promise(r => setTimeout(r, 30000))])); const hern = L.actor('hernando'); if (Math.hypot(hern.pos.x - an.parley2.x, hern.pos.z - an.parley2.z) > 3) hern.horse.place(an.parley2.x, an.parley2.z, WEST);
+    { let inn = false; arr.then(() => { inn = true; }, () => { }); let t = 0; await L.until(dt => { t += G.dt || .03; return inn || t > 24; }); } const hern = L.actor('hernando'); if (Math.hypot(hern.pos.x - an.parley2.x, hern.pos.z - an.parley2.z) > 3) hern.horse.place(an.parley2.x, an.parley2.z, WEST);
     L.cutscene(true); p.place(an.parley.x, an.parley.z, WEST); cam(L, { from: W(3.4, 9.6, 1.9), to: W(2.6, 9.2, 1.9), look: () => [hern.pos.x, hern.pos.y + 1.0, hern.pos.z], fov: 36, dur: 6 }); await beat(L, 'hernando_arrives');
     // ---- the veil comes down (cinema/banos.js): a hand, the fringe, the ground; then he looks up
     L.cutscene(false); await play_veil(L, { land: { x: an.parley.x, z: an.parley.z, yaw: WEST }, onEnd() { B.veil(1); hern.horse?.place(an.parley2.x, an.parley2.z, WEST); } }); L.cutscene(true); L.unlock('regalia');
@@ -227,6 +233,7 @@ const cups = {
     await L.until(() => n >= 4 || tLook > 32 || (n >= 1 && G.test?.auto && tLook > 3)); stop(); L.state.looked = n; await L.wait(1.5);
     // ---- the cups. He only looks at the first ones.
     L.cutscene(true); L.objective('', null); p.place(an.parley.x, an.parley.z, WEST);
+    L.tick(() => { for (const w of C.cupW) if (w && !w.removed) { w.pos.y += (G.world.groundY(w.pos.x, w.pos.z, w.pos.y + .7) - w.pos.y) * .25; } }); // up and down the steps
     const cw = C.cupW.filter(Boolean), home = cw.map(w => ({ x: w.pos.x, z: w.pos.z, y: w.pos.y })), near = i => W(i ? -1.6 : 1.6, -4.2), walk = (w, x, z, speed = 1.5) => { w.ghost = true; return L.guard(Promise.race([w.moveTo(x, z, { speed, stop: .3 }), new Promise(r => setTimeout(r, 9000))])); };
     cw.forEach(w => opt(() => w.human.equip?.('R', 'kero')));
     cam(L, { from: W(-9, -2, 2.6), to: W(-8, -1, 2.4), look: W(-3, -8, 2.2), fov: 36, dur: 7 }); await Promise.all(cw.map((w, i) => walk(w, ...[near(i)[0], near(i)[2]].map(v => v), 1.6).catch(() => { })));
@@ -293,7 +300,7 @@ const ret = {
   },
   async run(L) {
     const B = L.B, an = B.anchors, p = G.player, H = X.H, mart = L.actor('martinillo');
-    music('ride_night'); H.zone({ cap: 7.4, T: .1, settle: .08, stress: () => 0 });
+    torchOn(L, mart); music('ride_night'); H.zone({ cap: 7.4, T: .1, settle: .08, stress: () => 0 });
     // the fires take, outward from the baths, like a sky being switched on
     opt(() => { for (const f of B.people?.fires || []) { f.douse?.(); f.ignite?.({ from: { x: 180, z: 20 }, speed: 11, spread: 3 }); } });
     L.objective('Ride back to Cajamarca', an.causewayGap); p.setCameraMode?.('vista', { yaw: .35, pitch: .22, dist: 17, fov: 70, pace: null }); await L.wait(9); p.setCameraMode?.('follow');
@@ -320,6 +327,10 @@ export default {
   sky: BANOS_SKY.day, terrain: banosTerrain(),
   async build(L) {
     const B = L.B = buildBanos(L, {}), an = B.anchors, g = an.townGate;
+    // the back wall let slivers of sun through where it meets floor and roof: something solid behind it, seen only by the shadow
+    { const sh = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2, 14, 36), sh); m.position.set(...W(s * 22.6, -24.6, 5.5)); m.castShadow = true; m.name = 'sunstop'; L.group.add(m); } }
+    // the burnished columns threw the low sun back as white bars wherever a bevel caught it: a little less polish
+    B.court?.traverse?.(o => { if (o.isMesh && /bronze$/.test(o.name) && !o.material.userData.dull) { const m = o.material, f = m.onBeforeCompile, k = m.customProgramCacheKey?.bind(m); m.userData.dull = 1; m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/b \* \.12, \.12, \.7\)/, 'b * .12, .34, .8)'); }; m.customProgramCacheKey = () => (k?.() || '') + 'dull'; } });
     // the town end: the last wall of Cajamarca, a gate, a cross and a banner. Small, patched, human.
     await opt(async () => { const I = await import('../world/inca.js'), P = await import('../world/props.js'); I.put(L, I.wall({ len: 34, h: 4.2, style: 'fieldstone', doors: [{ at: 0, w: 4.6, h: 3.6 }] }), g.x + 2, g.z, EAST); P.put(L, P.cross({ h: 3.4 }), g.x + 6, g.z - 6, EAST); P.put(L, P.banner({ kind: 'castile', h: 5 }), g.x + 6, g.z + 6, EAST); P.put(L, P.hitching_post({}), g.x + 10, g.z + 7, 0); P.put(L, P.campfire({}), g.x + 1, g.z + 4, 0); });
     // beside the lane, set down and left: a royal litter. By the gate of the baths: a house of women's work.

@@ -69,8 +69,9 @@ function skinExtra(S, s, lod, hide) { // far skin, coloured per vertex from the 
 const samplers = new Map(); function lookSampler(n) { let s = samplers.get(n); if (!s) samplers.set(n, s = sampler(n === 'mask' ? get('mask.webp').image : get('skin_' + n + '.webp').image, 192)); return s; }
 function geoOf(L, q) {
   if (L.lod[q]) return L.lod[q]; const t0 = performance.now(), { s, S } = L, B = human(), P = piecesOf(s), o = { list: [] }, hide = new Uint8Array(B.n); let any = false; for (const p of P) { const h = hideOf(p.asset); if (h) { any = true; for (let i = 0; i < h.length; i++) hide[i] |= h[i]; } } const H = any ? hide : null, E = H && q < 2 ? nearEdge(H) : null, hatA = s.hat && get('g_' + nameOf(s.hat)), hh = hatA ? hideOf(hatA) : null, ex = [], add = (kind, geo, k) => o.list.push({ kind, geo, ...k });
-  const hairs = []; for (const [e, face] of [[s.hair, 0], [s.beard, 1]]) if (e?.style) { const A = get('h_' + e.style); if (A) hairs.push([A, e, face]); else console.warn('people: hair not loaded', e.style); }
-  if (q === 0) {
+  // graft: clothes only, head and hands come from a generated model (hero/old.js)
+  const hairs = []; if (!s.graft) for (const [e, face] of [[s.hair, 0], [s.beard, 1]]) if (e?.style) { const A = get('h_' + e.style); if (A) hairs.push([A, e, face]); else console.warn('people: hair not loaded', e.style); }
+  if (s.graft) ; else if (q === 0) {
     const g = skinGeo(S, 0, 'head', H, E); addExpressions(g, S, g.userData.id, g.userData.bw); add('skin', g, { morph: true }); const b = skinGeo(S, 0, 'body', H, E); if (b.index.count) add('skin', b); add('eyes', s.hero ? eyeGeo(S, .47, B.H.bones) : eyeGeo(S, .47, B.H.bones, 20, 12)); ex.push(...mouth(S)); add('brows', browGeo(S, s), { morph: true });
     for (const [A, e, face] of hairs) { const g2 = hairGeo(hairOf(S, A, s.hero ? 0 : 1, e.color, e.color2, face ? null : hh), S, !!face); add('hair', g2, { morph: !!face }); add('soft', g2, { morph: !!face }); } // the soft fringe pass is for heroes
   } else {
@@ -129,7 +130,7 @@ export function createHuman(spec = {}) {
       }
       const e = mats.eyes; if (e) e.userData.u.uLids.value.set(lids[0] + (lids[1] - lids[0]) * .85 * o.lid - o.gy, lids[1] - o.gy);
     },
-    dispose() { if (!h.gone) { h.gone = true; live--; } for (const m of meshes) root.remove(m); meshes.length = 0; for (const n in mats) mats[n].dispose(); body.skeleton.dispose(); }, _meshes: meshes, _look: () => L, setLod,
+    dispose() { if (!h.gone) { h.gone = true; live--; } for (const m of meshes) root.remove(m); meshes.length = 0; for (const n in mats) mats[n].dispose(); body.skeleton.dispose(); }, _meshes: meshes, _look: () => L, setLod, get lod() { return lod; },
   };
   live++; h.anim = createAnimator(h); setLod(G.camera && !s0.hero && G.actors?.length > 6 ? 1 : 0);
   if (pend) preloadHumans([{ ...s0 }], []).then(() => { pend = false; if (!h.gone) setLod(wantQ); }, () => {}); // nobody announced him: he steps in as soon as his clothes are here, never before

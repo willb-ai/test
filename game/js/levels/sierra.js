@@ -8,7 +8,9 @@ import { SCRIPT, INTERLUDES, reply, echo } from '../data/script/index.js';
 import * as PROPS from '../world/props.js';
 import * as W from './sierra_world.js';
 import * as LIFE from './sierra_life.js';
+import * as OPT from './sierra_opt.js';
 import { disposeTree } from '../core/level.js';
+import { play_mountain, play_thread, play_fires, play_down } from '../cinema/sierra.js';
 
 const S = SCRIPT.sierra, P = W.P, PI = Math.PI; let WD = null;
 const own = lines => lines.map(l => l[0] === 'ciquinchara' ? [l[0], '‹ ' + l[1] + ' ›', l[2]] : l);      // his own tongue: the player reads it, Pizarro does not
@@ -36,14 +38,14 @@ function summit(L, key, name, line, done) {
     await L.wait(2.5); await walk(L, line); await L.wait(3); done?.();
   }, { r: 3.2, once: true });
 }
-function eatAt(L, pos, who) { L.interact(pos, 'Eat something hot', async () => { const pl = G.player; try { pl.play('eat'); } catch (e) { } G.audio.sfx('fire'); await L.wait(1.6); pl.hp = pl.maxHp || Math.max(pl.hp, 150); pl.coldness = 0; L.state.ate = true; if (who) bark(who, S.barks.cold, 2); }, { r: 2.4, once: false }); }
-const codexAt = (L, pos, id, label = 'Look closer', r = 3) => L.interact(pos, label, () => L.unlock(id), { r, once: true });
+function eatAt(L, pos, who) { L.interact(pos, 'Eat', async () => { const pl = G.player; try { pl.play('eat'); } catch (e) { } G.audio.sfx('fire'); await L.wait(1.6); pl.hp = pl.maxHp || Math.max(pl.hp, 150); pl.coldness = 0; L.state.ate = true; if (who) bark(who, S.barks.cold, 2); }, { r: 2.4, once: false }); }
+const codexAt = (L, pos, id, label = 'Look', r = 3) => L.interact(pos, label, () => L.unlock(id), { r, once: true });
 /** say a bark once when the player first comes near */
 function near(L, pos, r, fn) { let done = false; L.tick(() => { if (!done && G.player && d2(pp(), pos) < r && G.mode === 'play') { done = true; fn(); return false; } }); }
 
 /** stages follow each other through black: what the last one left standing is cleared, as the runner does on a fresh start */
 function soft(L) { L.ticks.clear(); L.interacts.length = 0; for (const a of [...G.actors]) a.remove(); G.player = null; disposeTree(L.dyn); L.dyn.clear(); G.crowd?.clear(); G.combat.reset(); G.party.reset(); G.fx?.reset?.(); L.cam.release(); G.ui.reset(); G.ui.fade(true, 0); }
-const wrap = st => ({ id: st.id, enter(L, { fresh }) { if (!fresh) soft(L); L.state.opened ||= !fresh; st.enter(L, { fresh: true }); L.tick(WD.cull()); if (!fresh) { G.player?.resetCamera?.(); G.mode = 'play'; G.ui.fade(false, 1); } }, async run(L) { await st.run(L); if (!G.ui.faded) await L.fade(true, .7); } });
+const wrap = st => ({ id: st.id, enter(L, { fresh }) { if (!fresh) soft(L); L.state.opened ||= !fresh; st.enter(L, { fresh: true }); L.tick(WD.cull()); L.actor('hernando')?.human?.wear?.('cloak', false); if (!fresh) { G.player?.resetCamera?.(); G.mode = 'play'; G.ui.fade(false, 1); } }, async run(L) { await st.run(L); if (!G.ui.faded) await L.fade(true, .7); } });
 // =====================================================================================================================
 const stages = [
   // ------------------------------------------------------------------ 0. THE FORK: coast road, painted adobe, the two roads
@@ -57,8 +59,8 @@ const stages = [
       LIFE.column(L, { x: f.x + 14, z: f.z }, PI / 2, 12); LIFE.coast(L, WD);
     },
     async run(L) {
-      if (!L.state.opened && !G.test?.skipIntro) { L.state.opened = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.sierra)); await L.guard(G.ui.chapter(L.def.meta)); G.mode = 'play'; }
-      L.objective('Join the column at the fork', P.fork); codexAt(L, alongRoad(WD.roads.coast, 150, 6.5), 'road', 'Read the marker stone');
+      if (!L.state.opened && !G.test?.skipIntro) { L.state.opened = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.sierra)); await L.guard(G.ui.chapter(L.def.meta)); await play_mountain(L, { WD, land: { x: P.start.x, z: P.start.z, yaw: -PI / 2 } }); G.mode = 'play'; }
+      L.objective('Join the column at the fork', P.fork); codexAt(L, alongRoad(WD.roads.coast, 150, 6.5), 'road');
       near(L, P.palace, 30, () => bark('player', ["Clay, painted like a galley. And nobody in it."], 0));
       await L.reach(P.fork.x + 4, P.fork.z, 7);
       const soto = L.actor('soto'), her = L.actor('hernando'); L.objective(''); G.player.setCameraMode?.('vista', { yaw: PI + .5, pitch: -.1, dist: 7, fov: 58, hold: 4 })?.catch?.(() => { });
@@ -104,7 +106,7 @@ const stages = [
       await L.until(() => d2(pp(), ciq.pos) < 9); await L.wait(2.5); await walk(L, own(S.envoy_mending)); await L.wait(1.5);
       const out = alongRoad(WD.roads.paved, 120); ciq.moveTo(out.x, out.z, { speed: 2.2, timeout: 120 }); for (const i of [0, 1]) L.actor('porter' + i)?.moveTo(out.x + 2 + i, out.z + 2, { speed: 2.2, timeout: 120 });
       for (const id of ['hernando', 'soto', 'martinillo']) L.actor(id)?.follow(G.player, { dist: 4, side: id === 'soto' ? 1.3 : -1.3, speed: 5 });
-      const go = alongRoad(WD.roads.paved, 92); L.objective('Break camp. Up the road', go); await L.reach(go.x, go.z, 6);
+      const go = alongRoad(WD.roads.paved, 92); near(L, alongRoad(WD.roads.paved, 42), 8, () => walk(L, S.road_rome).catch(() => { })); L.objective('Break camp. Up the road', go); await L.reach(go.x, go.z, 6);
     },
   },
   // ------------------------------------------------------------------ 2. THE TAMBO: chasqui, weavers, storehouses, the cord, hot food, the first Cross
@@ -118,17 +120,17 @@ const stages = [
       const rd = WD.roads.paved, tb = P.tambo, keeper = L.actor('keeper'), mar = L.actor('martinillo'), juan = L.actor('juan');
       L.objective('The storehouses above', keeper); summit(L, 'sum1', 'Above the storehouses', S.summit_1);
       // optional: the runner
-      const ch = L.actor('chasqui'); L.interact(ch, 'Race him to the stair', async () => {
+      const ch = L.actor('chasqui'); L.interact(ch, 'Race him', async () => {
         L.unlock('chasqui'); G.audio.sfx('pututu', { pos: ch.pos }); const end = alongRoad(WD.roads.paved, rd.length - 3); let won = null; (async () => { for (let s = 104; s < rd.length; s += 12) { const q = alongRoad(rd, s, .8); await ch.moveTo(q.x, q.z, { speed: 5.9, stop: 1.2 }); } if (won == null) won = false; })();
         L.tick(() => { if (won == null && d2(pp(), end) < 5) won = true; if (won != null) { G.ui.bark(won ? juan : ch, won ? "He let you. Look at him, he isn't even breathing." : "(He is already sitting down.)", 5); if (won) G.progress.add?.({ fama: 10 }); return false; } });
       }, { r: 2.6, once: true });
-      near(L, alongRoad(rd, 118), 7, () => bark('soto', S.barks.climb, 3)); codexAt(L, WD.spots.potato, 'potato', 'Look at the field'); codexAt(L, WD.spots.llamas, 'llama', 'Look at the animals', 5);
+      near(L, alongRoad(rd, 118), 7, () => bark('soto', S.barks.climb, 3)); codexAt(L, WD.spots.potato, 'potato'); codexAt(L, WD.spots.llamas, 'llama', 'Look', 5);
       // optional, on the path: the house of the women
-      const mam = L.actor('mamacona'); let rid = false; L.interact(mam, 'Stand at the threshold', async () => { rid = true; juan.follow(null); await scene(L, S.mamacona_riddle, mam, G.player, { dist: 4.4 }); juan.follow(G.player, { dist: 3.5, side: 1.2, speed: 5 }); }, { r: 3.4, once: true });
+      const mam = L.actor('mamacona'); let rid = false; L.interact(mam, 'Look in', async () => { rid = true; juan.follow(null); await scene(L, S.mamacona_riddle, mam, G.player, { dist: 4.4 }); juan.follow(G.player, { dist: 3.5, side: 1.2, speed: 5 }); }, { r: 3.4, once: true });
       await L.until(() => d2(pp(), keeper.pos) < 5.5); L.objective(''); L.unlock('tambo'); mar.follow(null); await L.guard(mar.moveTo(keeper.pos.x + 1.4, keeper.pos.z + 1.2, { speed: 2.4, stop: .4 })); mar.face(keeper.pos);
       await scene(L, S.khipu_store, keeper, G.player, { dist: 4 }); L.unlock('khipu_keeper'); eatAt(L, WD.spots.tamboFire, 'soto');
       const foot = alongRoad(WD.roads.stair, 3); L.objective('The stair, when you are ready', foot, 'Sit with the keeper, eat, or climb the knoll');
-      L.interact(keeper, 'Sit with him', async () => { try { G.player.anim.setStance('sit'); } catch (e) { } await scene(L, S.khipu_hold, keeper, G.player, { dist: 2.8 }); const pick = await L.choice(S.choices.sierra_paper); await scene(L, reply(S, 'sierra_paper', pick), keeper, G.player, { dist: 2.8 }); try { G.player.anim.setStance('relaxed'); } catch (e) { } L.unlock('khipu_page'); }, { r: 2.6, once: true });
+      L.interact(keeper, 'Sit', async () => { try { G.player.anim.setStance('sit'); } catch (e) { } await scene(L, S.khipu_hold, keeper, G.player, { dist: 2.8 }); const pick = await L.choice(S.choices.sierra_paper); await scene(L, reply(S, 'sierra_paper', pick), keeper, G.player, { dist: 2.8 }); try { G.player.anim.setStance('relaxed'); } catch (e) { } L.unlock('khipu_page'); }, { r: 2.6, once: true });
       mar.follow(G.player, { dist: 3, side: -1.2, speed: 5 }); await L.reach(foot.x, foot.z, 5);
     },
   },
@@ -144,11 +146,11 @@ const stages = [
     },
     async run(L) {
       const st = WD.roads.stair, lg = WD.roads.ledge, m = L.actor('zaino'), end = alongRoad(lg, lg.length - 3), pl = G.player; pl.canMount = false;
-      L.objective('Lead the horse up the stair', end, 'Walk. He will not be hurried'); G.ui.hint?.('Keep him close: he stops if you get too far ahead', 6);
+      L.objective('Lead the horse up the stair', end, 'Walk. He will not be hurried');
       // the horse is on a rein: it keeps to the road, a few steps behind, at its own pace
       const SL = st.length, sOf = q => { const a = lg.nearest(q.x, q.z, 14), b = st.nearest(q.x, q.z, 14); return a && (!b || a.d < b.d) ? SL + a.s : b ? b.s : -5; }, ptAt = S_ => S_ < SL ? alongRoad(st, Math.max(0, S_), -.3) : alongRoad(lg, S_ - SL, -.2);
       let held = false, hs = -4, busy = false; m.follow(null);
-      const balk = async why => { if (held) return; held = true; m._go?.done(false); m.halt?.(); try { m.rear?.(); } catch (e) { } G.audio.sfx('horse_neigh', { pos: m.pos }); if (why) G.ui.bark(pl, why, 4); await L.useOnce(m, 'Steady him', { r: 3.2 }); try { pl.play('beckon'); } catch (e) { } G.audio.sfx('horse_snort', { pos: m.pos }); await L.wait(1); held = false; };
+      const balk = async why => { if (held) return; held = true; m._go?.done(false); m.halt?.(); try { m.rear?.(); } catch (e) { } G.audio.sfx('horse_neigh', { pos: m.pos }); if (why) G.ui.bark(pl, why, 4); await L.useOnce(m, 'Steady', { r: 3.2 }); try { pl.play('beckon'); } catch (e) { } G.audio.sfx('horse_snort', { pos: m.pos }); await L.wait(1); held = false; };
       let far = false; L.tick(() => { if (held || busy) return; const ps = sOf(pp()), gap = ps - hs; if (gap > 19 && hs > 0) { if (!far) { far = true; G.audio.sfx('horse_neigh', { pos: m.pos }); G.ui.bark(pl, S.barks.pizarro[1], 4); } return; } if (far && gap > 9) return; far = false;
         if (gap > 4.5) { busy = true; const ns = Math.min(hs + 4, SL + lg.length - 6), q = ptAt(ns); m.moveTo(q.x, q.z, { speed: 3.4, stop: 1, timeout: 4 }).then(ok => { busy = false; if (ok) hs = ns; }); } });
       near(L, alongRoad(st, 22), 6, () => walk(L, S.valverde_climb).catch(() => { })); near(L, alongRoad(st, 44), 5, () => bark('soto', S.barks.climb, 0));
@@ -166,13 +168,13 @@ const stages = [
       const A = WD.fort; A.reset(); L.tick(dt => A.update(dt)); LIFE.fort(L, WD);
     },
     async run(L) {
-      const A = WD.fort, court = A.at('court'), pl = G.player, foot = A.at('start'); L.objective('The fort', { x: court.x, y: court.y, z: court.z });
+      const A = WD.fort, court = A.at('court'), pl = G.player, foot = A.at('start'); if (!L.state.thread) { L.state.thread = true; await play_thread(L, { WD, land: { x: pl.pos.x, z: pl.pos.z, y: pl.pos.y, yaw: PI } }); } L.objective('The fort', { x: court.x, y: court.y, z: court.z });
       await L.reach(foot.x, foot.z, 9); pl.setCameraMode?.('vista', { yaw: PI, pitch: -.32, dist: 8, fov: 66, hold: 9, pace: 2.4 })?.catch?.(() => { }); G.audio.stinger?.('vista'); A.gust(.9, 8);
       for (const i of [0, 1]) { const l = A.at('land', i); await L.reach(l.x, l.z, 6); A.gust(1, 6); if (i) pl.setCameraMode?.('vista', { yaw: PI / 2 + .4, pitch: .2, dist: 7, fov: 68, hold: 6, pace: 2.6 })?.catch?.(() => { }); }
       await L.reach(court.x, court.z, 7); L.objective(''); await L.wait(5);                                                      // swept floor, warm ash, five seconds of nothing
       const soto = L.actor('soto'); soto.follow(null); await L.guard(soto.moveTo(court.x + 2, court.z + 2.5, { speed: 2.6, stop: .6, timeout: 25 })); await scene(L, S.fort_empty, soto, pl, { dist: 5 });
-      const bp = WD.spots.shirt; L.interact(bp, 'Look at their banner', async () => { const j = L.actor('juan'), mt = L.actor('martinillo'); j.follow(null); mt.follow(null); j.moveTo(bp.x - 1.5, bp.z + 2, { speed: 3 }); await L.guard(mt.moveTo(bp.x + 1.2, bp.z + 2.4, { speed: 3, timeout: 20 })); await scene(L, S.shirt_banner, j, pl, { dist: 4.6 }); }, { r: 3.5, once: true });
-      const bowl = A.W(5.5, -60, 29); L.objective('Camp in the court', null, 'Or look at what flies over the gate-post'); await L.useOnce({ x: bowl.x, y: bowl.y, z: bowl.z - 2 }, 'Make camp by their fire', { r: 3.4 });
+      const bp = WD.spots.shirt; L.interact(bp, 'Look', async () => { const j = L.actor('juan'), mt = L.actor('martinillo'); j.follow(null); mt.follow(null); j.moveTo(bp.x - 1.5, bp.z + 2, { speed: 3 }); await L.guard(mt.moveTo(bp.x + 1.2, bp.z + 2.4, { speed: 3, timeout: 20 })); await scene(L, S.shirt_banner, j, pl, { dist: 4.6 }); }, { r: 3.5, once: true });
+      const bowl = A.W(5.5, -60, 29); L.objective('Camp in the court', null, 'Or look at what flies over the gate-post'); await L.useOnce({ x: bowl.x, y: bowl.y, z: bowl.z - 2 }, 'Camp', { r: 3.4 });
       await L.fade(true, 1.2); await L.wait(.6);
     },
   },
@@ -187,7 +189,7 @@ const stages = [
     async run(L) {
       const cw = WD.roads.causeway, pl = G.player, mar = L.actor('martinillo'), val = L.actor('valverde'), her = L.actor('hernando'), pr = L.actor('keeper_dust');
       await L.fade(false, 2); pl.setCameraMode?.('vista', { yaw: -2.2, pitch: -.04, dist: 7.5, fov: 64, hold: 8 })?.catch?.(() => { }); G.audio.stinger?.('vista');
-      eatAt(L, WD.spots.punaFire, 'hernando'); L.interact(L.actor('jinete'), 'Sit by the fire', async () => { try { pl.anim.setStance('sit'); } catch (e) { } await walk(L, S.camp_talk); try { pl.anim.setStance('relaxed'); } catch (e) { } }, { r: 2.6, once: true });
+      eatAt(L, WD.spots.punaFire, 'hernando'); L.interact(L.actor('jinete'), 'Sit', async () => { try { pl.anim.setStance('sit'); } catch (e) { } await walk(L, S.camp_talk); try { pl.anim.setStance('relaxed'); } catch (e) { } }, { r: 2.6, once: true });
       for (const a of [mar, val, her]) a.follow(pl, { dist: 4 + Math.random() * 2, side: a === val ? 1.4 : -1.4, speed: 9 });
       const mid = alongRoad(cw, 96); L.objective('Cross the puna', alongRoad(cw, cw.length - 4)); summit(L, 'sum2', 'The snowline', S.summit_2);
       near(L, P.herd, 46, () => { L.unlock('vicuna'); }); near(L, alongRoad(cw, 30), 8, () => bark('hernando', S.barks.cold, 0));
@@ -236,12 +238,13 @@ const stages = [
       // eight seconds: nobody speaks
       L.objective(''); pl.setCameraMode?.('vista', { yaw: look, pitch: .16, dist: 6, fov: 70, hold: 14, height: 1.9, pace: 2 })?.catch?.(() => { }); G.audio.music(null, { fade: 1 }); G.audio.intensity?.(0);
       await L.wait(8); G.sky.set({ weather: 'hail' }); G.fx?.weather?.('hail', .7); await L.wait(1.5); await walk(L, S.overlook); await L.wait(3);
-      L.objective('Stay until dark', null, ''); const at = { x: pp().x, z: pp().z }; L.guard(G.sky.tween({ ...PRESETS.sierra_dusk, weather: 'clear', cloud: .35 }, G.test?.auto ? 6 : 34)).catch(() => { });
-      let t = 0; await L.until(() => (t += G.dt) > 12 && (d2(pp(), at) > 5 || t > 30)); G.fx?.weather?.('hail', 0); await scene(L, S.overlook_after, L.actor('hernando'), pl, { dist: 4.4 });
-      await L.until(() => (t += G.dt) > (G.test?.auto ? 14 : 40)); L.objective(''); L.guard(G.sky.tween({ ...PRESETS.puna_night, time: 19.3, stars: .9 }, G.test?.auto ? 4 : 16)).catch(() => { });
-      await L.wait(5); WD.fires?.ignite({ from: { x: p3.x, z: p3.z - 90 }, speed: 26, spread: 2.5 }); G.audio.stinger?.('vista'); pl.setCameraMode?.('vista', { yaw: look, pitch: .2, dist: 5.5, fov: 72, hold: 16, height: 1.8, pace: 2 })?.catch?.(() => { });
-      await L.wait(14); const e = echo(S, 'gallo_line', G.progress.choices); if (e.length) await walk(L, e); await L.wait(2);
-      const dn = P.down; L.objective('Lead them down', { x: dn.x, y: dn.y, z: dn.z }); await L.reach(dn.x, dn.z, 8); await L.fade(true, 1.5);
+      const at = { x: pp().x, z: pp().z }, mar = L.actor('martinillo'); let t = 0; L.tick(dt => { t += dt; }); L.guard(G.sky.tween({ ...PRESETS.sierra_dusk, weather: 'clear', cloud: .35 }, G.test?.auto ? 6 : 30)).catch(() => { });
+      await L.until(() => t > 7); bark(mar, S.barks.porters, 0); await L.until(() => t > 13); bark(mar, S.barks.porters, 1); G.fx?.weather?.('hail', 0);
+      await L.until(() => t > 20 && (d2(pp(), at) > 5 || t > 32)); await scene(L, S.overlook_after, L.actor('hernando'), pl, { dist: 4.4 });
+      // he stays until dark. Nobody asked him to
+      await play_fires(L, { WD, fires: WD.fires, x: p3.x, z: p3.z, land: { x: at.x, z: at.z, yaw: look } }); await L.wait(3);
+      const e = echo(S, 'gallo_line', G.progress.choices); if (e.length) await walk(L, e);
+      const dn = P.down; L.objective('Lead them down', { x: dn.x, y: dn.y, z: dn.z }); await L.reach(dn.x, dn.z, 8); await play_down(L, { WD, fires: WD.fires, black: true }); await L.fade(true, .1);
     },
   },
 ];
@@ -250,7 +253,7 @@ export default {
   sky: PRESETS.sierra_day, terrain: W.terrain,
   async build(L) {
     WD = await W.build(L); WD.raised = {}; WD.cross = (L_, key) => { const p = P[key]; try { PROPS.put(L_, PROPS.cross({ h: 3.4 }), p.x, p.z, 0, p.y - .1); } catch (e) { console.warn('cross', e.message); } };
-    await LIFE.dress(L, WD); G.sierra = WD; if (G.test) WD.go = LIFE.testDrive;
+    await LIFE.dress(L, WD); OPT.foldTowns(L, WD); WD.cull = OPT.thrift(L, WD); G.sierra = WD; if (G.test) WD.go = LIFE.testDrive;
   },
   stages: stages.map(wrap),
   chronicle: { ...S.chronicle, invented: S.chronicle.invented + ' The race with the runner, the horse led up the stair, and the three Crosses on the summits are play, not record.' },

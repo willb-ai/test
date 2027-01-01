@@ -159,3 +159,12 @@ Original work made for this game; no third-party picture, scan or model is used.
 | W. A. Mozart, Mass in C minor K. 427, live recording, 11 June 2011 (12 tracks) | St Matthew's Choir, West London Sinfonia; uploaded by David Benny (smce), www.smceorg.uk | CC0 1.0 | https://archive.org/details/MozartCMinorMass-2011 | the score of the game (Gloria, Laudamus te, Gratias, Domine Deus, Qui tollis, Quoniam, Cum Sancto Spiritu, Credo, Et incarnatus est, Sanctus, Osanna, Benedictus), and the Kyrie at Cajamarca only |
 
 Changes made: trimmed, light noise reduction, equalised, slow level riding, a little added hall, excerpts cut and joined into loops. The composition is in the public domain. The Andean music, the stingers and all sound effects are synthesised by the game itself.
+
+## Standards (`assets/standards/*.webp`, painted by `tools/standards/gen_standards.py`)
+
+| Asset (Met object id) | Author | Licence | URL | Used for |
+|---|---|---|---|---|
+| Plate 34, funeral procession of Archduke Albert (702164) | 1623 | CC0 1.0 | https://www.metmuseum.org/art/collection/search/702164 | the two-headed eagle |
+| Armorial shield, marble (199015) | 16th c. | CC0 1.0 | https://www.metmuseum.org/art/collection/search/199015 | castle and lion |
+| Panel of velvet (227144) | late 15th c. | CC0 1.0 | https://www.metmuseum.org/art/collection/search/227144 | damask ground |
+| Virgin and Child on a Crescent Moon (469883) | c. 1480 | CC0 1.0 | https://www.metmuseum.org/art/collection/search/469883 | Our Lady |

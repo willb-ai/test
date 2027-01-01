@@ -94,7 +94,12 @@ const SHADOW = `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined( TOON_NOSHADOW )
 float tTap(sampler2D m, vec2 uv, float z){ return step(z, unpackRGBAToDepth(texture2D(m, uv))); }
 float toonShadow(sampler2D m, vec3 c, float wide, float range, float texel, float n){
-  float rmin = texel * 1.1; 
+  #ifdef TOON_FINE
+  float rmin = texel * 1.9;
+  #else
+  float rmin = texel * 1.1;
+  #endif
+ 
 #if TOON_Q == 0
   float s = 0.; for (int i = 0; i < 5; i++) { float f = (float(i) + .5) / 5., a = (n + float(i) * .381966) * 6.28319; s += tTap(m, c.xy + vec2(cos(a), sin(a)) * sqrt(f) * texel * 2., c.z); } return s / 5.;
 #else
@@ -103,7 +108,7 @@ float toonShadow(sampler2D m, vec3 c, float wide, float range, float texel, floa
   if (nb < .5) return 1.; zb /= nb;
   float r = clamp((c.z - zb) * range * uSunSoft * 1.6 / wide, rmin, R), s = 0.;
   for (int i = 0; i < TOON_NS; i++) { float f = (float(i) + .5) / float(TOON_NS), a = (n + float(i) * .381966) * 6.28319; s += tTap(m, c.xy + vec2(cos(a), sin(a)) * sqrt(f) * r, c.z - r * wide * .35 / range); }
-  return s / float(TOON_NS);
+  return mix(1., s / float(TOON_NS), smoothstep(0., float(TOON_NB) * .28, nb)); // a lone tap that grazes something is no shadow: this used to show as dots on cloth and cheeks
 #endif
 }
 #endif
@@ -203,6 +208,10 @@ vec3 tDir = vec3(0.), tSunL = tUp, tSunC = vec3(0.), tPt = vec3(0.), tPtSpec = v
       if ( receiveShadow ) {
         vec3 tc = vDirectionalShadowCoord[ 0 ].xyz; vec2 te = abs( tc.xy - .5 ) * 2.; float tw = smoothstep( .80, .96, max( te.x, te.y ) ); if ( tc.z > 1. || tc.z < 0. ) tw = 1.;
         float tn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); tc.z += directionalLightShadows[ 0 ].shadowBias;
+        #ifdef TOON_FINE
+        tc.z -= uShadowFit.x / directionalLightShadows[ 0 ].shadowMapSize.x * ( .6 + .75 * min( 2.6, sqrt( max( 0., 1. - tNL * tNL ) ) / max( tNL, .1 ) ) ) / uShadowFit.y; // faces and folds are finer than a shadow texel: they shade themselves by their normals, the map only brings what falls on them from outside
+        #endif
+
         if ( tw < 1. ) tS = toonShadow( directionalShadowMap[ 0 ], tc, uShadowFit.x, uShadowFit.y, 1. / directionalLightShadows[ 0 ].shadowMapSize.x, tn );
         #if NUM_DIR_LIGHT_SHADOWS > 1
         if ( tw > 0. ) { vec3 td = vDirectionalShadowCoord[ 1 ].xyz; vec2 tg = abs( td.xy - .5 ) * 2.; float tf = 1.; td.z += directionalLightShadows[ 1 ].shadowBias; if ( max( tg.x, tg.y ) < 1. && td.z < 1. ) tf = toonShadow( directionalShadowMap[ 1 ], td, uShadowFit.z, uShadowFit.w, 1. / directionalLightShadows[ 1 ].shadowMapSize.x, tn ); tf = mix( tf, 1., smoothstep( .85, 1., max( tg.x, tg.y ) ) ); tS = mix( tS, tf, tw ); }
@@ -368,13 +377,14 @@ let detTex = null; const uDetail = { value: null }, detail = () => (uDetail.valu
  * Give a lit three material the house shading. Call AFTER setting your own onBeforeCompile (it is chained), or use the hooks:
  * opts: surf 'stone'|'cloth'|'steel'|'skin'|'wood'|'sand'|'hide'|'hammered'|'none' micro surface (guessed from metal/skin/map name/double when omitted) | detail 0..2 its strength (1)
  *       rough 0..1 (default per surf) | metal 'gold'|'steel'|'bronze' | skin | sheen 0..1 (cloth) | translucent (leaves, cloth, sails) | rim 0..1 backlit silhouette dust (.35) | wind amount
+ *       fine: close-up quality shadows (more taps, a bias that keeps thin folds from shading themselves), for the few people a camera comes near
  *       paint 0..1 extra world-space variation | weather (catches snow/wetness) | noShadow | fog:false | key (extra cache key) | ink, toonSteps: accepted and ignored
  *       hooks (GLSL strings): vertexPars, vertexCode (edit `transformed`), fragPars, colorCode (edit `diffuseColor`; may also set tRough, tSkinW 0..1, tSheenW, tDetK, and with normals `normal` is free), lightCode, alias light (edit `tOut`, have tLit,tShadow,tN,tWP,tAmb,tDir,tPt,tSunC..), uniforms{}
  */
 // People and mounts never sink into a black cut-out: what a film crew does with a white card beside the camera and a pale strip of sky behind. Scaled by the light that is there, gone at a distance, so armies may still be silhouettes
 const PERSON = `
 { vec3 LW = vec3(.2126, .7152, .0722); float pk = uPerson * (1. - .8 * smoothstep(12., 45., length(vViewPosition))), sL = dot(tSunC, LW), aL = dot(tAmb, LW); vec3 pc = mix(vec3(sL), tSunC, .4) * .085 + mix(vec3(aL), tAmb, .6) * .55 + .046 * mix(vec3(1.), tAmb / max(aL, .002), .55);
-  tOut += (tAlb * .06 + sqrt(max(tAlb, vec3(.0015))) * .30) * pc * (1. - .75 * smoothstep(.0, .12, dot(tOut, LW))) * (.30 + .70 * clamp(dot(tN, tV), 0., 1.)) * mix(.5, 1., tAO) * pk * (1. - .5 * clamp(tLit, 0., 1.)) + (tAmb * .9 + tSunC * .06 + .01) * pow(tFres, 3.) * (.10 + .5 * sqrt(max(tAlb, 0.))) * pk; }
+  tOut += (tAlb * .06 + (tAlb + .0008) * inversesqrt(max(dot(tAlb, LW), .0025)) * .34) * pc * (1. - .75 * smoothstep(.0, .12, dot(tOut, LW))) * (.30 + .70 * clamp(dot(tN, tV), 0., 1.)) * mix(.5, 1., tAO) * pk * (1. - .5 * clamp(tLit, 0., 1.)) + (tAmb * .9 + tSunC * .06 + .01) * pow(tFres, 3.) * (.10 + .5 * sqrt(max(tAlb, 0.))) * pk; }
 `;
 export function patchToon(m, o = {}) {
   if (o.light && !o.lightCode && o.key !== 'mwater') o = { ...o, lightCode: o.light }; // `light` is an accepted alias; 'mwater' (monuments_kit) is an old cel-shaded pool that hides the real reflections
@@ -384,14 +394,14 @@ export function patchToon(m, o = {}) {
   const kind = o.surf || (o.vertexPars && m.side === THREE.DoubleSide ? 'none' : metal ? METALKIND[metal] : o.skin ? 'skin' : MAPKIND[m.map?.name] || (body ? 'cloth' : leaf ? 'none' : o.translucent || o.double ? 'cloth' : o.skinned ? 'hide' : m.normalMap ? 'stone' : 'stone')), S = SURFACES[kind] || null, det = S ? (o.detail ?? (o.surf || metal || MAPKIND[m.map?.name] || body ? 1 : 0.7)) : 0;
   const rough = o.rough ?? (S ? S[5] : leaf ? 0.62 : 0.85), sheen = o.sheen ?? (kind === 'cloth' ? 0.6 : 0), moves = !!o.skinned || o.moves;
   let D = '#define TOON_STEPS 3\n'; if (metal) D += `#define TOON_METAL ${metal}\n`; if (rim > 0) D += '#define TOON_RIM\n'; if (o.skin) D += '#define TOON_SKIN\n'; if (body) D += '#define TOON_BODY\n'; if (o.weather) D += '#define TOON_WEATHER\n'; if (o.translucent) D += '#define TOON_TRANSLUCENT\n'; if (o.noShadow) D += '#define TOON_NOSHADOW\n'; if (m.isMeshStandardMaterial) D += '#define TOON_STD\n#define TOON_GLOSSY\n';
-  if (det > 0) D += `#define TOON_DETAIL ${S[0]}\n`; if (moves) D += '#define TOON_MOVES\n'; if (sheen > 0) D += '#define TOON_SHEEN\n'; if (rough < 0.6 && !m.isMeshStandardMaterial) D += '#define TOON_GLOSSY\n'; if (m.normalMap?.userData.rough) D += '#define TOON_NRM\n'; const nt = m.map?.userData.antiTile; if (nt) D += '#define TOON_ANTITILE\n';
+  if (det > 0) D += `#define TOON_DETAIL ${S[0]}\n`; if (moves) D += '#define TOON_MOVES\n'; if (o.fine) D += '#define TOON_FINE\n'; if (sheen > 0) D += '#define TOON_SHEEN\n'; if (rough < 0.6 && !m.isMeshStandardMaterial) D += '#define TOON_GLOSSY\n'; if (m.normalMap?.userData.rough) D += '#define TOON_NRM\n'; const nt = m.map?.userData.antiTile; if (nt) D += '#define TOON_ANTITILE\n';
   const u = { uRim: { value: rim }, uRough: { value: rough }, uPaint: { value: paint }, uSway: { value: sway }, uInkAmt: { value: 0 }, uDetK: { value: det }, uSheen: { value: sheen } }; Object.defineProperty(m.userData, 'toon', { value: u, enumerable: false, configurable: true, writable: true }); if (det > 0) { detail(); u.uDetail = uDetail; u.uDet = { value: new THREE.Vector4(1 / S[1], S[2], S[3], S[4]) }; }
   if (sway > 0) m.defaultAttributeValues = { aWind: [-1] };
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r); Object.assign(s.uniforms, toonUniforms(u), o.uniforms); const Q = G.quality | 0;
     s.vertexShader = (sway > 0 ? '#define TOON_WIND\nuniform float uSway; attribute float aWind;\n' : '') + (det > 0 ? 'varying vec3 vTDP, vTDN;\n' : '') + 'uniform float uTime; uniform vec2 uWind; uniform vec3 uPlayer; uniform sampler2D uNoise;\n' + (o.vertexPars || '') + '\n' + s.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vertexCode || '') + (det > 0 ? DETV : '')).replace('#include <project_vertex>', '#include <project_vertex>\n' + WIND);
-    s.fragmentShader = D + `#define TOON_Q ${Q}\n#define TOON_NB ${Q > 1 ? 9 : 6}\n#define TOON_NS ${Q > 1 ? 18 : 11}\n` + 'uniform float uRim, uRough, uPaint, uInkAmt, uSheen; float tRough, tSkinW, tSheenW, tDetK;\n' + GLSL.all + DETAIL + (o.fragPars || '') + '\n' + s.fragmentShader
+    s.fragmentShader = D + `#define TOON_Q ${Q}\n#define TOON_NB ${o.fine ? 14 : Q > 1 ? 9 : 6}\n#define TOON_NS ${o.fine ? 26 : Q > 1 ? 18 : 11}\n` + 'uniform float uRim, uRough, uPaint, uInkAmt, uSheen; float tRough, tSkinW, tSheenW, tDetK;\n' + GLSL.all + DETAIL + (o.fragPars || '') + '\n' + s.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + SHADOW)
       .replace('#include <map_fragment>', nt ? ANTITILE : '#include <map_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>\ntRough = uRough; tSkinW = ${o.skin ? '1.' : '-1.'}; tSheenW = uSheen; tDetK = 1.;\n` + (o.colorCode || ''))
@@ -400,7 +410,7 @@ export function patchToon(m, o = {}) {
       // opaque alpha = share of the pixel that is ambient light: the pipeline darkens only that with occlusion
       .replace('#include <fog_fragment>', (o.fog === false ? '' : '#ifdef USE_FOG\n{ vec3 fd = tWP - cameraPosition; float fL = length( fd ); fd /= max( fL, 1e-3 ); float ff = toonFogAmt( tWP, fd, fL ); gl_FragColor.rgb = mix( gl_FragColor.rgb, toonFogCol( fd, ff ), ff ); tSunPart = mix( tSunPart, 1., ff ); }\n#endif\n') + '#ifdef OPAQUE\ngl_FragColor.a = 1. - .9 * clamp( tSunPart, 0., 1. );\n#endif');
   };
-  const key = 'v6|' + D + '|' + (sway > 0) + '|' + (o.fog === false) + '|' + (o.key || '') + '|' + (o.vertexPars || '') + (o.vertexCode || '') + (o.fragPars || '') + (o.colorCode || '') + (o.lightCode || '') + '|' + prevKey;
+  const key = 'v7|' + D + '|' + (sway > 0) + '|' + (o.fog === false) + '|' + (o.key || '') + '|' + (o.vertexPars || '') + (o.vertexCode || '') + (o.fragPars || '') + (o.colorCode || '') + (o.lightCode || '') + '|' + prevKey;
   m.customProgramCacheKey = () => key + G.quality;
   const clone = m.clone; m.clone = function () { const c = clone.call(this); delete c.onBeforeCompile; delete c.customProgramCacheKey; delete c.clone; if (prev) c.onBeforeCompile = prev; c.userData = {}; return patchToon(c, o); };
   m.needsUpdate = true; return m;

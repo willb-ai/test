@@ -53,7 +53,7 @@ class Cloth:
     def silk(s, col, m=None, dam=.16, k=.8, seed=1):
         d = damask(s.h, s.w, k); f = hexc(col) * (1 + dam * (d * 2 - 1))[..., None]; th = 1 + .05 * np.sin(s.x * 2.1 + 2 * fbm(s.h, s.w, 6, 2, seed)) * (d > .5) + .05 * np.sin(s.y * 2.3) * (d <= .5); f = f * th[..., None]; s.put(f, m); return s
     def linen(s, col, m=None):
-        v = R.normal(0, .045, (1, s.w)) + R.normal(0, .045, (s.h, 1)); wv = .045 * np.sin(s.x * 2.6) * np.sin(s.y * 2.6); sl = (fbm(s.h, s.w, 90, 1) - .5) * .1; s.put(hexc(col) * (1 + v + wv + sl)[..., None], m); return s
+        v = R.normal(0, .026, (1, s.w)) + R.normal(0, .026, (s.h, 1)); wv = .045 * np.sin(s.x * 2.6) * np.sin(s.y * 2.6); sl = (fbm(s.h, s.w, 90, 1) - .5) * .1; s.put(hexc(col) * (1 + v + wv + sl)[..., None], m); return s
     def put(s, rgb, m=None):
         if m is None: s.c = np.broadcast_to(rgb, s.c.shape).copy()
         else: s.c = lerp(s.c, np.broadcast_to(rgb, s.c.shape), m[..., None])
@@ -113,7 +113,7 @@ def eagle(C, cx, cy, w, h, tint='#191613'):
     C.put(hexc('#8f7a50') * (1 + .3 * np.sin((C.x - C.y) * 1.5))[..., None], np.clip(quill * .6 + sc * .75, 0, 1) * inn * low * .8)
     dt = cv2.distanceTransform((m > .5).astype(np.uint8), cv2.DIST_L2, 5); C.put(hexc('#8c6f38') * (.8 + .4 * np.sin((C.x + C.y) * .9))[..., None], np.exp(-((dt - 2.4) / 1.2) ** 2) * .75)
     b = lambda cx_, cy_, rx, ry: sm(1.15, .85, np.hypot((C.x - cx - cx_ * w) / (rx * w), (C.y - cy - cy_ * h) / (ry * h)))
-    for s in (-1, 1): C.sew(m * b(s * .197, -.352, .028, .05), hexc('#c8983a'), cord=None, gold=.8); C.sew(m * np.maximum(b(s * .225, .225, .05, .075), 0), hexc('#c08f34'), cord=None, gold=.8, thread=.2); e_ = b(s * .145, -.435, .0075, .012); C.put(hexc('#e8d9a8'), e_); C.put(hexc('#200c08'), b(s * .146, -.433, .0035, .006))
+    for s in (-1, 1): C.sew(m * b(s * .197, -.352, .028, .05), hexc('#c8983a'), cord=None, gold=.8); C.sew(m * np.maximum(b(s * .225, .225, .05, .075), 0), hexc('#c08f34'), cord=None, gold=.8, thread=.2); e_ = b(s * .145, -.435, .0075, .012); C.put(hexc('#b98a3a'), b(s * .146, -.433, .0055, .009)); C.put(hexc('#140a06'), b(s * .1465, -.432, .003, .005))
 def shield(C, cx, cy, w, h):
     yy = (C.y - (cy - h / 2)) / h; xx = np.abs(C.x - cx) / (w / 2); lim = np.where(yy < .62, 1., np.sqrt(np.clip(1 - ((yy - .62) / .38) ** 2, 0, 1)) ** .9); return ((xx < lim) & (yy > 0) & (yy < 1)).astype(float)
 def quarterly(C, cx, cy, w, h, mask, dk=.5):
@@ -165,7 +165,7 @@ def burgundy():
         return poly((h, w), [top + bot[::-1]], 3) / 255.
     for a in ((70, 56, w - 78, h - 60, 31, 4), (74, h - 58, w - 70, 58, 31, 9)):
         m = limb(*a); an = np.arctan2(a[3] - a[1], a[2] - a[0]); gr = fbm(h, w, 14, 4, a[5]); u = (C.x * -np.sin(an) + C.y * np.cos(an)); C.sew(m, hexc('#8c2420') * (1 + .26 * (gr - .5) + .07 * np.sin(u * .5 + gr * 9))[..., None], cord='#5f1a17', cw=3, ang=an + 1.57, thread=.08, raise_=.7); dt = cv2.distanceTransform((m > .5).astype(np.uint8), cv2.DIST_L2, 5); C.put(hexc('#d9c48f'), np.exp(-((dt - 8) / 1.3) ** 2) * (np.sin((C.x * np.cos(an) + C.y * np.sin(an)) * .55) > .1) * .7)
-    C.age(.5, .8, 33, patch=[(930, 398, 120, 92, -7, '#b9a987'), (300, 640, 74, 88, 9, '#8f7f63')]).edge('rtb', holes=3, fray=34, seed=8).save('burgundy')
+    C.age(.5, .8, 33, patch=[(930, 398, 120, 92, -7, '#b9a987'), (300, 640, 74, 88, 9, '#8f7f63')]).edge('rb', holes=4, fray=24, seed=8).save('burgundy')
 def castile():
     C = Cloth(1024, 1024); quarterly(C, 512, 512, 1024, 1024, np.ones((1024, 1024)), .62); C.line([(512, 0), (512, 1024)], 5); C.line([(0, 512), (1024, 512)], 5); C.age(.34, .55, 41, patch=[(905, 660, 80, 104, -5, '#7e2a28')]).edge('rtb', holes=3, fray=20, fringe='#a8802f', seed=11).save('castile')
 def plusultra():
@@ -173,7 +173,7 @@ def plusultra():
 def maria():
     w, h = 800, 1200; C = Cloth(w, h).silk('#86181f', dam=.18, k=.8); border(C, 34, 3.4); border(C, 92, 2.6); scroll(C, 34, 58); cx, cy = 400, 585; X, Y = (C.x - cx) / 262, (C.y - cy) / 452; th = np.arctan2(C.y - cy, (C.x - cx) * 1.35); r = np.hypot(X, Y); n = 44; k = th / (2 * np.pi) * n; i = np.floor(k) % 2; wob = np.where(i > 0, .22 * np.sin(r * 26), 0); f = np.abs(np.mod(k + wob, 1) - .5) * 2; ln = np.where(i > 0, 1., 1.08); ray = (f < np.clip((ln - r) / .55, 0, 1) * .86) & (r > .2); C.sew(ray.astype(float), hexc('#c8973a'), cord=None, gold=1., thread=.22, ang=th, raise_=.8)
     C.sew(sm(.62, .60, r), hexc('#d9b25a'), cord='#e8cc84', cw=3, gold=1., ang=th, thread=.12); V = CH['virgin']; a = cv2.GaussianBlur(V[..., 3], (0, 0), 3.2); a = np.clip((a - .5) * 5 + .4, 0, 1); rgb = V[..., :3] / 1.; rgb = cv2.pyrMeanShiftFiltering((rgb[..., ::-1] * 255).astype(np.uint8), 7, 16)[..., ::-1] / 255.; rgb = cv2.edgePreservingFilter((rgb * 255).astype(np.uint8), flags=1, sigma_s=14, sigma_r=.22) / 255.; lum = rgb.mean(2, keepdims=True); rgb = lerp(lum, rgb, 1.1); rgb = np.clip(rgb, 0, 1); rr, gg, bb = rgb[..., 0], rgb[..., 1], rgb[..., 2]; yy = np.linspace(0, 1, rgb.shape[0])[:, None]
-    mant = sm(.60, .74, bb / (gg + .02)) * sm(.13, .22, (rr - gg) / (rr + .05)) * sm(.38, .42, yy); mant = cv2.GaussianBlur(cv2.medianBlur((mant * 255).astype(np.uint8), 7).astype(float) / 255, (0, 0), 1.2)[..., None]; L_ = rgb.mean(2, keepdims=True); rgb = lerp(rgb, np.array([.20, .38, .62]) * (.25 + L_ * 1.7), mant * .92)   # her mantle, blue as the painters had it
+    mant = poly(rgb.shape[:2], [[(8,380),(60,378),(90,480),(74,620),(80,692),(138,655),(152,700),(136,745),(182,842),(264,934),(244,958),(160,1000),(86,890),(68,730),(20,560)], [(128,434),(190,458),(276,424),(266,484),(215,507),(170,502),(122,482)]]) / 255.; mant = cv2.GaussianBlur(mant, (0, 0), 1.6) * sm(.02, .10, (rr - gg)) * (1 - .0 * yy); mant = cv2.GaussianBlur(mant, (0, 0), 2.5)[..., None]; L_ = rgb.mean(2, keepdims=True); rgb = lerp(rgb, np.array([.17, .29, .46]) * (.12 + L_ * 2.1), np.clip(mant * 1.2, 0, 1) * .95)   # her mantle, blue as the painters had it
     rgb = np.clip((rgb - .06) * 1.12, 0, 1) ** .92 * np.array([1.02, .96, .85]); rgb = np.minimum(rgb, .78 + (rgb - .78) * .45); q = np.dstack([rgb, a]); H = 800; W = H * q.shape[1] / q.shape[0]; P = place(C, q, cx + 8, cy + 6, W, H); m = P[..., 3] * sm(950, 938, C.y + 7 * np.sin(C.x / 23) + .0009 * (C.x - cx - 6) ** 2); C.c *= (1 - .5 * nd.shift(cv2.GaussianBlur(m, (0, 0), 9), (6, 5)) * (1 - m))[..., None]; cr = (fbm(h, w, 70, 2) - .5) * .2 + .05 * np.sin(C.x * 2.5) * np.sin(C.y * 2.5); C.put(P[..., :3] * (1 + cr)[..., None], m); C.gold *= 1 - m; dt = cv2.distanceTransform((m > .5).astype(np.uint8), cv2.DIST_L2, 5); C.put(hexc('#4a2a14'), np.exp(-((dt - 1) / 1.4) ** 2) * .6)
     for j in range(12):   # stars about her head
         t = np.pi * (1.06 + .88 * j / 11); sx, sy = cx + 250 * np.cos(t) * 1.0, cy - 250 + 210 * np.sin(t); R0 = 17; p = []

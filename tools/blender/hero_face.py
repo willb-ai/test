@@ -36,10 +36,7 @@ def head_uv():
     """per quad corner uv of the head island in our body atlas (v up)"""
     import mhlib as mh; 
     B = mh.base(); return B
-def jaw_weight(V, N):
-    """the jaw carries the lower lip, chin and lower cheek; parted cleanly at the lips, softly outside their corners. Returns weight and the lip side (+ upper, - lower)"""
-    x, y, z = V.T; ax = np.abs(x); ym = np.interp(ax, [0, .012, .0247, .05], [1.5172, 1.5174, 1.5154, 1.513]); inn = z < np.interp(ax, [0, .015, .025, .04], [.117, .115, .107, .09]); s = y - ym - .0014 * N[:, 1] * (ax < .027); out = np.maximum(ax - .0235, 0); wd = np.where(inn & (ax < .03), .006, .0006 + out * .75)
-    w = ss(wd, -wd, s + out * .25); w *= ss(.0, .055, z - np.maximum(y - 1.50, 0) * .5) * ss(1.435, 1.462, y + np.maximum(z - .06, 0) * .5) * ss(.075, .05, ax - np.maximum(z, 0) * .25); return w, s
+from mhlib import jaw_split as jaw_weight
 def wrap(name):
     C = CH[name]; fc = C['face']; from hero_tex import source; g, P = source(name, C, True); T = g['T']; first, inv = weld(P, 2e-5); U = P[first]; F = inv[T]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])]
     hm = (U[:, 1] > 1.36) & (np.abs(U[:, 0]) < .125); FH = F[hm[F].all(1)]; bv = BVH(U, FH); B = Body(); V = B.a['pos'] * B.m['posScale']; Q = B.a['quads'].astype(int); N = vnormals(V, B.T); bb = BVH(V, B.T)
@@ -139,7 +136,7 @@ def face_part(r, S=2048):
     # largest connected piece only
     from scipy.sparse.csgraph import connected_components
     q = Q[sel]; n = len(X); e = np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 3]]]); _, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False); ki = np.nonzero(sel)[0]; ki = ki[l[q[:, 0]] == np.bincount(l[q[:, 0]]).argmax()]; q = Q[ki]; isl = QI[ki]; uv = UV4[ki]
-    hd = isl == 'head'; lo, hi = uv[hd].reshape(-1, 2).min(0), uv[hd].reshape(-1, 2).max(0); uv[hd] = .004 + (uv[hd] - lo) / (hi - lo) * .992; uv[~hd] = np.nan # inner flesh: parked on a small patch below
+    hd = isl == 'head'; lo, hi = uv[hd].reshape(-1, 2).min(0), uv[hd].reshape(-1, 2).max(0); uv[hd] = .004 + (uv[hd] - lo) / (hi - lo) * .992; np.save(TMP + 'uvbox.npy', np.r_[lo, hi]); uv[~hd] = np.nan # inner flesh: parked on a small patch below
     hv = np.unique(q[isl == 'head']); X = X.copy()
     for s, sg in (('L', 1), ('R', -1)):
         sq = q[np.char.startswith(isl.astype(str), 'eye') & (X[q].mean(1)[:, 0] * sg - mid * sg > 0)]; sv = np.setdiff1d(np.unique(sq), hv); rv_ = np.intersect1d(np.unique(sq), hv); c, R_ = r['eye'][s]['c'], r['eye'][s]['r']; dd = ((V[sv][:, None] - V[rv_][None]) ** 2).sum(2); j = rv_[dd.argmin(1)]; dep = 1 + (np.sqrt(dd.min(1)) > np.median(np.sqrt(dd.min(1)))); p0 = X[j]; dz = np.maximum(p0[:, 2] - c[2], .002); X[sv] = p0 - np.array([0, 0, 1.]) * (.0016 * dep + np.maximum(np.linalg.norm(p0 - c, axis=1) - R_ * 1.03, 0))[:, None] + unit((p0 - c) * [1, 1, 0]) * (.0003 * dep)[:, None]

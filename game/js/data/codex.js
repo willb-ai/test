@@ -15,7 +15,7 @@
 //   5 cajamarca  fires confession procession book plaza hand arms_inca arms_spain valverde falconet usnu bolas spiders feather_cloth
 //   6 rescate    room chess pachacamac chalcuchimac brothers batcloak melt night_moon execution quispe_sisa sheet_of_paper silver_shoes gold_seat illapa
 //   7 vilcaconga trumpet sarpay stake quisquis trepanation ollantaytambo
-//   8 cusco      ceques calendar sky mummies coricancha tocapu suyus citua siege jauja manco chilche wayyaya ear_piercing ploughing
+//   8 cusco      ceques calendar sky mummies coricancha tocapu suyus two_romes citua siege jauja manco chilche wayyaya ear_piercing ploughing
 //   9 lima       lima measure world_turned taulichusco one_cloak orange_garden
 // The book also has leaves that belong to nobody's list (two_suns two_books book_table khipu_page struck struck2 wordsquare). L.unlock takes those ids too.
 import { plate } from './codex_art.js';
@@ -471,6 +471,9 @@ export const CODEX = {
   suyus: e('places', 'The four parts together', 'Tawantinsuyu', 3,
     'They have no name for it such as we would give, no Peru, no empire. They say: the four parts, together. Four roads leave from four corners of one square, to the snow, the desert, the forest and the lake. I have been nineteen months on one of them. I asked how long the whole was. He took a handful of sand, which they had carried up there from the sea, and let it go.',
     'Chinchaysuyu, Antisuyu, Qullasuyu and Kuntisuyu, meeting at Cusco. Ten million people by common estimate, along some 4,000 km. Polo de Ondegardo found the square spread with Pacific sand.'),
+  two_romes: e('customs', 'The two Romes', 'Qosqo, Roma', 3,
+    'Somebody is always telling us that we are the Romans. I have seen the Roman road at home. Thistles grow in it. I have walked this one for a year, and every morning it had been swept. There they moved peoples about like chessmen, and here also. There the beaten king walked through the city, and here also. So there are two Romes. I have looked for us in both.',
+    'Xerez set the conquest against Rome’s in his printed prologue (1534); Cieza put the Inca road above the Roman one in Spain; Garcilaso (1609) called Cusco another Rome. The Inca trod on captured arms, says Betanzos.'),
   citua: e('customs', 'Evil, get out', 'Sitwa', 3,
     'On a night of no moon they send the dogs away so that nothing will howl. Then a shout goes up, and every door flies open, and the people stand shaking their blankets into the street, and four hundred men run down the four roads with spears, driving all the sickness before them, from hand to hand, until it is in the rivers. I shook my cloak too. I had a good deal to get out of it.',
     'Molina and Cobo describe the night, held as the rains began. Warm maize dough was put on faces, doors and the dead. For days nobody might quarrel, or ask for a debt.'),

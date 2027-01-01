@@ -171,6 +171,15 @@ def ramp(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 *
 def adjacency(n, Q):
     from scipy.sparse import coo_matrix, diags
     e = np.concatenate([Q[:, [i, (i + 1) % Q.shape[1]]] for i in range(Q.shape[1])]); A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); A.data[:] = 1; d = np.asarray(A.sum(1)).ravel(); return diags(1 / np.maximum(d, 1)) @ A
+def jaw_split(V, N):
+    """the jaw carries the lower lip, chin and lower cheek; parted cleanly at the lips, softly outside their corners. Returns weight and the lip side (+ upper, - lower)"""
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); x, y, z = V.T; ax = np.abs(x); ym = np.interp(ax, [0, .012, .0247, .05], [1.5172, 1.5174, 1.5154, 1.513]); inn = z < np.interp(ax, [0, .015, .025, .04], [.117, .115, .107, .09]); s = y - ym - .0014 * N[:, 1] * (ax < .027); out = np.maximum(ax - .0235, 0); wd = np.where(inn & (ax < .03), .006, .0006 + out * .75)
+    w = ss(wd, -wd, s + out * .25); w *= ss(.0, .055, z - np.maximum(y - 1.50, 0) * .5) * ss(1.435, 1.462, y + np.maximum(z - .06, 0) * .5) * ss(.075, .05, ax - np.maximum(z, 0) * .25); return w, s
+def jaw_field(V, N, Q):
+    """jaw_split, relaxed along the surface but never across the lips"""
+    w, _ = jaw_split(V, N); e = np.unique(np.sort(np.concatenate([Q[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0)
+    for _ in range(8): q = e[np.abs(w[e[:, 0]] - w[e[:, 1]]) < .55]; a = np.bincount(q[:, 0], w[q[:, 1]], len(V)) + np.bincount(q[:, 1], w[q[:, 0]], len(V)); c = np.bincount(q.ravel(), minlength=len(V)); w = np.where(c > 0, .5 * w + .5 * a / np.maximum(c, 1), w)
+    return w
 def skin_weights(X, jt):
     """X: fitted template. -> dense (n, bones)"""
     B = base(); R, P = bind_frames(jt); n = len(X); C = coarse_weights(B); nb = adjacency(n, B.Q); W = np.zeros((n, len(BONES))); raw = lambda k: (lambda o, a: (np.add.at(o, a[:, 0].astype(int), a[:, 1]) if len(a) else None, o)[1])(np.zeros(n), B.W0[k]) if k in B.W0 else np.zeros(n)
@@ -197,7 +206,8 @@ def skin_weights(X, jt):
         m = along('shin', 'foot'); e = 1 - ramp(m, .005, .17); W[:, BI['kne' + S]] += sn * e; W[:, BI['shin' + S]] += sn * (1 - e); W[:, BI['foot' + S]] += ft
     body = np.unique(B.Q); Wb = smooth_w(W, nb, 3); far = np.ones(n, bool); far[body] = False; keepH = C['head'] > .999; W = np.where((far | keepH)[:, None], W, Wb)
     # jaw: lower face below the lip line, taken from the MakeHuman jaw + lower lip, never the neck root
-    jw = raw('jaw') + raw('oris05') + raw('oris06') + raw('oris06.L') + raw('oris06.R') + .5 * (raw('oris07.L') + raw('oris07.R')) + .55 * (raw('risorius03.L') + raw('risorius03.R'))
+    # MakeHuman's mouth groups overlap across the lips (oris05 and 06 sit in the UPPER lip), so the split is drawn on the surface itself
+    T_ = np.concatenate([B.Q[:, [0, 1, 2]], B.Q[:, [0, 2, 3]]]); jw = jaw_field(X, normals(X, T_), B.Q)
     for k in B.W0:
         if k.startswith('tongue'): jw += raw(k)
     for g, full in (('helper-lower-teeth', 1), ('helper-tongue', 1), ('helper-upper-teeth', 0)): jw[np.unique(B.grp[g][..., 0])] = full

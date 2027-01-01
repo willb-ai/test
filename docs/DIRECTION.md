@@ -152,7 +152,9 @@ Borrow Muad'Dib's PRESENCE, not his costume: absolute stillness, unblinking star
 
 ## SPAIN AS THE NEW ROME (user decision, light touch)
 "U can lean in a little on the spain as the new roman empire and these guys as the new roman legionaries, play with that a little bit."
-- It is how they saw themselves: Charles V, Holy Roman Emperor, "Caesar" in his own letters; double-headed eagle; PLUS ULTRA on the Pillars of Hercules; chroniclers measuring these deeds against the Romans. Extremadura is full of real Rome (Mérida, the bridge at Alcántara).
+- It is how they saw themselves: Charles V, Holy Roman Emperor; double-headed eagle; PLUS ULTRA on the Pillars of Hercules; chroniclers measuring these deeds against the Romans. Extremadura is full of real Rome (Mérida, the bridge at Alcántara).
 - Two Romes face each other: the Inca roads, post-houses, legions of conscripts, moved peoples and triumphs are the more Roman of the two, and the clever Spaniards notice it. Keep that irony.
 - Expressed through: banners and standards (eagle, cross of Burgundy, Plus Ultra), discipline of the march and the shield wall, a few lines of dialogue, a codex leaf, composition (low, frontal, processional). Pizarro cannot read: what he knows of Caesar he has been told or read aloud to.
 - NOT: Roman armour, togas, Latin slogans shouted in battle, SPQR, or modern political echoes. One touch per level at most. The Faith stays the deeper key than the Empire.
+
+Hook-ups still to paste (exact lines in docs/api_standards.md): sierra `road_rome`, cajamarca `post_xerez`, rescate `triumph` (the most important), cusco `sancho_walls` + codex `two_romes`. Level authors: wire yours.

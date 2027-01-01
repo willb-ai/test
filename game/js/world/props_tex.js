@@ -1,9 +1,10 @@
 // Hand-painted style canvas textures for props: wood, hulls, sails, banners, rugs, pages. Owner: props.
 import * as THREE from 'three';
 import { rng } from '../core/ctx.js';
+import { reweave } from './standards_tex.js';   // the real sewn cloths replace the painted ones as soon as they are in
 const cache = new Map();
 /** cached texture by name */
-export function T(name) { let t = cache.get(name); if (t) return t; const p = PAINT[name]; if (!p) throw new Error('props texture ' + name); const c = document.createElement('canvas'); c.width = p[0]; c.height = p[1]; const x = c.getContext('2d'); p[2](x, p[0], p[1], rng(name.length * 977 + name.charCodeAt(0) * 31 + name.charCodeAt(name.length - 1))); t = new THREE.CanvasTexture(c); if (name !== 'coins') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (p[3]) t.repeat.set(p[3], p[3]); t.anisotropy = 4; t.name = 'props_' + name; cache.set(name, t); return t; }
+export function T(name) { let t = cache.get(name); if (t) return t; const p = PAINT[name]; if (!p) throw new Error('props texture ' + name); const c = document.createElement('canvas'); c.width = p[0]; c.height = p[1]; const x = c.getContext('2d'); p[2](x, p[0], p[1], rng(name.length * 977 + name.charCodeAt(0) * 31 + name.charCodeAt(name.length - 1))); t = new THREE.CanvasTexture(c); if (name !== 'coins') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (p[3]) t.repeat.set(p[3], p[3]); t.anisotropy = 4; t.name = 'props_' + name; cache.set(name, t); if (name.startsWith('flag_')) reweave(name.slice(5), t); return t; }
 const TAU = Math.PI * 2;
 const fill = (x, w, h, c) => { x.fillStyle = c; x.fillRect(0, 0, w, h); };
 const lin = (x, x0, y0, x1, y1, ...s) => { const g = x.createLinearGradient(x0, y0, x1, y1); s.forEach((c, i) => g.addColorStop(i / (s.length - 1), c)); return g; };

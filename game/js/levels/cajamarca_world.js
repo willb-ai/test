@@ -58,7 +58,7 @@ export async function build(L) {
   { const T = W.A.usnuTop, top = 8.46 + F - 0.12, e = T.x - 3; G.world.addBox({ x: e - 1.7, y: top - 2.41, z: T.z, w: 3.9, h: 2.41, d: 2.6, ry: Math.PI / 2, ramp: true, cam: false }); G.world.addBox({ x: e - 0.15, y: top - 1, z: T.z, w: 0.6, h: 1, d: 3.9, cam: false }); }
   // the wall that will come down: keep its collider in our own hands so a retry can stand it up again
   { const live = p.userData.live || p.userData.world || [], c = live.find(k => k.tag === 'breach'); W.bc = c ? { live: c, spec: { ...c } } : null; }
-  cullHalls(p); slimShadows(p);
+  cullHalls(p); slimShadows(p); paving(p);
   const still = new THREE.Group(), town = new THREE.Group(); L.group.add(still, town); const L0 = L, into = g => ({ add(o, x, y, z, ry) { o.position.set(x, y ?? G.world.groundY(x, z), z); if (ry != null) o.rotation.y = ry; g.add(o); return o; }, group: g });
   L = into(still);
   // ---- the lodging (north-west hall): cloth baled to the roof, a brazier, benches
@@ -72,6 +72,9 @@ export async function build(L) {
   safe('guns', () => { const c = W.A.cannon || []; for (const i of [2, 3]) if (c[i]) put(L, P.falconet({}), c[i].x + 2.5, c[i].z, Math.PI / 2, c[i].y); if (c[0]) { put(L, P.crate({ s: 0.6 }), c[0].x + 1, c[0].z + 1.5, 0.4, c[0].y); put(L, P.barrel?.({}) || P.crate({}), c[1].x + 1, c[1].z - 1.5, 0, c[1].y); } });
   // ---- things a town leaves when it leaves in a hurry (nothing on the swept floor of the square itself)
   safe('left', () => { for (const [x, z, k] of [[-118, 12, 0], [-112, -112, 1], [-101, 112, 2], [96, 30, 0], [100, -30, 1]]) put(L, [P.pot_aribalo({ h: 1.1 }), P.basket({ fill: 'maize' }), P.loom?.({}) || P.basket({})][k], x, z, R() * 6); });
+  // ---- what is brought to the foot of the throne, and was still there when they swept
+  safe('offerings', () => { const r = rng(23), T = W.A.usnuTop || { x: 78, z: -19 }; for (let i = 0; i < N(26); i++) { const k = r(), x = T.x - 15.5 - r() * 3.2, z = T.z - 9 + r() * 21, o = k < 0.45 ? P.pot_aribalo({ h: 0.35 + r() * 0.75 }) : k < 0.7 ? P.basket({ fill: 'maize' }) : P.rug({ w: 0.9 + r() * 0.6, d: 0.6 + r() * 0.4 }); put(L, o, x, z, r() * 6.3, k < 0.7 ? F : F + 0.03); } });
+  safe('wear', () => wear(L0));
   // ---- the town behind the sunset gate: kanchas along the street, shut and silent
   L = into(town);
   safe('town', () => {
@@ -121,10 +124,24 @@ export function fuse(L, group) {
   group.updateMatrixWorld(true); const by = new Map(); group.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.morphTargetInfluences || Array.isArray(o.material) || !o.visible) return; const sig = o.material.uuid + Object.keys(o.geometry.attributes).sort().map(k => k + o.geometry.attributes[k].itemSize + o.geometry.attributes[k].array.constructor.name).join() + o.castShadow + o.receiveShadow; if (!by.has(sig)) by.set(sig, []); by.get(sig).push(o); });
   for (const list of by.values()) { if (list.length < 2) continue; try { const gs = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.morphAttributes = {}; return g.applyMatrix4(o.matrixWorld); }), m = new THREE.Mesh(mergeGeometries(gs), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.name = 'fused'; (group || L.group).add(m); for (const o of list) o.parent.remove(o); gs.forEach(g => g.dispose()); } catch (e) { console.warn('fuse', e.message); } }
 }
+/** the slabs of the axis lie a hand above the earth: keep them apart at any distance */
+function paving(p) { const seen = new Map(); p.traverse(o => { if (!o.isMesh || !/^mon:(earth|pave)$/.test(o.material.name || '')) return; let m = seen.get(o.material); if (!m) { const e = /earth/.test(o.material.name); m = o.material; m.polygonOffset = true; m.polygonOffsetFactor = e ? 1.5 : -0.5; m.polygonOffsetUnits = e ? 6 : -2; seen.set(o.material, m); } o.material = m; if (/earth|pave/.test(m.name)) o.castShadow = false; }); }
+/** a floor four generations have walked on: dust the brooms push to the foot of the walls, darker paths, the pale ring where he always stops */
+function wear(L) {
+  const tx = (seed, f) => tex.canvas(256, 256, (c, w, h) => { const im = c.createImageData(w, h), D = im.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w * 2 - 1, v = y / h * 2 - 1, n = fbm(x / 46 + seed, y / 19 + seed, 4) * 0.5 + 0.5, g = noise2(x / 2.1 + seed, y / 2.1, 2) * 0.5 + 0.5, i = (y * w + x) * 4; D[i] = D[i + 1] = D[i + 2] = 205 + 50 * g; D[i + 3] = 255 * clamp(f(u, v, n)) * (0.7 + 0.3 * g); } c.putImageData(im, 0, 0); });
+  const soft = (u, v) => smooth(1, 0.35, Math.hypot(u, v)), R = rng(77), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+  const lay = (name, map, list) => { const m = mat({ map, transparent: true, rough: 1 }); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -6; const I_ = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m, list.length); list.forEach(([x, z, a, w, d, c], i) => { I_.setMatrixAt(i, m4.compose(new THREE.Vector3(x, F + 0.075 + (i % 7) * 0.002, z), q4.setFromEuler(e.set(0, a, 0)), new THREE.Vector3(w, 1, d))); I_.setColorAt(i, col.set(c)); }); I_.name = 'wear:' + name; I_.receiveShadow = true; I_.renderOrder = 1; I_.frustumCulled = false; L.group.add(I_); };
+  const drift = [], path = [];
+  for (const t of ['N', 'S', 'P', 'V']) { const ds = W.A[t + '.door'] || []; ds.forEach((d, i) => { const nx = Math.sin(d.yaw), nz = Math.cos(d.yaw), tx_ = nz, tz_ = -nx; for (let k = 0; k < 2; k++) { const s = (k - 0.5) * 7.4 + (R() - 0.5) * 2; drift.push([d.x + nx * (1.5 + R() * 1.4) + tx_ * (s + 3.6), d.z + nz * (1.5 + R() * 1.4) + tz_ * (s + 3.6), d.yaw, 7 + R() * 5, 2.6 + R() * 2.4, '#e9c99b']); } path.push([d.x + nx * 9, d.z + nz * 9, d.yaw + Math.PI / 2, 22, 5 + R() * 2, '#5d4430']); }); }
+  for (let i = 0; i < 34; i++) drift.push([-90 + R() * 185, (R() - 0.5) * 120, 0.25 + R() * 0.5, 14 + R() * 20, 4 + R() * 7, R() < 0.5 ? '#f0d9b4' : '#d8b488']); for (let i = 0; i < 26; i++) path.push([-95 + R() * 190, (R() - 0.5) * 130, R() * 3, 10 + R() * 22, 5 + R() * 12, '#6a4d36']);
+  lay('path', tx(3, (u, v, n) => soft(u, v) * smooth(0.35, 0.75, n) * 0.5), path); lay('drift', tx(11, (u, v, n) => soft(u, v) * smooth(0.42, 0.66, n) * 0.85), drift);
+}
+/** by day the hills behind him give up their colour: under that grade one thing may be gold, and it is carried on men */
+function drain(day) { const c = new THREE.Color(1, 1, 1); if (day) c.setRGB(0.74, 0.98, 1.75); G.terrain?.group?.traverse?.(o => { const m = o.material; if (m?.color && !m.transparent) m.color.copy(c); }); }
 /** the halls are lit by what comes in at the doors: nothing at night but firelight, a blade at dawn, a furnace at noon */
 const INSIDE = { night: ['#332a2b', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#4a4038', 1], dayx: ['#4a4038', 0], dusk: ['#c86a4a', 0.5] };
 export function interior(mode = 'night', k = 1) {
-  const [hex, beams] = INSIDE[mode] || INSIDE.night, c = new THREE.Color(hex).multiplyScalar(k); if (!W.plaza) return;
+  const [hex, beams] = INSIDE[mode] || INSIDE.night, c = new THREE.Color(hex).multiplyScalar(k); drain(/^day/.test(mode)); if (!W.plaza) return;
   W.plaza.traverse(o => { if (!o.isMesh) return; if (/^mon:i/.test(o.material.name || '')) o.material.color.copy(c); else if (o.name === 'beam' || o.name === 'pools') { o.visible = beams > 0; } });
 }
 

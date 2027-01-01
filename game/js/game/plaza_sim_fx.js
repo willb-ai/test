@@ -55,11 +55,11 @@ export function createFigures(core, T, o = {}) {
   return F;
 }
 // ---------------------------------------------------------------- dust: big soft volumes raised where many feet move fast, lit from the sun side, brightest looking into the sun
-const DUST_V = `attribute vec4 aP, aV, aS; uniform float uNow; uniform vec2 uWind; varying vec2 vU; varying float vA, vSeed; varying vec3 vW;
+const DUST_V = `attribute vec4 aP, aV, aS; uniform float uNow, uGain; uniform vec2 uWind; varying vec2 vU; varying float vA, vSeed; varying vec3 vW;
 void main(){ float age = uNow - aP.w, k = age / aS.y; if (k <= 0. || k >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec3 c = aP.xyz + aV.xyz * (1. - exp(-age * .45)) * 2.2 + vec3(uWind.x, 0., uWind.y) * age * .3; float sz = aV.w * (1. + aS.w * sqrt(k)); c.y += sz * .38;
   vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vec3 w = c + (r * position.x + u * position.y) * sz;
-  vW = w; vU = position.xy; vSeed = aS.x; vA = aS.z * smoothstep(0., .14, k) * (1. - smoothstep(.4, 1., k)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
+  vW = w; vU = position.xy; vSeed = aS.x; vA = aS.z * uGain * smoothstep(0., .14, k) * (1. - smoothstep(.4, 1., k)); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
 const DUST_F = `uniform sampler2D uNoise; uniform vec3 uSunDir, uSunColor, uSkyHorizon, uSkyZenith, uSoil; uniform float uFloor; varying vec2 vU; varying float vA, vSeed; varying vec3 vW;
 void main(){ float d = length(vU); if (d > 1.) discard; vec2 q = vU * .5 + .5; float n = texture2D(uNoise, q * .33 + vSeed * vec2(.37, .61)).r, n2 = texture2D(uNoise, q * .8 + vSeed).g;
   float a = smoothstep(1., .1, d + (n - .5) * .8) * (.5 + .7 * n2) * vA; a *= smoothstep(uFloor - .2, uFloor + 1.4, vW.y) * smoothstep(1.2, 5., distance(vW, cameraPosition)); if (a < .003) discard;
@@ -68,12 +68,12 @@ void main(){ float d = length(vU); if (d > 1.) discard; vec2 q = vU * .5 + .5; f
 export function createDust(core, T, o = {}) {
   const M = o.count ?? [220, 480, 800][clamp(G.quality | 0, 0, 2)], g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
   const aP = new THREE.InstancedBufferAttribute(new Float32Array(M * 4).fill(-1e6), 4), aV = new THREE.InstancedBufferAttribute(new Float32Array(M * 4), 4), aS = new THREE.InstancedBufferAttribute(new Float32Array(M * 4).fill(1), 4); for (const a of [aP, aV, aS]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', aP); g.setAttribute('aV', aV); g.setAttribute('aS', aS); g.instanceCount = M;
-  const now = { value: 0 }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: DUST_V, fragmentShader: DUST_F, uniforms: toonUniforms({ uNow: now, uSoil: { value: new THREE.Color(o.soil || '#d8b78c') }, uFloor: { value: T.y + .12 } }), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }));
+  const gainU = { value: 1 }, now = { value: 0 }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: DUST_V, fragmentShader: DUST_F, uniforms: toonUniforms({ uNow: now, uGain: gainU, uSoil: { value: new THREE.Color(o.soil || '#d8b78c') }, uFloor: { value: T.y + .12 } }), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }));
   m.frustumCulled = false; m.renderOrder = 8; m.name = 'plaza:dust'; G.scene.add(m);
   const R = rng(o.seed ?? 77), D = core.dens, c = Math.cos(T.ry), s = Math.sin(T.ry); let head = 0, t = 0, dirty = false;
   const puff = (lx, lz, y, vx, vy, vz, size, life, alpha, grow = 2.2) => { const k = head++ % M, q = k * 4; aP.array[q] = T.x + lx * c + lz * s; aP.array[q + 1] = T.y + y; aP.array[q + 2] = T.z - lx * s + lz * c; aP.array[q + 3] = t; aV.array[q] = vx * c + vz * s; aV.array[q + 1] = vy; aV.array[q + 2] = -vx * s + vz * c; aV.array[q + 3] = size; aS.array[q] = R() * 9; aS.array[q + 1] = life; aS.array[q + 2] = alpha; aS.array[q + 3] = grow; dirty = true; };
   return {
-    mesh: m, puff,
+    mesh: m, puff, /** how thick it looks, for a picture */ set gain(v) { gainU.value = v; },
     /** sample the density grid: where people are many and fast, the ground comes up */
     update(dt, gain = 1) {
       t += dt; now.value = t; const tries = Math.ceil(M * dt * .55); for (let k = 0; k < tries; k++) { const ci = 2 + (R() * (D.W - 4) | 0), cj = 2 + (R() * (D.H - 4) | 0), cc = ci + cj * D.W, e = D.V[cc] * gain; if (e < 6 || R() > e * .012) continue; const nn = D.N[cc] || 1, dens = clamp(nn / 40), lx = D.x0 + (ci + R()) * 4, lz = D.z0 + (cj + R()) * 4; puff(lx, lz, .1, D.Vx[cc] / nn * .35, .35 + R() * .7, D.Vz[cc] / nn * .35, 2.6 + 3.4 * dens + R() * 1.5, 5 + R() * 5, .2 + .3 * clamp(e / 160)); }

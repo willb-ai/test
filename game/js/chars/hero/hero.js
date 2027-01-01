@@ -18,9 +18,9 @@ let auto = 1;
 export function createHero(spec = {}) {
   const model = spec.model || spec.hero, H = heroData(model); if (!H || !heroReady(model)) return null;
   const seed = spec.seed ?? auto++, height = spec.height || H.height * (spec.heightK || 1), body = createBody(H, H.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(EXPRS, seed, { blinkL: .1, blinkR: .1, squint: .12, press: .12, ...(spec.rest || {}) }); face.calm = !!spec.calm;
-  let lod = -1, vis = true, flashT = 0, near = null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
+  let light = spec.crowd ? .35 : /^(soldier|guard)$/.test(model) ? .5 : .75, lod = -1, vis = true, flashT = 0, near = null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
   const matOf = p => mats[p.map] ||= look(heroMaterial({ model, map: p.map, double: p.opt === 'cloak' || p.map === 'b' }));
-  function look(m) { const u = m.userData.u; if (spec.skinT) u.uSkinT.value.setRGB(...spec.skinT); if (spec.hairT) u.uHairT.value.set(...spec.hairT); else if (spec.hairK) u.uHairT.value.set(-1, -1, -1); if (spec.dye) u.uDye.value.set(...spec.dye); else if (spec.tint) { const c = new THREE.Color(spec.tint); u.uDye.value.set(c.r, c.g, c.b, .5); } u.uWear.value = spec.wear || 0; if (spec.plain) u.uPlain.value = spec.plain; if (spec.trim) u.uTrim.value.set(spec.trim); return m; }
+  function look(m) { const u = m.userData.u; if (spec.skinT) u.uSkinT.value.setRGB(...spec.skinT); if (spec.hairT) u.uHairT.value.set(...spec.hairT); else if (spec.hairK) u.uHairT.value.set(-1, -1, -1); if (spec.dye) u.uDye.value.set(...spec.dye); else if (spec.tint) { const c = new THREE.Color(spec.tint); u.uDye.value.set(c.r, c.g, c.b, .5); } u.uWear.value = spec.wear || 0; u.uHero.value = light; if (spec.plain) u.uPlain.value = spec.plain; if (spec.trim) u.uTrim.value.set(spec.trim); return m; }
   function setLod(q) {
     const top = Math.max(...H.parts.map(p => p.lod)), want = Math.min(q, top); if (want === lod) return; lod = want; for (const S of 'LR') if (h.held[S]) weaponShadow(h.held[S], Math.min(2, q)); for (const m of meshes) root.remove(m); meshes.length = 0;
     for (const p of H.parts) if (p.lod === lod && (!p.opt || spec[p.opt])) {
@@ -38,9 +38,12 @@ export function createHero(spec = {}) {
     setGrip(side, v) { gripT[side] = v; }, /** optional garments of this model, e.g. wear('cloak', true) */
     wear(k, on = true) { spec[k] = on ? 1 : 0; const q = lod; lod = -1; setLod(Math.max(0, q)); }, setHat() {}, get hat() { return null; },
     expression(n) { face.set(n); }, get expr() { return face.name; }, talk(s = 1.5) { face.talk(s); }, blink() { face.blink(); }, gaze(x, y, hold) { face.gaze(x, y, hold); },
+    /** strength of the light that goes with him (0..1): the player has 1 */
+    set light(v) { if (v !== light) { light = v; for (const n in mats) if (mats[n].userData.u.uHero) mats[n].userData.u.uHero.value = v; } }, get light() { return light; },
     flash(c = '#ffffff', dur = .12) { flashT = dur; setFlash(c, .8); }, setVisible(v) { vis = v; root.visible = v; },
     headPos(out = new THREE.Vector3()) { B.head.updateWorldMatrix(true, false); return out.set(0, .07 * k, .05 * k).applyMatrix4(B.head.matrixWorld); },
     update(dt) {
+      if (G.player?.human === h) h.light = 1;
       h.anim.update(dt); if (flashT > 0 && (flashT -= dt) <= 0) setFlash('#000', 0);
       root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, ck = spec.crowd ? .6 : 1, lim = (G.quality === 0 ? [5, 12, 30] : [6.5, 16, 40]).map(v => v * ck), q = h.forceLod ?? (d < lim[0] ? 0 : d < lim[1] ? 1 : d < lim[2] ? 2 : 3); if (q !== lod && (lod < 0 || q < lod || h.forceLod != null || d > lim[lod] * 1.1)) setLod(q);
       if (lod < 2) { const c = lod === 0 && d < 2.6; if (c !== near) { near = c; for (const m of meshes) if (m.name !== 'eyes') m.castShadow = m.name === 'shadow' ? !c : c; } }

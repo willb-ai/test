@@ -58,6 +58,11 @@ export function bale(color = '#c8202c', w = 0.8) {
   const g = new THREE.Group(), map = tex.get('cumbi'); for (let i = 0; i < 4; i++) { const b = new THREE.BoxGeometry(w - i * 0.03, 0.09, 0.52 - i * 0.02, 6, 1, 4), p = b.attributes.position; for (let j = 0; j < p.count; j++) p.setY(j, p.getY(j) + 0.012 * Math.sin(p.getX(j) * 9 + i) + 0.01 * Math.cos(p.getZ(j) * 11)); b.computeVertexNormals(); const m = mesh(b, mat({ color: i % 2 ? color : '#ffffff', map, rough: 0.85 }), 0, 0.05 + i * 0.09, 0); m.rotation.y = (i % 2 ? 1 : -1) * 0.04; g.add(m); }
   return g;
 }
+/** a length of drift log to sit on, d metres high, lying across whoever faces +Z */
+export function stump(d = 0.42) {
+  const g = geo('stump', () => { const c = new THREE.CylinderGeometry(0.5, 0.46, 2.3, 16, 7), p = c.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + 0.07 * noise2(a * 1.4 + 4, y * 1.7) + 0.05 * Math.sin(a * 5 + y * 2); p.setXYZ(i, x * k, y + 0.05 * Math.sin(a * 3) * Math.sign(y), z * k); } c.computeVertexNormals(); c.rotateZ(Math.PI / 2); return c; });
+  const m = mesh(g, mat({ color: '#8b8272', map: tex.get('bark'), rough: 0.9 })); m.scale.set(1, d, d); m.position.y = 0; const o = new THREE.Group(); m.position.y = d * 0.46; o.add(m); return o;
+}
 /** maize tipped out on wet sand */
 export function maizeSpill(n = 150) {
   const g = geo('kernelcob', () => { const c = new THREE.CapsuleGeometry(0.022, 0.13, 3, 7); c.rotateZ(Math.PI / 2); return c; }), im = new THREE.InstancedMesh(g, M('#e0b63c', { rough: 0.6 }), n), o = new THREE.Object3D(), col = new THREE.Color();
@@ -68,10 +73,10 @@ export function maizeSpill(n = 150) {
 /** THE LINE. One stroke along X at z0, grown by extend(x). A dark wet cut with a thrown-up lip on each side. */
 export function createLine(z0, yAt) {
   const MAX = 240, pos = new Float32Array(MAX * 6 * 3), colr = new Float32Array(MAX * 6 * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colr, 3)); { const nn = new Float32Array(MAX * 18); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); }
-  const idx = []; for (let i = 0; i < MAX - 1; i++) for (let j = 0; j < 5; j++) { const a = i * 6 + j, b = a + 6; idx.push(a, b, a + 1, a + 1, b, b + 1); } g.setIndex(idx); g.setDrawRange(0, 0);
+  const idx = []; for (let i = 0; i < MAX - 1; i++) for (let j = 0; j < 5; j++) { const a = i * 6 + j, b = a + 6; idx.push(a, a + 1, b, a + 1, b + 1, b); } g.setIndex(idx); g.setDrawRange(0, 0);
   const m = new THREE.Mesh(g, mat({ color: '#ffffff', vertexColors: true, rough: 0.95, unique: true })); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 2;
   // cross-section: lip, wall, floor, floor, wall, lip  (z offset, height, shade)
-  const SEC = [[-0.13, 0.004, 0.9], [-0.065, 0.034, 1.12], [-0.03, -0.028, 0.34], [0.03, -0.03, 0.3], [0.065, 0.03, 1.1], [0.13, 0.004, 0.9]], base = new THREE.Color('#6d6c58');
+  const SEC = [[-0.25, 0.0, 0.95], [-0.125, 0.05, 1.5], [-0.06, 0.004, 0.10], [0.06, 0.002, 0.07], [0.125, 0.045, 1.4], [0.25, 0.0, 0.95]], base = new THREE.Color('#77786a');
   const L = { mesh: m, z: z0, x0: null, x1: null, n: 0, cols: [], extra: [],
     get length() { return L.x0 == null ? 0 : L.x1 - L.x0; },
     /** grow the cut to reach x (only ever outward from where it started) */

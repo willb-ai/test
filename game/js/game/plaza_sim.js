@@ -52,7 +52,7 @@ export function createPlazaSim(o = {}) {
   }
   let rewinding = false, acc = 0, ms = 0, msMax = 0, msW = 0, frames = 0, dead = false, chk = 0;
   const sim = {
-    core, n, ST, ROLE, beats, figures: fig, small, tipped() { tip = 1; core.LM.sag = 1; placeLitters(0); }, /** list added to the litter by hands on the poles (radians about its own axis; - = towards the south) */ lean: 0,
+    core, n, ST, ROLE, beats, figures: fig, small, haze(k) { if (dust) dust.gain = k; }, tipped() { tip = 1; core.LM.sag = 1; placeLitters(0); }, /** list added to the litter by hands on the poles (radians about its own axis; - = towards the south) */ lean: 0,
     get phase() { return core.phase; }, get t() { return core.t; }, get breached() { return core.breached; },
     // ---- phases
     /** the procession pours in through the east gate in its true order. {duration s for the column to pass the gate (pace clamps to 1.0-2.2 m/s), from 0..1 already in} */
@@ -118,6 +118,8 @@ export function createPlazaCrowd(o = {}) {
     stand() { C.only(null); sim.form(); sim.still(); sim.warp(.1); if (o.litter) o.litter.visible = true; gaze({ x: 1, z: 0 }); },
     /** cut to a moment of the procession. u metres walked by the head of the column, or by litter k (0 is his); pace m/s */
     walk(u, k = -1, pace = 1.2) { gaze(null); sim.walk(u, k, { pace }); if (o.litter) o.litter.visible = sim.core.LM.x < 300; },
+    /** how thick the dust looks: a picture against the sun needs less of it */
+    haze(k = 1) { sim.haze(k); },
     /** the song stops */
     hush() { sim.core.hush(); gaze({ x: 1, z: 0 }); },
     /** draw only some of them: 'front' (all who walk before the litter and those under it), null all */

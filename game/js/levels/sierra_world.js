@@ -49,6 +49,8 @@ export const ROADS = {
   pass: { style: 'highland_paved', w: 3.4, p: [[-240, -80, 201], [-268, -128, 211], [-298, -180, 226], [-326, -226, 240], [-335, -255, 246.5], [-345, -292, 227], [-352, -335, 197], [-350, -372, 166]] },
 };
 export const PROF = {}; const plan = planFort(FORT), carves = {}; let H = (x, z) => plan.height(x, z, base(x, z));
+// the fort's first landing is laid on made ground: fill under the paving, a straight drop at its edge
+{ const prev = H; H = (x, z) => { const h = prev(x, z), k = smooth(40, 33, z) * smooth(-2, 4, z) * smooth(9.4, 7.4, Math.abs(x - 300)); return k > 0 ? Math.max(h, lerp(h, 119.5, k)) : h; }; }
 for (const k in ROADS) { const r = ROADS[k], prev = H, c = carves[k] = roadCarve(r.p, r.w, { style: r.style, height: prev }); H = (x, z) => c(x, z, prev(x, z)); }
 const list = Object.values(carves); PROF.H = H; PROF.base = base; PROF.plan = plan; PROF.carves = carves;
 /** metres to the nearest road edge (<0 on it) */
@@ -67,7 +69,7 @@ export const terrain = {
   },
   grass: { kind: 'ichu', density: .75, mask: (x, z) => z > 396 || inSpot(x, z) || (inFort(x, z) && Math.abs(x - 300) < 12) ? 0 : green(x, z) > .3 ? .35 : 1 },
   water: { level: 0, waves: .5, color: '#3f8f96', deep: '#174a66', foam: 1 },
-  far: [{ kind: 'andes', height: 1.7, snow: .55, heroes: 9 }, { kind: 'sea', dir: 180, arc: 110 }],
+  far: [{ kind: 'andes', height: 1.7, snow: .55, heroes: 9 }, { kind: 'sea', dir: 0, arc: 1.75 }],
 };
 export const sky = plan.sky;
 
@@ -77,7 +79,7 @@ const gy = (x, z) => G.terrain.heightAt(x, z);
 
 export async function build(L) {
   const W = { roads: {}, P, plan, roadDist }, T = G.terrain, R = rng(168), add = (o, x, z, ry = 0, y) => INCA.put(L, o, x, z, ry, y ?? gy(x, z));
-  for (const k in ROADS) W.roads[k] = createRoad(L, { carve: carves[k], style: ROADS[k].style, seed: 5 + k.length, ...(ROADS[k].o || {}) });
+  for (const k in ROADS) W.roads[k] = createRoad(L, { carve: carves[k], style: ROADS[k].style, seed: 5 + k.length, lod: .72, ...(ROADS[k].o || {}) });
   for (const k in P) P[k].y = gy(P[k].x, P[k].z); for (const k of ['sum1', 'sum2', 'sum3']) Object.assign(P[k], peak(P[k]));
   const rd = W.roads, clear = (x, z, w, d = w) => T.clearGrass?.(x, z, w, d);
   // ---------------- coast: the painted adobe tambo, ruled road between posts, the sea on the left hand
@@ -115,8 +117,5 @@ export async function build(L) {
   S('rock_cluster', 160, { x0: -460, z0: -480, x1: 40, z1: 300 }, { slope: .95 }); S('polylepis', 24, { x0: -400, z0: -40, x1: -280, z1: 90 }, { collide: true }); S('flower_mix', 160, { x0: -300, z0: -120, x1: -100, z1: 140 }); S('totora', 200, { x0: -240, z0: -70, x1: -150, z1: 80 }, { m: 3 });
   S('cliff_rock', 30, { x0: -440, z0: -300, x1: -200, z1: -210 }, { slope: 1 }); S('molle', 30, { x0: -480, z0: -490, x1: -120, z1: -350 }, { collide: false });
   try { const { mapRoad } = await import('../ui/map.js'); for (const k in ROADS) mapRoad?.(ROADS[k].p.map(p => [p[0], p[1]])); } catch (e) { }
-  /** far sets are switched off when the camera is nowhere near them: returns a tick */
-  W.cull = () => { const items = []; for (const o of L.group.children) { if (o === T.group || /^road/.test(o.name) || A.airs?.includes(o)) continue; const fort = o === A.group; if (!fort && !o.position.x && !o.position.z) continue; items.push([o, o.position.x, o.position.z, fort ? 620 : o.name === 'paintedPalace' ? 420 : 320]); }
-    let t = 0; return dt => { if ((t -= dt) > 0) return; t = .4; const c = G.camera.position; for (const [o, x, z, far] of items) o.visible = Math.hypot(c.x - x, c.z - z) < far; for (const o of A.airs || []) o.visible = A.group.visible && c.x > 120; }; };
   return W;
 }

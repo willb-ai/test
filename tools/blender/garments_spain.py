@@ -384,7 +384,7 @@ def cope(L):   # crimson cope with gold orphreys down both edges and a shield-sh
 @garment(layer=4, slots=[slot('cloth', 'wool', '#1a181d', True), slot('linen', 'linen', '#ebe4d4'), slot('buttons', 'wool', '#0d0c0f')], hide=.30, erode=1)
 def coat_old(L):   # the Marquis in 1541, fashion of his youth: black cloth sayo, waist at mid chest, skirts to the ankle
     M, sk, H = robe(L, 'coat_old', 1.20, .13, 3.1, gather=1.42, pleats=17, e=.020, infl=.014); on = Onto([M, sk]); o = [M.rim(.004), sk.rim(.006), collar(L, .030, .018)] + frill(L, 1, .9, .018, .4) + cuffs(L, 1, .89, .955, .020, .004)
-    return o + button_row(on, L, 1.41, 1.22, 8, 2, spine_w()) + belt_on(L, on, 1.195, .018, 0, e=.004, bk=False)
+    return o + button_row(on, L, 1.41, 1.22, 8, 2, spine_w()) + belt_on(L, Onto([sk]), 1.192, .018, 0, e=.004, bk=False)
 @garment(layer=4, slots=[slot('cloth', 'wool', '#5a3a2a', True), slot('linen', 'linen', '#e4dac6'), slot('buttons', 'gold', '#8a7448')], hide=.08, erode=1)
 def sayo(L):   # townsman's coat: fitted body, skirt in deep pleats to the knee
     M, sk, H = robe(L, 'sayo', 1.0, .56, 2.9, gather=1.5, pleats=19, nv=41, e=.018, top=(.076, 1.405, 1.474)); on = Onto([M, sk]); return [M.rim(.004), sk.rim(.005)] + pipe(M, .003, 5, 0, sel=lambda p: p[:, 1].mean() > 1.3, step=.014) * (L == 0) + button_row(on, L, 1.39, 1.02, 12, 2, spine_w()) + frill(L, 1, .2, .014, .5) + cuffs(L, 1, .89, .955, .020, .004)
@@ -470,7 +470,7 @@ def towel(L):   # the white towel round the old man's neck (he had been at table
     W = rigid_w(('chest', .9), ('neck', .1)); N = unit(p - [0, 1.40, .01]); on = Onto(); 
     e = []
     for s_ in (0, -1): b = p[s_]; x0 = b[0]; yy = np.linspace(b[1], b[1] - .20, [9, 5, 3][L]); q, n_ = on(np.stack([np.linspace(x0, x0 * 1.5, len(yy)), yy, np.full(len(yy), .6)], 1), lift=.040); e.append((q, n_))
-    path = np.vstack([e[0][0][::-1], p, e[1][0]]); NN = np.vstack([e[0][1][::-1], N, e[1][1]]); path = smooth_line(path, 3); m = sweep(path, np.array([[-.036, 0], [-.030, .010], [-.008, .006], [.006, .013], [.030, .008], [.036, 0], [0, -.002]]), unit(NN), wfn=W); return [m.rim(.003)]
+    path = np.vstack([e[0][0][::-1], p, e[1][0]]); NN = np.vstack([e[0][1][::-1], N, e[1][1]]); path = smooth_line(line(smooth_line(path, 6), [110, 40, 16][L]), [40, 8, 2][L]); k_ = np.linspace(0, 1, len(path)); NN = np.stack([np.interp(k_, np.linspace(0, 1, len(NN)), NN[:, c]) for c in range(3)], 1); NN = unit(smooth_line(NN, [60, 12, 3][L])); path = path + NN * (.011 + .0022 * np.sin(k_ * 47) + .0016 * np.sin(k_ * 83 + 1))[:, None]; m = sweep(path, np.array([[-.040, 0], [-.036, .007], [-.024, .011], [-.014, .006], [-.004, .007], [.006, .014], [.016, .009], [.026, .010], [.036, .006], [.040, 0], [.016, -.001], [-.016, -.001]]), NN, wfn=W); return [m.rim(.003)]
 @garment(layer=6, slots=[slot('cloth', 'linen', '#a8322a', True)], hide=0)
 def neckcloth(L):   # a mariner's kerchief knotted at the throat
     nu = [44, 20, 10][L]; p = yoke(-2, 46, 44, .016, nu); a = np.arange(nu) / nu * 2 * PI; N = unit(p - [0, 1.42, .01]); W = rigid_w(('chest', .8), ('neck', .2)); o = [sweep(p + N * .003 * np.sin(a * 6)[:, None], np.array([[-.020, -.002], [-.012, .009], [0, .005], [.010, .010], [.018, -.002]]), N, closed=True, wfn=W)]; on = Onto(); k, n_ = on(np.array([[0, 1.405, .6]]), lift=.024); o += studs(k, n_, .016, .014, 0, W, 8)
