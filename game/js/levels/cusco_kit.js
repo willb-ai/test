@@ -41,7 +41,7 @@ export async function begin(L, fresh, o) {
   L.state.T?.hide(!!o.veil); L.state.ring?.hide(!!o.veil); if (L.state.life) L.state.life.visible = !o.veil; C.ignite(o.gold ?? (o.sky === 'dawn' || o.sky === 'burning' ? 0 : o.sky === 'night' ? .08 : 1));
   for (const m of L.state.ground || []) if (o.valley) G.terrain.group.add(m); else m.removeFromParent(); // the valley's own shadow matters on the pass, not on the sand
   shut(L, o.shut);
-  { const g = L.state.gold; if (g?.emissive) { L.state.goldWas ||= [g.emissive.clone(), g.emissiveIntensity]; if (o.gild) { g.emissive.set('#ff9a24'); g.emissiveIntensity = o.gild; } else { g.emissive.copy(L.state.goldWas[0]); g.emissiveIntensity = L.state.goldWas[1]; } } }
+  { const g = L.state.gold; if (g?.emissive) { L.state.goldWas ||= [g.emissive.clone(), g.emissiveIntensity]; if (o.gild) { g.emissive.set('#ffb03a'); g.emissiveIntensity = o.gild; } else { g.emissive.copy(L.state.goldWas[0]); g.emissiveIntensity = L.state.goldWas[1]; } } }
   if (o.party) G.party.deploy(L, { ids: o.party, x: o.x, z: o.z, yaw: o.yaw || 0 });
   G.audio.music(o.music || null, { fade: 3 }); G.audio.ambience(o.amb || null); G.mode = 'play';
   if (!fresh) { p.resetCamera?.(o.yaw || 0); L.fade(false, 1).catch(() => { }); }

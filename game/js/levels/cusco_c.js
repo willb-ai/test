@@ -43,7 +43,7 @@ export const roofs = {
 export const priests = {
   id: 'priests',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'night', gild: .12, x: 28, z: 111, y: 11.45, yaw: 0, phase: 'night', amb: 'night_camp' });
+    await begin(L, fresh, { sky: 'night', gild: .055, x: 28, z: 111, y: 11.45, yaw: 0, phase: 'night', amb: 'night_camp' });
     npc(L, 'pr1', 'priest_sun', 20, 122, 0, { y: street(122) }); npc(L, 'pr2', 'mamacona', 20.6, 120.4, 0, { y: street(120.4) }); const b = npc(L, 'pr3', 'inca_litter_bearer', 19.5, 118.8, 0, { y: street(118.8) }); try { const g = props.gold_idol(); g.scale.setScalar(.55); g.position.set(0, 1.05, .34); b.root.add(g); } catch { }
     torch(npc(L, 'can3', 'canari_warrior', 34, 124.5, 0, { y: 7.25 })); torch(npc(L, 'can4', 'canari_warrior', 12, 180, Math.PI, { y: 7.65 }));
   },
@@ -70,7 +70,7 @@ export const priests = {
 export const garden = {
   id: 'garden',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'night', skyX: { ambI: 1.15, sunI: 1.1 }, gild: .12, x: -30.4, z: 232.6, y: TY - 1.45, yaw: -.55, amb: 'night_camp' }); L.state.hush = true;
+    await begin(L, fresh, { sky: 'night', skyX: { ambI: 1.15, sunI: 1.1 }, gild: .055, x: -30.4, z: 232.6, y: TY - 1.45, yaw: -.55, amb: 'night_camp' }); L.state.hush = true;
     for (const [x, y, z] of [[-35.4, 1.5, 230.2], [-48.2, 3.4, 234], [-38.6, 3.4, 264.4], [-26.4, 1.5, 258.2], [-52.4, 5.3, 259]]) { try { G.fx.fire(new V3(x, TY - y + .1, z), { size: .22, light: 0, smoke: 0 }); } catch { } glow(L, x, TY - y + 1.1, z, { i: 9, d: 15, color: '#ffa64a' }); } // small fires, kept all night
     npc(L, 'gardener', 'commoner_m', -43.4, 258.4, 2.4, { y: TY - 3.35 }).play?.('sweep', { loop: true });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.07, .05), new THREE.MeshBasicMaterial({ color: '#d8d2c0', side: THREE.DoubleSide })); m.position.set(-42.2, TY - 2.2, 256.2); L.dyn.add(m); let t = 0;

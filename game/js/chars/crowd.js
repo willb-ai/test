@@ -7,6 +7,7 @@ import { OPT, WARDROBE, personGeo, personFar, personTiny, horseGeo, tentGeo, sha
 import { WIDTH, ANIM, DATA_GLSL, vertexPars, injectVertex, FRAG_PARS, COLOR, LIGHT, VARY } from './crowd_glsl.js';
 import { createFires, torchMaterial } from './crowd_fires.js';
 import { KINDS, dress } from './crowd_dress.js';
+import { createNear } from './hero/near.js';
 export { ANIM, KINDS }; export { demo } from './crowd_demo.js';
 const PI2 = Math.PI * 2, wrap = a => { a = (a + Math.PI) % PI2; return a < 0 ? a + Math.PI : a - Math.PI; }, NEVER = 1e9;
 const SP = { person: 0, horse: 1, tent: 2 };
@@ -61,6 +62,7 @@ vec2 d = -uSunDir.xz; float l = length(d), e = max(uSunDir.y, .02); d = l > 1e-3
   const hNear = tier('horse:near', () => horseGeo(0), 'horse', false, true), hMid = tier('horse:mid', () => horseGeo(1), 'horse', false, true), tNear = tier('tent:near', () => tentGeo(0), 'tent', false, true), tFar = tier('tent:far', () => tentGeo(1), 'tent', false, true), blob = tier('shadow', shadowQuad, 'shadow', false, false), torch = tier('torch', spriteQuad, 'torch', false, false);
   // ---------------------------------------------------------------- visibility + level of detail, run from scene.onBeforeRender so it always matches the final camera
   const pv = new THREE.Matrix4(), hist = new Uint32Array(256), cp = new THREE.Vector3(); let late = new Int32Array(4096), vis = new Int32Array(4096), vd = new Float32Array(4096);
+  const crowdNear = createNear(root); // the closest soldiers are the scanned ones
   function cull(cam) {
     const q = clamp(G.quality | 0, 0, 2), R = TIER[q], key = cam.matrixWorld.elements.map(v => v.toFixed(3)).join() + cam.fov + q; if (key === camKey && !dirtyCull) return; camKey = key; dirtyCull = false;
     pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const e = pv.elements; cp.setFromMatrixPosition(cam.matrixWorld); const pl = []; for (const [i, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { let a = e[3] + s * e[i], b = e[7] + s * e[4 + i], c = e[11] + s * e[8 + i], d = e[15] + s * e[12 + i], l = Math.hypot(a, b, c) || 1; pl.push(a / l, b / l, c / l, d / l); }
@@ -72,11 +74,12 @@ vec2 d = -uSunDir.xz; float l = length(d), e = max(uSunDir.y, .02); d = l > 1e-3
         const f = d * zoom; vis[m] = i; vd[m++] = f; if (!(spec[i] >> 4)) hist[Math.min(255, f | 0)]++; } }
     // tighten the tier distances when a scene is so dense that the caps would overflow
     const lim = [R.near, R.mid, R.far]; { let acc = 0, t = 0, base = 0; for (let b = 0; b < 256 && t < 3; b++) { while (t < 3 && b >= lim[t]) { t++; base = acc; } if (t > 2) break; acc += hist[b]; if (acc - base > R.cap[t]) { lim[t] = b; t++; base = acc - hist[b]; } } lim[1] = Math.max(lim[1], lim[0]); lim[2] = Math.max(lim[2], lim[1]); }
-    let nl = 0; if (late.length < m) late = new Int32Array(m * 2); const put = (t, i) => { t.attr.array[t.n++] = i; };
+    const hand = []; let nl = 0; if (late.length < m) late = new Int32Array(m * 2); const put = (t, i) => { t.attr.array[t.n++] = i; };
     for (let k = 0; k < m; k++) {
-      const i = vis[k], f = vd[k], s = spec[i] >> 4, c = spec[i] & 15, o = i * 20, inSh = (A[o] - sx) ** 2 + (A[o + 2] - sz) ** 2 <= sh2; if (s === 1) put(f < lim[0] * 1.3 ? hNear : hMid, i); else if (s === 2) put(f < lim[1] * .8 ? tNear : tFar, i); else if (f < lim[0]) put(near[c], i); else if (f < lim[1]) { if (inSh) put(mid[c], i); else { late[nl++] = i; } } else if (f < lim[2]) put(far[c], i); else put(tiny, i);
+      const i = vis[k], f = vd[k], s = spec[i] >> 4, c = spec[i] & 15, o = i * 20, inSh = (A[o] - sx) ** 2 + (A[o + 2] - sz) ** 2 <= sh2; if (s === 1) put(f < lim[0] * 1.3 ? hNear : hMid, i); else if (s === 2) put(f < lim[1] * .8 ? tNear : tFar, i); else if (f < lim[0]) { const w = WARDROBE[c].cls; if (q && (w === 'soldier' || w === 'spaniard')) hand.push({ i, f }); else put(near[c], i); } else if (f < lim[1]) { if (inSh) put(mid[c], i); else { late[nl++] = i; } } else if (f < lim[2]) put(far[c], i); else put(tiny, i);
       if (day && f < 1100 && (!inSh || (!s && f >= lim[1]))) put(blob, i); if (!s && (B[o + 8] >> OPT.TORCH) & 1) put(torch, i);
     }
+    if (hand.length || crowdNear.count) { const got = crowdNear.take(hand, A, B, T, i => WARDROBE[spec[i] & 15].cls, shared.uRep.value); for (const { i } of hand) if (!got.has(i)) put(near[spec[i] & 15], i); }
     for (const t of tiers) t.nc = t.n; for (let k = 0; k < nl; k++) put(mid[spec[late[k]] & 15], late[k]); for (const t of tiers) t.flush();
   }
   const prevHook = G.scene.onBeforeRender; G.scene.onBeforeRender = function (r, s, cam, rt) { prevHook?.call(this, r, s, cam, rt); if (cam !== G.camera && !cam.isPerspectiveCamera) return; if (!groups.length && !tiers.some(t => t.n)) return; upload(); cull(cam); };
@@ -191,16 +194,16 @@ vec2 d = -uSunDir.xz; float l = length(d), e = max(uSunDir.y, .02); d = l > 1e-3
     /** lamplight inside tents 0..1 (also automatic at night unless set) */
     tentLight: null,
     /** every person within r of x,z: fn(index, {x,y,z}, handle) */
-    clear() { for (const g of groups) g.dead = true; for (const f of [...fires]) { f.onRemove = null; f.remove(); } groups = []; fires = []; used = []; lanes = []; gaze = null; fgrid = null; for (const t of tiers) { t.n = 0; if (t.mesh) t.mesh.visible = false; } dirtyCull = true; C.tentLight = null; },
+    clear() { for (const g of groups) g.dead = true; for (const f of [...fires]) { f.onRemove = null; f.remove(); } groups = []; fires = []; used = []; lanes = []; gaze = null; fgrid = null; crowdNear.take([], A, B, T, null, []); for (const t of tiers) { t.n = 0; if (t.mesh) t.mesh.visible = false; } dirtyCull = true; C.tentLight = null; },
     update(dt) {
-      frame++; T += dt; shared.uT.value = T; let any = false; for (const g of groups) { if (g.h._onTick) g.h._onTick(dt); if (!g.moving) continue; any = true; if (g.F) g.F.lead += g.F.speed * dt; const S = Math.max(1, Math.min(6, Math.ceil(g.n / 2500))), tau = Math.max(dt, 1 / 120) * S; for (let k = frame % S; k < g.n; k += S) { const i = g.at + k; if (md[i] && md[i] !== 9) { step(g, i, tau); sync(g, i); } } if (g.moving <= 0) { g.moving = 0; g.strafe = false; const r = g.done; g.done = null; r?.(); } }
+      frame++; T += dt; shared.uT.value = T; crowdNear.time(T); if (crowdNear.fresh) { crowdNear.fresh = false; dirtyCull = true; } let any = false; for (const g of groups) { if (g.h._onTick) g.h._onTick(dt); if (!g.moving) continue; any = true; if (g.F) g.F.lead += g.F.speed * dt; const S = Math.max(1, Math.min(6, Math.ceil(g.n / 2500))), tau = Math.max(dt, 1 / 120) * S; for (let k = frame % S; k < g.n; k += S) { const i = g.at + k; if (md[i] && md[i] !== 9) { step(g, i, tau); sync(g, i); } } if (g.moving <= 0) { g.moving = 0; g.strafe = false; const r = g.done; g.done = null; r?.(); } }
       if (any) dirtyCull = true;
       // who do people make room for?
       const rp = shared.uRep.value; let n = 0; const rep = (x, z, h, r) => { if (n < 10) rp[n++].set(x, z, h, r); }; for (const l of lanes) { const p = l.t.pos || l.t.position || l.t; rep(p.x, p.z, l.w / 2, l.w * 1.25 + .8); } const pl = G.player; if (pl?.pos && !pl.ghost) { const big = pl.state === 'ride' || pl.horse; rep(pl.pos.x, pl.pos.z, big ? 1.35 : .62, big ? 3.1 : 1.45); } if (groups.length) for (const a of G.actors) { if (n >= 10) break; if (a === pl || a.dead || a.removed || !a.pos) continue; const d = (a.pos.x - G.camera.position.x) ** 2 + (a.pos.z - G.camera.position.z) ** 2; if (d < 1600) rep(a.pos.x, a.pos.z, .55, 1.3); } for (; n < 10; n++) rp[n].w = 0;
       const gz = shared.uGaze.value; if (gaze) { const p = gaze.t.pos || gaze.t.position || gaze.t; gz.set(p.x, p.z, gaze.r, gz.w + (gaze.k - gz.w) * (1 - Math.exp(-dt * 2.2))); } else gz.w *= Math.exp(-dt * 2.5);
       let fk = 0; for (const f of fires) { fk = Math.max(fk, f.level()); if (frame % 12 === 1) f.look(G.camera); } const nt = U.night.value; shared.uFireK.value = fk * (.12 + .88 * nt); shared.uTentLit.value = C.tentLight ?? nt;
     },
-    dispose() { C.clear(); G.scene.remove(root); G.scene.onBeforeRender = prevHook; for (const t of tiers) t.mesh?.geometry.dispose(); tA?.dispose(); tB?.dispose(); },
+    dispose() { C.clear(); crowdNear.dispose(); G.scene.remove(root); G.scene.onBeforeRender = prevHook; for (const t of tiers) t.mesh?.geometry.dispose(); tA?.dispose(); tB?.dispose(); },
   };
   const each = (only, fn) => { for (const g of groups) { if (only && ![].concat(only).includes(g.h)) continue; for (let i = g.at; i < g.at + g.slots; i++) if ((i - g.at) % g.cap < g.n && md[i] !== 9) fn(g, i); } dirtyCull = true; };
   function handle(g, u) {

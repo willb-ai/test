@@ -142,3 +142,17 @@ Borrow Muad'Dib's PRESENCE, not his costume: absolute stillness, unblinking star
 - banos: play_causeway 'orders' before S.orders; play_ranks 'ranks' first; play_veil 'court' after S.hernando_arrives; play_fires 'return' after S.report
 - rescate: play_room 'offer' before he lifts his arm; play_gold between 'rain' and 'oracle'; play_eclipse 'eclipse' before S.eclipse; play_post(L,{black:true}) 'last', end of square()
 - vilcaconga: play_bridge 'gorge' after the card; play_rivers 'ride' at the shoulder instead of awe(); play_answer 'trumpet', third call, before S.trumpet_3; play_dawn 'dawn' first
+
+## NO HAND-HOLDING (user decision)
+"I dont need you to treat the player like an idiot. Let it be somewhat self explanatory. Don't need stuff like 'enter the square' etc."
+- By default the HUD shows NO objective text, marker, distance or compass. `L.objective(...)` stays in the code: it feeds the pause page, the optional "Show me the way" setting, and a compass that fades in for a few seconds only after ~2.5 minutes without progress. Never bypass this with toasts, hints or captions that say where to go.
+- So every stage must read without words: light at the destination, the road, a person walking ahead or calling, smoke, banners, sound, a framed opening view, a gate that stands open. Put what the player truly cannot guess into a natural line of dialogue, once, in character. No character narrates the controls.
+- Control hints (key caps) only for a mechanic that is new, once, short. Interaction prompts: the key plus one or two plain words ("Speak", "Take", "Open"), never an instruction.
+- Each level is play-checked with guidance OFF: at the start of every stage, is it obvious from the picture where to go within 10 seconds?
+
+## SPAIN AS THE NEW ROME (user decision, light touch)
+"U can lean in a little on the spain as the new roman empire and these guys as the new roman legionaries, play with that a little bit."
+- It is how they saw themselves: Charles V, Holy Roman Emperor, "Caesar" in his own letters; double-headed eagle; PLUS ULTRA on the Pillars of Hercules; chroniclers measuring these deeds against the Romans. Extremadura is full of real Rome (Mérida, the bridge at Alcántara).
+- Two Romes face each other: the Inca roads, post-houses, legions of conscripts, moved peoples and triumphs are the more Roman of the two, and the clever Spaniards notice it. Keep that irony.
+- Expressed through: banners and standards (eagle, cross of Burgundy, Plus Ultra), discipline of the march and the shield wall, a few lines of dialogue, a codex leaf, composition (low, frontal, processional). Pizarro cannot read: what he knows of Caesar he has been told or read aloud to.
+- NOT: Roman armour, togas, Latin slogans shouted in battle, SPQR, or modern political echoes. One touch per level at most. The Faith stays the deeper key than the Empire.

@@ -19,7 +19,7 @@ const CARD = { // one line each: the situation, never the outcome
 const BRIDLE = { gallo: 'Survive and choose', puna: 'Command and cross', sierra: 'Climb, ride, explore', banos: 'Horsemanship and parley', cajamarca: 'Watch, wait, strike', rescate: 'Intrigue', vilcaconga: 'Chase and rescue', cusco: 'Wonder and stealth', lima: 'Hold the door' };
 
 // ------------------------------------------------------------------------------------------------ settings
-const SUBS = [0.88, 1, 1.25], DEF = { master: 0.9, music: 0.75, sfx: 0.9, sens: 1, invertY: false, difficulty: 'hidalgo', subs: 1, unlockAll: false };
+const SUBS = [0.88, 1, 1.25], DEF = { master: 0.9, music: 0.75, sfx: 0.9, sens: 1, invertY: false, difficulty: 'hidalgo', subs: 1, guide: 0, unlockAll: false };
 const S = () => G.progress?.settings || {}, get = k => S()[k] ?? DEF[k], set = (k, v) => { S()[k] = v; applySettings(k); };
 /** push stored settings into the running engine. Called at start-up and on every change. */
 export function applySettings(only) {
@@ -63,6 +63,7 @@ function settingsPage(host) {
       sec('Sound', slider('All', get('master'), v => set('master', v)), slider('Music', get('music'), v => set('music', v)), slider('The world', get('sfx'), v => set('sfx', v))),
       sec('Hand', slider('Look speed', get('sens'), v => set('sens', v), { min: 0.3, max: 2.5, step: 0.1, show: v => v.toFixed(1) }), toggle('Invert vertical look', get('invertY'), v => set('invertY', v))),
       sec('Campaign', picker('Hardship', [['peon', 'Peón', 'Blows land softer. For the story and the road'], ['hidalgo', 'Hidalgo', 'As it was meant to be played'], ['conquistador', 'Conquistador', 'Three men with maces will kill you']], get('difficulty'), v => set('difficulty', v)),
+        toggle('Show me the way', get('guide'), v => set('guide', v ? 1 : 0), ['The world shows you', 'Aims, markers and compass on screen']),
         toggle('All chapters open', get('unlockAll'), v => set('unlockAll', v), ['Chapters open as you reach them', 'Play them in any order'])));
     const ex = h('p.m-subs', 'We are a hundred and sixty-eight. Say it quietly.'); ex.style.setProperty('--subs', SUBS[get('subs')]); b.firstChild.append(ex);
   }, { title: 'Settings', hint: [['adjust', 'Change']] });

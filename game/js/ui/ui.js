@@ -18,6 +18,7 @@ export function createUI(root) {
   const talk = createDialogue(lTalk, { modal: v => { modal = Math.max(0, modal + (v ? 1 : -1)); }, talking: (v, w) => { talking = v; walking = !!w; root.classList.toggle('talking', v && !w); root.classList.toggle('walk-talk', v && !!w); } });
   const menuReady = import('./menus.js').then(m => { menus = m; }, e => { if (!/fetch|import|404|load/i.test(e?.message || '')) console.error('menus', e); });
   const ui = {
+    get _objective() { return hud.goal; },
     el: root, layers: { hud: lHud, talk: lTalk, card: lCard, screen: lScreen, top: lTop }, dom, clock, focus, portrait, whois, posterArt, sfx,
     bark: (w, t, d) => hud.bark(w, t, d), setObjective: (t, s) => hud.setObjective(t, s), marker: t => hud.marker(t), toast: (t, o) => hud.toast(t, o || {}), prompt: l => hud.prompt(talking && !walking ? null : l), counter: (i, o) => hud.counter(i, o), bossBar: a => hud.bossBar(a), timer: (s, l) => hud.timer(s, l), hint: (t, d) => hud.hint(t, d),
     letterbox(v) { if (v === boxed) return; boxed = v; root.classList.toggle('boxed', v); },
