@@ -19,7 +19,7 @@ const owned = () => { const c = G.progress?.codex; return !c ? [] : c instanceof
 /** is this leaf drawn yet? */
 export const isOpen = id => FREE.has(id) || (k => owned().some(o => k.has(leafId(o)) || k.has(o)))(new Set(keysFor(id)));
 
-export function buildCodexBook(el, done, { openId = null, all = false } = {}) {
+export function buildCodexBook(el, done, { id = null, openId = id, all = false } = {}) {
   const open = id => all || isOpen(id), extra = [...new Set(owned().map(leafId))].filter(i => !FOLIOS[i]), last = ORDER[ORDER.length - 1], seq = [...ORDER.slice(0, -1), ...extra, last];
   const want = openId && leafId(openId); if (want && !seq.includes(want)) seq.splice(seq.length - 1, 0, want);
   const cv = h('canvas', { 'aria-hidden': true }), g = cv.getContext('2d'), stage = h('div.cxb-stage', { role: 'img', tabindex: 0 }, cv), read = h('article.cxb-read', { tabindex: 0, 'aria-live': 'polite' }), no = h('span.cxb-no');

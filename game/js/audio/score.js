@@ -77,7 +77,7 @@ export const MUSIC = {
     return p;
   },
   menu() {
-    const p = new Piece({ bpm: 63, bars: 20, room: 'chamber', i0: 0.5 });
+    const p = new Piece({ bpm: 63, bars: 20, gain: 1.35, room: 'chamber', i0: 0.5 });
     p.pluck('base', 0, 'D3+A3:1 D4:1 G3:1 A3:1 | D3:1 A3:1 D4:1 F4:1 | F3+A3:2 G3+C4:1 B3:1 | D3+A3:1 D4:1 E4:1 F4:1 | Bb2+D4:2 C4:1 A3:1 | C3+G3:2 F3+A3:1 F3:1 | C3+E3:1 F3:1 A2+G3:1 E3:1 | D3:1 A3:1 D4:2', { g: 0.34, send: 0.5 });
     p.pluck('base', 8, 'D3+D4:2 E4:1 D4:1 | F3:1 C4:1 A4:2 | C3+G4:1 A4:1 C5:2 | A2+A4:1 E4:1 C4:1 E3:1 | F3+D5:2 C5:1 A4:1 | C3+G4:1 A4:1 E4:2 | G2+G4:1 E4:1 D4:1 C4:1 | D3+D4:1 A3:1 D3:2', { g: 0.32, send: 0.5 });
     p.pad('viol', 'low', 0, HARM_A, { g: 0.16 }).pad('viol', 'low', 8, HARM_B, { g: 0.16 }).drone('base', 0, 'D2+A2', 20, { g: 0.14, grit: 0.15 }).pluck('base', 17, 'A3:1 G3:1 A3:1 D3:3', { g: 0.24, send: 0.8 }); return p;
@@ -104,7 +104,7 @@ export const MUSIC = {
   },
   // The Inca road. Mostly air. The tune arrives like weather, and the valley hands it back.
   sierra_explore() {
-    const p = new Piece({ bpm: 58, bars: 56, room: 'canyon', i0: 0.4 });
+    const p = new Piece({ bpm: 58, bars: 56, gain: 1.12, room: 'canyon', i0: 0.4 });
     p.pluck('base', 0, 'A2:1 E3:1 B3:2 | r:3 C4:1 | E4:4 | r:4 | F2:1 C3:1 A3:2 | r:2 G3:1 A3:1 | E4:4 | r:4', { g: 0.3, send: 0.7, v: 0.45 });
     ROAD.forEach((s, i) => p.line('quena', 'base', 8 + i * 3, s, { g: 0.16, send: 0.9, pan: 0.15, seed: 3 })); // each phrase, then a bar of sky
     p.pluck('base', 8, 'F2:1 C3:1 A3:2 | A2:1 E3:3 | r:3 E4:1 | C3:1 G3:1 E4:2 | A2:1 E3:1 C4:2 | r:4 | F2:1 C3:1 A3:2 | G2:1 D3:1 A2:1 E3:1 | r:2 B3:1 G3:1 | F2:1 C3:1 A3:1 G2:1 | A2:1 E3:1 A3:1 C4:1 | E4:4', { g: 0.26, send: 0.7, v: 0.45 });
@@ -202,7 +202,7 @@ export const MUSIC = {
   },
   // A Sunday morning in Lima. Diferencias on "Guardame las vacas", the romanesca every vihuelist of the 1530s knew.
   lima_morning() {
-    const p = new Piece({ bpm: 92, bar: 3, bars: 58, room: 'chamber', wet: 0.9, i0: 0.5 });
+    const p = new Piece({ bpm: 92, bar: 3, bars: 58, gain: 1.35, room: 'chamber', wet: 0.9, i0: 0.5 });
     const B = ['F2+C3:3', 'F3:3', 'C3+G3:3', 'E3:3', 'D3+A3:3', 'F3:3', 'A2+E3:3', 'C#3:3', 'F2+C3:3', 'F3:3', 'C3+G3:3', 'E3:3', 'D3+A3:3', 'A2+E3:3', 'D3+A3:3', 'D3:3'], bass = B.join(' | ');
     p.pluck('base', 0, bass, { g: 0.26, v: 0.5 }).pluck('base', 0, 'A4:2 Bb4:1 | C5:2 A4:1 | G4:2 A4:1 | G4:3 | F4:2 G4:1 | A4:2 F4:1 | E4:2 D4:1 | E4:3 | A4:2 Bb4:1 | C5:2 D5:1 | C5:1 Bb4:1 A4:1 | G4:3 | F4:1 E4:1 D4:1 | E4:1.5 D4:.5 C#4:1 | D4:3 | r:3', { g: 0.32, v: 0.6 });
     p.pluck('base', 16, bass, { g: 0.26, v: 0.5 }).pluck('base', 16, 'A4:.5 G4:.5 A4:.5 Bb4:.5 C5:.5 A4:.5 | C5:.5 D5:.5 C5:.5 Bb4:.5 A4:1 | G4:.5 A4:.5 G4:.5 F4:.5 E4:.5 F4:.5 | G4:2 E4:1 | F4:.5 E4:.5 F4:.5 G4:.5 A4:.5 F4:.5 | A4:.5 Bb4:.5 A4:.5 G4:.5 F4:1 | E4:.5 F4:.5 E4:.5 D4:.5 C#4:.5 D4:.5 | E4:3 | C5:1 A4:.5 Bb4:.5 C5:1 | F5:1 E5:.5 D5:.5 C5:1 | E5:1 C5:.5 D5:.5 E5:.5 C5:.5 | G4:3 | A4:.5 G4:.5 F4:.5 E4:.5 D4:.5 F4:.5 | E4:.5 F4:.5 E4:.5 D4:.5 C#4:1 | D4:3 | r:3', { g: 0.3, v: 0.6 });
@@ -212,7 +212,7 @@ export const MUSIC = {
   // The last stand: a woman's voice, a drum, and the theme that began as a march.
   last_stand() {
     const p = new Piece({ bpm: 56, bars: 30, room: 'cathedral', i0: 0.35 }), V = 'a:A4*4 a:G4*2 a:A4*2 a:D4*7 , a:A4*4 a:C5*2.B4*2 a:A4*7 , a:D5*4 a:C5*2.A4*2 a:G4*4 a:A4*2.F4*2 a:E4*2.F4*2 a:G4*2.E4*2 a:D4*8';
-    p.beat('base', 0, WANKAR, 'X....-..', { rep: 27, g: 0.5, send: 0.7 }).drone('base', 0, 'D1+D2', 30, { g: 0.24, grit: 0.25 }).solo('base', 2, V, { g: 0.44, send: 0.7, effort: 0.45 }).pad('viol', 'low', 11, HARM_B.split(';')[0], { g: 0.24 }).solo('base', 11, 'a:D4*4 a:E4*2.D4*2 a:A4*7 , a:G4*2.A4*2.C5*4 a:A4*8', { g: 0.3, send: 1, seed: 7 });
+    p.beat('base', 0, WANKAR, 'X....-..', { rep: 27, g: 0.5, send: 0.7 }).drone('base', 0, 'D1+D2', 30, { g: 0.24, grit: 0.25 }).solo('base', 2, V, { g: 0.33, send: 0.7, effort: 0.45 }).pad('viol', 'low', 11, HARM_B.split(';')[0], { g: 0.24 }).solo('base', 11, 'a:D4*4 a:E4*2.D4*2 a:A4*7 , a:G4*2.A4*2.C5*4 a:A4*8', { g: 0.3, send: 1, seed: 7 });
     p.solo('base', 18, V, { g: 0.44, send: 0.7, effort: 0.7, seed: 9 }).pad('viol', 'base', 18, HARM_A, { g: 0.3, seed: 7 }).chant('low', 18, 'In:D3*4 ma:D3*2.C3*2 nus:D3*7 , tu:F3*4 as:G3*4 Do:F3*4 mi:D3*2 ne:D3 , com:D3*4 men:D3*2.F3*2 do:E3*4 spi:F3*4 ri:E3*4 tum:C#3*4 me:D3*3 um:D3*5', { g: 0.34, n: 12, below: 0.4, effort: 0.4 });
     p.beat('mid', 2, WAR, '..x..x-.', { rep: 24, g: 0.34, send: 0.5 }).beat('high', 2, TINYAS, 'x-x-x-xx', { rep: 24, g: 0.2 }).line('brass', 'high', 18, THEME_A, { g: 0.32, p: 5 }).hit('high', [2, 6, 10, 14, 18, 20, 22, 24], { g: 0.6 }).bell('base', 27, 'D4', { g: 0.2, send: 1 }); return p;
   },
@@ -234,6 +234,9 @@ export const MUSIC = {
 };
 
 // ---------- stingers: played over ducked music. `hold` = seconds of near-silence pressed into the music first
+// the held breath for an AWE view: everything else falls away to one open fifth and, if asked, one distant voice
+export function heldNote(sec, voice) { const p = new Piece({ bpm: 60, bar: 1, bars: Math.ceil(sec), loop: false, room: 'canyon' }); p.hold = sec; p.drone('base', 0, 'D1+D2+A2', Math.max(1, sec - 2), { g: 0.5, grit: 0.25, fade: 2.5 }).pad('viol', 'base', 0, `D3+D4:${Math.max(2, sec - 1).toFixed(1)}`, { g: 0.14, soft: 1, p: 3, send: 1 }); if (voice) p.solo('base', Math.min(2, sec / 3), 'a:D4*2 a:E4*1 a:D4*1 a:A4*8', { g: 0.16, send: 1.4 }); return p; }
+
 export const STINGERS = {
   vista() { const p = new Piece({ bpm: 60, bars: 4, loop: false, room: 'canyon' }); p.hold = 0.2; p.pad('viol', 'base', 0, 'F2+C3+A3+C4:3 C3+G3+C4+E4:2 D3+A3+D4+F#4:8', { g: 0.4, p: 4, soft: 0.6 }).line('quena', 'base', 0.25, '/A5:2 G5:1 E5:1 /F#5:1 A5:5', { g: 0.24, send: 1 }).chant('base', 1.25, 'a:A3*13', { g: 0.34, n: 12, below: 0.3, effort: 0.5 }).line('brass', 'base', 1.25, 'D3:7', { g: 0.2, p: 4 }).bell('base', 1.25, 'D4', { g: 0.24 }).bell('base', 2.25, 'A4', { g: 0.12 }).push(p.at(1.25), { k: 'colossus', seed: 1, v: 0.7 }, 'base', 0.45, 0, 0.5); return p; },
   victory() { const p = new Piece({ bpm: 92, bars: 5, loop: false }); p.pad('brass', 'base', 0, 'D3+A3+D4:1.5 C3+G3+E4:1.5 D3+A3+F#4:1 | F3+C4+A4:2 G3+D4+B4:2 | D3+A3+F#4+A4:6', { g: 0.4, p: 3 }).pad('organ', 'base', 2, 'D2+A2+D3+F#3+A3:7', { g: 0.24 }).chant('base', 0, 'Glo:A3*3 ri:G3*3 a:A3*2 De:C4*4 o:B3*4.A3*12', { g: 0.42, n: 16, below: 0.35, effort: 0.85 }).bell('base', [0, 1, 2, 2.5, 3], 'D4', { g: 0.2 }).hit('base', [0, 2], { g: 0.7 }); return p; },

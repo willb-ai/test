@@ -2,7 +2,7 @@
 // the main thread only schedules buffers, so the running cost is a few gains and one or two convolvers.
 // API: music sfx ambience stinger duck intensity setVolume update   (+ prepare, hold, preview helpers; see bottom)
 import { G, on } from '../core/ctx.js';
-import { MUSIC, STINGERS, LAYERS } from './score.js';
+import { MUSIC, STINGERS, LAYERS, heldNote } from './score.js';
 import { SFX, AMBIENCE } from './sfx_synth.js';
 
 const LOOK = 1.6, clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v, sm = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -130,9 +130,12 @@ export function createAudio() {
   function music(id, { fade = 2 } = {}) { if (!id || id === 'none' || id === 'silence') { want = null; if (ctx) queue(null, fade); return; } if (!MUSIC[id] || want?.id === id) return; want = { id, fade }; if (ctx) queue(id, fade); else warm(MUSIC[id]()); }
   // ---- stingers
   function stinger(id) {
-    if (!STINGERS[id] || !ctx || ctx.state !== 'running') return; if (id === 'santiago') sfx('santiago_cry'); const p = STINGERS[id](), t = new Track(desk, p, 'sting', 1); t.asked = now(); stings.push(t); t.hold = p.hold || 0; for (const s of stings) if (s !== t && s.t0 != null) s.stop(0.6); // the newest wins
+    if (!STINGERS[id] || !ctx || ctx.state !== 'running') return; if (id === 'santiago') sfx('santiago_cry'); cue(STINGERS[id]());
   }
-  function press(t) { const g = desk.hushN.gain, n = ctx.currentTime, len = Math.min(t.p.dur, Math.max(...t.p.ev.map(e => e.t)) + 3); g.cancelScheduledValues(0); g.setTargetAtTime(t.hold ? 0.03 : 0.28, n, t.hold ? 0.07 : 0.18); if (t.hold) g.setTargetAtTime(0.28, n + t.hold + 0.5, 0.3); g.setTargetAtTime(1, n + len, 1.2); }
+  function cue(p, ripe = 2.5) {
+    const t = new Track(desk, p, 'sting', 1); t.ripe = ripe; t.asked = now(); stings.push(t); t.hold = p.hold || 0; for (const s of stings) if (s !== t && s.t0 != null) s.stop(0.6); // the newest wins
+  }
+  function press(t) { const g = desk.hushN.gain, n = ctx.currentTime, len = Math.min(t.p.dur, Math.max(...t.p.ev.map(e => e.t)) + 3); g.cancelScheduledValues(0); g.setTargetAtTime(t.hold ? 0.03 : 0.28, n, t.hold ? 0.07 : 0.18); if (t.hold && len > t.hold + 1) g.setTargetAtTime(0.28, n + t.hold + 0.5, 0.3); g.setTargetAtTime(1, n + Math.max(len, t.hold), 1.2); }
   // ---- effects
   const ray = { x: 0, y: 0, z: 0 };
   function sfx(id, { pos, vol: v = 1, rate = 1, send } = {}) {
@@ -155,7 +158,7 @@ export function createAudio() {
     if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
     if (next && desk.room(next.t.p.room).b && (next.t.ready(9) || now() - next.at > 9)) { const n = next; next = null; const old = cur; cur = n.t; old?.stop(n.fade); cur.start(t + 0.12 + (old ? n.fade * 0.35 : 0), old ? Math.min(n.fade, 1.5) : Math.min(n.fade, 0.6)); cur.name = n.id; }
     cur?.schedule(t + LOOK);
-    for (let i = stings.length - 1; i >= 0; i--) { const s = stings[i]; if (s.t0 == null) { if (s.ready(99)) { press(s); s.start(t + 0.03); s.schedule(t + 99); s.ended = false; s.endAt = t + s.p.dur + 6; } else if (now() - s.asked > 2.5) { s.stop(0); stings.splice(i, 1); } } else if (t > s.endAt) { s.stop(0.1); stings.splice(i, 1); } }
+    for (let i = stings.length - 1; i >= 0; i--) { const s = stings[i]; if (s.t0 == null) { if (s.ready(99)) { press(s); s.start(t + 0.03); s.schedule(t + 99); s.ended = false; s.endAt = t + s.p.dur + 6; } else if (now() - s.asked > s.ripe) { s.stop(0); stings.splice(i, 1); } } else if (t > s.endAt) { s.stop(0.1); stings.splice(i, 1); } }
     ambTick(t);
   }
   setInterval(pump, 90);
@@ -166,7 +169,8 @@ export function createAudio() {
     setVolume(o = {}) { for (const k in vol) if (typeof o[k] === 'number') vol[k] = clamp01(o[k]); applyVol(); },
     update() { pump(); },
     prepare(id) { if (MUSIC[id] && want?.id !== id) { if (ctx) { const P = MUSIC[id]().end(); let n = 0; for (const e of P.ev) if (e.t < 12) bank.get(e.key, e.spec, 4 + n++ * 1e-5).users.add('t-prep'); recent = [...recent.slice(0, 2), 't-prep']; } else warm(MUSIC[id]()); } },
-    hold(sec = 5) { if (ctx) { const g = desk.hushN.gain, t = ctx.currentTime; g.cancelScheduledValues(0); g.setTargetAtTime(0.02, t, 0.25); g.setTargetAtTime(1, t + sec, 1.5); } },
+    /** AWE: the score falls to one held note for `sec` seconds, then returns. {voice:true} adds a far-off woman singing the Sun motto */
+    hold(sec = 6, { voice = false } = {}) { if (ctx && ctx.state === 'running') cue(heldNote(sec, voice), 4); },
     stopAll() { music(null, { fade: 0.3 }); ambience(null); for (const s of stings.splice(0)) s.stop(0.2); },
     ids: { music: Object.keys(MUSIC), stinger: Object.keys(STINGERS), sfx: Object.keys(SFX), ambience: Object.keys(AMBIENCE) },
     get state() { let mb = 0; for (const c of bank.map.values()) if (c.buf) mb += c.buf.length * c.buf.numberOfChannels * 4 / 1e6; return { ctx: ctx?.state || 'locked', time: ctx?.currentTime || 0, music: cur?.name || null, waiting: next?.id || null, level, voices, sources: cur?.src.size || 0, clips: bank.map.size, queued: bank.q.length, mb: Math.round(mb), inline: bank.inline, workers: bank.workers.length }; },

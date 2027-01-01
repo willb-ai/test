@@ -27,6 +27,8 @@ async function start() {
   G.input = createInput(canvas); G.world = createWorld(); G.director = createDirector(); await step(20, 'Mustering the company…');
   G.sky = createSky(); G.pipeline = createPipeline(); G.fx = createFx(); await step(45, 'Shoeing the horses…');
   G.flora = createFlora(); G.crowd = createCrowd(); G.combat = createCombat(); G.party = createParty(); await step(65, 'Hearing Mass…');
+  // scanned materials and sculpted people, when those modules provide a preloader
+  for (const [mod, fn, a, b] of [['./world/matlib.js', 'preloadMaterials', 66, 76], ['./chars/human.js', 'preloadHumans', 76, 88]]) { try { const m = await import(mod); if (m[fn]) await m[fn](undefined, k => { bar.style.width = a + (b - a) * k + '%'; }); } catch (e) { console.warn('preload', mod, e.message); } }
   G.audio = createAudio(); G.ui = createUI(document.getElementById('ui')); await step(90); resize(); addEventListener('resize', resize); await document.fonts?.ready; step(100); boot.classList.add('done'); setTimeout(() => boot.remove(), 900);
   if (q.has('demo')) { const m = await import(`./${q.get('demo')}.js`); G.mode = 'play'; await m.demo(G, q); G.demoReady = true; }
   else if (q.has('level')) { const { LEVELS } = await import('./levels/index.js'); const i = LEVELS.findIndex(l => l.id === q.get('level')); await RUN.load(i, /^\d+$/.test(q.get('stage') || '0') ? +(q.get('stage') || 0) : q.get('stage')); }

@@ -9,7 +9,7 @@ import { LEVELS } from '../levels/index.js';
 import { h, nav, item, slider, picker, toggle, hints, menusCss, sfx, roman, wait } from './menus_kit.js';
 import { poster, posterLocked, HUES } from './menus_art.js';
 import { buildMap } from './map.js';
-import { buildCodex } from './codex_screen.js';
+import { buildCodexBook as buildCodex } from './codex_book.js';
 
 const CARD = { // one line each: the situation, never the outcome
   gallo: 'A beach, a storm, and a ship that has come to take everyone home.', puna: 'An island that welcomes you with music, and watches where you sleep.', sierra: 'A road no European has seen, straight up into the cold.',

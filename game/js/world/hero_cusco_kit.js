@@ -4,6 +4,7 @@ import { G, rng, clamp, lerp, smooth } from '../core/ctx.js';
 import { noise2, fbm } from '../core/noise.js';
 import { mat, tex, U, toonUniforms, GLSL } from '../render/materials.js';
 import { cells, clip } from './roads_geo.js';
+import { M as scan } from './matlib.js';
 const cc = new Map();
 /** linear rgb from hex */
 export const C = (h, k = 1) => { let c = cc.get(h); if (!c) { const q = new THREE.Color(h); cc.set(h, c = [q.r, q.g, q.b]); } return k === 1 ? c : [c[0] * k, c[1] * k, c[2] * k]; };
@@ -58,15 +59,15 @@ const FITCAP = /* stone: rain runs, a breath of moss low down, polish where hand
 export function M(k) {
   if (mats[k]) return mats[k]; const V = { unique: true, vertexColors: true }, mk = {
     // black andesite, fitted: every joint is geometry
-    stone: () => mat({ ...V, surf: 'stone', detail: 1.15, rough: .60, rim: .25, paint: .14, weather: true, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
-    pale: () => mat({ ...V, surf: 'stone', detail: 1.5, rough: .84, rim: .2, paint: .3, weather: true, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
-    lo: () => mat({ ...V, map: tex.get('ashlar', { repeat: [1 / 3, 1 / 3] }), rough: .72, rim: .2, paint: .2, weather: true, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
-    thatch: () => mat({ ...V, map: tex.get('thatch', { repeat: [1 / 2, 1 / 2] }), rough: .9, rim: .5, paint: .3, weather: true, colorCode: DBL, key: 'cz0' }),
+    stone: () => scan('granite', { ...V, norm: .85, scale: 1.1, bump: .8, rough: -.16, rim: .2, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
+    pale: () => scan('limestone', { ...V, norm: .8, scale: 1.3, bump: 1.1, rim: .2, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
+    lo: () => scan('ashlar', { ...V, norm: .75, rim: .2, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
+    thatch: () => scan('thatch', { ...V, norm: .8, scale: 1.25, rim: .35, colorCode: DBL, key: 'cz0' }),
     straw: () => mat({ ...V, map: fringeTex(), alphaTest: .35, double: true, surf: 'none', rough: .9, rim: .6, translucent: true, colorCode: DBL, key: 'cz0' }),
-    plaster: () => mat({ ...V, map: tex.get('plaster', { repeat: [1 / 4, 1 / 4] }), rough: .92, rim: .1, paint: .25, weather: true, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
-    gold: () => mat({ ...V, map: tex.get('goldleaf'), metal: 'gold', colorCode: DBL, key: 'cz0' }), bronze: () => mat({ ...V, metal: 'bronze', colorCode: DBL, key: 'cz0' }),
+    plaster: () => scan('plaster', { ...V, norm: .9, rim: .1, colorCode: DBL, lightCode: FITCAP, key: 'cz1' }),
+    gold: () => mat({ ...V, map: tex.get('goldleaf'), metal: 'gold', colorCode: DBL, key: 'cz0' }), goldleafD: () => mat({ ...V, map: tex.get('goldleaf'), metal: 'gold', double: true, colorCode: DBL, key: 'cz0' }), bronze: () => mat({ ...V, metal: 'bronze', colorCode: DBL, key: 'cz0' }),
     wood: () => mat({ ...V, surf: 'wood', detail: 1.3, rim: .3, colorCode: DBL, key: 'cz0' }), cloth: () => mat({ ...V, surf: 'cloth', double: true, translucent: true, wind: 0, colorCode: DBL, key: 'cz0' }),
-    hide: () => mat({ ...V, surf: 'hide', rough: .7, rim: .3, colorCode: DBL, key: 'cz0' }), sand: () => mat({ ...V, surf: 'sand', detail: 1, rough: .95, rim: 0, paint: .2, colorCode: DBL, key: 'cz0' }),
+    hide: () => mat({ ...V, surf: 'hide', rough: .7, rim: .3, colorCode: DBL, key: 'cz0' }), sand: () => scan('sand_fine', { ...V, norm: .8, rim: 0, colorCode: DBL, key: 'cz0' }),
     far: () => mat({ ...V, surf: 'none', rough: .9, rim: .3, paint: .25, weather: true, colorCode: DBL, key: 'cz0' }),
     water: () => mat({ ...V, surf: 'none', rough: .05, rim: 0, colorCode: DBL, key: 'czw', lightCode: `{ vec2 p_ = tWP.xz * .5 + vec2(0., -uTime * .5); float a_ = texture2D(uNoise, p_ * .35).r, b_ = texture2D(uNoise, p_ * .7 + uTime * .05).r; vec3 n_ = normalize(vec3((a_ - .5) * .5, 1., (b_ - .5) * .5)), v_ = normalize(cameraPosition - tWP), r_ = reflect(-v_, n_); float f_ = .04 + .96 * pow(1. - clamp(dot(n_, v_), 0., 1.), 5.); tOut = mix(tOut * .35, toonSky(r_, .04), clamp(f_ * 1.3 + .12, 0., 1.)) + uSunColor * toonGGX(n_, v_, uSunDir, .02) * .2 * tLit + smoothstep(.62, .75, a_ * .6 + b_ * .4) * .12 * uSunColor * (.2 + tLit); }` }),
     glow: () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }),
@@ -85,6 +86,8 @@ export class City {
   col(o) { this.cols.push(o); return o; }
   /** solid box by corner coordinates */
   solid(x0, x1, y0, y1, z0, z1, o = {}) { return this.col({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: y0, w: x1 - x0, d: z1 - z0, h: y1 - y0, ...o }); }
+  /** multiply every vertex colour by light(x,y,z,nx,ny,nz) -> rgb: interiors carry their light in the stone */
+  bake(light) { for (const c of this.ch.values()) for (const set of [c.hi, c.lo, c.any]) for (const [m, b] of Object.entries(set)) { if (m === 'glow') continue; for (let i = 0; i < b.n; i++) { const q = light(b.p[i * 3], b.p[i * 3 + 1], b.p[i * 3 + 2], b.nr[i * 4] / 127, b.nr[i * 4 + 1] / 127, b.nr[i * 4 + 2] / 127); for (let k = 0; k < 3; k++) b.c[i * 4 + k] = Math.min(65535, b.c[i * 4 + k] * q[k]); } } return this; }
   build(dist = [70, 92, 125][G.quality ?? 1]) {
     const A = { stone: 0, pale: 1, water: 0, straw: 0, glow: 0 }; let tris = 0; for (const c of this.ch.values()) {
       const B = new THREE.Box3(), mk = (set, ox, oy, oz, cast) => Object.entries(set).filter(e => e[1].m).map(([m, b]) => { const g = b.geometry(ox, oy, oz), q = new THREE.Mesh(g, M(m.replace(/^_/, ''))); q.name = 'cz:' + m; q.castShadow = A[m] !== 0 && cast; q.receiveShadow = true; tris += b.m / 3; q.matrixAutoUpdate = false; return q; });
@@ -110,7 +113,7 @@ const hw = (o, v) => o.w / 2 * lerp(1, o.t ?? .8, clamp((v - o.v) / o.h));
  * op: [{u,v,w,h,t,dep,dbl,gold,black,n}] trapezoid openings with jamb stones and a monolith lintel. s0,s1 stone height at foot and crown.
  */
 export function fitted(ct, map, len, h, o = {}) {
-  const { style = 'course', op = [], seed = 1, c = C('#4c4a4b'), s0 = 1, s1 = .55, key = 'stone', lod = true, v0 = 0, jw = .34, ratio = 1.75, d = .05 } = o, R = rng(seed * 131 + 7), hi = ct.g(key, lod ? 'hi' : 'any'), back = ct.g('lo', lod ? 'hi' : 'any'), lo = lod ? ct.g('lo', 'lo') : null, O = op.map(q => ({ v: 0, t: .8, dep: .5, dbl: 1, ...q })), F = q => { const J = jw * (q.js ?? 1) + (q.dbl > 1 ? .42 : 0), l = q.lh ?? Math.min(.85, .3 + q.w * .2); return { q, J, top: q.v + q.h + l, lin: l, a: y => q.u - hw(q, y) - J, b: y => q.u + hw(q, y) + J }; }, Z = O.map(F);
+  const { style = 'course', op = [], seed = 1, c = C('#4c4a4b'), s0 = 1, s1 = .55, key = 'stone', lod = true, v0 = 0, jw = .34, ratio = 1.75, d = .05 } = o, R = rng(seed * 131 + 7), hi = ct.g(key, lod ? 'hi' : 'any'), back = ct.g(o.back || 'lo', lod ? 'hi' : 'any'), lo = lod ? ct.g('lo', 'lo') : null, O = op.map(q => ({ v: 0, t: .8, dep: .5, dbl: 1, ...q })), F = q => { const J = jw * (q.js ?? 1) + (q.dbl > 1 ? .42 : 0), l = q.lh ?? Math.min(.85, .3 + q.w * .2); return { q, J, top: q.v + q.h + l, lin: l, a: y => q.u - hw(q, y) - J, b: y => q.u + hw(q, y) + J }; }, Z = O.map(F);
   const lv = [...new Set([v0, h, ...Z.flatMap(z => [z.q.v, z.top])].filter(y => y >= v0 && y <= h))].sort((a, b) => a - b), pn = (b, P, k, cc_) => { const q = P.map(p => map(p[0], p[1], -.045)); b.poly(q, cc_, { k, uv: P }); };
   let sid = seed * 1000; for (let bi = 0; bi < lv.length - 1; bi++) {
     const a = lv[bi], e = lv[bi + 1]; if (e - a < .02) continue; const act = Z.filter(z => z.q.v < e - .01 && z.top > a + .01).sort((x, y) => x.q.u - y.q.u), pan = []; let L = y => 0, last = -1; for (const z of act) { pan.push([L, z.a]); L = z.b; } pan.push([L, () => len]);
@@ -123,9 +126,9 @@ export function fitted(ct, map, len, h, o = {}) {
   // openings
   for (const z of Z) { const q = z.q, dm = ct.g(key, lod ? 'hi' : 'any'), cj = mul(c, 1.12), T = (x, y, D) => map(q.u + x, y, D), lay = (J0, J1, D, v1, lin) => { // jamb stones and lintel between two nested trapezoids, standing at depth D
       const nj = Math.max(2, Math.round((v1 - q.v) / 1.05)); for (const s of [-1, 1]) for (let i = 0; i < nj; i++) { const a = lerp(q.v, v1, i / nj), b = lerp(q.v, v1, (i + 1) / nj), P = [[s * (hw(q, a) + J0), a], [s * (hw(q, a) + J1), a], [s * (hw(q, b) + J1), b], [s * (hw(q, b) + J0), b]]; if (s < 0) P.reverse(); stoneOn(q.gold ? ct.g('gold') : dm, (u, v, H) => T(u, v, H + D), P, q.gold ? C('#ffc24a') : tone(cj, sid++, .14), { d: .05, bev: .05, pillow: .01, gap: .006, k: .85 + .2 * a / h }); } const X = hw(q, v1) + J1; stoneOn(q.gold ? ct.g('gold') : dm, (u, v, H) => T(u, v, H + D), [[-X - .0, v1], [X + .0, v1], [X - .03, v1 + lin], [-X + .03, v1 + lin]], q.gold ? C('#ffc24a') : tone(cj, sid++, .14), { d: .055, bev: .06, pillow: .02, gap: .006 }); },
-      rev = (J, D0, D1, v1, kk, m = 'lo') => { const b = ct.g(m), a0 = hw(q, q.v) + J, a1 = hw(q, v1) + J, c2 = m === 'gold' ? C('#ffb93a') : mul(c, 2.3), n = Math.max(1, Math.round((D0 - D1) / 1.2)); for (let i = 0; i < n; i++) { const d0 = lerp(D0, D1, i / n), d1 = lerp(D0, D1, (i + 1) / n), k0 = kk * lerp(1, .55, i / n), k1 = kk * lerp(1, .55, (i + 1) / n), W = d0 - d1; b.poly([T(-a0, q.v, d0), T(-a0, q.v, d1), T(-a1, v1, d1), T(-a1, v1, d0)], c2, { k: [k0, k1, k1, k0], uv: [[0, 0], [W, 0], [W, v1 - q.v], [0, v1 - q.v]] }); b.poly([T(a0, q.v, d1), T(a0, q.v, d0), T(a1, v1, d0), T(a1, v1, d1)], c2, { k: [k1, k0, k0, k1], uv: [[0, 0], [W, 0], [W, v1 - q.v], [0, v1 - q.v]] }); b.poly([T(-a1, v1, d0), T(-a1, v1, d1), T(a1, v1, d1), T(a1, v1, d0)], c2, { k: kk * .5 }); if (q.v > .05) b.poly([T(-a0, q.v, d1), T(-a0, q.v, d0), T(a0, q.v, d0), T(a0, q.v, d1)], c2, { k: kk * 1.2 }); } };
-    const v1 = q.v + q.h; if (q.dbl > 1) { lay(.42, z.J, 0, v1 + .34, z.lin - .34); rev(.42, .03, -.34, v1 + .34, .8); lay(0, .43, -.34, v1, .36); rev(0, -.31, -q.dep - .34, v1, .7, q.gold ? 'gold' : 'lo'); } else { lay(0, z.J, 0, v1, z.lin); rev(0, .03, -q.dep, v1, .8, q.gold ? 'gold' : 'lo'); }
-    if (!q.open) { const D = -q.dep - (q.dbl > 1 ? .34 : 0), a0 = hw(q, q.v), a1 = hw(q, v1), b = ct.g(q.black ? 'far' : 'lo'); b.poly([T(-a0, q.v, D), T(a0, q.v, D), T(a1, v1, D), T(-a1, v1, D)], q.black ? [.006, .005, .007] : mul(c, 1.5), { uv: [[0, 0], [q.w, 0], [q.w, q.h], [0, q.h]] }); } }
+      rev = (J, D0, D1, v1, kk, m = o.back || 'lo') => { const b = ct.g(m), a0 = hw(q, q.v) + J, a1 = hw(q, v1) + J, c2 = m === 'gold' ? C('#ffb93a') : mul(c, 2.3), n = Math.max(1, Math.round((D0 - D1) / 1.2)); for (let i = 0; i < n; i++) { const d0 = lerp(D0, D1, i / n), d1 = lerp(D0, D1, (i + 1) / n), k0 = kk * lerp(1, .55, i / n), k1 = kk * lerp(1, .55, (i + 1) / n), W = d0 - d1; b.poly([T(-a0, q.v, d0), T(-a0, q.v, d1), T(-a1, v1, d1), T(-a1, v1, d0)], c2, { k: [k0, k1, k1, k0], uv: [[0, 0], [W, 0], [W, v1 - q.v], [0, v1 - q.v]] }); b.poly([T(a0, q.v, d1), T(a0, q.v, d0), T(a1, v1, d0), T(a1, v1, d1)], c2, { k: [k1, k0, k0, k1], uv: [[0, 0], [W, 0], [W, v1 - q.v], [0, v1 - q.v]] }); b.poly([T(-a1, v1, d0), T(-a1, v1, d1), T(a1, v1, d1), T(a1, v1, d0)], c2, { k: kk * .5 }); if (q.v > .05) b.poly([T(-a0, q.v, d1), T(-a0, q.v, d0), T(a0, q.v, d0), T(a0, q.v, d1)], c2, { k: kk * 1.2 }); } };
+    const v1 = q.v + q.h; if (q.dbl > 1) { lay(.42, z.J, 0, v1 + .34, z.lin - .34); rev(.42, .03, -.34, v1 + .34, .8); lay(0, .43, -.34, v1, .36); rev(0, -.31, -q.dep - .34, v1, .7, q.gold ? 'gold' : undefined); } else { lay(0, z.J, 0, v1, z.lin); rev(0, .03, -q.dep, v1, .8, q.gold ? 'gold' : undefined); }
+    if (!q.open) { const D = -q.dep - (q.dbl > 1 ? .34 : 0), a0 = hw(q, q.v), a1 = hw(q, v1), b = ct.g(q.black ? 'far' : o.back || 'lo'); b.poly([T(-a0, q.v, D), T(a0, q.v, D), T(a1, v1, D), T(-a1, v1, D)], q.black ? [.006, .005, .007] : mul(c, 1.5), { uv: [[0, 0], [q.w, 0], [q.w, q.h], [0, q.h]] }); } }
 }
 /** straight wall mapping from (x0,z0) to (x1,z1); the visible side is on the LEFT hand turned outwards: normal = (dz,-dx) rotated so that walking from 0 to 1 the face looks to your right... see face() */
 export const lineMap = (x0, y0, z0, x1, z1, bat = .05, y1 = y0) => { const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, nx = -tz, nz = tx, sl = (y1 - y0) / L; return (u, v, h) => { const q = h - bat * v; return [x0 + tx * u + nx * q, y0 + sl * u + v, z0 + tz * u + nz * q]; }; };

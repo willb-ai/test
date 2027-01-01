@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { G, rng, clamp, lerp } from '../core/ctx.js';
 import { U, patchToon } from '../render/materials.js';
-import { floraAtlas, rockNoise } from './flora_atlas.js';
+import { floraAtlas } from './flora_atlas.js';
+import { M } from './matlib.js';
 import { SPECIES } from './flora_geo.js';
 const CELL = 24, V3 = THREE.Vector3;
 // lod: switch distances, cull: vanish distance (m, at quality 1), space: min spacing, tilt: how far it leans with the slope, sink: metres pushed into the ground
@@ -47,29 +48,33 @@ let MAT = null;
 function materials() {
   if (MAT) return MAT; const map = floraAtlas();
   const leaf = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: .42 });
-  leaf.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.;'); }; // foliage normals are sculpted, never flipped
+  leaf.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.;').replace('#include <normal_fragment_maps>', `
+#if TOON_Q > 0
+    { // veins, bark ridges and overlapping leaves from the scan itself
+      float h0 = dot(texture2D(map, vMapUv).rgb, vec3(.33)), hx = dot(texture2D(map, vMapUv + dFdx(vMapUv)).rgb, vec3(.33)) - h0, hy = dot(texture2D(map, vMapUv + dFdy(vMapUv)).rgb, vec3(.33)) - h0; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1), px = length(sx) + length(sy), B = .022 * smoothstep(.035, .002, px); vec3 q = abs(det) * normal + sign(det) * B * -1. * (hx * r1 + hy * r2) * -1.; float l = length(q); if (l > 1e-12) normal = mix(normal, q / l, .8);
+    }
+#endif`); }; // foliage normals are sculpted, never flipped
   patchToon(leaf, {
-    rim: .22, translucent: true, ink: 0, weather: true, key: 'flora-leaf', uniforms: { uFCam: uCam },
+    rim: .25, translucent: true, surf: 'none', rough: .58, weather: true, key: 'flora-leaf', uniforms: { uFCam: uCam },
     vertexPars: PARS + 'varying vec4 vFl; varying vec3 vFW;', vertexCode: FADE + WIND + 'vFl = vec4(mix(vec3(1.), iTint.rgb, aFlora.z), aFlora.z); vFW = (instanceMatrix * vec4(transformed, 1.)).xyz;',
     fragPars: 'varying vec4 vFl; varying vec3 vFW;\nfloat fIGN(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }',
     colorCode: `diffuseColor.rgb *= vFl.rgb;
-    { vec2 fuv = vMapUv * vec2(2048., 1024.); float ml = max(0., .5 * log2(max(dot(dFdx(fuv), dFdx(fuv)), dot(dFdy(fuv), dFdy(fuv))))); diffuseColor.a *= 1. + ml * .28; // keep coverage in the distance
+    { vec2 fuv = vMapUv * vec2(4096., 2048.); float ml = max(0., .5 * log2(max(dot(dFdx(fuv), dFdx(fuv)), dot(dFdy(fuv), dFdy(fuv))))); diffuseColor.a *= 1. + ml * .28; // keep coverage in the distance
       vec3 fr = vFW - cameraPosition; float fd = length(fr), k = smoothstep(.5, 1.6, fd);
       vec3 tp = uPlayer + vec3(0., 1.2, 0.) - cameraPosition; float L = length(tp); if (L < 16. && vFl.a > .3) { tp /= L; float t = dot(fr, tp); if (t > 0. && t < L - .7) k = min(k, .12 + .88 * smoothstep(.45, 1.5, length(fr - tp * t))); } // leaves between lens and hero melt away
       if (k < .995 && fIGN(gl_FragCoord.xy) > k) discard; }`,
   });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .42 });
   depth.onBeforeCompile = s => { Object.assign(s.uniforms, { uFCam: uCam, uTime: U.time, uWind: U.wind, uPlayer: U.player || { value: new V3(0, -999, 0) } }); s.vertexShader = PARS + 'uniform float uTime; uniform vec2 uWind; uniform vec3 uPlayer;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FADE + WIND).replace('#include <project_vertex>', '#include <project_vertex>\n{ float back = aFlora.z * clamp(position.y * .16, 0., 1.1); mvPosition.z -= back; gl_Position = projectionMatrix * mvPosition; }'); }; // crowns cast from slightly deeper: soft masses, no leaf-on-leaf acne
-  const rock = new THREE.MeshLambertMaterial({ vertexColors: true });
-  patchToon(rock, {
-    rim: .3, weather: true, ink: .6, key: 'flora-rock', uniforms: { uFCam: uCam, uRockT: { value: rockNoise() } },
-    vertexPars: PARS + 'varying vec4 vFl; varying vec3 vFW, vFN; varying float vMoss;', vertexCode: FADE + 'vFl = vec4(iTint.rgb, aFlora.y); vMoss = aFlora.x * fract(iTint.a) * 2.; vFW = (instanceMatrix * vec4(transformed, 1.)).xyz; vFN = normalize(mat3(instanceMatrix) * objectNormal);',
-    fragPars: 'uniform sampler2D uRockT; varying vec4 vFl; varying vec3 vFW, vFN; varying float vMoss;\nvec3 fTri(vec3 p, vec3 n){ vec3 w = pow(abs(n), vec3(5.)); w /= w.x + w.y + w.z; return texture2D(uRockT, p.zy).rgb * w.x + texture2D(uRockT, p.xz).rgb * w.y + texture2D(uRockT, p.xy).rgb * w.z; }',
-    colorCode: `{ vec3 fn = normalize(vFN), a = fTri(vFW * .085, fn), b = fTri(vFW * .31 + .3, fn); diffuseColor.rgb *= vFl.rgb;
-      float band = a.r * .6 + b.g * .4; diffuseColor.rgb *= .84 + .22 * smoothstep(.40, .46, band) + .14 * smoothstep(.56, .61, band);
-      float st = sin(vFW.y * 2.7 + a.r * 7.) * .5 + .5; diffuseColor.rgb *= 1. - vFl.a * .24 * smoothstep(.62, .72, st) * (1. - abs(fn.y)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.02, .82), vFl.a * smoothstep(.45, .6, sin(vFW.y * .9 + b.r * 3.) * .5 + .5) * .7);
-      float cr = a.b; diffuseColor.rgb *= mix(.68, 1., smoothstep(.0, .5, cr)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .46, .10), .55 * smoothstep(.70, .73, b.r * .5 + a.g * .5) * (1. - vMoss)); // orange lichen
-      float m = smoothstep(.02, .10, fn.y - 1.06 + min(1.15, vMoss * .9) + (a.r - .5) * .55 + (b.g - .5) * .35) * step(.01, vMoss); vec3 mc = mix(vec3(.10, .30, .035), vec3(.42, .68, .09), smoothstep(.35, .62, b.g) * .6 + .4 * fn.y); diffuseColor.rgb = mix(diffuseColor.rgb, mc, m); }`,
+  const rock = M('granite', {
+    unique: true, vertexColors: true, norm: .9, scale: 1.15, bump: 1.1, key: 'flora-rock', uniforms: { uFCam: uCam },
+    vertexPars: PARS + 'varying vec4 vFl; varying vec3 vFN; varying float vMoss;', vertexCode: FADE + 'vFl = vec4(iTint.rgb, aFlora.y); vMoss = aFlora.x * fract(iTint.a) * 2.; vFN = normalize(mat3(instanceMatrix) * objectNormal);',
+    fragPars: 'varying vec4 vFl; varying vec3 vFN; varying float vMoss;\n',
+    colorCode: `{ vec3 fn = normalize(vFN); vec4 a = texture2D(uNoise, vTmX.xz * .05 + vTmX.y * .031), b = texture2D(uNoise, (vTmX.xz + vTmX.yy * vec2(.6, -.4)) * .23 + .3); diffuseColor.rgb *= vFl.rgb;
+      diffuseColor.rgb *= .78 + .44 * a.r; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.30, .96, .68), smoothstep(.52, .72, a.g * .5 + b.r * .5) * .55); // iron
+      float run = texture2D(uNoise, vec2((vTmX.x + vTmX.z) * .22, vTmX.y * .018) + .5).r; diffuseColor.rgb *= 1. - .42 * smoothstep(.50, .68, run) * (1. - abs(fn.y)) * smoothstep(.4, 1.6, vTmP.y); // water stain
+      float li = smoothstep(.62, .68, b.g * .55 + b.b * .1 + tmH * .35) * (1. - vMoss); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.42, .43, .33), vec3(.52, .27, .05), step(.56, a.g)), li * .42); // lichen
+      float m = tmOver(tmH, b.r * .5 + .25, clamp((fn.y - .62 + min(1.15, vMoss * .9) + (a.r - .5) * .8 + (b.g - .5) * .5) * 1.3, 0., 1.) * step(.01, vMoss), .2); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.030, .050, .010), vec3(.16, .19, .030), smoothstep(.25, .8, b.r * .6 + tmH * .4)), m); tRough = mix(tRough, .97, m); }`,
   });
   const rdepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); rdepth.onBeforeCompile = s => { s.uniforms.uFCam = uCam; s.vertexShader = PARS + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FADE); }; rdepth.customProgramCacheKey = () => 'flora-rock-depth';
   return MAT = { leaf, depth, rock, rdepth };
@@ -91,7 +96,7 @@ class Batch {
     for (let l = 0; l < this.sp.lods; l++) {
       const src = geometry(this.kind, this.variant, l), g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; g.userData.shared = true;
       const cap = n, ta = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); ta.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTint', ta); const m = new THREE.InstancedMesh(g, this.sp.rock ? mt.rock : mt.leaf, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = this.sp.rock ? mt.rdepth : mt.depth;
-      m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.castShadow = !!this.cfg.shadow && l < (G.quality > 1 ? 2 : this.sp.lods > 2 ? 2 : 1); m.name = `flora:${this.kind}${this.variant}/${l}`; m.userData.noOutline = !this.sp.rock; this.group.add(m); this.mesh.push(m);
+      m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.castShadow = !!this.cfg.shadow && l < (G.quality > 1 ? 2 : this.sp.lods > 2 ? 2 : 1); m.name = `flora:${this.kind}${this.variant}/${l}`; m.userData.noOutline = true; this.group.add(m); this.mesh.push(m);
     }
   }
   cull(cam, fr) {

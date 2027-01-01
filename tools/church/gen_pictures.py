@@ -26,7 +26,9 @@ def cut(im,rect,H=1024,it=7,fg=None,key=0):
     for r in fg or []: m[int(r[1]*hh):int(r[3]*hh),int(r[0]*ww):int(r[2]*ww)]=cv2.GC_FGD
     cv2.grabCut(q,m,None,np.zeros((1,65)),np.zeros((1,65)),it,cv2.GC_INIT_WITH_MASK); a=((m==1)|(m==3)).astype(np.uint8); n,l,st,_=cv2.connectedComponentsWithStats(a); a=(l==1+np.argmax(st[1:,4])).astype(np.uint8); a=cv2.morphologyEx(a,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8)); a=cv2.morphologyEx(a,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
     if key:   # smooth grey studio ground and its soft shadow, eaten inwards from the outline
-        hsv=cv2.cvtColor(q,cv2.COLOR_BGR2HSV).astype(np.float32); g=cv2.cvtColor(q,cv2.COLOR_BGR2GRAY).astype(np.float32); sd=np.sqrt(np.clip(cv2.blur(g*g,(7,7))-cv2.blur(g,(7,7))**2,0,None)); c=((hsv[...,1]<key)&(sd<5.5))|(hsv[...,2]<17); ext=(a==0).astype(np.uint8)
+        hsv=cv2.cvtColor(q,cv2.COLOR_BGR2HSV).astype(np.float32); g=cv2.cvtColor(q,cv2.COLOR_BGR2GRAY).astype(np.float32); sd=np.sqrt(np.clip(cv2.blur(g*g,(7,7))-cv2.blur(g,(7,7))**2,0,None)); c=((hsv[...,1]<key)&(sd<(9 if key>45 else 5.5)))|(hsv[...,2]<17); ext=(a==0).astype(np.uint8)
+        n,l,st,_=cv2.connectedComponentsWithStats(((hsv[...,1]<key-8)&(sd<3.5)&(hsv[...,2]>110)).astype(np.uint8))
+        for i in range(1,n): ext|=((l==i)&(st[i,4]>500)).astype(np.uint8)
         for _ in range(500):
             e2=cv2.dilate(ext,np.ones((3,3),np.uint8))&(c.astype(np.uint8)|ext)
             if (e2==ext).all(): break
@@ -61,7 +63,7 @@ bg=np.zeros_like(A[...,:3]); bg[...]=(90,40,120); m=(A[...,3:]>128); cv2.imwrite
 if len(sys.argv)>3:
     D2=sys.argv[3]; r2=lambda i: cv2.imread(f'{D2}/{i}.jpg'); W,Hh=2048,1792; A=np.zeros((Hh,W,4),np.uint8); Z=np.zeros((Hh,W),np.float32)
     for k,i,r,fg,x,y,h,inf in (('s_christ',466395,(.02,.06,.98,.97),[(.44,.3,.52,.6),(.2,.16,.35,.2),(.62,.16,.8,.2)],0,0,1020,.5),('s_virgin',469883,(.2,.0,.8,.99),[(.42,.3,.55,.7)],0,0,1020,1.),('s_angel',467434,(.1,.05,.9,.97),[(.4,.3,.6,.6)],0,0,1020,1.),('s_dolorosa',647705,(.25,.03,.8,.95),[(.45,.25,.56,.8)],0,1024,764,1.2),('s_ecce',647704,(.25,.03,.8,.95),[(.45,.25,.56,.7)],0,1024,764,1.2),('s_putto',206288,(.04,.02,.97,.97),[(.45,.3,.58,.55)],0,1024,764,.8)):
-        im,a=cut(r2(i),r,fg=fg,key={466395:46,469883:46,206288:50}.get(i,8)); ys,xs=np.where(a); y0,y1,x0,x1=max(0,ys.min()-6),ys.max()+6,max(0,xs.min()-8),xs.max()+8; im,a=im[y0:y1,x0:x1],a[y0:y1,x0:x1]; w=int(h*a.shape[1]/a.shape[0]); x=globals().setdefault('CUR',{}).get(y,0); 
+        im,a=cut(r2(i),r,fg=fg,key={466395:46,469883:46,206288:50}.get(i,0)); ys,xs=np.where(a); y0,y1,x0,x1=max(0,ys.min()-6),ys.max()+6,max(0,xs.min()-8),xs.max()+8; im,a=im[y0:y1,x0:x1],a[y0:y1,x0:x1]; w=int(h*a.shape[1]/a.shape[0]); x=globals().setdefault('CUR',{}).get(y,0); 
         if x+w>W: h2=int((W-x)/w*h); w=W-x; print('shrunk',k,h2); h=h2
         place(k,im,a,x,y,w,h,inf); J[k][0]='saints2'; globals()['CUR'][y]=x+w+4; print(k,x,w,h)
     cv2.imwrite(f'{O}/saints2.webp',A,[cv2.IMWRITE_WEBP_QUALITY,80]); cv2.imwrite(f'{O}/saints2_h.webp',cv2.resize((Z*255).astype(np.uint8),(W//4,Hh//4),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,90])

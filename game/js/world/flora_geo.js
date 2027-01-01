@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth } from '../core/ctx.js';
 import { tileUV } from './flora_atlas.js';
+import { ROCKS, addRock } from './flora_rocks.js';
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), v3 = (x = 0, y = 0, z = 0) => new V3(x, y, z), _uv = [0, 0], TAU = Math.PI * 2;
-const C = new Map(); const col = h => { if (!C.has(h)) { const c = new THREE.Color(h); C.set(h, [c.r, c.g, c.b]); } return C.get(h); };
+const C = new Map(); const col = h => { if (!C.has(h)) { const c = new THREE.Color(h), q = {}; c.getHSL(q); if (q.h > .16 && q.h < .48) c.setHSL(lerp(q.h, q.h > .3 ? .30 : .205, .5), q.s * lerp(.80, .62, smooth(.2, .35, q.h)), q.l * (q.l > .4 ? .74 : .92)); C.set(h, [c.r, c.g, c.b]); } return C.get(h); }; // chlorophyll is olive, never lime
 const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const WHITE = [1, 1, 1];
 
@@ -66,10 +67,10 @@ function puff(g, c, R, o) {
   const { r, lod = 0, n = 18, tile = 'broad', squash = .72, top, bot, mid = mix(bot, top, .5), crown = c, crownR = R, size = 1.05, fl = .05, core = true, hang = 0, open = 0 } = o, seed = r() * 1e6 | 0, q = rng(seed + 1);
   const shade = (p, nn) => { const h = clamp((p.y - (crown.y - crownR * .55)) / (crownR * 1.35)), k = smooth(.05, .95, h * .5 + (nn.y * .5 + .5) * .5); return k < .5 ? mix(bot, mid, k * 2) : mix(mid, top, k * 2 - 1); };
   const nf = p => p.clone().sub(c).normalize().multiplyScalar(.75).addScaledVector(p.clone().sub(crown).normalize(), .6).addScaledVector(UP, .12).normalize();
-  if (core && !open) blob(g, c, R * .52, R * .52 * squash, R * .52, { d: lod ? 0 : 1, color: (u, p) => mul(shade(p, u), .36), tint: .9, bump: u => 1 + .1 * Math.sin(u.x * 5 + seed) * Math.cos(u.z * 4), nFrom: c.clone().addScaledVector(UP, -.2 * R) });
-  const cnt = [n, Math.ceil(n * .42), Math.ceil(n * .2)][lod], K = size * [1, 1.38, 1.85][lod];
+  if (core && !open) blob(g, c, R * .40, R * .40 * squash, R * .40, { d: lod ? 0 : 1, color: (u, p) => mul(shade(p, u), .22), tint: .9, bump: u => 1 + .1 * Math.sin(u.x * 5 + seed) * Math.cos(u.z * 4), nFrom: c.clone().addScaledVector(UP, -.2 * R) });
+  const cnt = [Math.ceil(n * 1.35), Math.ceil(n * .62), Math.ceil(n * .28)][lod], K = size * [1.02, 1.36, 1.85][lod];
   for (let i = 0; i < cnt; i++) {
-    const y = 1 - (i + .5) / cnt * 1.72, a = i * 2.39996 + seed, s = Math.sqrt(Math.max(0, 1 - y * y)), d = v3(Math.cos(a) * s, y, Math.sin(a) * s).addScaledVector(sph(q), .3).normalize(), rad = (open ? Math.cbrt(.1 + .9 * q()) : .62 + .28 * q()) * R, p = v3(d.x * rad, d.y * rad * squash, d.z * rad).add(c);
+    const y = 1 - (i + .5) / cnt * 1.72, a = i * 2.39996 + seed, s = Math.sqrt(Math.max(0, 1 - y * y)), d = v3(Math.cos(a) * s, y, Math.sin(a) * s).addScaledVector(sph(q), .3).normalize(), rad = (open ? Math.cbrt(.1 + .9 * q()) : .46 + .46 * Math.sqrt(q())) * R, p = v3(d.x * rad, d.y * rad * squash, d.z * rad).add(c);
     const f = d.clone().multiplyScalar(.9).addScaledVector(sph(q), .85).normalize(), up = v3(0, 1, 0).addScaledVector(sph(q), .7); up.addScaledVector(f, -up.dot(f)).normalize(); if (hang) up.lerp(UP, hang).normalize(); const rt = v3().crossVectors(up, f).normalize(), k = .86 + .28 * q(), w = R * K * (.85 + .35 * q());
     card(g, p, rt, up, w, w, tile, { fl, c: pp => mul(shade(pp, d), k), n: nf, flipU: q() < .5 });
   }
@@ -261,9 +262,11 @@ function carve(g, c, sz, { seed, d, cuts = 13, bevel = .09, rough = .06, top = n
 }
 const RD = [8, 4, 1], stone = (fn, o) => ({ rock: true, lods: 3, ...o, make(lod, k) { const g = new Geo(); fn(g, lod, k); const f = g.f.slice(); const geo = g.build({ sway: 0 }); geo.attributes.aFlora.array.set(f); return geo; } });
 Object.assign(SPECIES, {
-  boulder: stone((g, l, k) => carve(g, v3(0, [.95, 1.1, .75][k], 0), v3([1.7, 1.45, 2][k], [1.35, 1.55, 1.1][k], [1.5, 1.35, 1.5][k]), { seed: 31 + k * 7, d: RD[l], moss: .25 }), { variants: 3, h: 2.3 }),
-  rock: stone((g, l, k) => carve(g, v3(0, .2, 0), v3([.5, .42, .62][k], [.38, .46, .3][k], [.44, .4, .46][k]), { seed: 61 + k * 5, d: [5, 2, 1][l], cuts: 10, moss: .12 }), { variants: 3, h: .6 }),
-  rock_cluster: stone((g, l, k) => { const r = rng(91 + k); carve(g, v3(0, .7, 0), v3(1.15, 1.15, 1), { seed: 90 + k, d: [5, 2, 1][l], moss: .3 }); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r() * .5, s = .32 + r() * .5, d = 1 + r() * .75; carve(g, v3(Math.cos(a) * d, s * .42, Math.sin(a) * d), v3(s, s * .95, s * .9), { seed: 200 + i + k * 9, d: [3, 1, 0][l], cuts: 9, moss: .3 }); } }, { variants: 2, h: 1.9 }),
-  cliff_rock: stone((g, l, k) => { const r = rng(141 + k), H = [8, 6.2][k]; carve(g, v3(0, H * .4, 0), v3(3.2, H * .62, 2.7), { seed: 140 + k * 3, d: RD[l], cuts: 17, squareness: .75, strata: 1, moss: .55, rough: .05, bevel: .07, top: .82 }); for (let i = 0; i < 4; i++) { const a = i * 1.7 + k + r() * .5, h = H * (.3 + .3 * r()); carve(g, v3(Math.cos(a) * 2.3, h * .38, Math.sin(a) * 2), v3(1.5 + r() * .6, h * .66, 1.4 + r() * .5), { seed: 150 + i + k * 11, d: [5, 2, 1][l], cuts: 13, squareness: .7, strata: 1, moss: .55, bevel: .07, top: .8 }); } }, { variants: 2, h: 8 }),
-  moss_rock: stone((g, l, k) => { carve(g, v3(0, .62, 0), v3(1.15, .95, 1), { seed: 171 + k * 4, d: RD[l], moss: 1, base: '#77786c', hi: '#b6b59c' }); if (k) carve(g, v3(1, .25, .5), v3(.55, .45, .5), { seed: 181, d: [5, 2, 1][l], cuts: 9, moss: 1, base: '#77786c', hi: '#b6b59c' }); }, { variants: 2, h: 1.5 }),
+  boulder: stone((g, l, k) => { const t = [col('#b09c86'), col('#a08f84'), col('#b8a088')][k]; addRock(g, 'b' + k, l, { tone: t, moss: .25, strata: .15 }) || carve(g, v3(0, [.95, 1.1, .75][k], 0), v3([1.7, 1.45, 2][k], [1.35, 1.55, 1.1][k], [1.5, 1.35, 1.5][k]), { seed: 31 + k * 7, d: RD[l], moss: .25 }); }, { variants: 3, h: 2.3 }),
+  rock: stone((g, l, k) => { addRock(g, 'r' + k, l, { tone: [col('#a8988a'), col('#b3a08a'), col('#968a84')][k], moss: .12 }) || carve(g, v3(0, .2, 0), v3([.5, .42, .62][k], [.38, .46, .3][k], [.44, .4, .46][k]), { seed: 61 + k * 5, d: [5, 2, 1][l], cuts: 10, moss: .12 }); }, { variants: 3, h: .6 }),
+  rock_cluster: stone((g, l, k) => { const r = rng(91 + k), t = col(k ? '#a8937e' : '#a09288'); if (ROCKS.s0) { addRock(g, k ? 's1' : 's0', l, { tone: t, moss: .3 }); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r() * .5, s = .42 + r() * .5, d = 1.05 + r() * .7; addRock(g, ['s2', 's3', 'r0', 's1', 'r1', 's2'][(i + k) % 6], Math.min(2, l + (i > 2 ? 1 : 0)), { at: [Math.cos(a) * d, -.05, Math.sin(a) * d], ry: r() * 6, s: i % 3 === 2 ? s * 1.25 : s, tone: mul(t, .86 + .26 * r()), moss: .3 }); } return; }
+    carve(g, v3(0, .7, 0), v3(1.15, 1.15, 1), { seed: 90 + k, d: [5, 2, 1][l], moss: .3 }); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r() * .5, s = .32 + r() * .5, d = 1 + r() * .75; carve(g, v3(Math.cos(a) * d, s * .42, Math.sin(a) * d), v3(s, s * .95, s * .9), { seed: 200 + i + k * 9, d: [3, 1, 0][l], cuts: 9, moss: .3 }); } }, { variants: 2, h: 1.9 }),
+  cliff_rock: stone((g, l, k) => { const r = rng(141 + k), H = [8, 6.2][k], t = col(k ? '#a68c78' : '#a3907f'); if (ROCKS.c0) { addRock(g, 'c' + k, l, { tone: t, moss: .55, strata: 1 }); for (let i = 0; i < 4; i++) { const a = i * 1.7 + k + r() * .5; addRock(g, i % 2 ? 'c3' : 'c2', Math.min(2, l + (i ? 1 : 0)), { at: [Math.cos(a) * 2.2, -.2, Math.sin(a) * 1.9], ry: r() * 6, s: [.7 + r() * .3, H * (.10 + .06 * r()), .7 + r() * .3], tone: mul(t, .9 + .2 * r()), moss: .55, strata: 1 }); } return; }
+    carve(g, v3(0, H * .4, 0), v3(3.2, H * .62, 2.7), { seed: 140 + k * 3, d: RD[l], cuts: 17, squareness: .75, strata: 1, moss: .55, rough: .05, bevel: .07, top: .82 }); }, { variants: 2, h: 8 }),
+  moss_rock: stone((g, l, k) => { const t = col('#8f8a7c'); if (ROCKS.m0) { addRock(g, 'm' + k, l, { tone: t, moss: 1 }); if (k) addRock(g, 's2', l, { at: [1, 0, .5], ry: 1, s: .8, tone: t, moss: 1 }); return; } carve(g, v3(0, .62, 0), v3(1.15, .95, 1), { seed: 171 + k * 4, d: RD[l], moss: 1, base: '#77786c', hi: '#b6b59c' }); }, { variants: 2, h: 1.5 }),
 });
