@@ -12,7 +12,7 @@ const tw = (o, d) => { try { G.sky.tween(o, d)?.catch?.(() => { }); } catch { } 
 export const mist = {
   id: 'mist',
   async enter(L, { fresh }) {
-    const { sc } = await begin(L, fresh, { sky: 'dawn', skyX: { weather: 'mist', fogNear: 5, fogFar: 150, sunI: .22, ambI: .6, stars: .25, cloud: .8, dust: 1, dustH: 80, zenith: '#161c34', mid: '#434a64', horizon: '#8f8a9c', glow: '#b8a8a4', aerial: '#6a6e84', fogColor: '#6a6e84' }, x: -31.5, z: -491, yaw: .3, north: true, camp: false, smoke: .3, amb: 'night_camp' });
+    const { sc } = await begin(L, fresh, { sky: 'dawn', skyX: { weather: 'mist', fogNear: 5, fogFar: 150, sunI: .22, ambI: .6, stars: .25, cloud: .8, dust: 1, dustH: 80, zenith: '#161c34', mid: '#434a64', horizon: '#8f8a9c', glow: '#b8a8a4', aerial: '#6a6e84', fogColor: '#6a6e84' }, x: -31.5, z: -491, yaw: .3, north: true, veil: true, camp: false, smoke: .3, amb: 'night_camp' });
     fire(-30, -488, 1, 2.2, .1); G.crowd.add?.({ kind: 'spaniard', count: 15, positions: ring(-30, -488, 2.3, 4.6, 15, 2).filter(q => Math.hypot(q.x + 31.5, q.z + 491) > 1.6), anim: 'sit' });
     sit(npc(L, 'candia', 'candia', -27.4, -489.2, -1.2)); npc(L, 'juan', 'juan', -33.5, -486.5, 2.4); npc(L, 'soto', 'soto', -21.5, -478, 1.5); npc(L, 'valverde', 'valverde', -45.6, -495, .6).anim.setStance?.('kneel'); npc(L, 'martinillo', 'martinillo', -34.6, -489.8, 1.2);
     const m = npc(L, 'manco', 'manco', -60, -440, 2.7); [[-62, -437], [-58.4, -436.4], [-61, -433.6]].forEach(([x, z], i) => npc(L, 'lord' + i, i ? 'inca_noble' : 'commoner_m', x, z, 2.7)); void m; void sc;

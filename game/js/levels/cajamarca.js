@@ -24,13 +24,13 @@ const stages = [
     id: 'arrive',
     async enter(L, { fresh }) {
       installBot();
-      const p = begin(L, fresh, { sky: { ...PRESETS.sierra_dusk, grade: 'cajamarca_night', sunAz: 262, sunEl: 3, weather: 'hail', cloud: 0.78, fogFar: 1400, wind: 1.8 }, x: -166, z: 0, yaw: PI / 2, music: null, amb: 'puna_wind' });
+      const p = begin(L, fresh, { sky: { ...PRESETS.sierra_dusk, grade: 'cajamarca_night', sunAz: 266, sunEl: 7, sunI: 1.7, weather: 'hail', cloud: 0.78, fogFar: 1400, wind: 1.8 }, x: -214, z: 0, yaw: PI / 2, music: null, amb: 'puna_wind' });
       const Z = L.state.z = { camp: camp(L, { lit: false }) };
-      Z.juan = npc(L, 'juan', 'juan', -170, 2.2, PI / 2); Z.juan.follow(p, { dist: 2.6, side: 1.6, speed: 5 });
-      npc(L, 'hernando', 'hernando', -173, -2, PI / 2).follow(p, { dist: 5.5, side: -1.8, speed: 5 }); npc(L, 'page', 'page', -176, 1, PI / 2).follow(p, { dist: 8, side: 0.6, speed: 5 });
+      Z.juan = npc(L, 'juan', 'juan', -226, 6, PI / 2); Z.juan.follow(p, { dist: 7, side: 3.4, speed: 5 });
+      npc(L, 'hernando', 'hernando', -228, -6, PI / 2).follow(p, { dist: 9, side: -3.6, speed: 5 }); npc(L, 'page', 'page', -232, 3, PI / 2).follow(p, { dist: 13, side: 1.6, speed: 5 });
       // the column behind: it comes in after him and spreads along the walls
-      const path = [[-420, 0], [-127, 0], [-84, 0]]; Z.col = men(grid(0, 0, 1, 1, 6, 12, 0), 'march', { seed: 3 }); Z.col?.flow(path, 1.25, { width: 6, start: 250, gap: 1.6, onEnd: 'fill', fill: { x0: -104, z0: -18, x1: -78, z1: 18 }, fillYaw: PI / 2 });
-      try { Z.hor = G.crowd.add({ kind: 'horseman', positions: grid(0, 0, 1, 1, 2, 10, 0), ground: () => F, seed: 8 }); Z.hor.flow(path, 1.25, { width: 4, start: 226, gap: 3.2, onEnd: 'fill', fill: { x0: -104, z0: 22, x1: -84, z1: 52 }, fillYaw: PI / 2 }); } catch (e) { console.warn(e.message); }
+      const path = [[-420, 0], [-127, 0], [-84, 0]]; Z.col = men(grid(0, 0, 1, 1, 6, 12, 0), 'march', { seed: 3 }); const go = () => Z.col?.flow(path, 1.25, { width: 6, start: 160, gap: 1.6, onEnd: 'fill', fill: { x0: -104, z0: -18, x1: -78, z1: 18 }, fillYaw: PI / 2 }); go();
+      try { Z.hor = G.crowd.add({ kind: 'horseman', positions: grid(0, 0, 1, 1, 2, 10, 0), ground: () => F, seed: 8 }); Z.hor.flow(path, 1.25, { width: 4, start: 132, gap: 3.2, onEnd: 'fill', fill: { x0: -104, z0: 22, x1: -84, z1: 52 }, fillYaw: PI / 2 }); } catch (e) { console.warn(e.message); }
       animal(L, 'llama', 'llama', 24, 31, 2); 
       if (fresh && !L.state.intro) { L.state.intro = true; await G.ui.interlude(INTERLUDES.cajamarca); }
       fadeIn(fresh);
@@ -125,9 +125,9 @@ const stages = [
       const p = begin(L, fresh, { sky: { ...NIGHT, time: 3.4, moonEl: 52, cloud: 0.1 }, x: -125.5, z: -64.6, yaw: -2.2, y: F, music: 'cajamarca_eve', amb: 'night_camp' });
       const Z = L.state.z = { camp: camp(L, { lit: true }) }; p.coldness = 1;
       const fl = CW.flourPlan(); L.addDyn(fl, -129.5, F + 0.80, -66.8, 0.3); later(() => fl.parent?.remove(fl)); dyn(L, P.candle({ lit: true, n: 3 }), -130.5, -66.5, 0, F + 0.79); light({ x: -129.6, y: F + 1.5, z: -66.6 }, { color: '#ffb868', intensity: 2.2, range: 9, flicker: 0.25 });
-      fire({ x: -128, y: F + 0.95, z: -50 }, { size: 0.6, light: 2, smoke: 0.1 });
+      fire({ x: CW.BRZ.x, y: F + 0.95, z: CW.BRZ.z }, { size: 0.6, light: 2, smoke: 0.1 });
       Z.cap = [npc(L, 'hernando', 'hernando', -131, -65.2, 1.9), npc(L, 'soto', 'soto', -128.2, -68.6, -0.4), npc(L, 'candia', 'candia', -131.2, -68.2, 0.8), npc(L, 'juan', 'juan', -127.4, -65.4, -2.4)];
-      men(grid(-135, -60, -117, -36, 5, 6, () => R() * 6, R, 1.6), 'sit', { seed: 12 }); Z.fires = watchFires(L, [[-60, -84], [58, 42], [-96, 40]]);
+      men(grid(-135, -58, -119, -47, 6, 5, () => R() * 6, R, 1.6), 'sit', { seed: 12 }); Z.fires = watchFires(L, [[-60, -84], [58, 42], [-96, 40]]);
       fadeIn(false);
     },
     async run(L) {
@@ -159,17 +159,17 @@ const stages = [
       installBot();
       const p = begin(L, fresh, { sky: { ...NIGHT, time: 5.1, moonEl: 8, stars: 0.5, cloud: 0.25 }, x: -119, z: -80, yaw: 0.5, y: F, music: null, amb: 'church', inside: 'predawn' });
       const Z = L.state.z = { camp: camp(L, { lit: true }) }; p.coldness = 1;
-      dyn(L, P.altar({ field: true, lit: true }), -127, -28.2, PI); light({ x: -127, y: F + 1.6, z: -29.6 }, { color: '#ffc070', intensity: 3, range: 14, flicker: 0.2 }); dyn(L, P.banner({ kind: 'burgundy', h: 4.4 }), -131.5, -28.6, PI);
-      Z.val = npc(L, 'valverde', 'valverde', -127, -30.6, 0);
-      Z.rows = men(grid(-134, -84, -120, -40, 7, 14, 0, R, 0.35), 'kneel', { seed: 21, drill: 0.3 });
-      Z.cap = [npc(L, 'hernando', 'hernando', -124.6, -36.4, 0, { stance: 'kneel' }), npc(L, 'juan', 'juan', -129.4, -36.4, 0, { stance: 'kneel' }), npc(L, 'soto', 'soto', -131.6, -36.8, 0, { stance: 'kneel' }), npc(L, 'candia', 'candia', -122.6, -37, 0, { stance: 'kneel' })];
+      dyn(L, P.altar({ field: true, lit: true }), -127, -46.4, PI); light({ x: -127, y: F + 1.6, z: -47.8 }, { color: '#ffc070', intensity: 3, range: 14, flicker: 0.2 }); dyn(L, P.banner({ kind: 'burgundy', h: 4.4 }), -131.5, -45.6, PI);
+      Z.val = npc(L, 'valverde', 'valverde', -127, -48.6, 0);
+      Z.rows = men(grid(-134, -90, -120.5, -57, 7, 13, 0, R, 0.35).filter(q => Math.hypot(q.x - CW.BRZ.x, q.z - CW.BRZ.z) > 3.4 && Math.hypot(q.x + 129.5, q.z + 66.8) > 2.2), 'kneel', { seed: 21, drill: 0.3 });
+      Z.cap = [npc(L, 'hernando', 'hernando', -124.6, -54.4, 0, { stance: 'kneel' }), npc(L, 'juan', 'juan', -129.4, -54.4, 0, { stance: 'kneel' }), npc(L, 'soto', 'soto', -131.6, -54.8, 0, { stance: 'kneel' }), npc(L, 'candia', 'candia', -122.6, -55, 0, { stance: 'kneel' })];
       fadeIn(false);
     },
     async run(L) {
       const p = G.player, Z = L.state.z;
-      G.audio.sfx('pray', { vol: 0.4 }); goal(L, 'Take your place', { x: -127, y: F, z: -35.6 });
-      await hold(L, { x: -127, y: F, z: -35.6 }, 'Kneel', 1, { r: 2.2 });
-      G.ui.setObjective(''); G.ui.marker(null); p.freeze?.(true); p.place(-127, -35.6, 0, F); p.anim.setStance('kneel'); vista({ look: { x: -127, y: 2.6, z: -28 }, fov: 46, pitch: -0.06 });
+      G.audio.sfx('pray', { vol: 0.4 }); goal(L, 'Take your place', { x: -127, y: F, z: -53.6 });
+      await hold(L, { x: -127, y: F, z: -53.6 }, 'Kneel', 1, { r: 2.2 });
+      G.ui.setObjective(''); G.ui.marker(null); p.freeze?.(true); p.place(-127, -53.6, 0, F); p.anim.setStance('kneel'); vista({ look: { x: -127, y: 3, z: -46 }, fov: 46, pitch: -0.06 });
       Z.val.play?.('raise_cross'); await L.wait(3); await say(L, S.mass, { walk: true });
       // the light comes in by the doors while they are still on their knees
       { let k = 0; const D = auto() ? 0.2 : 14; tick(L, dt => { k = Math.min(1, k + dt / D); CW.interior('dawn', 0.35 + 0.65 * k); if (k >= 1) return false; }); await L.guard(G.sky.tween({ ...PRESETS.sierra, time: 6.25, sunAz: 96, sunEl: 7, shafts: 1, dust: 0.5, stars: 0 }, D)); } G.audio.stinger('amen'); G.progress.add?.({ fe: 30 });

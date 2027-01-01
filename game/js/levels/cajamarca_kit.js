@@ -5,7 +5,7 @@ import { Actor } from '../core/actor.js';
 import { createPlayer } from '../game/player.js';
 import { createHorse, createAnimal } from '../chars/animals.js';
 import { SCRIPT } from '../data/script/index.js';
-import { W, F, CAMP, put, interior, setBreach } from './cajamarca_world.js';
+import { W, F, CAMP, put, interior, setBreach, lod } from './cajamarca_world.js';
 export const S = SCRIPT.cajamarca, PI = Math.PI, auto = () => !!G.test?.auto;
 const OFF = [];
 /** run when the stage ends or restarts */
@@ -19,7 +19,7 @@ export function begin(L, fresh, { sky, x, z, yaw = 0, y, music, amb, keep = fals
   if (fresh || !G.player) createPlayer({ cast: 'pizarro', x, z, yaw });
   const p = G.player; if (fresh || !keep) p.place(x, z, yaw, y ?? G.world.groundY(x, z, 2.5)); p.freeze?.(false); p.anim?.setStance?.('relaxed'); p.coldness = 0; p.canClimb = false; p.setCameraMode?.('follow'); p.resetCamera?.(yaw);
   if (music !== undefined) G.audio.music(music, { fade: 2.5 }); if (amb !== undefined) G.audio.ambience(amb);
-  return p;
+  tick(L, lod); return p;
 }
 export const tick = (L, fn) => later(L.tick(fn));
 export const inter = (L, t, label, fn, o) => { const h = L.interact(t, label, fn, o); later(h.remove); return h; };
@@ -64,7 +64,7 @@ export const follow = () => G.player?.setCameraMode?.('follow');
 // ---------------------------------------------------------------- the army on the slope: tents by day, a sky of fires by night
 export function camp(L, { lit = true, tents = true } = {}) {
   const q = [0.45, 1, 1.4][G.quality] ?? 1, area = { x0: CAMP.x0, z0: CAMP.z0, x1: CAMP.x1, z1: CAMP.z1 }, o = {};
-  try { if (tents) o.tents = G.crowd.add({ kind: 'tent_row', count: Math.round(1400 * q), area, seed: 4, jitter: 0.5 }); } catch (e) { console.warn('camp tents', e.message); }
+  try { if (tents) o.tents = G.crowd.add({ kind: 'tent_row', count: Math.round(950 * q), area, seed: 4, jitter: 0.5 }); let n = 0; tick(L, () => { G.crowd.root?.traverse?.(m => { if (/tent/.test(m.name)) m.castShadow = false; }); if (++n > 8) return false; }); } catch (e) { console.warn('camp tents', e.message); }
   try { o.fires = G.crowd.fires({ area: { ...area, x0: CAMP.x0 - 30 }, count: Math.round(800 * q), lit, size: 1.5, glow: true, seed: 6 }); } catch (e) { console.warn('camp fires', e.message); }
   return o;
 }

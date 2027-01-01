@@ -99,3 +99,30 @@ No fight ever happens on a plain field. Every combat space is a composed spectac
 
 # CUSCO IS AN IMPERIAL CAPITAL (user: "truly imperial and massive. Huge scale, Dune inspired, extremely detailed, shouldn't feel large and repetitive and filler. It's a real imperial city")
 No copy-paste blocks. Every district has a function, an owner (which royal panaca, which conquered nation), a colour, a smell, a sound, a landmark, people doing specific work, and at least three things worth walking over to. Scale comes from hierarchy: colossal state architecture, then palaces, then workshops, then a single sandal on a step. A player can walk 20 minutes without seeing the same corner twice. District modules live in game/js/world/cusco/*.js and are assembled by hero_cusco.js.
+
+## CUTSCENES (user request: "cool cut scenes too, very cinematic and epic")
+Every level has at least an opening, a centrepiece and a closing cutscene directed as cinema (Villeneuve / Fraser): long held wides where people are specks under colossal architecture, slow dollies and cranes, low angles, lens choice per shot, silhouettes against sun and dust, hard cuts to extreme close faces and hands, silence used as loudly as drums. Blocking and performance, not talking heads. Real-time in engine with the real cast and sets, 20-90 s each, letterboxed, skippable (hold), safe to replay and to skip at any frame, always landing the player exactly where play resumes. Never cringe, no quips, no trailer narration. Toolkit: js/game/cinema.js; scenes: js/cinema/<level>.js.
+
+## PEOPLE QUALITY BAR (user, repeated and firm)
+User's words: "people still need to look significantly better ... what did i say about realism w/ people. at least make them same quality as legend of zelda botw". Target: realistic, cinematic humans. FLOOR: the craft of Breath of the Wild characters. People do not ship below the floor.
+Every named character and every soldier seen within 15 m must pass, in noon, dusk, night and fire light, still AND moving:
+1. Silhouette: readable, designed, unmistakable at 30 m in black; natural stance with weight on one leg, never a stiff A-pose mannequin.
+2. Head and proportions: right head size (about 7.5 heads tall), a neck, shoulders that slope, hands with separate relaxed fingers.
+3. Face: a specific person with age and character, planes that catch light, living wet eyes with a catchlight and lids that meet them, soft lips, no mask look, no blank stare.
+4. Hair and beard: believable volume and soft edges; no jagged cut-outs, strips or helmets.
+5. Skin: pores and tone variation, warm light through ears and nose, no plastic shine, no orange clay.
+6. Cloth: thickness, weight, real folds where the body bends, clean hems; no cardboard capes, no ragged polygon edges, no clipping.
+7. Armour: plates, straps, rolled edges, dents, grime; never one smooth shell.
+8. Variety: no two neighbours alike in face, build, colour or stance.
+9. Motion: breathing, glances, weight shift, blinking, feet that plant.
+Judge by comparing side by side with memory of BotW cutscene stills and modern historical games; "better than before" is not a pass.
+
+## THE SAPA INCA (user: "take inspiration from muadib ... 1000x cooler / more epic ... they should inspire fear and awe when seeing him")
+Borrow Muad'Dib's PRESENCE, not his costume: absolute stillness, unblinking stare, economy of gesture, dark layered silhouette against a blinding sky, everyone else moving around him. Everything he wears stays rooted in the sources.
+- Silhouette: a tall, dark, wide-shouldered mass: the vampire-bat-hair mantle, near-black, silky, falling in heavy long folds to the ground and drinking the light; cut by blood-red royal fringe, gold at ears and chest, emeralds, two upright korekenke feathers. Readable at 100 m.
+- Face: early thirties, handsome and severe, bloodshot eyes (attested), half-lidded, chin level, never nervous, never smiling at Spaniards. He rarely looks at anyone; when he finally does, it is an event.
+- Staging: seen first as a shape behind the veil held by two women; low camera; backlit by sun or fire; space kept empty around him; sound drops when he appears; lords enter barefoot with a burden on their backs. He speaks little; others answer for him.
+- Several looks: baths (veil, austere, fasting), litter at Cajamarca (full gold and feathers, a living sun), captive (stripped of space but never of rank; bat-hair mantle), last night (plain, colossal dignity).
+- Owner of his look: files *atahualpa*; outfit ids prefixed `sapa_`. Everyone else uses it and does not override it.
+- User, on his look: "dont make it look like a cheap party city costume it should be epic". Applies to ALL dress: no flat primaries, plastic gold, printed-looking cloth or costume symmetry; aged, heavy, hand-made, expensive; pattern in restrained bands; restraint reads as power.
+- User decision: the man in the generated reference picture IS the in-game Atahualpa: "literally get that guy in the game stop lowering his quality". Use the generated mesh and textures at full quality; never replace him with a simplified version on the shared body.

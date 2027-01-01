@@ -8,7 +8,7 @@ import { flameMesh } from '../world/monuments.js';
 import { groundH, axisY } from '../world/hero_cusco.js';
 const put = (L, o, x, z, ry = 0, y) => { try { return props.put(L, o, x, z, ry, y ?? groundH(x, z)); } catch (e) { console.warn('cusco set', e.message); return null; } };
 const make = (f, ...a) => { try { return f(...a); } catch (e) { console.warn('cusco set', e.message); return null; } };
-const sub = (L, name) => { const g = new THREE.Group(); g.name = name; L.group.add(g); return { group: g }; };
+const sub = (L, name) => { const g = new THREE.Group(); g.name = name; L.group.add(g); return { group: g, add(o, x, y, z, ry) { o.position.set(x, y, z); if (ry != null) o.rotation.y = ry; g.add(o); return o; } }; };
 
 /** the road north of the pass: the night camp, then terrace lips, maize and three houses alight. Returns the group (hidden once the city is entered). */
 export function buildNorth(L) {
@@ -24,9 +24,9 @@ export function buildNorth(L) {
   // three houses burning from the thatch down
   for (const [x, z, ry] of [[-40, -412, .5], [-96, -390, -2.2], [-46, -386, 2.6]]) { const h = make(inca.house, { w: 8, d: 5.4, h: 2.9, style: 'fieldstone' }); h && put(N, h, x, z, ry); }
   // far fires down the slope towards the city
-  for (let i = 0; i < 12; i++) { const x = -150 + R() * 130, z = -350 + R() * 90; fl.push([x, groundH(x, z) + .2, z, 2.4 + R() * 2.5]); }
+  for (let i = 0; i < 9; i++) { const x = -150 + R() * 130, z = -350 + R() * 90; for (let k = 0; k < 7; k++) { const a = x + (R() - .5) * 7, b = z + (R() - .5) * 5; fl.push([a, groundH(a, b) + .1, b, .8 + R() * 1.5]); } }
   const f = make(flameMesh, fl); if (f) { f.visible = false; L.group.add(f); N.flames = f; }
-  try { G.flora.scatter('maize', { count: 700, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
+  try { G.flora.scatter('maize', { count: 520, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
   N.fires = fl; return N;
 }
 
@@ -62,7 +62,7 @@ export function buildStore(L) {
   const n = 900, g = new THREE.ConeGeometry(.055, .3, 5), m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#ffffff' }), n), R = rng(77), q = new THREE.Object3D(), c = new THREE.Color(), cols = ['#d4145a', '#12a5b8', '#ffb81c', '#2f9a4a', '#e0122c', '#3a56c8', '#f2e6c8'];
   for (let i = 0; i < n; i++) { const row = i % 12, u = Math.floor(i / 12) / (n / 12), side = row < 6 ? -1 : 1, pz = z - 6.6 + u * 13.2, gap = side < 0 && Math.abs(pz - z) < 1.5; q.position.set(x + side * (1.25 + (row % 6) * .42), y + 1.15 + ((i * 7) % 5) * .42 + R() * .1, pz); q.rotation.set(Math.PI + (R() - .5) * .3, R() * 6.28, (R() - .5) * .3); q.scale.setScalar(gap ? 0 : .8 + R() * .7); q.updateMatrix(); m.setMatrixAt(i, q.matrix); m.setColorAt(i, c.set(cols[(row + Math.floor(u * 40)) % cols.length]).multiplyScalar(.55 + R() * .5)); }
   m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; K.group.add(m);
-  return { x, z, y, door: { x: x - 4.2 - .6, y, z }, out: { x: x - 8.5, y: groundH(x - 8.5, z) + .05, z }, inside: { x: x - .4, y: y + .06, z }, seat: { x, y: y + .06, z: z - 3.6 } };
+  L.state.storeGroup = K.group; return { x, z, y, door: { x: x - 4.2 - .6, y, z }, out: { x: x - 8.5, y: groundH(x - 8.5, z) + .05, z }, inside: { x: x - .4, y: y + .06, z }, seat: { x, y: y + .06, z: z - 3.6 } };
 }
 
 /** the post set up in the square for the act of foundation, on three steps (props.gibbet), and a table for the notary */

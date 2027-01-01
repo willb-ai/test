@@ -83,12 +83,64 @@ New skin sheets or reliefs: `skins.py` (`SK` table). New expression units or sli
 | who | owns |
 |---|---|
 | foundation | `tools/blender/{mhlib,body,skins,fabrics,glib,preview}.py`, `js/chars/body/{load,skeleton,shape,skin,cloth,face,human,people,glsl,weapon_lod,demo}.js`, core of `patterns.js`, `human.hmz`, `skin*.webp`, `mask.webp`, `brows.webp`, `fabrics_*.webp` |
-| heads / cast | `js/chars/body/cast_<group>.js` (one file per group: `cast_heroes`, `cast_spain`, `cast_inca`, ...), each imported by one line in `cast.js` |
+| heads / cast | `js/chars/body/cast_<group>.js` (one file per group: `cast_heroes`, `cast_spain`, `cast_inca`, ...), each imported by one line in `cast.js`; `outfits.js` (registry) |
 | hair | `tools/blender/hair_*.py` (starts from `hair_base.py`), `h_*.hmz`, `hair.webp` |
-| Spanish dress & armour | `tools/blender/garments_spain.py`, `g_*.hmz` it writes, `js/chars/body/patterns_spain.js` |
-| Inca dress | `tools/blender/garments_inca.py`, its `g_*.hmz`, `js/chars/body/patterns_inca.js` (tocapu, unku designs) |
+| Spanish dress & armour | `tools/blender/garments_spain.py`, `g_*.hmz` it writes, `js/chars/body/patterns_spain.js`, `outfits_spain.js` |
+| Inca dress | `tools/blender/garments_inca.py`, its `g_*.hmz`, `js/chars/body/patterns_inca.js` (tocapu, unku designs), `outfits_inca.js` |
 `garments_base.py` and `hair_base.py` are the reference pieces; improve them in place only if you own that culture, otherwise copy. Pattern files only call `register()`; import them from your cast file.
 Log every downloaded source in `game/assets/CREDITS.md`. Budget for `game/assets/people/`: 20 MB (now about 6 MB).
+
+## Wanted outfits (list by the cast agent; built by the dress agents)
+
+Mechanism: `js/chars/body/outfits.js`. Dress agents register each id below in **`outfits_spain.js`** / **`outfits_inca.js`** (already imported by `cast.js`):
+`addOutfit('captain_plate', { outfit: [...garment entries], hat })` or `addOutfit(id, o => ({ outfit, hat }))` with `o = { c, c2, c3, n }` (colours and a small variation number chosen by the cast; use them, give defaults).
+The cast already asks for every id; until it is registered the person wears a complete plain outfit, so nobody is ever undressed. Every outfit must be complete (torso, hips, thighs covered; feet per culture).
+Sources: `docs/research/07` (arms, dress), 03, 04, 06, 11.
+
+| id (Spain) | who | what |
+|---|---|---|
+| `conquistador_ragged` | pizarro_1527, molina, Gallo men | torn linen shirt under worn leather jerkin (cuera), patched breeches, old boots, short ragged cape |
+| `governor_plate` | pizarro | black-brown doublet with mail at the neck, blackened half armour with gorget, pauldrons of several narrow lames (not a shell), tassets, long dark cloak, tall boots, sword belt |
+| `governor_gala` | pizarro_gala | black velvet, slashed sleeves, white shirt at neck and wrist, white cloak with red Santiago cross, flat cap |
+| `marquis_black` | pizarro_1541 | ankle-length black coat, high waist, white hat, white deerskin shoes, white towel round the neck |
+| `noble_plate` | hernando | rich dark crimson doublet, fluted half armour, closed burgonet off, short velvet cloak |
+| `captain_slashed` | soto | pale and blue slashed doublet, breast and back, gorget, tall tan boots, plumed hat or burgonet |
+| `horseman_mail` | juan, jinete | mail shirt under sleeveless jerkin, tall boots, short cloak; `hat` morion for soldiers (1530s form) |
+| `horseman_black` | gonzalo | black-green doublet, blackened breast, short cloak, flat cap |
+| `almagro_gown` | almagro | short fur-collared gown over rust doublet, flat cap, boots |
+| `gunner_mail` | candia | mail to mid thigh, red brigandine, kettle hat, powder flasks (giant; 1.93 m) |
+| `dominican` | valverde, friar | white habit and scapular, black cappa with hood down, leather belt, rosary, sandals |
+| `priest_black` | luque | black cassock, collar, bonnet |
+| `bishop_cope` | bishop | alb, crimson and gold cope, mitre |
+| `secretary` | xerez | dark blue short gown, fitted doublet, pen case and inkhorn, flat cap |
+| `interpreter_mixed` | felipillo | Spanish sleeveless doublet and shirt over Andean woven breeches, sandals, chuspa bag |
+| `page_livery` | page, martinillo | small doublet with puffed sleeves, hose, shoes, flat cap |
+| `settler` / `settler_f` | settler, settler_f, francisca | townsman jerkin and straw hat / kirtle with white coif and apron |
+| `chile_poor` | rada, chileno, chileno_captain | threadbare black cloak over hidden mail, worn jerkin, wide black hat |
+| `sailor` | sailor, sailor_2, ruiz | loose shirt, wide knee breeches, neck cloth, red wool cap or headscarf, (ruiz: blue jerkin) |
+| `sword_escaupil` | rodelero, piquero | quilted cotton armour over hose, steel cap |
+| `crossbow_jerkin` | ballestero | leather jerkin, breeches, bolt quiver, kettle hat |
+| `arquebus` | arcabucero | slashed doublet, brigandine or none, bandolier, skull cap |
+
+| id (Inca and others) | who | what |
+|---|---|---|
+| `inca_sapa` | atahualpa | royal tocapu unku, long mantle, gold breastplate and wristlets, gold ear spools, mascapaicha (fringe a hand wide, falls to the brows, slightly fanned), knee fringes |
+| `inca_sapa_captive` | atahualpa_captive | plain dark tunic, bat-fur mantle that can go over the head and tied under the chin (hides torn ear) |
+| `inca_sapa_young` | manco | ochre and crimson tocapu unku, white mantle, fringe |
+| `inca_deposed` | huascar | rope-tied, torn but complete long tunic, bare head |
+| `inca_general` | chalcuchimac, quisquis, ruminahui, inca_captain | key or tocapu-belt unku, quilted cotton armour, gold disc, mantle, crested helmet (`hat`) |
+| `inca_orejon` | inca_noble, ciquinchara, inca_litter_bearer (blue, no mantle) | tocapu-belt unku, mantle, silver or gold spools, noble llautu |
+| `inca_guard` | inca_guard | black and white checker unku with red stepped yoke, gold cuffs, guard helmet |
+| `inca_soldier` | macero, hondero, lancero, hachero | patterned unku by company (`o.n` 0-3), quilted armour, knee fringes, cane or wood helmet or sling-llautu |
+| `inca_runner` | chasqui, inca_sweeper | short checker unku, feather tuft, satchel |
+| `inca_singer` | inca_singer | bright diamond unku, mantle, feather crown |
+| `priest_sun` | priest_sun | long white tunic with gold hem, sun disc, mantle |
+| `runa` | commoner_m, tallan, child | plain woven tunic, mantle knotted on the chest, chuspa, sandals, sling or cloth band |
+| `warmi` | commoner_f | long wrapped anacu to the ankle with woven belt, lliclla shawl pinned with tupu, folded cloth on the head |
+| `aclla` / `mamacona` | aclla, mamacona, cuxirimay | fine white / white and gold anacu and lliclla, gold tupu |
+| `nusta` | quispe_sisa | crimson anacu, white lliclla, large gold tupu, flower band |
+| `puna_islander` / `puna_lord` | puna_warrior / puna_chief | full cotton sleeveless tunic to the knee, shell collar, band; lord: teal mantle, gold, feather crown. Always a full tunic |
+| `canari` / `huanca` / `chachapoya` | allied warriors | black tunic with hoop crown / striped tunic, mantle, wool band / white diamond tunic, pelt, wool turban |
 
 ## Switching over (not done yet)
 
@@ -102,3 +154,6 @@ Log every downloaded source in `game/assets/CREDITS.md`. Budget for `game/assets
 - Hose has no feet; always pair with `boots`, `shoes` or `sandals`. Toes are bare in sandals by design.
 - Shell garments inherit the skin's triangle flow; very stiff plate still bends a little with the spine.
 - Hair cards are alpha-tested: at 960x540 they alias; the soft pass hides most of it.
+
+## Atahualpa is owned separately
+`cast_atahualpa.js`, `patterns_atahualpa.js`, `tools/blender/garments_atahualpa.py`, outfit ids `sapa_*`. It is imported LAST in `cast.js` so its `addPerson('atahualpa', ...)` wins. Other agents: do not restyle him. See DIRECTION.md "THE SAPA INCA".

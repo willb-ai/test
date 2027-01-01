@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, rng, clamp, lerp, smooth } from '../core/ctx.js';
 import { fbm, noise2, ridged } from '../core/noise.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat, tex } from '../render/materials.js';
 import * as M from '../world/monuments.js';
 import * as P from '../world/props.js';
@@ -10,6 +11,8 @@ import * as I from '../world/inca.js';
 
 export const PL = { w: 230, d: 220 }, F = 0.12;
 /** the far slope where the army lies */
+/** the brazier in his lodging */
+export const BRZ = { x: -128, z: -78 };
 export const CAMP = { x0: 470, x1: 980, z0: -560, z1: 560 };
 /** the causeway to the baths */
 export const CAUSEWAY = [[126, 17], [210, 15], [320, 6], [430, -4], [520, -10]];
@@ -24,7 +27,7 @@ export function height(x, z) {
   return lerp(h, -0.06, plazaK(x, z));
 }
 export const terrain = {
-  size: 2300, segments: 256, height, palette: 'gold', dry: 0.9,
+  size: 2300, segments: 208, height, palette: 'gold', dry: 0.9,
   splat(x, z, h, slope, n) { const k = plazaK(x, z), o = {}; if (k > 0.02) o.dirt = smooth(0.02, 0.5, k + n * 0.15); return o; },
   grass: { kind: 'ichu', density: 0.55, mask: (x, z) => 1 - smooth(0.0, 0.35, plazaK(x, z)), height: 0.55 },
   far: [{ kind: 'andes', height: 1.5, snow: 0.25, seed: 11 }],
@@ -51,14 +54,17 @@ export function flourPlan() {
 export async function build(L) {
   const p = W.plaza = M.cajamarcaPlaza({ w: PL.w, d: PL.d }); M.put(L, p, 0, 0, 0); W.A = p.userData.anchors || {}; W.breach = p.userData.breach; G.caj = W;
   const R = rng(41), q = [0.6, 1, 1.2][G.quality] ?? 1, N = n => Math.round(n * q);
-  // the last lip of the fort stair is a hand too high for a walking man: three unseen treads
-  { const T = W.A.usnuTop, top = G.world.groundY(T.x, T.z, T.y + 1), e = T.x - 3, ramp = x => top - 0.403 + (x - e) * 0.677; for (let i = 0; i < 9; i++) { const x0 = e - 0.8 + i * 0.1; G.world.addBox({ x: (x0 + e + 0.05) / 2, y: 0, z: T.z, w: e + 0.05 - x0, h: Math.min(top, ramp(x0) + 0.12 + i * 0.035), d: 4.2, cam: false }); } }
+  // the last lip of the fort stair is a hand too high for a walking man: an unseen ramp over the top four treads
+  { const T = W.A.usnuTop, top = 8.46 + F - 0.12, e = T.x - 3; G.world.addBox({ x: e - 1.7, y: top - 2.41, z: T.z, w: 3.9, h: 2.41, d: 2.6, ry: Math.PI / 2, ramp: true, cam: false }); G.world.addBox({ x: e - 0.15, y: top - 1, z: T.z, w: 0.6, h: 1, d: 3.9, cam: false }); }
   // the wall that will come down: keep its collider in our own hands so a retry can stand it up again
   { const live = p.userData.live || p.userData.world || [], c = live.find(k => k.tag === 'breach'); W.bc = c ? { live: c, spec: { ...c } } : null; }
+  cullHalls(p); slimShadows(p);
+  const still = new THREE.Group(), town = new THREE.Group(); L.group.add(still, town); const L0 = L, into = g => ({ add(o, x, y, z, ry) { o.position.set(x, y ?? G.world.groundY(x, z), z); if (ry != null) o.rotation.y = ry; g.add(o); return o; }, group: g });
+  L = into(still);
   // ---- the lodging (north-west hall): cloth baled to the roof, a brazier, benches
   const bale = (x, z, n, seed) => { const r = rng(seed); for (let i = 0; i < n; i++) { const k = r(), o = k < 0.45 ? P.crate({ s: 0.7 + r() * 0.3 }) : k < 0.8 ? P.sack({ c: ['#d9bd8c', '#b8452a', '#c9a24a', '#7a2f3a'][i % 4] }) : P.pot_aribalo({ h: 0.7 + r() * 0.5 }); put(L, o, x + (r() - 0.5) * 2.6, z + (r() - 0.5) * 1.1, r() * 6.3); } };
   safe('bales', () => { bale(-133.5, -92, 9, 1); bale(-129, -91.2, 7, 2); bale(-124, -92, 6, 3); bale(-134, -100, 6, 4); for (let i = 0; i < 5; i++) put(L, P.crate({ s: 0.9 }), -134.2 + (i % 3) * 0.95, -93 - (i / 3 | 0) * 0.3, 0, F + (i > 2 ? 0.9 : 0)); put(L, P.rug({ w: 2.6, d: 1.8 }), -130, -98.5, 0.2); put(L, P.pot_aribalo({ h: 0.55 }), -131.3, -99.6, 0); });
-  safe('brazier', () => { put(L, P.brazier({ lit: true }), -128, -50); for (const [dx, dz, ry] of [[-2.1, 0, 1.57], [2.1, 0, -1.57], [0, 2.2, 3.14]]) put(L, P.bench({ w: 1.6 }), -128 + dx, -50 + dz, ry); put(L, P.weapon_rack({}), -134.6, -55, 1.57); put(L, P.armour_stand(), -134.4, -46, 1.57); put(L, P.banner({ kind: 'burgundy', h: 4 }), -134.2, -50.5, 1.57); });
+  safe('brazier', () => { put(L, P.brazier({ lit: true }), BRZ.x, BRZ.z); for (const [dx, dz, ry] of [[-2.1, 0, 1.57], [2.1, 0, -1.57], [0, 2.2, 3.14]]) put(L, P.bench({ w: 1.6 }), BRZ.x + dx, BRZ.z + dz, ry); put(L, P.weapon_rack({}), -134.6, -62, 1.57); put(L, P.armour_stand(), -134.4, -56, 1.57); put(L, P.banner({ kind: 'burgundy', h: 4 }), -134.2, -59, 1.57); });
   safe('table', () => { put(L, P.table({ w: 2.4, d: 1.1 }), -129.5, -66.8, 0); for (const [x, z] of [[-133, -70], [-133, -60], [-125, -73]]) put(L, P.sack({}), x, z, R() * 6); });
   // ---- the halls of the horse: hitching rails, fodder, saddles' worth of clutter
   safe('rails', () => { for (const tag of ['N', 'S']) (W.A[tag + '.hide'] || []).forEach((a, i) => { if (i !== 3 && i !== 7) return; const s = tag === 'N' ? -1 : 1; put(L, P.hitching_post(), a.x - Math.sin(a.yaw) * 6, a.z - Math.cos(a.yaw) * 6, a.yaw); put(L, P.basket({ fill: 'maize' }), a.x - Math.sin(a.yaw) * 4 + s, a.z - Math.cos(a.yaw) * 4, 0); }); });
@@ -67,10 +73,12 @@ export async function build(L) {
   // ---- things a town leaves when it leaves in a hurry (nothing on the swept floor of the square itself)
   safe('left', () => { for (const [x, z, k] of [[-118, 12, 0], [-112, -112, 1], [-101, 112, 2], [96, 30, 0], [100, -30, 1]]) put(L, [P.pot_aribalo({ h: 1.1 }), P.basket({ fill: 'maize' }), P.loom?.({}) || P.basket({})][k], x, z, R() * 6); });
   // ---- the town behind the sunset gate: kanchas along the street, shut and silent
+  L = into(town);
   safe('town', () => {
     const r = rng(9); for (let i = 0; i < N(9); i++) { const s = i % 2 ? 1 : -1, x = -168 - (i >> 1) * 27 - r() * 6, z = s * (17 + r() * 5), ry = s > 0 ? Math.PI : 0, y = G.terrain.heightAt(x, z + s * 6); const o = i % 3 === 0 ? I.kancha({ w: 20, d: 16 }) : I.house({ w: 9 + r() * 4, d: 6 + r() * 2 }); I.put(L, o, x, z + s * (i % 3 === 0 ? 8 : 3), ry); }
     for (let i = 0; i < N(9); i++) { const a = r() * 6.3, d = 230 + r() * 210, x = -190 + Math.cos(a) * d * 0.55 - 120, z = Math.sin(a) * d; if (Math.abs(z) < 34 || plazaK(x, z) > 0) continue; I.put(L, r() < 0.3 ? I.qollqa({}) : I.house({ w: 8 + r() * 5, d: 6 + r() * 2 }), x, z, r() * 6.3); }
   });
+  L = L0; town.traverse(o => { if (o.isMesh && !/thatch|plaster|fieldstone|kancha:|adobe/.test(o.name + o.material.name)) o.castShadow = false; }); still.traverse(o => { if (o.isMesh) o.castShadow = false; }); fuse(L, town); fuse(L, still); W.town = town; G.terrain?.group?.traverse?.(o => { if (o.name === 'caster') { o.castShadow = false; o.visible = false; } });
   safe('road', async () => { const { createRoad } = await import('../world/roads.js'); createRoad(L, { points: CAUSEWAY, width: 7, style: 'highland_paved', colliders: false }); });
   // ---- plants: only outside the walls
   const out = (x, z) => plazaK(x, z) <= 0 ? 1 : 0, Fl = G.flora;
@@ -83,8 +91,31 @@ export async function build(L) {
   });
 }
 
+/** Monumental interiors come as one mesh for all four halls: cut them by hall, draw only what a lens could see, and never into the shadow map (the roof already casts) */
+function cullHalls(p) {
+  const HC = ['N', 'S', 'P', 'V'].map(t => { const ds = W.A[t + '.door'] || []; let x = 0, z = 0; for (const d of ds) { x += (d.x - Math.sin(d.yaw) * 11) / ds.length; z += (d.z - Math.cos(d.yaw) * 11) / ds.length; } return { x, z, ds, yaw: ds[0]?.yaw || 0 }; }), todo = [];
+  p.updateMatrixWorld(true); p.traverse(o => { if (o.isMesh && !o.isInstancedMesh && /^mon:i/.test(o.material.name || '')) todo.push(o); }); W.halls = HC.map(h => ({ ...h, far: [] }));
+  for (const o of todo) {
+    o.castShadow = false; const g = o.geometry, P = g.attributes.position, ix = g.index, n = ix ? ix.count : P.count; if (n < 3000) continue;
+    const out = [[], [], [], []], v = new THREE.Vector3(); for (let i = 0; i < n; i += 3) { const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2; v.set((P.getX(a) + P.getX(b) + P.getX(c)) / 3, 0, (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3).applyMatrix4(o.matrixWorld); let k = 0, bd = 1e9; HC.forEach((h, j) => { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw), d = Math.abs((v.x - h.x) * nx + (v.z - h.z) * nz) + 0.12 * Math.hypot(v.x - h.x, v.z - h.z); if (d < bd) { bd = d; k = j; } }); out[k].push(a, b, c); }
+    out.forEach((I_, k) => { if (!I_.length) return; const q = new THREE.BufferGeometry(); for (const nm in g.attributes) q.setAttribute(nm, g.attributes[nm]); q.setIndex(I_); const bb = new THREE.Box3(); for (let i = 0; i < I_.length; i += 2) bb.expandByPoint(v.fromBufferAttribute(P, I_[i])); q.boundingBox = bb; q.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, o.material); m.name = o.name + k; m.receiveShadow = o.receiveShadow; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); o.parent.add(m); if (/iwood|ithatch/.test(o.material.name)) W.halls[k].far.push(m); });
+    o.parent.remove(o);
+  }
+}
+/** what a lens can see of the town, the rafters and the small shadows. Runs a few times a second. */
+let lodT = 0; const _d = new THREE.Vector3();
+export function lod(dt = 1) { if ((lodT -= dt) > 0) return; lodT = 0.15; const c = G.camera.position; G.camera.getWorldDirection(_d);
+  if (W.town) { W.town.visible = c.x < -112 || _d.x < 0.25; const near = c.x < -112; if (W.town.userData.near !== near) { W.town.userData.near = near; W.town.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; o.castShadow = near && o.userData.cs; } }); } }
+  for (const a of G.actors) { const r = a.human?.root || a.visual?.root; if (!r) continue; const on = Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 24; if (a.cajSh === on) continue; a.cajSh = on; r.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; let w = false; for (let q = o.parent; q && q !== r; q = q.parent) if (/^weapon:/.test(q.name)) { w = true; break; } o.castShadow = on && o.userData.cs && !(w && /gold|paint|glaze/.test(o.material.name || '')); } }); }
+  for (const h of W.halls || []) { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw), dx = c.x - h.x, dz = c.z - h.z, on = Math.abs(dx * nx + dz * nz) < 26 && Math.abs(dx * nz - dz * nx) < 75; for (const m of h.far) m.visible = on; } }
+function slimShadows(root) { root.traverse(o => { if (o.isMesh && /rope|paint|flat|glow/.test(o.material?.name || '')) o.castShadow = false; }); }
+/** put many still things into a few meshes: same material, one draw */
+export function fuse(L, group) {
+  group.updateMatrixWorld(true); const by = new Map(); group.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.morphTargetInfluences || Array.isArray(o.material) || !o.visible) return; const sig = o.material.uuid + Object.keys(o.geometry.attributes).sort().map(k => k + o.geometry.attributes[k].itemSize + o.geometry.attributes[k].array.constructor.name).join() + o.castShadow + o.receiveShadow; if (!by.has(sig)) by.set(sig, []); by.get(sig).push(o); });
+  for (const list of by.values()) { if (list.length < 2) continue; try { const gs = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.morphAttributes = {}; return g.applyMatrix4(o.matrixWorld); }), m = new THREE.Mesh(mergeGeometries(gs), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.name = 'fused'; (group || L.group).add(m); for (const o of list) o.parent.remove(o); gs.forEach(g => g.dispose()); } catch (e) { console.warn('fuse', e.message); } }
+}
 /** the halls are lit by what comes in at the doors: nothing at night but firelight, a blade at dawn, a furnace at noon */
-const INSIDE = { night: ['#5a3a2c', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#ffffff', 1], dusk: ['#c86a4a', 0.5] };
+const INSIDE = { night: ['#5a3a2c', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#4a4038', 1], dusk: ['#c86a4a', 0.5] };
 export function interior(mode = 'night', k = 1) {
   const [hex, beams] = INSIDE[mode] || INSIDE.night, c = new THREE.Color(hex).multiplyScalar(k); if (!W.plaza) return;
   W.plaza.traverse(o => { if (!o.isMesh) return; if (/^mon:i/.test(o.material.name || '')) o.material.color.copy(c); else if (o.name === 'beam' || o.name === 'pools') { o.visible = beams > 0; } });
@@ -93,5 +124,5 @@ export function interior(mode = 'night', k = 1) {
 /** the mud wall by the fort: standing, or down */
 export function setBreach(down) {
   if (!W.plaza) return; W.plaza.traverse(o => { if (/^breachWall/.test(o.name)) o.visible = !down; else if (/^rubble/.test(o.name)) o.visible = !!down; });
-  const b = W.bc; if (!b) return; if (down && b.live) { G.world.remove(b.live); b.live = null; } else if (!down && !b.live) { const s = b.spec; b.live = G.world.addBox({ x: s.x, y: s.y, z: s.z, w: s.w, h: s.h, d: s.d, ry: s.ry, tag: 'breach' }); }
+  const b = W.bc; if (!b) return; if (down && b.live) { G.world.remove(b.live); b.live = null; } else if (!down && !b.live) { const s = b.spec; b.live = G.world.addBox({ x: s.x, y: s.y0, z: s.z, w: s.w, h: s.y1 - s.y0, d: s.d, ry: s.ry, tag: 'breach' }); }
 }

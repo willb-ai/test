@@ -55,7 +55,7 @@ tSunPart = clamp(tSunPart / max(dot(tOut, vec3(.33)), 1e-4), 0., 1.);
 `;
 /** o: skin sheet id, age 'young'|'mid'|'old', tone, hairColor, beardColor, scalp, beardShade, brow, flush, lip, dirt, sweat, gloss, bump */
 export function skinMaterial(o) {
-  const m = new THREE.MeshLambertMaterial({ map: get('skin_' + o.sheet + '.webp'), normalMap: get('skinn_' + o.relief + '.webp') }); m.normalScale.setScalar(o.bump ?? 1); withNormals(m, 'vec3 tGN2 = normal;' + NRM('1.15'));
+  const m = new THREE.MeshLambertMaterial({ map: get('skin_' + o.sheet + '.webp'), normalMap: get('skinn_' + o.relief + '.webp') }); m.normalScale.setScalar(o.bump ?? .7); withNormals(m, 'vec3 tGN2 = normal;' + NRM('1.15'));
   const tone = C(o.tone || '#c69a7c'), u = m.userData.u = { uTone: U(new THREE.Color(tone.r / MEAN.r, tone.g / MEAN.g, tone.b / MEAN.b)), uHairC: U(C(o.hairColor || '#2a1d17').multiplyScalar(.9)), uBeardC: U(C(o.beardColor || o.hairColor || '#2a1d17')), uLipC: U(C(o.lip || '#e2a8a0')), uFlash: U(new THREE.Color(0, 0, 0)), uHairA: U(new THREE.Vector4(o.scalp ?? .9, o.beardShade ?? 0, o.brow ?? 0, o.flush ?? .55)), uDirtA: U(new THREE.Vector4(o.dirt ?? .12, o.sweat ?? .15, 0, o.gloss ?? 1)), uMaskT: U(get('mask.webp')) };
   return patchToon(m, { skin: true, skinned: true, surf: 'none', rim: .15, vertexPars: 'attribute vec4 aMask; varying vec4 vMask; varying vec3 vHP;', vertexCode: 'vMask = aMask; vHP = position;', fragPars: SKIN_PARS, colorCode: SKIN_COLOR, lightCode: SKIN_LIGHT, uniforms: u, key: 'skin3' });
 }
@@ -82,7 +82,7 @@ const EYE_COLOR = `
   vec3 scl = uSclera * mix(vec3(1.), vec3(1., .62, .55), clamp(red, 0., 1.)); scl *= 1. - .10 * vn; scl = mix(scl, scl * vec3(.66, .62, .62), smoothstep(R * 1.25, R * 1.0, rs));
   diffuseColor.rgb = mix(scl, ir, 1. - smoothstep(.96, 1.05, r)); 
   // the lids, lashes and socket keep the ball in soft shadow; its top edge is darkest
-  float up = smoothstep(uLids.x + .02, uLids.x - .44, p.y), lo = smoothstep(uLids.y - .06, uLids.y + .20, p.y), co = smoothstep(1.02, .55, abs(p.x)); eAO = (.10 + .90 * up) * (.45 + .55 * lo) * (.35 + .65 * co); diffuseColor.rgb *= .25 + .75 * eAO;
+  float up = smoothstep(uLids.x + .02, uLids.x - .44, p.y), lo = smoothstep(uLids.y - .06, uLids.y + .20, p.y), co = smoothstep(1.02, .55, abs(p.x)); eAO = (.16 + .84 * up) * (.5 + .5 * lo) * (.42 + .58 * co); diffuseColor.rgb *= .30 + .70 * eAO; diffuseColor.rgb *= mix(1., 1.45, eCor);
   tRough = mix(.30, .05, eCor); tDetK = 0.;
 }
 `;
@@ -94,13 +94,15 @@ const EYE_LIGHT = `
   tOut = tAlb * (tSunC * sk * mix(tShadow, 1., .08) * mix(1., caust, eCor) * mix(.5, 1., eAO) + tAmb * 1.15 * (.4 + .6 * eAO) + tPt * .9);
   float F = .025 + .75 * toonF5(tNV) * .6; vec3 sky = toonSky(tRw, .12) + tAmb * 2.2 * smoothstep(.10, .55, tRw.y) * (.6 + .4 * smoothstep(-.3, .5, tRw.x * .7 + .2)); // a window of sky always lives in the upper half of an eye
   float vis = smoothstep(.02, .5, eAO); tOut += (sky * F * 1.5 * mix(.5, 1., tShadow) + tSunC * (min(toonGGX(tN, tV, tSunL, .012), 60.) * .05 + min(toonGGX(tN, tV, tSunL, .06), 20.) * .02) * tShadow + tPtSpec * .09) * uEyeA.w * vis;
+  // one clean catchlight high on the cornea: the thing that makes an eye look alive
+  { vec3 rv = reflect(-tV, normalize(mix(B, tN, .6))); float kx = dot(rv, normalize(vec3(-.38, .40, .83))), k2 = dot(rv, normalize(vec3(.55, .2, .8))); tOut += (tAmb * 5.5 + tSunC * .16 * mix(.35, 1., tShadow) + tPt * 2.5) * (smoothstep(.962, .985, kx) + .10 * smoothstep(.93, .99, k2)) * eCor * smoothstep(.02, .25, eAO) * uEyeA.w * .55; }
   // tear line along the lower lid
-  float tl = exp(-pow((vEye.y - uLids.y - .035) / .035, 2.)) * (1. - .5 * eCor); tOut += (tAmb * 1.2 + tSunC * tShadow * .35 + tPt * .4) * tl * .35 * uEyeA.w; tOut += uFlash; tSunPart = .3;
+  float tl = exp(-pow((vEye.y - uLids.y - .035) / .035, 2.)) * (1. - .5 * eCor); tOut += (tAmb * 1.2 + tSunC * tShadow * .35 + tPt * .4) * tl * .10 * uEyeA.w; tOut += uFlash; tSunPart = .3;
 }
 `;
 export function eyeMaterial(o = {}) {
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff' }), ir = C(o.iris || '#4a2c16'); const u = m.userData.u = { uIris: U(ir), uIris2: U(o.iris2 ? C(o.iris2) : ir.clone().lerp(new THREE.Color(.42, .22, .07), .45).multiplyScalar(1.25)), uSclera: U(C(o.sclera || '#cfc4ba')), uFlash: U(new THREE.Color(0, 0, 0)), uEyeA: U(new THREE.Vector4(o.irisR ?? .47, o.pupil ?? .36, o.red ?? .35, o.wet ?? 1)), uLids: U(new THREE.Vector2(.45, -.42)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .2, rim: 0, vertexPars: EYE_V, vertexCode: EYE_VC, fragPars: EYE_PARS, colorCode: EYE_COLOR, lightCode: EYE_LIGHT, uniforms: u, key: 'eye3' });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .2, rim: 0, vertexPars: EYE_V, vertexCode: EYE_VC, fragPars: EYE_PARS, colorCode: EYE_COLOR, lightCode: EYE_LIGHT, uniforms: u, key: 'eye5' });
 }
 /** both eyeballs around their joints, cornea bulge included */
 export function eyeGeo(S, R = .47, bones, seg = 36, ring = 26) {
@@ -118,10 +120,12 @@ const lerp1 = k => 1 + (k - 1) * .25;
 const HAIR_PARS = NOISE + 'varying vec3 vHP; uniform vec3 uFlash; uniform vec4 uHairK; float hS, hD;';
 const HAIR_COLOR = `
 {
-  vec4 h = texture2D(map, vMapUv); vec2 dxy = fwidth(vMapUv) * vec2(2048.); float mip = clamp(log2(max(dxy.x, dxy.y)), 0., 5.), cov = h.g * (1. + mip * .30); hS = h.r; hD = h.b; diffuseColor = vec4(vColor.rgb * (.42 + 1.0 * h.r), cov); 
+  vec4 h = texture2D(map, vMapUv, .9); vec2 dxy = fwidth(vMapUv) * vec2(textureSize(map, 0)) * 1.8; float mip = clamp(log2(max(dxy.x, dxy.y)), 0., 5.), cov = min(1., h.g * (1.05 + mip * .15)); hS = h.r; hD = h.b;
+  // every strand keeps its own shade close up; from afar they average out
+  float sv = mix(h.r, .5, min(1., mip * .12)); diffuseColor = vec4(vColor.rgb * (.30 + 1.35 * sv), cov);
   tRough = .42; tDetK = 0.; tSheenW = 0.;
   #ifdef HAIR_SOFT
-  if (cov > .5 || cov < .04) discard; diffuseColor.a = smoothstep(.0, .5, cov);
+  if (cov > .74 || cov < .02) discard; diffuseColor.a = smoothstep(.02, .74, cov);
   #endif
   #ifdef HAIR_ALL
   diffuseColor = vec4(vColor.rgb * (.75 + .5 * h.r), min(1., h.g * (1.1 + mip * .2))); hS = .6; if (diffuseColor.a < .02) discard;
@@ -140,9 +144,9 @@ const HAIR_LIGHT = `
 tSunPart = clamp(tSunPart / max(dot(tOut, vec3(.33)), 1e-4), 0., 1.);
 `;
 export function hairMaterial({ soft = false, gloss = 1, map = null, all = false } = {}) {
-  const t = map || get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .5, transparent: soft, depthWrite: !soft }); if (soft) m.defines = all ? { HAIR_ALL: 1 } : { HAIR_SOFT: 1 };
+  const t = map || get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .74, transparent: soft, depthWrite: !soft }); if (soft) m.defines = all ? { HAIR_ALL: 1 } : { HAIR_SOFT: 1 };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <map_fragment>', ''); }; m.customProgramCacheKey = () => 'hairN' + soft;
   const u = m.userData.u = { uFlash: U(new THREE.Color(0, 0, 0)), uHairK: U(new THREE.Vector4(gloss, 1, 0, 0)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hair4' + soft + all });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hair8' + soft + all });
 }
-let depth = null; export const hairDepth = () => depth ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: get('hair.webp'), alphaTest: .4 });
+let depth = null; export const hairDepth = () => depth ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: get('hair.webp'), alphaTest: .3 });

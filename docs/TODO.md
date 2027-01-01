@@ -9,3 +9,4 @@
 - Hold codex folio `lima` until after the ending (spoiler).
 - Roads: q2 closest paving shot 1.58M tris (budget 900k); banos hero demo 1.35M at q1: find the heavy part.
 - Cusco streets need a centre water channel (roads.js gutter is side-only).
+- Frame budgets: cusco stage 0 is 841 calls / 1.83M tris; cajamarca 1.32M; vilcaconga 355 / 1.2M; banos 1.08M.

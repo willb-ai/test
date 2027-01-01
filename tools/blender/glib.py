@@ -313,8 +313,8 @@ def save_hair(name, build, lods=3, over=False, extra=None):
     for L in range(lods):
         ms = build(L); o = 0; P, T, CO, UV, NN = [], [], [], [], []
         for m in ms: P.append(m.P); T.append(m.T + o); CO.append(m.A['co']); UV.append(m.A['uv']); NN.append(m.A['n']); o += len(m.P)
-        P, T, CO, UV, NN = np.vstack(P), np.vstack(T), np.vstack(CO), np.vstack(UV), np.vstack(NN); tri, w, d = closest_bary(P, B.X, B.T, k=12); Wb = (B.W[tri] * w[..., None]).sum(1); wi, ww = top4(Wb / Wb.sum(1, keepdims=True)); q = f'g{L}_'
+        P, T, CO, UV, NN = np.vstack(P), np.vstack(T), np.vstack(CO), np.vstack(UV), np.vstack(NN); tri, w, d = closest_bary((P[0::2] + P[1::2]) / 2, B.X, B.T, k=12); w = np.round(w * 31) / 31; w[np.arange(len(w)), w.argmax(1)] += 1 - w.sum(1); tri, w = np.repeat(tri, 2, 0), np.repeat(w, 2, 0); q = f'g{L}_'     # both edges of a card share one binding: smaller file, no shear
         if L == 0: scale = float(np.abs(P).max()) * 1.02 / 32767; meta['posScale'] = scale
-        AR[q + 'pos'] = np.round(P / scale).astype(np.int16); AR[q + 'id'] = tri.astype(np.uint16); AR[q + 'bw'] = q255(w); AR[q + 'nrm'] = np.round(NN * 127).astype(np.int8); AR[q + 'ix'] = T.astype(np.uint16); AR[q + 'co'] = np.round(CO.clip(0, 1) * 255).astype(np.uint8); AR[q + 'uv'] = np.round(UV.clip(0, 1) * 65535).astype(np.uint16); AR[q + 'wi'] = wi; AR[q + 'ww'] = ww
+        AR[q + 'pos'] = np.round(P / scale).astype(np.int16); AR[q + 'id'] = tri.astype(np.uint16); AR[q + 'bw'] = q255(w); AR[q + 'nrm'] = np.round(NN * 127).astype(np.int8); AR[q + 'ix'] = T.astype(np.uint16); AR[q + 'co'] = np.round(CO.clip(0, 1) * 255).astype(np.uint8); AR[q + 'uv'] = np.round(UV.clip(0, 1) * 65535).astype(np.uint16)     # skin weights follow from id/bw at run time
         print(f'  {name} lod{L}: {len(T)} tris')
     n = save(f'{OUT}/h_{name}.hmz', meta, AR); print(f'h_{name}.hmz', n // 1024, 'KB'); return n
