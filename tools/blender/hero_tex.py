@@ -90,8 +90,11 @@ def source(name, C, fresh=False):
             W = im((e['w'](U, c, c.max(1), sat(c)).astype(float))[inv]) # what is left of the lamp's edge and shine on the face, pixel by pixel: pressed down to the skin round it, and given its colour back
             cv = np.clip(c * G, 0, 1); lv = np.log(np.maximum(cv @ LUM, .01)); sv = sat(cv)
             for _ in range(3): lv = .5 * lv + .5 * (S_ @ lv); sv = .5 * sv + .5 * (S_ @ sv)
+            sw = ss(.22, .36, sv) * ss(-3., -2.3, lv) * np.clip(e['w'](U, c, c.max(1), sat(c)), 0, 1); wa_, wd_ = lv * sw, sw + 1e-6 # the skin's tone over some centimetres: strips brighter than that (along hair and hat) are the lamp's rim
+            for _ in range(30): wa_ = .5 * wa_ + .5 * (S_ @ wa_); wd_ = .5 * wd_ + .5 * (S_ @ wd_)
+            wide = np.where(wd_ > .02, wa_ / np.maximum(wd_, 1e-6), lv)
             L = np.log(np.maximum(col @ LUM, .01)); on = (W > .5) & m; lo = np.quantile(L[on], .62); big = im(lv[inv]); skin = ss(.30, .46, im(sv[inv])); base = np.median(col[on & (np.abs(L - lo) < .2)], 0); base = base / (base @ LUM)
-            ex = np.maximum(big - lo - .10, 0); ex2 = np.maximum(L - big - .22, 0); L2 = L - W * (ex * .9 + ex2 * .85); st2 = gaussian_filter(sat(col), 1.5); pull = (W * np.maximum(ss(.56, .74, st2) * ss(-2.9, -2.2, L) * .9, np.maximum(ss(.05, .35, ex), ss(lo - .55, lo - .2, big) * (1 - skin) * .8)))[..., None] * .8
+            ex = np.maximum(big - lo - .10, 0); ex2 = np.maximum(L - big - .22, 0); ex3 = np.maximum(big - np.maximum(ex, 0) * .9 - im(wide[inv]) - .12, 0); L2 = L - W * (ex * .9 + ex2 * .85 + ex3 * .85); st2 = gaussian_filter(sat(col), 1.5); pull = (W * np.maximum(ss(.56, .74, st2) * ss(-2.9, -2.2, L) * .9, np.maximum(ss(.05, .35, ex), ss(lo - .55, lo - .2, big) * (1 - skin) * .8)))[..., None] * .8
             col = col * np.exp(L2 - L)[..., None] * (1 - pull) + pull * base * np.exp(L2)[..., None]; col = (col * (1 + W[..., None] * (e.get('gain', 1.) - 1))).clip(0, 1).astype(np.float32)
     g['col'] = col; np.savez(fn, col=(col.clip(0, 1) * 65535).astype(np.uint16), nrm=(g['nrm'] * 255).round().astype(np.uint8), mr=(g['mr'] * 255).round().astype(np.uint8)); return g, V
 def baker(g, R):

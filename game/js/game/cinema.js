@@ -28,6 +28,7 @@ function eyes(a, out) { try { if (a.human?.headPos && !a.human.seat) { a.human.h
 // ------------------------------------------------------------------ the camera head
 const near = [], RIG = { s: null, pos: new V3(), look: new V3(), vel: new V3(), t: 0, seed: 1, push: new V3(), want: new V3(), focus: { focus: 10, range: null, amount: 1 }, foc: null };
 function startShot(s) {
+  G.director.drop?.();   // a held director shot would otherwise redraw over the scene every frame
   if (s.path && !s.curve) { s.curve = new THREE.CatmullRomCurve3(s.path.map(p => pt(p, new V3()).clone()), false, 'centripetal'); s.curve.arcLengthDivisions = 60; }
   if (Array.isArray(s.look?.[0])) { s.lcurve = new THREE.CatmullRomCurve3(s.look.map(p => new V3(...p)), false, 'centripetal'); s.lcurve.arcLengthDivisions = 40; }
   s.dur = s.dur || 8; RIG.s = s; RIG.t = 0; RIG.seed = (RIG.seed * 7 + 3) % 101; RIG.push.set(0, 0, 0); RIG.cut = true; G.director.active = true; applyShot(0); RIG.cut = true; if (G.test && !s.free) inspect(s);

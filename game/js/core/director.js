@@ -12,6 +12,7 @@ export function createDirector() {
     /** Classic over-the-shoulder / close-up helpers on actors */
     closeup(actor, { dist = 1.5, side = 0.45, up = 0, dur = 3, push = 0.25, fov = 32 } = {}) { const h = actor.height * 0.9 + up, f = y => () => { const c = Math.cos(actor.yaw), s = Math.sin(actor.yaw), d = dist - y * push; return [actor.pos.x + s * d + c * side, actor.pos.y + h + 0.05, actor.pos.z + c * d - s * side]; }; return D.shot({ from: f(0), to: f(1), look: () => [actor.pos.x, actor.pos.y + h - 0.04, actor.pos.z], fov, dur, handheld: 0.12 }); },
     twoShot(A, B, { dist = 3.4, side = 1, up = 0.1, dur = 4, fov = 38 } = {}) { const g = k => () => { const mx = (A.pos.x + B.pos.x) / 2, mz = (A.pos.z + B.pos.z) / 2, dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z, n = Math.hypot(dx, dz) || 1; const q = k * 0.25; return [mx + side * dz / n * dist + dx / n * q, Math.max(A.pos.y, B.pos.y) + 1.5 + up, mz - side * dx / n * dist + dz / n * q]; }; return D.shot({ from: g(-1), to: g(1), look: () => [(A.pos.x + B.pos.x) / 2, (A.pos.y + B.pos.y) / 2 + 1.35, (A.pos.z + B.pos.z) / 2], fov, dur }); },
+    drop() { shot?.r?.(); shot = null; },   // hand the camera over to a cinema scene without touching letterbox or player
     release() { shot?.r?.(); shot = null; D.active = false; G.ui.letterbox(false); G.camera.fov = baseFov; G.camera.updateProjectionMatrix(); G.player?.resetCamera?.(); },
     shake(v = 0.3) { shake = Math.min(1, shake + v); }, get shakeAmt() { return shake; },
     update(dt) { // call after player camera update

@@ -3,7 +3,7 @@
 export const EXPR = {
   neutral: {}, stern: { browDown: .35, press: .25, squint: .15, frown: .08 }, anger: { browDown: .85, snarl: .30, squint: .35, press: .20, flare: .5, frown: .15 }, shout: { browDown: .65, jaw: .36, stretch: .25, snarl: .35, squint: .30, neck: .5, flare: .5 },
   fear: { browIn: .75, browOut: .35, wide: .75, stretch: .30, jaw: .07, part: .2, neck: .3 }, joy: { smile: .55, squint: .40, browOut: .12, jaw: .03 }, smile: { smile: .30, squint: .16 }, smirk: { smile: .18, squint: .22, browDown: .10, press: .10 },
-  sorrow: { browIn: .70, frown: .38, squint: .15, press: .10 }, pain: { browDown: .55, browIn: .35, squint: .75, stretch: .38, snarl: .30, jaw: .10 }, closed: { blinkL: 1, blinkR: 1 }, awe: { wide: .35, browIn: .35, browOut: .35, jaw: .09, part: .15 }, proud: { blinkL: .16, blinkR: .16, browOut: .10, press: .10, frown: .05 },
+  sorrow: { browIn: .70, frown: .38, squint: .15, press: .10 }, pain: { browDown: .55, browIn: .35, squint: .75, stretch: .38, snarl: .30, jaw: .10 }, closed: { browDown: .18, squint: .14, press: .22 }, shut: { blinkL: 1, blinkR: 1 }, awe: { wide: .35, browIn: .35, browOut: .35, jaw: .09, part: .15 }, proud: { blinkL: .16, blinkR: .16, browOut: .10, press: .10, frown: .05 },
 };
 export const VISEME = { A: { jaw: .17, stretch: .06 }, E: { jaw: .07, stretch: .22 }, O: { jaw: .11, pucker: .32 }, M: { press: .30 }, F: { jaw: .03, press: .15 } };
 const SEQ = ['A', 'M', 'E', 'O', 'A', 'F', 'E', 'M', 'O', 'E', 'A', 'E'];
