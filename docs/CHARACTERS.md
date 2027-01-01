@@ -170,6 +170,22 @@ Sources: `docs/research/07` (arms, dress), 03, 04, 06, 11.
 ## Atahualpa is owned separately
 `cast_atahualpa.js`, `patterns_atahualpa.js`, `tools/blender/garments_atahualpa.py`, outfit ids `sapa_*`. It is imported LAST in `cast.js` so its `addPerson('atahualpa', ...)` wins. Other agents: do not restyle him. See DIRECTION.md "THE SAPA INCA".
 
+## The litter (`js/world/litter.js`, `tools/blender/litter/`)
+`litter({grand})` keeps its old contract: +Z is forward, `userData.seat`, `userData.bearers`, `userData.platform`, deck at 1.65 m, poles at 1.42 m. It returns at once and fills itself when `game/assets/litter/*` has loaded (`userData.ready`). Look at it with `?demo=world/litter&view=throne&light=edge&bear=1`; force a level with `&litterlod=0|1|2`.
+
+The idea: an Inca doorway in beaten gold, carried on shoulders, set in a cliff of scarlet feathers. Five outlines were built (`form=horns|hood|slab|pylon|tower`) and compared at 300 m; `horns` was kept.
+
+| Part | Status |
+|---|---|
+| Lined with many-coloured macaw plumes, plates of gold and silver, carried by nobles | attested: Xerez (research/03) |
+| Tall gold arch over the seat; sun, moon and serpents on royal litters | arch attested: Cieza, *Senorio* ch. 20 (research/11). He has TWO arches set with stones, and hangings closing it on all sides. We show one, no stones, no hangings (the player must see his face), and no sun, moon or serpents |
+| No tall feather crown; the feathers belong to the litter | attested (research/03) |
+| Silver on the pole ends | remembered as Mena's detail; searched for and NOT confirmed. Treat as unverified |
+| Feather parasol | the 1534 woodcut shows a round one (research/09). Left out: it hides his face |
+| Trapezoid double jamb, stepped parapets, chased geometry | Inca forms, but their use on a litter is invented |
+| Condor-quill edge, the winged outline, the black blind door behind, the hem, the total size (about 7.5 m from the ground to the feather tips), 38 bearers | invented for the game |
+| One ruling red; blue only as a thin edge course | our choice. "Many-coloured" would allow more |
+
 ## Generated heroes
 Source models `game/assets/people/hero/*_src.glb` (Higgsfield: Meshy 7 / Tripo H3.1 from generated pictures). They are SOURCES: never publish them; ship only the rigged, compressed versions.
 

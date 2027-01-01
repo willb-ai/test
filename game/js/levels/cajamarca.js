@@ -9,12 +9,12 @@ import * as P from '../world/props.js';
 import { play_arrival } from '../cinema/cajamarca.js';
 import * as CW from './cajamarca_world.js';
 import { W, F } from './cajamarca_world.js';
-import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
+import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, unlock, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
 import { REST } from './cajamarca_day.js';
 
 const NIGHT = { ...PRESETS.cajamarca_night }, R = () => Math.random();
 const A = () => W.A, door = (tag, i) => W.A[tag + '.door'][i], inside = (a, d) => ({ x: a.x - Math.sin(a.yaw) * d, z: a.z - Math.cos(a.yaw) * d });
-const unlock = (L, id) => { try { L.unlock(id); } catch (e) { /* codex not there */ } };
+
 const fadeIn = fresh => { if (!fresh) G.ui.fade(false, 1.2); };
 /** the watch fires the spy saw: men round them, inside the doors and out */
 function watchFires(L, spots) { const out = []; spots.forEach(([x, z], i) => { dyn(L, P.campfire({ lit: true, size: 1.1 }), x, z, i); fire({ x, y: F + 0.25, z }, { size: 1, light: 2.2, smoke: 0.3 }); const pts = []; for (let k = 0; k < 7; k++) { const a = k * 0.9 + i, r = 2.1 + (k % 3) * 0.55; pts.push({ x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, yaw: a + PI }); } out.push(men(pts.slice(0, 4), 'sit', { seed: 30 + i }), men(pts.slice(4), 'idle', { seed: 60 + i })); }); return out; }
@@ -50,11 +50,14 @@ const stages = [
       await L.until(() => p.pos.y > a.usnuTop.y - 1.2 && Math.hypot(p.pos.x - a.usnuTop.x, p.pos.z - a.usnuTop.z) < 8);
       // DAUNTING: the fires begin on the far slope and do not stop. Long hold before anyone speaks.
       G.ui.setObjective(''); G.ui.marker(null); Z.juan.follow(null); Z.juan.place(a.usnuTop.x + 3.2, a.usnuTop.z + 2.6, PI / 2, a.usnuTop.y); 
-      vista({ look: { x: 720, y: 70, z: -10 }, fov: 52, pitch: -0.05, pace: 1.6 }); G.audio.music('cajamarca_eve', { fade: 6 });
-      Z.camp.fires?.ignite?.({ from: { x: 560, z: 0 }, speed: auto() ? 900 : 34, spread: 0.6 }); G.sky.tween({ ...NIGHT, time: 19.6 }, auto() ? 0.2 : 16);
-      await L.wait(12);
-      await say(L, S.fires, { walk: true }); unlock(L, 'fires');
-      await L.wait(4); follow();
+      G.audio.music('cajamarca_eve', { fade: 6 }); const T = a.usnuTop;
+      await scene(L, async () => {
+        p.place(T.x + 1.2, T.z, PI / 2, T.y); shot(L, { from: [119, 15, -13], to: [121, 19, -14], look: [720, 66, -10], lookTo: [720, 46, -10], fov: 44, dur: auto() ? 1 : 22, ease: 'linear' });
+        Z.camp.fires?.ignite?.({ from: { x: 560, z: 0 }, speed: auto() ? 900 : 34, spread: 0.6 }); G.sky.tween({ ...NIGHT, time: 19.6 }, auto() ? 0.2 : 16);
+        await L.wait(19); light({ x: T.x + 4.2, y: T.y + 2.2, z: T.z - 0.9 }, { color: '#ffb478', intensity: 4, range: 9 }); Z.juan.place(T.x + 0.9, T.z + 1.35, PI / 2 - 0.1, T.y);
+        shot(L, { from: [T.x + 5.2, T.y + 1.66, T.z + 0.2], to: [T.x + 4.8, T.y + 1.65, T.z + 0.3], look: [T.x + 1, T.y + 1.5, T.z + 0.72], fov: 27, dur: 14, ease: 'linear' }); await L.wait(3); await say(L, S.fires); await L.wait(3.5);
+      });
+      unlock(L, 'fires'); await L.wait(2);
     },
   },
   // ================================================================ II. the night watch

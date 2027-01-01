@@ -110,10 +110,10 @@ export function lod(dt = 1) { if ((lodT -= dt) > 0) return; lodT = 0.15; const c
   people(c);
   for (const a of G.actors) { const r = a.human?.root || a.visual?.root; if (!r) continue; const on = Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 24 && (a.cajRank ?? 0) < 5; if (a.cajSh === on && a.cajN === r.children.length) continue; a.cajN = r.children.length; a.cajSh = on; r.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; let w = false; for (let q = o.parent; q && q !== r; q = q.parent) if (/^weapon:/.test(q.name)) { w = true; break; } o.castShadow = on && o.userData.cs && !(w && /gold|paint|glaze/.test(o.material.name || '')); } }); }
   for (const h of W.halls || []) { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw), dx = c.x - h.x, dz = c.z - h.z, on = Math.abs(dx * nx + dz * nz) < 26 && Math.abs(dx * nz - dz * nx) < 75; for (const m of h.far) m.visible = on; } }
-/** full faces for the two nearest the lens (walking about: for him, or whoever he is stood in front of), plain bodies further down the line (the Inca keeps his own rule): a hall of captains is not ten portraits at once */
+/** full faces for whoever is nearest the lens (walking about: for him, or whoever he is stood in front of), plain bodies further down the line (the Inca keeps his own rule): a hall of captains is not ten portraits at once */
 const _r = []; function people(c) {
   _r.length = 0; for (const a of G.actors) { const h = a.human; if (!h?.bones || a.root.visible === false) continue; a.cajD = Math.hypot(a.pos.x - c.x, a.pos.y + 1.2 - c.y, a.pos.z - c.z) * Math.tan((G.camera.fov || 50) * Math.PI / 360) / 0.52; _r.push(a); }
-  _r.sort((a, b) => a.cajD - b.cajD); const play = G.mode === 'play', top = _r[0]?.cajD < 2 ? _r[0] : G.player; _r.forEach((a, i) => { a.cajRank = i; const d = a.cajD; if (!a.human.sapa) a.human.forceLod = (play ? a === top : i < 2 && d < 7) ? 0 : i < 6 && d < 16 ? 1 : 2; });
+  _r.sort((a, b) => a.cajD - b.cajD); const play = G.mode === 'play', top = _r[0]?.cajD < 2 ? _r[0] : G.player; _r.forEach((a, i) => { a.cajRank = i; const d = a.cajD; if (!a.human.sapa) a.human.forceLod = (play ? a === top : i === 0 && d < 7 || d < 2.4) ? 0 : i < 6 && d < 16 ? 1 : 2; });
 }
 function slimShadows(root) { root.traverse(o => { if (o.isMesh && /rope|paint|flat|glow/.test(o.material?.name || '')) o.castShadow = false; }); }
 /** put many still things into a few meshes: same material, one draw */

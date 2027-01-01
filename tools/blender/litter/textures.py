@@ -72,7 +72,7 @@ def chase():
     put('bandB', sheet(128, 2048, 19, amp=0.5, dents=.7, pitch=128, inset=10, relief=cells(bb, 128, 4, 2048, 128, 0, 26)))
     gy, gx = np.gradient(H); k = .62; n = np.stack([-gx * k, gy * k, np.ones_like(H)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
     cav = np.clip(.5 + (H - gf(H, 14)) * .085, 0, 1); cav = np.clip(cav + (H - gf(H, 3)) * .10, 0, 1)
-    im = np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, cav], -1); Image.fromarray((im * 255 + .5).astype(np.uint8)).save(OUT + '/chase.jpg', quality=86, subsampling=0, optimize=True)
+    im = np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, cav], -1); Image.fromarray((im * 255 + .5).astype(np.uint8)).save(OUT + '/chase.jpg', quality=70, subsampling=0, optimize=True, progressive=True)
 
 def feather(kind, W, H, seed):
     """one sprite, quill at the bottom. returns lum, height, alpha"""
@@ -106,7 +106,7 @@ def feathers():
     A = np.zeros((1024, 1024, 4)); sp = []
     for i in range(4): q = feather('covert', 256, 512, 21 + i); sp.append(q); A[0:512, i * 256:(i + 1) * 256] = pack(*q)
     for i, k in enumerate(['tail', 'tail', 'primary', 'primary']): A[512:, i * 256:(i + 1) * 256] = pack(*feather(k, 256, 512, 31 + i))
-    Image.fromarray((np.clip(A, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT + '/feather.webp', quality=88, alpha_quality=92, exact=True, method=6)
+    Image.fromarray((np.clip(A, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT + '/feather.webp', quality=78, alpha_quality=80, exact=True, method=6)
     # the same feathers tied in rows: one tile is 16 x 16 feathers, .608 x .64 m, for the ground under the cards and for the distance
     N, n = 1024, 16; cw = N // n; L = np.zeros((N * 2, N)); Z = np.zeros((N * 2, N)); par = np.random.default_rng(5).random((n, n, 5))
     for row in range(-2, n * 2 - 4):  # lower rows first: each row lies over the quills of the one below. Two tiles high, the middle is kept, so it joins
@@ -117,7 +117,7 @@ def feathers():
             tv = np.clip(gy / hh, 0, 1)[ok]; L[ix] = L[ix] * (1 - sa) + sa * sl * (.45 + .55 * tv) * (.90 + .16 * q[4]); Z[ix] = Z[ix] * (1 - sa) + sa * (sh * .28 + tv * 9)
     L, Z = L[400:400 + N], Z[400:400 + N]
     gy, gx = np.gradient(gf(Z, .7, mode='wrap')); k = .36; q = np.stack([L, np.clip(-gx * k, -1, 1) * .5 + .5, np.clip(gy * k, -1, 1) * .5 + .5], -1)
-    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT + '/panel.jpg', quality=82, subsampling=0, optimize=True)
+    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT + '/panel.jpg', quality=66, subsampling=0, optimize=True, progressive=True)
 
 def cloth():
     """qompi: near-black crimson ground, one border of tocapu squares, all drawn in threads. 1024 x 512: u across the cloth, v along it"""

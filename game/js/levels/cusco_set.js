@@ -39,7 +39,7 @@ export function buildNorth(L) {
   { const C = northCarve(), W = [], keep = [[-76, -391], [-81, -388], [-71, -387], [-93, -395], [-61, -381], [-47, -405], [-67, -402], [-78, -390]], roadX = z => { let b = 0, d = 1e9; for (let x = -130; x < -10; x += 1) { const q = C.dist(x, z); if (q < d) { d = q; b = x; } } return b; };
     for (const [z, side, from, n, k] of [[-423, 1, 12, 20, 1], [-419, -1, 13, 24, 1.15], [-411, 1, 15, 12, 1.1], [-408, -1, 17, 22, 1.3], [-397, 1, 12, 22, 1.2], [-395, -1, 30, 14, 1.3], [-384, -1, 20, 26, 1.35], [-377, 1, 10, 26, 1.35], [-366, -1, 6, 40, 1.5]]) { const rx = roadX(z); let run = []; const flush = () => { if (run.length > 3) W.push({ h: 3.1 * k, p: run }); run = []; }; for (let i = 0; i < n; i++) { const x = rx + side * (from + i * 1.15), q = z + Math.sin(i * .5 + z) * .9 + Math.sin(i * 1.7) * .25; if (C.dist(x, q) < 5 || keep.some(e => Math.hypot(e[0] - x, e[1] - q) < 4)) { flush(); continue; } run.push([x, groundH(x, q), q]); } flush(); }
     const w = make(fireLines, W); if (w) { w.visible = false; L.group.add(w); N.walls = w; } }
-  try { G.flora.scatter('maize', { count: 400, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
+  try { G.flora.scatter('maize', { count: 400, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { if (z > -392 && x > -70 && x < -46) return 0; for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
   N.fires = fl; return N;
 }
 

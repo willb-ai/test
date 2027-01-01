@@ -18,8 +18,8 @@ def mend(V, W, T, UV, inv, first, P, BI, drop=.085, lum=None, cloth=None):
             m = np.nonzero((a == lab) & half)[0]; _, c = connected_components(G[m][:, m], directed=False); k = np.bincount(c); big = k.argmax(); isl = m[c != big]; a[isl] = not lab; print(' islands', S, lab, len(isl))
         sa = np.nonzero(a & (wa > .9) & half)[0]; st = np.nonzero(~a & ((wa < .1) | (cloth if cloth is not None else False)) & half)[0]; da = dijkstra(G, indices=sa, min_only=True, limit=.3); dt = dijkstra(G, indices=st, min_only=True, limit=.3); arm = np.where(half, da < dt, False) ; arm[sa] = True; arm[st] = False
         s = ss(p[1] - drop + .03, p[1] - drop - .01, U[:, 1]) * half; near = np.minimum(da, dt) < .29
-        for lab, idx, seeds in ((True, ai, sa), (False, oi, st)):
-            k = np.nonzero((arm == lab) & (s > 0) & near)[0]; own = w[k][:, idx].sum(1); _, j = cKDTree(U[seeds]).query(U[k]); q = np.zeros((len(k), w.shape[1])); q[:, idx] = np.where((own > .25)[:, None], w[k][:, idx] / np.maximum(own, 1e-6)[:, None], 0); r = w[seeds[j]].copy(); mask = np.zeros(w.shape[1], bool); mask[idx] = True; r[:, ~mask] = 0; r /= np.maximum(r.sum(1, keepdims=True), 1e-6); q = np.where((own > .25)[:, None], q, r)
+        for lab, idx, seeds in ((True, ai, sa), (False, oi, st[wa[st] < .1])):
+            k = np.nonzero((arm == lab) & (s > 0) & near)[0]; own = w[k][:, idx].sum(1); _, j = cKDTree(U[seeds]).query(U[k]); q = np.zeros((len(k), w.shape[1])); q[:, idx] = np.where((own > .25)[:, None], w[k][:, idx] / np.maximum(own, 1e-6)[:, None], 0); r = w[seeds[j]].copy(); mask = np.zeros(w.shape[1], bool); mask[idx] = True; r[:, ~mask] = 0; z_ = r.sum(1) < 1e-4; r[z_, BI['upperArm' + S] if lab else BI['chest']] = 1; r /= np.maximum(r.sum(1, keepdims=True), 1e-6); q = np.where((own > .25)[:, None], q, r)
             w[k] = w[k] * (1 - s[k])[:, None] + q * s[k][:, None]
         la = arm[F]; mix = la.any(1) & ~la.all(1); gone |= mix & (s[F].max(1) > .55); side[arm & half] = 1 if sg > 0 else 2; low = np.maximum(low, s); AI[S] = ai
     # crumbs the cut leaves

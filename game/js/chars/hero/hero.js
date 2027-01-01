@@ -19,8 +19,8 @@ export function createHero(spec = {}) {
   const model = spec.model || spec.hero, H = heroData(model); if (!H || !heroReady(model)) return null;
   const seed = spec.seed ?? auto++, height = spec.height || H.height * (spec.heightK || 1), body = createBody(H, H.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(EXPRS, seed, { blinkL: .1, blinkR: .1, squint: .12, press: .12, ...(spec.rest || {}) }); face.calm = !!spec.calm;
   let lod = -1, vis = true, flashT = 0, near = null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
-  const matOf = p => mats[p.map] ||= look(heroMaterial({ model, map: p.map, double: p.opt === 'cloak' }));
-  function look(m) { const u = m.userData.u; if (spec.skinT) u.uSkinT.value.setRGB(...spec.skinT); if (spec.hairT) u.uHairT.value.set(...spec.hairT); else if (spec.hairK) u.uHairT.value.set(-1, -1, -1); if (spec.dye) u.uDye.value.set(...spec.dye); else if (spec.tint) { const c = new THREE.Color(spec.tint); u.uDye.value.set(c.r, c.g, c.b, .5); } u.uWear.value = spec.wear || 0; return m; }
+  const matOf = p => mats[p.map] ||= look(heroMaterial({ model, map: p.map, double: p.opt === 'cloak' || p.map === 'b' }));
+  function look(m) { const u = m.userData.u; if (spec.skinT) u.uSkinT.value.setRGB(...spec.skinT); if (spec.hairT) u.uHairT.value.set(...spec.hairT); else if (spec.hairK) u.uHairT.value.set(-1, -1, -1); if (spec.dye) u.uDye.value.set(...spec.dye); else if (spec.tint) { const c = new THREE.Color(spec.tint); u.uDye.value.set(c.r, c.g, c.b, .5); } u.uWear.value = spec.wear || 0; if (spec.plain) u.uPlain.value = spec.plain; if (spec.trim) u.uTrim.value.set(spec.trim); return m; }
   function setLod(q) {
     const top = Math.max(...H.parts.map(p => p.lod)), want = Math.min(q, top); if (want === lod) return; lod = want; for (const S of 'LR') if (h.held[S]) weaponShadow(h.held[S], Math.min(2, q)); for (const m of meshes) root.remove(m); meshes.length = 0;
     for (const p of H.parts) if (p.lod === lod && (!p.opt || spec[p.opt])) {

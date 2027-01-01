@@ -3,7 +3,8 @@ import { G } from '../core/ctx.js';
 import { INTERLUDES, reply } from '../data/script/index.js';
 import { PRESETS } from '../render/sky.js';
 import { CUSCO_SKY, groundH } from '../world/hero_cusco.js';
-import { play_manco, play_sunrise } from '../cinema/cusco.js';
+import { play_sunrise } from '../cinema/cusco.js';
+import { play_mist, MEET, meetAt } from './cusco_film.js';
 import { S, V3, gy, dist, P, begin, npc, sit, scene, barks, vista, yawTo } from './cusco_kit.js';
 /** the minute the disc stands clear: gold on the roofs, rose and violet in the valley air */
 export const SUNRISE = { dust: .24, horizon: '#ffa24a', glow: '#ffd27a', aerial: '#8a6c9c', mid: '#8a7cb8', zenith: '#1c2f86', ambSky: '#5f68d8', shafts: .8 };
@@ -23,11 +24,11 @@ export const mist = {
   async run(L) {
     const sc = L.state.sc, manco = L.actor('manco'), mar = L.actor('martinillo'), lords = [0, 1, 2].map(i => L.actor('lord' + i));
     if (!L.state.intro) { L.state.intro = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.cusco)); await L.guard(G.ui.chapter(L.def.meta)); G.mode = 'play'; }
-    await L.wait(1.5); manco.moveTo(-46, -466, { speed: 1.15 }); lords.forEach((a, i) => a.moveTo(-48 + i * 1.6, -462.6 + (i % 2) * 1.3, { speed: 1.1 }));
+    await L.wait(1.5); manco.moveTo(-47, -459.6, { speed: 1 }); lords.forEach((a, i) => a.moveTo(-49.6 + i * .9, -455.6 + (i % 2) * 1.3, { speed: 1 }));
     G.audio.sfx('horse_snort', { vol: .6 }); L.objective('Someone is on the road', manco);
-    await L.until(() => dist(P(), manco.pos) < 12 || P().z > -474);
-    { const X = -46, Z = -466, yaw = Math.atan2(12, -20), at = (a, f, l) => { const x = X + Math.sin(yaw) * f + Math.cos(yaw) * l, z = Z + Math.cos(yaw) * f - Math.sin(yaw) * l; a?.stop(); a?.place(x, z, f > 1 ? yaw + Math.PI : yaw, gy(x, z)); }; const x = X + Math.sin(yaw) * 3, z = Z + Math.cos(yaw) * 3;
-      await play_manco(L, { from: [-58, -446], to: [X, Z], land: { x, z, yaw: yaw + Math.PI, y: gy(x, z) }, onEnd() { at(manco, 0, 0); lords.forEach((a, i) => at(a, -2.2 - i * .9, [-1.3, 1.4, .3][i])); at(mar, 3.4, -1.5); } }); }
+    await L.until(() => dist(P(), manco.pos) < 14 || P().z > -476);
+    { const at = (a, f, l) => { const q = meetAt(f, l); a?.stop(); a?.place(q.x, q.z, f > 1 ? MEET.yaw + Math.PI : MEET.yaw, gy(q.x, q.z)); }, me = meetAt(3);
+      await play_mist(L, { hide: [manco, ...lords, mar, L.actor('juan')], land: { ...me, yaw: MEET.yaw + Math.PI, y: gy(me.x, me.z) }, onEnd() { at(manco, 0, 0); lords.forEach((a, i) => at(a, -2.2 - i * .9, [-1.3, 1.3, .2][i])); at(mar, 3.4, -1.5); } }); }
     manco.face(P()); G.player.face?.(manco.pos);
     await scene(L, () => L.cam.closeup(manco, { dist: 2.6, side: .5, dur: 9, push: .5, fov: 30 }), async () => { await L.wait(2.6); }, S.manco_meets);
     manco.follow(G.player, { dist: .2, side: 1.7, speed: 4.6 }); mar.follow(G.player, { dist: .9, side: -1.9, speed: 4.6 }); lords.forEach((a, i) => a.follow(manco, { dist: 7 + i, side: i - 1, speed: 4.2 })); L.actor('juan')?.follow(G.player, { dist: 8, side: -2.2, speed: 4.6 });

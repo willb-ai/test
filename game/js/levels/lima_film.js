@@ -26,7 +26,7 @@ export const play_walk = scene({
     // 4. From where nobody was standing: a white square, thirteen shadows, one line to the door
     C.loud = .2; C.adv(101, 1.5); await C.take({ from: [0, 40, 102.5], to: [0, 37, 94], look: [0, 0, 102.4], lookTo: [0, 0, 93.9], lens: 36, dur: 7.5, free: true, hand: .1, los: false, tag: 'one line' });
     // 5. Him, hearing it. He has the look of a man asked to get up from table
-    C.loud = .12; C.men.forEach(a => { a.root.visible = false; }); C.h.root.visible = true; C.look(C.h, new THREE.Vector3(0, F1 + 1.4, 10)); await C.take({ from: at(C.h, -.7, 1.6, 1.52), to: at(C.h, -.6, 1.35, 1.54), look: C.h, lens: 75, dur: 5.5, dof: C.h, frame: [.26, .08], free: true, tag: 'him' });
+    C.sky({ sunI: .35 }); C.loud = .12; C.men.forEach(a => { a.root.visible = false; }); C.h.root.visible = true; C.look(C.h, new THREE.Vector3(0, F1 + 1.4, 10)); await C.take({ from: at(C.h, -.7, 1.6, 1.52), to: at(C.h, -.6, 1.35, 1.54), look: C.h, lens: 75, dur: 5.5, dof: C.h, frame: [.26, .08], free: true, tag: 'him' });
   },
   end(C) { W.doors.salaL?.set(1); W.doors.salaR?.set(1); C.a.onEnd?.(C); },
 });

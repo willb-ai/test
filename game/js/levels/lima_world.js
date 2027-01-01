@@ -13,7 +13,7 @@ import * as P from '../world/props.js';
 import { limaFirstChurch1541 } from '../world/churches.js';
 import { Kit as CK } from '../world/churches_kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { altar as chAltar, hanging, retablo, candlestick } from '../world/churches_parts.js';
+import { altar as chAltar, retablo, candlestick } from '../world/churches_parts.js';
 
 const PI = Math.PI, E = PI / 2, V3 = THREE.Vector3;
 export const F1 = 5, F2 = 6;                                   // upper floor; the chamber stands a metre higher, up five steps
@@ -160,15 +160,17 @@ function furnish(L) {
   room('bedroom', () => { p(P.bed({ kind: 'cot' }), [-17.6, F1, -10.8], 0, 1.15); p(P.chest({}), [-19.2, F1, -5.4], E); W.chair = p(P.chair({}), [-12.3, F1, -11.6], -.7); p(P.table({ w: 1.1, d: .6 }), [-19.1, F1, -8.2], E); p(P.prie_dieu(), [-12.2, F1, -5.2], -E); });
   // sala: a long table, chairs, the board; nothing on the walls
   room('sala', () => { W.table = p(P.table({ w: 7.2, d: 1.25, cloth: true }), [4.9, F1, -11.2], E); W.table.traverse(m => { if (m.isMesh && m.material.side === THREE.DoubleSide) m.material = M('linen', { vertexColors: true, norm: 1, double: true, scale: 1.2, tint: '#f2ead8' }); }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) p(P.chair({}), [4.9 + s * 1.2, F1, -14 + i * 1.4], s > 0 ? -E : E); p(P.table({ w: .95, d: .95, h: .74 }), [A.board.x, F1, A.board.z]); for (const s of [-1, 1]) p(P.chair({ kind: 'arm' }), [A.board.x, F1, A.board.z + s * 1.0], s > 0 ? PI : 0); });
-  // chamber: an armour stand, a chest, a bare wall
-  room('chamber', () => { { const g = new THREE.Group(), w = mat({ color: '#6b4a30', surf: 'wood', rough: .8 }); for (const [a, b, c, y] of [[.07, 1.5, .07, .75], [.52, .07, .07, 1.36], [.6, .06, .09, .03], [.09, .06, .6, .03]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), w); m.position.y = y; g.add(m); } const q = new THREE.Mesh(new THREE.SphereGeometry(.09, 18, 14), w); q.position.y = 1.56; g.add(q); p(g, [-5.5, F2, -30], .5, 1.05); } p(P.chest({ open: true }), [-3.2, F2, -31.4], .1); p(P.chair({}), [4.9, F2, -30.4], -2.4); p(P.bench({ w: 2.2 }), [6.2, F2, -25], E); });
+  // chamber: a chest, a bare wall
+  room('chamber', () => { p(P.chest({ open: true }), [-3.2, F2, -31.4], .1); p(P.chair({}), [4.9, F2, -30.4], -2.4); p(P.bench({ w: 2.2 }), [6.2, F2, -25], E); });
   P.put(L, P.sheep_carcass(), -14.6, 15.4, .5, 0);
   // oratory: crimson, a little gilt, six candles; the real furniture of a house chapel of the thirties
-  const k = new CK(3), x = 15.2, z = -18.4; hanging(k, 'pcloth', [x - 3.6, 5.4, z + .12], [x + 3.6, 5.4, z + .12], 5.2, [1, 1, 1], { pic: 'velvet', folds: 9, depth: .07, sag: .05, nu: 40, nv: 6 }); k.box('flag', 6, .18, 3.2, x, 0, z + 1.7, [.72, .68, .6]);
+  const k = new CK(3), x = 15.2, z = -18.4; k.box('flag', 6, .18, 3.2, x, 0, z + 1.7, [.72, .68, .6]);
   retablo(k, x, .18, z + .3, { w: 3.4, h: 3.5, depth: .36, out: true, cells: [['p:p_zach', 's:s_virgin', 'p:p_baptism']], banco: [], crest: true, mirrors: false }); chAltar(k, x, .18, z + 1.5, { w: 2.5, out: true, frontal: 'cloth', candles: 6 }); for (const s of [-1, 1]) candlestick(k, x + s * 2.4, .18, z + 2.4, 1.3, { out: true, metal: 'orn', wax: .45 });
   const o = k.build('oratory'); L.add(o, 0, F1, 0, 0); G.world.addBox({ x, y: F1, z: z + .9, w: 3.4, h: 2.4, d: 2, climb: false }); 
+  // behind the altar a plain fall of the same crimson, from the beam to the floor
+  { const g = new THREE.PlaneGeometry(7.2, 5.3, 150, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), d = .5 - p.getY(i) / 5.3; p.setZ(i, Math.sin(a * 11 + .5 * Math.sin(a * 2.3)) * lerp(.035, .085, d) + Math.sin(a * 4.7 + d) * .03 * d); p.setY(i, p.getY(i) - (1 - d) * .05 * Math.abs(Math.sin(a * 1.75))); } g.computeVertexNormals(); const m = new THREE.Mesh(g, M('wool', { tint: '#96131c', norm: 1, bump: .7, scale: 2.2, double: true })); m.receiveShadow = true; L.add(m, x, F1 + 2.72, z + .14, 0); }
   // the one rich thing in the white house: two falls of crimson velvet, hooked back from the inner doorway, on the chamber side
-  const red = M('wool', { tint: '#b3141f', norm: 1, bump: .7, scale: 2.2, double: true }), D = 7.0; for (const s of [-1, 1]) {
+  const red = M('wool', { tint: '#96131c', norm: 1, bump: .7, scale: 2.2, double: true }), D = 7.0; for (const s of [-1, 1]) {
     const g = new THREE.PlaneGeometry(1, 1, 110, 44), p = g.attributes.position; for (let i = 0; i < p.count; i++) {   // u 0 at the outer hook, 1 at the jamb; gathered by a cord at the height of a man's shoulder
       const u = p.getX(i) + .5, v = .5 - p.getY(i), tie = Math.exp(-Math.pow((v - .74) / .13, 2)), w = v < .74 ? lerp(2.15, .62, smooth(.05, .74, v)) : lerp(.62, .98, smooth(.74, 1, v)), f = Math.sin(u * 50 + .6 * Math.sin(v * 5 + u * 3)) * lerp(.085, .05, tie) * (1 - .25 * Math.sin(u * 11)) + .03 * Math.sin(u * 23 + v * 2);
       p.setXYZ(i, s * (1.3 + 2.15 - u * w - (1 - tie) * .02 * Math.sin(v * 9 + u * 6)), D * (1 - v) + .03 + .05 * Math.sin(u * Math.PI) * v, -.12 - .1 * (1 - tie) + f - .12 * tie * Math.sin(u * Math.PI)); } g.computeVertexNormals(); const m = new THREE.Mesh(g, red); m.castShadow = m.receiveShadow = true; m.name = 'curtain'; L.add(m, 0, F2, -20.8, 0);

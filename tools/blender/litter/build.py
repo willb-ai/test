@@ -25,12 +25,12 @@ class Kit:
         if N is None: du, dv = np.gradient(P, axis=1), np.gradient(P, axis=0); N = unit(np.cross(du, dv)) * (-1 if flip else 1)
         i = np.arange(nv * nu).reshape(nv, nu); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); I = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]); I = I[:, ::-1] if flip else I
         s.add(g, P.reshape(-1, 3), N.reshape(-1, 3), np.asarray(T).reshape(-1, 2), C.reshape(-1, 3) if np.ndim(C) == 3 else C, I)
-    def plate(s, reg, a, b, c, d, col=GOLD, lift=.004, buckle=.0042, step=.075, crop=None, lip=.007):
+    def plate(s, reg, a, b, c, d, col=GOLD, lift=.004, buckle=.008, step=.075, crop=None, lip=.007):
         """a sheet of metal nailed over the quad a b c d (counter-clockwise seen from outside)"""
         a, b, c, d = (np.asarray(v, float) for v in (a, b, c, d)); W, H = np.linalg.norm(b - a), np.linalg.norm(d - a); n = unit(np.cross(b - a, d - a)); st = [step, .24, 9][s.q]; nu, nv = max(1, round(W / st)), max(1, round(H / st)); nu, nv = min(nu, 28), min(nv, 28)
         v, u = np.meshgrid(np.linspace(0, 1, nv + 1), np.linspace(0, 1, nu + 1), indexing='ij'); u3, v3 = u[..., None], v[..., None]; P = (a * (1 - u3) + b * u3) * (1 - v3) + (d * (1 - u3) + c * u3) * v3
         r = R.uniform(0, 6.28, 8); k = np.sin(u * W * 9 + r[0] + np.sin(v * H * 7 + r[1])) + .7 * np.sin(v * H * 12 + r[2] + u * W * 5) + .5 * np.sin(u * W * 21 + v * H * 17 + r[3]); pin = np.minimum(1, 7 * np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) + .25)
-        P = P + n * (lift + buckle * k * pin * min(1, max(W, H) * 2.2))[..., None]; x, y, w, h = REG[reg]; f = R.random(2) > .5
+        ti = R.uniform(0, .012, 4) * min(1, max(W, H) * 3) * (buckle > .0025); P = P + n * ((ti[0] * (1 - u) + ti[1] * u) * (1 - v) + (ti[2] * (1 - u) + ti[3] * u) * v)[..., None] + n * (lift + buckle * (.5 * k + 1.1) * pin * min(1, max(W, H) * 2.2))[..., None]; x, y, w, h = REG[reg]; f = R.random(2) > .5
         if crop: x, y, w, h = x + crop[0] * w, y + crop[1] * h, crop[2] * w, crop[3] * h
         m = 2; U = np.where(f[0], 1 - u, u); VV = np.where(f[1] and reg not in ('lintel',), 1 - v, v); T = np.stack([(x + m + U * (w - 2 * m)) / 2048, 1 - (y + h - m - VV * (h - 2 * m)) / 2048], -1); C = col * R.uniform(.90, 1.06) * V(1, R.uniform(.96, 1.03), R.uniform(.9, 1.1)); s.grid('metal', P, T, C)
         if s.q < 2 and lip:  # the edge has thickness and is hammered over
@@ -90,7 +90,7 @@ def hue(x, y, back=False):
     t = np.clip((y - 1.9) / 4.6, 0, 1)[..., None]; c = RED * (1 - .55 * t) + RED2 * .55 * t; d = edged(x, y)[..., None]; return np.where(d < .13, BLACK, c * (1 - .45 * np.exp(-((d - .13) / .16) ** 2)))
 
 def shell(K):
-    nx, ny = [(18, 40), (12, 20), (5, 8)][K.q]; X = np.abs(EDGE[:, 0]).max()
+    nx, ny = [(13, 24), (10, 18), (5, 8)][K.q]; X = np.abs(EDGE[:, 0]).max()
     for sg in (1, -1):
         for x0, x1 in ((-X + .003, -HX), (-HX, HX), (HX, X - .003)):
             xs = np.linspace(x0, x1, nx + 1); sp = np.array([span(x * .9999) for x in xs]); v = np.linspace(0, 1, ny + 1)[:, None]; gx = np.tile(xs, (ny + 1, 1)); gy = sp[:, 0] * (1 - v) + sp[:, 1] * v; P = np.stack([gx, gy, front(gx, gy, sg) - sg * .006], -1)
@@ -101,7 +101,7 @@ def shell(K):
     if K.q == 2:  # the long feathers of the edge, as teeth
         E = resample(EDGE, .22); d = edge_dir(E)
         for s in (-1, 1):
-            for i in range(len(E) - 1): a, b = E[i], E[i + 1]; m = (a + b) / 2 + (d[i] + d[i + 1]) / 2 * .40; Q = np.array([[s * p[0], p[1], mid(p[0], p[1])] for p in (a, b, m)]); K.add('shell', Q, np.tile(V(0, 0, 1), (3, 1)), np.array([[0, 0], [.3, 0], [.1, .5]]), BLACK, [[0, 1, 2], [0, 2, 1]])
+            for i in range(len(E) - 1): a, b = E[i], E[i + 1]; m = (a + b) / 2 + (d[i] + d[i + 1]) / 2 * .40; Q = np.array([[s * p[0], p[1], mid(p[0], p[1])] for p in (a + (a - b) * .6, b + (b - a) * .6, m)]); K.add('shell', Q, np.tile(V(0, 0, 1), (3, 1)), np.array([[0, 0], [.3, 0], [.1, .5]]), BLACK, [[0, 1, 2], [0, 2, 1]])
 def edge_dir(E): t = unit(np.gradient(E, axis=0)); n = np.stack([t[:, 1], -t[:, 0]], 1); n = n if n[len(n) // 3][0] > 0 else -n; return unit(n * .75 + np.array([.10, .62]))
 
 # ---------------------------------------------------------------- the timber and the metal
@@ -112,7 +112,9 @@ def arch(K, tf):
         w = [tf(V(*p)) for p in q]; K.plate(reg, *w, **k)
     def quad(s, *q): return q if s > 0 else [q[1], q[0], q[3], q[2]]
     n = 7; hs = np.linspace(.20, H, n + 1)
-    for s in S:
+    for s in S:  # the timber under the sheets
+        for (xa, za), (xb, zb) in (((.006, -.006), (jw - .006, -.006)), ((jw - .006, -.006), (jw - .006, -.42)), ((jw - .006, -.42), (.006, -.42)), ((.006, -.42), (.006, -.006))):
+            Q = np.array([[tf(V(s * (xi(y) + xa), y, za)), tf(V(s * (xi(y) + xb), y, zb))] for y in (0., H + .05)]); K.grid('wood', Q, np.zeros((2, 2, 2)), WOOD, flip=s < 0)
         for i in range(n):  # face plates, each its own sheet
             y0, y1 = hs[i], hs[i + 1] + .006; a, b = xi(y0), xi(y1); sw = .058; P('jambA' if i % 2 == 0 else 'jambB', *quad(s, (s * a, y0, 0), (s * (a + jw - sw), y0, 0), (s * (b + jw - sw), y1, 0), (s * b, y1, 0)), lift=.004 + .003 * (i % 2))
         for i in range(3):  # silver along the outer edge
@@ -143,7 +145,7 @@ def body(K):
             for x in (-2.3, -1.05, 1.05, 2.3):
                 for s in (-1, 1):
                     for k in range([5, 1][q]):
-                        a = np.linspace(0, 2 * np.pi, [19, 7][q])[:-1]; o = (k - 2) * .025 if q == 0 else 0; ux = unit(V(1, 0, s)); nx = unit(V(1, 0, -s)); ca, sa = np.cos(a), np.sin(a); sq = lambda c: np.sign(c) * np.abs(c) ** .8; P = V(x, PY - .082, z) + ux * (sq(ca) * .104)[:, None] + V(0, 1, 0) * (sq(sa) * .162)[:, None] + nx * (o + .006 * np.sin(a * 2 + k))[:, None]; K.tube('wood', P, [.0125, .03][q], CORD2 if k == 1 else CORD * R.uniform(.8, 1.1), 5, closed=True)
+                        a = np.linspace(0, 2 * np.pi, [15, 7][q])[:-1]; o = (k - 2) * .020 if q == 0 else 0; ux = unit(V(1, 0, s)); nx = unit(V(1, 0, -s)); ca, sa = np.cos(a), np.sin(a); P = V(x, PY - .082, z) + ux * (ca * .116)[:, None] + V(0, 1, 0) * (sa * .163)[:, None] + nx * (o + .006 * np.sin(a * 2 + k))[:, None]; K.tube('wood', P, [.0095, .03][q], CORD2 if k == 1 else CORD * R.uniform(.8, 1.1), 4, closed=True)
     # the bed: sills, joists, boards
     for s in (-1, 1): K.box('wood', (s * 1.05, 1.545, 0), (.17, .13, 3.0), WOOD, .014, 8, 2); K.box('wood', (s * 1.185, 1.43, 0), (.07, .10, 3.0), WOOD2, .012, 8, 2); K.box('wood', (0, 1.43 if s > 2 else 1.53, s * 1.47), (2.36, .11, .10), WOOD2, .012, 8, 0)
     if q < 2:
@@ -192,7 +194,7 @@ def mixd(c, n):
 def plumage():
     E, F = Plumes(), Plumes(); S = (-1, 1)
     # the edge. Front to back: short scarlet, long scarlet tail feathers, black condor quills standing behind them
-    for off, st, l, w, c, kinds, dz, sg, k in ((-.200, .024, .10, .034, YEL * .62, (0, 4), .052, 1, .3), (-.175, .024, .13, .038, BLUE * .7, (0, 4), .044, 1, .35), (-.10, .030, .22, .060, BLACK, (0, 4), .030, 1, .5), (-.15, .030, .40, .056, BLACK * 1.3, (4, 8), .012, 1, .9), (-.16, .040, .68, .088, BLACK, (6, 8), -.004, 1, 1.), (-.14, .038, .56, .082, BLACK, (6, 8), -.018, -1, .9), (-.10, .032, .24, .062, BLACK, (0, 4), -.035, -1, .5)):
+    for off, st, l, w, c, kinds, dz, sg, k in ((-.185, .022, .12, .036, BLUE * .55, (0, 4), .044, 1, .35), (-.10, .030, .22, .060, BLACK, (0, 4), .030, 1, .5), (-.15, .030, .40, .056, BLACK * 1.3, (4, 8), .012, 1, .9), (-.16, .040, .68, .088, BLACK, (6, 8), -.004, 1, 1.), (-.14, .038, .56, .082, BLACK, (6, 8), -.018, -1, .9), (-.10, .032, .24, .062, BLACK, (0, 4), -.035, -1, .5)):
         P = resample(EDGE, st); d = edge_dir(P); m = len(P)
         for s in S:
             p = P + d * off; z = mid(P[:, 0], P[:, 1]) + dz + R.normal(size=m) * .003; D = np.column_stack([s * d[:, 0], d[:, 1], np.full(m, .0)]) + R.normal(size=(m, 3)) * .035; E.put(np.column_stack([s * p[:, 0], p[:, 1], z]), D, np.tile(V(0, 0, sg), (m, 1)), l * R.normal(1, .05, m), w, jit(c, m), R.integers(*kinds, m), k, .03)

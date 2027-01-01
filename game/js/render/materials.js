@@ -24,9 +24,9 @@ export const U = {
   flash: { value: 0 },
   // LOOK V2. env: small cube of the sky (mips = roughness), envK its strength; glowDir/ambGlow: horizontal sun-side fill; bounce: light thrown up by the ground
   env: { value: null }, envK: { value: 1 }, ambGlow: col('#000'), bounce: col('#000'), dust: { value: new THREE.Vector3(0, 30, 0) }, // dust: density per metre, scale height, base y
-  shadowFit: { value: new THREE.Vector4(52, 528, 480, 1364) }, sunSoft: { value: 0.03 }, // metres covered / depth range of both cascades; sun angular radius for penumbrae
+  shadowFit: { value: new THREE.Vector4(52, 528, 480, 1364) }, sunSoft: { value: 0.03 }, person: { value: 1 }, // person: strength of the fill that follows people (pipeline raises it in drowned grades); metres covered / depth range of both cascades; sun angular radius for penumbrae
 };
-const SHARED = ['time', 'wind', 'sunDir', 'sunColor', 'skyZenith', 'skyMid', 'skyHorizon', 'skyGlow', 'skyGround', 'fogColor', 'fogAerial', 'fogNear', 'fogFar', 'fogHeight', 'fogMax', 'shadowTint', 'cloudShadow', 'cloudOff', 'player', 'ink', 'night', 'wet', 'snow', 'noise', 'env', 'envK', 'ambGlow', 'bounce', 'dust', 'shadowFit', 'sunSoft'];
+const SHARED = ['time', 'wind', 'sunDir', 'sunColor', 'skyZenith', 'skyMid', 'skyHorizon', 'skyGlow', 'skyGround', 'fogColor', 'fogAerial', 'fogNear', 'fogFar', 'fogHeight', 'fogMax', 'shadowTint', 'cloudShadow', 'cloudOff', 'player', 'ink', 'night', 'wet', 'snow', 'noise', 'env', 'envK', 'ambGlow', 'bounce', 'dust', 'shadowFit', 'sunSoft', 'person'];
 const uname = k => 'u' + k[0].toUpperCase() + k.slice(1);
 /** uniforms object for a ShaderMaterial that uses GLSL.* : {...toonUniforms(), mine:{value}} */
 export function toonUniforms(extra = {}) { const o = {}; for (const k of SHARED) o[uname(k)] = U[k]; return Object.assign(o, extra); }
@@ -40,7 +40,7 @@ function makeNoise() {
 }
 // ---------------------------------------------------------------- GLSL library
 const DECL = `
-uniform float uTime, uFogNear, uFogFar, uFogHeight, uFogMax, uCloudShadow, uInk, uNight, uWet, uSnow, uEnvK, uSunSoft;
+uniform float uTime, uFogNear, uFogFar, uFogHeight, uFogMax, uCloudShadow, uInk, uNight, uWet, uSnow, uEnvK, uSunSoft, uPerson;
 uniform vec2 uWind, uCloudOff; uniform vec3 uSunDir, uSunColor, uSkyZenith, uSkyMid, uSkyHorizon, uSkyGlow, uSkyGround, uFogColor, uFogAerial, uShadowTint, uPlayer, uAmbGlow, uBounce, uDust; uniform vec4 uShadowFit; uniform sampler2D uNoise; uniform samplerCube uEnv;
 `;
 export const GLSL = {
@@ -371,6 +371,11 @@ let detTex = null; const uDetail = { value: null }, detail = () => (uDetail.valu
  *       paint 0..1 extra world-space variation | weather (catches snow/wetness) | noShadow | fog:false | key (extra cache key) | ink, toonSteps: accepted and ignored
  *       hooks (GLSL strings): vertexPars, vertexCode (edit `transformed`), fragPars, colorCode (edit `diffuseColor`; may also set tRough, tSkinW 0..1, tSheenW, tDetK, and with normals `normal` is free), lightCode, alias light (edit `tOut`, have tLit,tShadow,tN,tWP,tAmb,tDir,tPt,tSunC..), uniforms{}
  */
+// People and mounts never sink into a black cut-out: what a film crew does with a white card beside the camera and a pale strip of sky behind. Scaled by the light that is there, gone at a distance, so armies may still be silhouettes
+const PERSON = `
+{ vec3 LW = vec3(.2126, .7152, .0722); float pk = uPerson * (1. - .8 * smoothstep(12., 45., length(vViewPosition))), sL = dot(tSunC, LW), aL = dot(tAmb, LW); vec3 pc = mix(vec3(sL), tSunC, .4) * .085 + mix(vec3(aL), tAmb, .6) * .55 + .046 * mix(vec3(1.), tAmb / max(aL, .002), .55);
+  tOut += (tAlb * .06 + sqrt(max(tAlb, vec3(.0015))) * .30) * pc * (1. - .75 * smoothstep(.0, .12, dot(tOut, LW))) * (.30 + .70 * clamp(dot(tN, tV), 0., 1.)) * mix(.5, 1., tAO) * pk * (1. - .5 * clamp(tLit, 0., 1.)) + (tAmb * .9 + tSunC * .06 + .01) * pow(tFres, 3.) * (.10 + .5 * sqrt(max(tAlb, 0.))) * pk; }
+`;
 export function patchToon(m, o = {}) {
   if (o.light && !o.lightCode && o.key !== 'mwater') o = { ...o, lightCode: o.light }; // `light` is an accepted alias; 'mwater' (monuments_kit) is an old cel-shaded pool that hides the real reflections
   if (m.isShaderMaterial || m.isMeshBasicMaterial) return patchFogOnly(m, o);
@@ -390,12 +395,12 @@ export function patchToon(m, o = {}) {
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + SHADOW)
       .replace('#include <map_fragment>', nt ? ANTITILE : '#include <map_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>\ntRough = uRough; tSkinW = ${o.skin ? '1.' : '-1.'}; tSheenW = uSheen; tDetK = 1.;\n` + (o.colorCode || ''))
-      .replace('#include <lights_fragment_begin>', LIGHTS + (o.lightCode || '')).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '').replace('#include <aomap_fragment>', '')
+      .replace('#include <lights_fragment_begin>', LIGHTS + (o.lightCode || '') + (o.skinned ? (o.key?.startsWith('skin') ? PERSON.replace('tOut +=', 'tOut += .5 *') : PERSON) : '')).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '').replace('#include <aomap_fragment>', '')
       .replace('#include <opaque_fragment>', 'outgoingLight = tOut + totalEmissiveRadiance;\n#include <opaque_fragment>')
       // opaque alpha = share of the pixel that is ambient light: the pipeline darkens only that with occlusion
       .replace('#include <fog_fragment>', (o.fog === false ? '' : '#ifdef USE_FOG\n{ vec3 fd = tWP - cameraPosition; float fL = length( fd ); fd /= max( fL, 1e-3 ); float ff = toonFogAmt( tWP, fd, fL ); gl_FragColor.rgb = mix( gl_FragColor.rgb, toonFogCol( fd, ff ), ff ); tSunPart = mix( tSunPart, 1., ff ); }\n#endif\n') + '#ifdef OPAQUE\ngl_FragColor.a = 1. - .9 * clamp( tSunPart, 0., 1. );\n#endif');
   };
-  const key = 'v2|' + D + '|' + (sway > 0) + '|' + (o.fog === false) + '|' + (o.key || '') + '|' + (o.vertexPars || '') + (o.vertexCode || '') + (o.fragPars || '') + (o.colorCode || '') + (o.lightCode || '') + '|' + prevKey;
+  const key = 'v6|' + D + '|' + (sway > 0) + '|' + (o.fog === false) + '|' + (o.key || '') + '|' + (o.vertexPars || '') + (o.vertexCode || '') + (o.fragPars || '') + (o.colorCode || '') + (o.lightCode || '') + '|' + prevKey;
   m.customProgramCacheKey = () => key + G.quality;
   const clone = m.clone; m.clone = function () { const c = clone.call(this); delete c.onBeforeCompile; delete c.customProgramCacheKey; delete c.clone; if (prev) c.onBeforeCompile = prev; c.userData = {}; return patchToon(c, o); };
   m.needsUpdate = true; return m;

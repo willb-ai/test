@@ -69,7 +69,7 @@ export const play_answer = scene({
   async run(C) {
     const t = C.tr.man, s = C.soto;
     // 1. He blows into a grey wall.
-    C.shot({ from: at(t, 1.5, 2.2, 0.55), to: at(t, 1.3, 1.9, 0.6), look: t, lens: 62, dur: 6.5, dof: t, free: true, frame: [-0.15, 0.06], tag: 'he blows' }); await C.wait(1.2); t.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.9 }); await C.wait(5.3);
+    C.shot({ from: at(t, 1.25, 1.75, 1.1), to: at(t, 1.1, 1.5, 1.1), look: t, lens: 52, dur: 6.5, dof: t, free: true, frame: [-0.15, 0.06], tag: 'he blows' }); await C.wait(1.2); t.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.9 }); await C.wait(5.3);
     // 2. Nothing. A good deal of it.
     C.amb(null); await C.take({ from: at(C.p.man, 0.4, -5.6, 0.9), to: at(C.p.man, 0.3, -5.1, 0.9), look: at(C.p.man, 0, 30, 1.6), lens: 38, dur: 6, free: true, tag: 'nothing' });
     // 3. On the far side of it: a man whose mouth is cut, who never could hold the top one.

@@ -9,10 +9,10 @@ import { play_procession, play_silence, play_gun, play_fall, play_table, kyrie }
 import * as CW from './cajamarca_world.js';
 import { W, F } from './cajamarca_world.js';
 import { createPlazaCrowd } from './cajamarca_crowd.js';
-import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
+import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, unlock, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
 
 const DAY = { ...PRESETS.cajamarca_noon }, R = () => Math.random(), q = () => [0.42, 1, 1.3][G.quality] ?? 1, N = n => Math.max(1, Math.round(n * q()));
-const door = (tag, i) => W.A[tag + '.door'][i], unlock = (L, id) => { try { L.unlock(id); } catch (e) { /* no such leaf */ } };
+const door = (tag, i) => W.A[tag + '.door'][i];
 const fadeIn = fresh => { if (!fresh) G.ui.fade(false, 1.2); };
 /** where he chose to wait: his lodging, or the hall with the horse (the witnesses disagree) */
 const stand = () => { const hall = G.progress.choices?.caja_stand === 'hall', d = hall ? door('N', 1) : door('P', 0), nx = Math.sin(d.yaw), nz = Math.cos(d.yaw); return { hall, d, nx, nz, in: { x: d.x - nx * 2.6, z: d.z - nz * 2.6 }, out: { x: d.x + nx * 3, z: d.z + nz * 3 }, yaw: d.yaw, tag: hall ? 'N' : 'P' }; };
@@ -66,7 +66,7 @@ export const REST = [
       // the message: a courtesy asked on behalf of frightened people
       const d1 = door('P', 1), mar = Z.mar = npc(L, 'martinillo', 'martinillo', d1.x + 4, d1.z, -PI / 2); Promise.resolve(mar.moveTo(d1.x - 3.4, d1.z, { speed: 2.4 })).then(() => mar.removed || mar.moveTo(-121.4, -61.6, { speed: 2.2, face: PI }), () => { });
       G.ui.setObjective('The interpreter is back'); G.ui.marker(mar); { let t0 = 0; await L.until(() => mar.pos.x < -117 || (t0 += G.dt) > 9); } goal(L, 'The interpreter is back', mar); await L.until(() => Math.hypot(p.pos.x - mar.pos.x, p.pos.z - mar.pos.z) < 3.4);
-      await scene(L, async () => { mar.stop?.(); mar.place(-120.6, -61.9, PI, F); p.place(-120.9, -64.2, 0, F); shot(L, { from: [-127.2, 1.55, -64.9], to: [-126.5, 1.55, -64.5], look: [-120.8, 1.4, -62.8], fov: 36, dur: 30 }); await say(L, S.wait_hide); }); mar.moveTo(-123.6, -58.6, { speed: 1.4, face: PI });
+      await scene(L, async () => { mar.stop?.(); mar.place(-120.6, -61.9, PI, F); p.place(-120.9, -64.2, 0, F); shot(L, { from: [-127.2, 1.55, -64.9], to: [-126.5, 1.55, -64.5], look: [-122, 1.35, -61.6], fov: 46, dur: 30 }); await say(L, S.wait_hide); }); mar.moveTo(-123.6, -58.6, { speed: 1.4, face: PI });
       await watch();
       await lapse(262, 58, { from: [-96, 46, 96], to: [-92, 44, 92], look: [30, 0, -14], fov: 40 }, 12, () => { Z.dog.place(-40, -70, 1.2, F); Z.dog.moveTo(-10, -30, { speed: 3 }); });
       bark(Z.rod, S.barks.wait[2], 3);
@@ -177,7 +177,7 @@ export const REST = [
       await scene(L, async () => { p.stop?.(); p.place(-2.4, 6.9, -0.7, F); shot(L, { from: [-4.1, 1.5, 9.3], to: [-3.9, 1.52, 9.0], look: [-2.3, 1.5, 6.9], fov: 30, dur: 9 }); await L.wait(0.7); await say(L, S.hand); G.timeScale = 1;
         // the two men on the ground, faces a hand apart, noise gone
         ata.place(-1.8, 5.2, 0, F); p.stop?.(); p.place(-2.62, 5.84, 2.233, F); p.anim?.stop?.(0.1); p.anim?.setStance?.('kneel'); ata.face(p); p.face?.(ata); p.anim?.lookAt?.(ata); ata.anim?.lookAt?.(p); ata.anim?.setStance?.('kneel');
-        shot(L, { from: [-0.6, 1.0, 7.75], to: [-0.95, 1.02, 7.3], look: [-2.2, 1.0, 5.5], fov: 30, dur: 30 }); await L.wait(3.4); await say(L, S.hand_after, { own: true }); unlock(L, 'hand'); await L.wait(2.5); p.anim?.setStance?.('relaxed'); });
+        shot(L, { from: [-0.6, 1.0, 7.75], to: [-0.95, 1.02, 7.3], look: [-2.2, 1.0, 5.5], fov: 30, dur: 30 }); await L.wait(3.4); await say(L, S.hand_after, { own: true }); await L.wait(2.5); p.anim?.setStance?.('relaxed'); });
       // the wall: very many people trying to go the same way
       const bx = a.breach?.x ?? 108, bz = a.breach?.z ?? -49; Z.crowd.press(bx, bz);
       G.ui.setObjective(''); G.ui.marker(null); await L.wait(1.5);
@@ -186,11 +186,11 @@ export const REST = [
         shot(L, { from: [bx - 12.6, 2.15, bz + 15.6], to: [bx - 11.4, 2.3, bz + 14], look: [bx, 5, bz - 1.2], fov: 46, dur: 9, ease: 'linear' }); G.audio.sfx('crowd_panic', { vol: 0.8 }); await L.wait(6);
         CW.setBreach(true); L.cam.shake(0.7); G.audio.sfx('stone_hit', { vol: 1, rate: 0.5 }); G.audio.sfx('thunder', { vol: 0.4, rate: 0.6 }); Z.crowd.breach(bx, bz);
         const wx = Math.cos(W.A.breach.yaw), wz = -Math.sin(W.A.breach.yaw); for (let i = 0; i < 6; i++) try { G.fx.burst('dust', { x: bx + (i - 2.5) * 2.6 * wx, y: F + 1, z: bz + (i - 2.5) * 2.6 * wz }, { n: 18, size: 4 }); } catch (e) { /* */ }
-        await L.wait(2);
+        await L.wait(4.2);
         // and from the plain: they come out through it and go on going
-        shot(L, { from: [bx + 42, 4.4, bz - 17.4], to: [bx + 43.4, 5.2, bz - 18], look: [bx, 4, bz], fov: 40, dur: 10, ease: 'linear' }); await L.wait(6.5); G.audio.sfx('trumpet', { vol: 0.5 }); await L.wait(2);
+        shot(L, { from: [bx + 42, 4.4, bz - 17.4], to: [bx + 43.4, 5.2, bz - 18], look: [bx + 3, 3.4, bz - 1], fov: 31, dur: 12, ease: 'linear' }); await L.wait(7.5); G.audio.sfx('trumpet', { vol: 0.5 }); await L.wait(2);
       });
-      await L.fade(true, 1.6);
+      unlock(L, 'hand'); await L.fade(true, 1.6);
     },
   },
   // ================================================================ VIII. red dusk, and a table laid for two
@@ -225,7 +225,7 @@ export const REST = [
       const d0 = door('P', 0); goal(L, 'Supper', Z.ata, [[d0.x + 6, d0.z]]);
       await L.until(() => Math.hypot(p.pos.x - Z.ata.pos.x, p.pos.z - Z.ata.pos.z) < 4);
       // two places, still laid
-      await play_table(L, { table: { x: -128, z: -54 }, black: true, onEnd() { for (const q of [Z.ata, Z.page]) q.root.visible = false; } });
+      await play_table(L, { table: { x: -128, z: -54 }, black: true, hide: [Z.ata, Z.page, L.actor('guard0')] });
     },
   },
 ];

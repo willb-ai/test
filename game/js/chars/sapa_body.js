@@ -32,22 +32,22 @@ function geoOf(name) {
 
 // ------------------------------------------------------------------ material: his own maps, the game's light. Red of the orm map names the stuff: 1 skin, .8 emerald, .55 cumbi cloth and feather, .35 the bat-hair mantle, .15 hair, 0 leather and metal
 const VP = 'uniform float uDrop; attribute vec3 aRest; attribute vec4 aMat; varying vec3 vRest; varying vec4 vMat; varying vec2 vRM;\n', VC = 'vRest = aRest; vMat = aMat; vRM = uv;\n';
-const FP = `varying vec3 vRest; varying vec4 vMat; varying vec2 vRM; uniform vec3 uFlash; float sId, sCloak, sEm;
+const FP = `varying vec3 vRest; varying vec4 vMat; varying vec2 vRM; uniform vec3 uFlash; float sId, sCloak, sEm, sWine = 0.;
 float h3(vec3 q){ return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 uniform vec4 uHideA;
 float sN(vec3 p){ vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec2 k = vec2(0., 1.);
 return mix(mix(mix(h3(i), h3(i + k.yxx), f.x), mix(h3(i + k.xyx), h3(i + k.yyx), f.x), f.y), mix(mix(h3(i + k.xxy), h3(i + k.yxy), f.x), mix(h3(i + k.xyy), h3(i + k.yyy), f.x), f.y), f.z); }
 `;
-const COL = `sId = texture2D( roughnessMap, vRoughnessMapUv ).r; tSkinW = smoothstep( .88, .98, sId ); sCloak = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .40, .47, sId ) ); sEm = smoothstep( .70, .76, sId ) * ( 1. - smoothstep( .84, .90, sId ) );
+const COL = `sId = texture2D( roughnessMap, vRoughnessMapUv ).r; sWine = smoothstep( 4.2, 5.6, diffuseColor.r / max( diffuseColor.g, .003 ) ) * smoothstep( .012, .022, diffuseColor.r ) * step( .5, vRest.y ) * step( vRest.y, 1.46 ); sId = mix( sId, .55, step( .5, sWine ) ); /* the tunic is one cloth, also where the scan had baked a shine under the disc */ tSkinW = smoothstep( .88, .98, sId ); sCloak = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .40, .47, sId ) ); sEm = smoothstep( .70, .76, sId ) * ( 1. - smoothstep( .84, .90, sId ) );
 float sCl = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .62, .70, sId ) ); tSheenW = sCl * mix( .5, .42, sCloak ); tDetK = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .575, .60, sId ) ) * mix( .5, .26, sCloak );
 { float n = sN( vRest * vec3( 900., 60., 900. ) ); diffuseColor.rgb *= 1. + sCloak * ( n - .5 ) * .9; if ( sEm > .01 ) { float e = sN( vRest * 160. ) * .6 + sN( vRest * 520. ) * .4; diffuseColor.rgb *= mix( 1., .45 + 1.15 * e, sEm ); tRough += sEm * ( e - .35 ) * .45; }
   float sH = smoothstep( .08, .12, sId ) * ( 1. - smoothstep( .18, .24, sId ) ); if ( sH > .01 ) { float a = atan( vRest.x, vRest.z - .026 ), n2 = sN( vec3( a * 70., vRest.y * 9., length( vRest.xz ) * 40. ) ) * .6 + sN( vec3( a * 190., vRest.y * 14., 3. ) ) * .4; diffuseColor.rgb *= 1. + sH * ( n2 - .5 ) * 1.5; tRough += sH * ( .5 - n2 ) * .35; } }`;
 /** parts that are not worn: reg tags 1 fringe and llautu, 2 spools, 6 disc; body: feathers, gold on wrists and feet */
 const HIDE = { court: [0, 0, 0, 0], litter: [0, 0, 0, 0], captive: [0, 0, 0, 1], last: [1, 0, 1, 1] };
-const HID = `{ float tg = vMat.b * 8.; if ( ( uHideA.x > .5 ? abs( tg - 1. ) < .3 : abs( tg - .5 ) < .2 ) || ( uHideA.y > .5 && abs( tg - 2. ) < .4 ) || ( uHideA.z > .5 && abs( tg - 6. ) < .4 ) ) discard; }`;
+const HID = `{ float tg = vMat.b * 8.; if (  ( uHideA.x > .5 ? abs( tg - 1. ) < .3 : abs( tg - .5 ) < .2 ) || ( uHideA.y > .5 && abs( tg - 2. ) < .4 ) || ( uHideA.z > .5 && abs( tg - 6. ) < .4 ) ) discard; }`;
 const LIGHT = `{ // nap of bat hair: a narrow silk glint across the strands, a soft dark bloom at grazing angles
   vec3 V = normalize( cameraPosition - tWP ), T = normalize( vec3( 0., 1., 0. ) - tN * tN.y + 1e-4 ); float tl = dot( T, uSunDir ), tv = dot( T, V ); float k = pow( max( 0., sqrt( max( 0., 1. - tl * tl ) ) * sqrt( max( 0., 1. - tv * tv ) ) - tl * tv ), 26. );
-  tOut += sCloak * k * tLit * uSunColor * vec3( .024, .018, .014 ); tOut += sEm * uSunColor * tLit * vec3( .004, .05, .028 ) * pow( 1. - abs( dot( tN, V ) ), 2. ); tOut += uFlash; }`;
+  tOut += sCloak * k * tLit * uSunColor * vec3( .024, .018, .014 ); tOut += sEm * uSunColor * tLit * vec3( .004, .05, .028 ) * pow( 1. - abs( dot( tN, V ) ), 2. ); { float q = dot( tOut, vec3( .3, .5, .2 ) ); if ( q > .8 ) tOut *= ( .8 + .45 * ( 1. - exp( ( .8 - q ) * 1.2 ) ) ) / q; } /* gold stays gold: no white-out */ tOut += uFlash; }`;
 function material(map, kind) {
   const u = { uDrop: { value: 0 }, uFlash: { value: new THREE.Color(0, 0, 0) }, uHideA: { value: new THREE.Vector4(...(HIDE[kind] || HIDE.court)) } }; let m;
   if (map) m = new THREE.MeshStandardMaterial({ map: get(`sapa:sapa_${map}_col.webp`), normalMap: get(`sapa:sapa_${map}_nrm.webp`), normalScale: new THREE.Vector2(1, -1), roughnessMap: get(`sapa:sapa_${map}_orm.webp`), metalnessMap: get(`sapa:sapa_${map}_orm.webp`), roughness: 1, metalness: 1, side: map === 'body' ? THREE.DoubleSide : THREE.FrontSide });
@@ -55,9 +55,10 @@ function material(map, kind) {
   m.userData.u = u;
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n{ float fl = .004 + .012 * clamp( aRest.y * 20., 0., 1. ); float fy = transformed.y + uDrop; transformed.y = fy < fl ? fl + ( fy - fl ) * .04 - uDrop : transformed.y; }');
+    if (map === 'body') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .84, sWine); metalnessFactor *= 1. - sWine;');
     if (!map) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
   };
-  patchCinematic(m, { skinned: true, sheen: 1, skin: true, paint: 0, rim: .12, surf: 'cloth', detail: map === 'body' ? .8 : 0, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'sapa2' + map, colorCode: map ? COL + (map === 'body' ? ' if ( uHideA.w > .5 && ( vMat.b > .5 || vRest.y > 1.752 ) ) discard;' : '') : HID + 'sCloak = 0.; sEm = 0.; tSkinW = vMat.g; tSheenW = vMat.r; tDetK = 0.; { float n = sN( vRest * 1500. ), n2 = sN( vRest * 260. ); diffuseColor.rgb *= 1. + vMat.g * ( ( n - .5 ) * .16 + ( n2 - .5 ) * .18 ); tRough += vMat.g * ( .5 - n ) * .22; }', lightCode: LIGHT }); if (m.userData.toon.uDet) m.userData.toon.uDet.value.x = 1 / .030; return m;
+  patchCinematic(m, { skinned: true, sheen: 1, skin: true, paint: 0, rim: .12, surf: 'cloth', detail: map === 'body' ? .8 : 0, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'sapa6' + map, colorCode: map ? COL + (map === 'body' ? ' if ( uHideA.w > .5 && ( vMat.b > .5 || vRest.y > 1.752 ) ) discard;' : '') : HID + 'sCloak = 0.; sEm = 0.; tSkinW = vMat.g; tSheenW = vMat.r; tDetK = 0.; if ( abs( vMat.b * 8. - 7. ) < .4 ) { diffuseColor.rgb = vec3( .0545, .0064, .0102 ) * ( .80 + .22 * sN( vRest * vec3( 900., 900., 300. ) ) ); tSheenW = .20; } { float n = sN( vRest * 1500. ), n2 = sN( vRest * 260. ); diffuseColor.rgb *= 1. + vMat.g * ( ( n - .5 ) * .16 + ( n2 - .5 ) * .18 ); tRough += vMat.g * ( .5 - n ) * .22; }', lightCode: LIGHT }); if (m.userData.toon.uDet) m.userData.toon.uDet.value.x = 1 / .030; return m;
 }
 
 // ------------------------------------------------------------------ instance

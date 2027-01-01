@@ -4,27 +4,42 @@ import * as THREE from 'three';
 import { patchCinematic } from '../../render/materials.js';
 import { heroTex, mapName } from './asset.js';
 const V = v => ({ value: v });
-const VP = 'attribute vec4 aMat; varying vec4 vMat; varying vec3 vHP;\n#ifdef USE_INSTANCING\nattribute vec4 aTint; attribute vec3 aTint2; varying vec4 vTint; varying vec3 vTint2;\n#endif\n', VC = 'vMat = aMat; vHP = position;\n#ifdef USE_INSTANCING\nvTint = aTint; vTint2 = aTint2;\n#endif\n';
-const FP = `varying vec4 vMat; varying vec3 vHP; uniform vec3 uFlash, uSkinT, uHairT; uniform vec4 uDye; uniform float uWear;
-#ifdef USE_INSTANCING
-varying vec4 vTint; varying vec3 vTint2;
+const VP = 'attribute vec4 aMat; varying vec4 vMat; varying vec3 vHP;\n#ifdef HERO_INST\nattribute vec4 aTint; attribute vec4 aTint2; varying vec4 vTint; varying vec4 vTint2;\n#endif\n', VC = 'vMat = aMat; vHP = position;\n#ifdef HERO_INST\nvTint = aTint; vTint2 = aTint2;\n#endif\n';
+const FP = `varying vec4 vMat; varying vec3 vHP; uniform vec3 uFlash, uSkinT, uHairT; uniform vec4 uDye; uniform float uWear, uPlain; uniform vec3 uTrim;
+#ifdef HERO_INST
+varying vec4 vTint; varying vec4 vTint2;
 #endif
+float hPl = 0.;
 float hH(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float hN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hH(i), hH(i + vec3(1,0,0)), f.x), mix(hH(i + vec3(0,1,0)), hH(i + vec3(1,1,0)), f.x), f.y), mix(mix(hH(i + vec3(0,0,1)), hH(i + vec3(1,0,1)), f.x), mix(hH(i + vec3(0,1,1)), hH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float hStr(vec3 p) { p += .006 * vec3(hN(p * 70.), hN(p * 70. + 9.), hN(p * 70. + 23.)); return hN(p * vec3(1500., 110., 1500.)) * .65 + hN(p * vec3(620., 45., 620.) + 3.) * .35; }
 `;
 const COLOR = `
 float hSk = vMat.r, hHr = vMat.g, hMe = 0., hCl;
 #ifdef USE_METALNESSMAP
-hMe = texture2D(metalnessMap, vMetalnessMapUv).b;
+hMe = smoothstep(.3, .8, texture2D(metalnessMap, vMetalnessMapUv).b);
 #endif
+{ vec3 c = diffuseColor.rgb; float a = max(c.r, max(c.g, c.b)), b = min(c.r, min(c.g, c.b)), g = smoothstep(.42, .62, (a - b) / max(a, .001)) * smoothstep(.07, .14, dot(c, vec3(.2126, .7152, .0722))) * hHr; hHr -= g; hSk += g; } // bare brow between the locks is skin
 hCl = clamp(1. - hSk - hHr - hMe, 0., 1.);
 { // people of one model differ in skin, hair, dye and wear
-  vec3 c = diffuseColor.rgb, kS = uSkinT, kH = uHairT; vec4 dy = uDye; float we = uWear;
-  #ifdef USE_INSTANCING
-  kS *= vTint2; dy = vTint.a > 0. ? vTint : dy;
+  vec3 c = diffuseColor.rgb, kS = uSkinT, kH = uHairT; vec4 dy = uDye; float we = uWear; vec3 wp = vHP;
+  #ifdef HERO_INST
+  kS *= vTint2.rgb; dy = vTint.a > 0. ? vTint : dy; we = vTint2.a; wp += vTint2.rgb * 7.;
   #endif
-  float l = dot(c, vec3(.2126, .7152, .0722)); vec3 w = mix(c, dy.rgb * l * 2.2, dy.a * hCl); w = mix(w, w * kS, hSk); w = mix(w, l * kH, hHr * step(0., kH.r));
-  if (we > 0.) { float n = hN(vHP * 9.) * .6 + hN(vHP * 31.) * .4, d = smoothstep(.62 - we * .35, .95, n + smoothstep(.75, .05, vHP.y) * .45 * we); w = mix(w, mix(w * .8, vec3(.19, .15, .105), .45), d * we * (1. - hSk * .6)); }
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  #ifndef HERO_INST
+  hPl = 0.; if (uPlain > 0.) { // another livery on the same tunic: only the black and white checks take the dye; above .5 they give way to plain cloth with woven bands
+    float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b)), sa = ch / max(mx, .01), box = smoothstep(.50, .53, vHP.y) * smoothstep(1.47, 1.43, vHP.y) * (1. - smoothstep(mix(.20, .165, smoothstep(1.08, 1.2, vHP.y)), mix(.235, .185, smoothstep(1.08, 1.2, vHP.y)), abs(vHP.x))) * (1. - smoothstep(.09, .06, abs(vHP.x)) * smoothstep(1.385, 1.40, vHP.y)) * (1. - smoothstep(.071, .064, length(vHP.xy - vec2(0., 1.240))) * step(0., vHP.z)), y = vHP.y;
+    float on = max((1. - smoothstep(.40, .52, sa)) * smoothstep(.05, .09, mx), smoothstep(.17, .11, mx) * (1. - smoothstep(.07, .12, ch))) * box, yo = uPlain > .5 ? smoothstep(.62, .75, sa) * smoothstep(.30, .18, mx) * smoothstep(1.16, 1.2, y) * box * (1. - on) : 0.; dy.a *= max(on, yo); hCl = max(hCl, max(on, yo)); hSk *= 1. - max(on, yo);
+    if (uPlain > .5) { hPl = max(on, yo); float gr = (.20 + .05 * hN(vHP * vec3(70., 9., 70.)) + .02 * hN(vHP * 420.)) * (1. - .45 * yo), b = smoothstep(.005, .002, abs(y - .60)) + smoothstep(.005, .002, abs(y - .645)) + smoothstep(.012, .009, abs(y - .622)) * step(.5, fract(atan(vHP.x, vHP.z) * 9.)) + smoothstep(.005, .002, abs(y - 1.02)) + smoothstep(.005, .002, abs(y - 1.08)); b = clamp(b, 0., 1.) * on;
+      c = mix(c, mix(vec3(gr), uTrim * .8, b), hPl); l = mix(l, gr, hPl); dy.a *= 1. - b; } }
+  #endif
+  { float rg = c.r / max(c.g, .004); c = mix(c, vec3(c.r * .92, c.r / 2.15, max(c.b, c.r / 3.4)), smoothstep(1.95, 3.1, rg) * smoothstep(.10, .25, c.r) * .85 * hSk); } // generated skins blush like a rash: hold red to what blood really does
+  vec3 w = mix(c, dy.rgb * l * 2.2, dy.a * hCl); w = mix(w, w * kS, hSk); w = mix(w, l * kH, hHr * step(0., kH.r));
+  if (we > 0.) { float n = hN(wp * 9.) * .6 + hN(wp * 31.) * .4, d = smoothstep(.62 - we * .35, .95, n + smoothstep(.75, .05, vHP.y) * .45 * we); w = mix(w, mix(w * .8, vec3(.19, .15, .105), .45), d * we * (1. - hSk * .6)); }
+  #ifdef HERO_BODY
+  float hk = hHr * (1. - smoothstep(.9, 3.2, length(vViewPosition))); if (hk > .01) { float st = hStr(vHP); w = w * mix(1., .5 + st, hk * .85) + hk * .03 * st * st; } // the scan paints locks, not hairs: draw the hairs
+  #endif
   diffuseColor.rgb = w * (1. - .9 * vMat.a);
 }
 tSkinW = hSk; tSheenW = .45 * hCl + .25 * hHr; tDetK = 0.;
@@ -33,8 +48,10 @@ tDetK = hCl * .38;
 #endif
 `;
 const GRAIN = `
+if (hPl > 0.) { normal = normalize(mix(normal, nonPerturbedNormal, hPl * .8)); metalnessFactor *= 1. - hPl; roughnessFactor = mix(roughnessFactor, .86, hPl); }
 { float dz = length(vViewPosition), k = 1. - smoothstep(1.2, 4.5, dz);
   #ifdef HERO_BODY
+  if (k > .01 && hHr > .1) { float h = hStr(vHP) * .0004 * k * hHr; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); normal = normalize(abs(det) * normal - g); }
   if (k > .01 && hSk + hMe > .1) { // pores and dents from a little height field in the body's own space
     vec3 p = vHP * mix(1500., 240., hMe); float h = hN(p) * .6 + hN(p * 2.1 + 7.) * .4; h = mix(-max(.5 - h, 0.) * .00016, (h - .5) * .00007, hMe) * k * (hSk + hMe); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); normal = normalize(abs(det) * normal - g); }
   #endif
@@ -43,7 +60,9 @@ const GRAIN = `
 /** o: {model, map, double, body} */
 export function heroMaterial(o) {
   const t = k => heroTex(mapName(o.model, o.map, k)), m = new THREE.MeshStandardMaterial({ map: t('col'), normalMap: t('nrm'), roughnessMap: t('orm'), metalnessMap: t('orm'), roughness: 1, metalness: 1, side: o.double ? THREE.DoubleSide : THREE.FrontSide }); if (o.map !== 'f') m.defines = { ...m.defines, HERO_BODY: '' };
-  const u = m.userData.u = { uFlash: V(new THREE.Color(0, 0, 0)), uSkinT: V(new THREE.Color(1, 1, 1)), uHairT: V(new THREE.Vector3(-1, -1, -1)), uDye: V(new THREE.Vector4(1, 1, 1, 0)), uWear: V(0) };
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GRAIN); }; m.customProgramCacheKey = () => 'heroGrain1';
-  return patchCinematic(m, { skinned: !o.still, surf: 'cloth', sheen: .4, rough: .6, paint: 0, rim: .22, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'hero3' + (o.map === 'f' ? 'f' : ''), colorCode: COLOR, lightCode: 'tOut *= 1. - .85 * smoothstep(.45, .9, vMat.a); tOut += uFlash;\n' });
+  if (o.double && o.map === 'b') m.shadowSide = THREE.BackSide; // both sides drawn: a pinhole in a scan shows dark cloth, never the sky
+  if (o.still) m.defines = { ...m.defines, HERO_INST: '' };
+  const u = m.userData.u = { uFlash: V(new THREE.Color(0, 0, 0)), uSkinT: V(new THREE.Color(1, 1, 1)), uHairT: V(new THREE.Vector3(-1, -1, -1)), uDye: V(new THREE.Vector4(1, 1, 1, 0)), uWear: V(0), uPlain: V(0), uTrim: V(new THREE.Color('#c9a24a')) };
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GRAIN); }; m.customProgramCacheKey = () => 'heroGrain2';
+  return patchCinematic(m, { skinned: !o.still, surf: 'cloth', sheen: .4, rough: .6, paint: 0, rim: .22, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'hero9' + (o.map === 'f' ? 'f' : ''), colorCode: COLOR, lightCode: 'tOut *= 1. - .85 * smoothstep(.45, .9, vMat.a); tOut += uFlash;\n' });
 }

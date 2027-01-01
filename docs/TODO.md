@@ -28,3 +28,9 @@
 - Not hooked up: needs the one-line swap in levels/cajamarca_crowd.js once the level author is done, then play the whole climax with cinema + Kyrie.
 - 2,000+ people exceed the triangle budget (1.0-1.4M): lower crowd.js near/mid caps or the plaza's 437k. Measure real cost at q0/q1/q2.
 - crowd.js should get an official handle.write(k, state). No shoulder-carry pose. Aftermath image weak (sandals, feathers invisible). Entry takes 5-7 min real time: cut with `from`.
+
+## From the cinema agent
+- Sierra: the great mountain is missing when seen from the beach (appears past z 570); maybe tile selection near world/terrain.js:160.
+- Gallo: createLine (levels/gallo_bits.js:69) has no normals, burns white. Vilcaconga: CALL_FROM spawn (levels/vilcaconga.js:175) is on a boulder 15 m up.
+- Cajamarca: 'storm' enter must not fire its own blast on top of play_gun. Sierra fort: hat-like object floating in the sky. commoner_f looks European.
+- rescate: gold room overexposed; the moon is never behind Atahualpa in play_eclipse: line the two up.

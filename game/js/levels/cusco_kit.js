@@ -6,7 +6,9 @@ import { SCRIPT } from '../data/script/index.js';
 import { PRESETS } from '../render/sky.js';
 import { CUSCO_SKY, groundH } from '../world/hero_cusco.js';
 import { createPlayer } from '../game/player.js';
-export const S = SCRIPT.cusco, V3 = THREE.Vector3, TAU = Math.PI * 2;
+/** the script says 'closed' of a guarded face; the faces themselves take the word for shut eyes. Here it is a shut mouth. */
+const face = o => Array.isArray(o) ? o.length && typeof o[0] === 'string' && o[2]?.mood === 'closed' ? [o[0], o[1], { ...o[2], mood: 'stern' }] : o.map(face) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, face(v)])) : o;
+export const S = face(SCRIPT.cusco), V3 = THREE.Vector3, TAU = Math.PI * 2;
 export const gy = (x, z) => groundH(x, z) + .04, yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), P = () => G.player.pos;
 /** night over the city: indigo, a low moon, stars; the gold comes from fire */
 export const NIGHT = { ...PRESETS.cajamarca_night, time: 23.2, cloud: .12, stars: 1, dust: .18, fogNear: 60, fogFar: 1900 };
@@ -39,6 +41,7 @@ export async function begin(L, fresh, o) {
   L.state.T?.hide(!!o.veil); L.state.ring?.hide(!!o.veil); if (L.state.life) L.state.life.visible = !o.veil; C.ignite(o.gold ?? (o.sky === 'dawn' || o.sky === 'burning' ? 0 : o.sky === 'night' ? .08 : 1));
   for (const m of L.state.ground || []) if (o.valley) G.terrain.group.add(m); else m.removeFromParent(); // the valley's own shadow matters on the pass, not on the sand
   shut(L, o.shut);
+  { const g = L.state.gold; if (g?.emissive) { L.state.goldWas ||= [g.emissive.clone(), g.emissiveIntensity]; if (o.gild) { g.emissive.set('#ff9a24'); g.emissiveIntensity = o.gild; } else { g.emissive.copy(L.state.goldWas[0]); g.emissiveIntensity = L.state.goldWas[1]; } } }
   if (o.party) G.party.deploy(L, { ids: o.party, x: o.x, z: o.z, yaw: o.yaw || 0 });
   G.audio.music(o.music || null, { fade: 3 }); G.audio.ambience(o.amb || null); G.mode = 'play';
   if (!fresh) { p.resetCamera?.(o.yaw || 0); L.fade(false, 1).catch(() => { }); }

@@ -148,6 +148,10 @@ Paintings, textiles and polychrome sculpture are photographs released by The Met
 | Angel (206288) | Christian Jorhan the Elder, mid-18th c. | CC0 1.0 | https://www.metmuseum.org/art/collection/search/206288 | `saints2.webp` s_putto |
 | Beige Wall 002 (`beige_wall_002`) and a Poly Haven floor-tile scan (`brown_floor_tiles`) | Poly Haven | CC0 1.0 | https://polyhaven.com/a/beige_wall_002 , https://polyhaven.com/a/brown_floor_tiles | `floor_c.webp`, `floor_n.webp` (strip derived from them; exact recipe of the first pass was not kept in tools/, see docs/research/14-churches.md) |
 
+## Royal litter (`game/assets/litter/*`)
+
+Original work made for this game; no third-party picture, scan or model is used. `tools/blender/litter/textures.py` draws `chase.jpg`, `feather.webp`, `panel.jpg` and `cloth.webp`; `tools/blender/litter/build.py` builds and bakes `litter.bin`. Written sources consulted through `docs/research/`: Francisco de Xerez, *Verdadera relacion* (1534), for the macaw plumes and the gold and silver plates; Pedro de Cieza de Leon, *El Senorio de los Incas*, ch. 20, for the gold arches. What is attested and what is invented is listed in `docs/CHARACTERS.md`, "The litter".
+
 ## Music (`game/assets/music/*.mp3`, mastered and cut by `tools/music/master.py` + `tools/music/cut.py`)
 
 | Asset | Performers | Licence | URL | Used for |

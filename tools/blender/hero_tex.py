@@ -91,8 +91,8 @@ def source(name, C, fresh=False):
             cv = np.clip(c * G, 0, 1); lv = np.log(np.maximum(cv @ LUM, .01)); sv = sat(cv)
             for _ in range(3): lv = .5 * lv + .5 * (S_ @ lv); sv = .5 * sv + .5 * (S_ @ sv)
             L = np.log(np.maximum(col @ LUM, .01)); on = (W > .5) & m; lo = np.quantile(L[on], .62); big = im(lv[inv]); skin = ss(.30, .46, im(sv[inv])); base = np.median(col[on & (np.abs(L - lo) < .2)], 0); base = base / (base @ LUM)
-            ex = np.maximum(big - lo - .10, 0); ex2 = np.maximum(L - big - .22, 0); L2 = L - W * (ex * .85 + ex2 * .6); st2 = gaussian_filter(sat(col), 1.5); pull = (W * np.maximum(ss(.56, .74, st2) * ss(-2.9, -2.2, L) * .9, np.maximum(ss(.05, .35, ex), ss(lo - .55, lo - .2, big) * (1 - skin) * .8)))[..., None] * .8
-            col = (col * np.exp(L2 - L)[..., None] * (1 - pull) + pull * base * np.exp(L2)[..., None]).clip(0, 1).astype(np.float32)
+            ex = np.maximum(big - lo - .10, 0); ex2 = np.maximum(L - big - .22, 0); L2 = L - W * (ex * .9 + ex2 * .85); st2 = gaussian_filter(sat(col), 1.5); pull = (W * np.maximum(ss(.56, .74, st2) * ss(-2.9, -2.2, L) * .9, np.maximum(ss(.05, .35, ex), ss(lo - .55, lo - .2, big) * (1 - skin) * .8)))[..., None] * .8
+            col = col * np.exp(L2 - L)[..., None] * (1 - pull) + pull * base * np.exp(L2)[..., None]; col = (col * (1 + W[..., None] * (e.get('gain', 1.) - 1))).clip(0, 1).astype(np.float32)
     g['col'] = col; np.savez(fn, col=(col.clip(0, 1) * 65535).astype(np.uint16), nrm=(g['nrm'] * 255).round().astype(np.uint8), mr=(g['mr'] * 255).round().astype(np.uint8)); return g, V
 def baker(g, R):
     """-> im(per vertex values) = R x R picture in the scan's own layout"""

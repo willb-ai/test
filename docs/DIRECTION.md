@@ -133,3 +133,12 @@ Borrow Muad'Dib's PRESENCE, not his costume: absolute stillness, unblinking star
 - The KYRIE belongs to ONE place only: the climax at Cajamarca. Strings begin in the held silence after the book falls; the choir enters with the guns; "Christe eleison" (soprano) as he fights toward the litter; the returning Kyrie as the litter falls; then silence. It is never heard, quoted or hinted anywhere else, menus included.
 - The other movements score the Spanish / sacred side through the game. The Andean side keeps its own instruments, and the meeting of the two is itself drama. Silence stays a weapon: interludes, the held stillness, aftermaths.
 - Mozart never finished this Mass: it has no Agnus Dei, no "dona nobis pacem". The game may use that: the last minutes of Lima end in silence.
+
+## CUTSCENES ARE BUILT: EVERY LEVEL AUTHOR MUST WIRE THEM
+37 scenes exist in game/js/cinema/<level>.js; API in docs/api_cinema.md (`await play_x(L, { hide:[actors], land:{x,z,yaw,y}, black, onEnd(){} })`). A level is not finished until its scenes play at these places:
+- gallo: play_island 'wake' after the card; play_alone 'line', the 6 s before the stroke; play_ship 'tide' after S.tafur_refuses; play_fire 'tide' after S.coda_song
+- puna: play_loading 'embark' after the card; play_sails 'sunset' instead of the vista; play_ashes(L,{black:true}) 'tumbes_ash' after S.the_name
+- sierra: play_mountain 'fork' after the card; play_thread start of 'fort' or end of 'stair'; play_fires 'pass' after "Stay until dark", replacing ignite + sky tween; play_down 'pass', last reach
+- banos: play_causeway 'orders' before S.orders; play_ranks 'ranks' first; play_veil 'court' after S.hernando_arrives; play_fires 'return' after S.report
+- rescate: play_room 'offer' before he lifts his arm; play_gold between 'rain' and 'oracle'; play_eclipse 'eclipse' before S.eclipse; play_post(L,{black:true}) 'last', end of square()
+- vilcaconga: play_bridge 'gorge' after the card; play_rivers 'ride' at the shoulder instead of awe(); play_answer 'trumpet', third call, before S.trumpet_3; play_dawn 'dawn' first

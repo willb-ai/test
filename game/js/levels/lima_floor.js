@@ -1,12 +1,12 @@
 // LIMA, the floor. He is down; the voice he has been confessing to comes in from the door and sits lower than he ever sat; and then one stroke. Owner: level lima.
 // Order, words and silences are the script's. Nothing is explained by the picture that the lines leave open: nobody in the room looks at him.
 import * as THREE from 'three';
-import { noGoal, G, S, W, F1, F2, LINE, PI, V3, st, stage, N, bark, bg, anim, sfx, tick, keep, chess, clamp, damp, lerp, smooth, stroke, top, white, still, pulling, hang, reply, shot, bounce, bare } from './lima_kit.js';
+import { G, S, F1, F2, LINE, PI, V3, st, stage, N, bg, anim, sfx, tick, keep, chess, clamp, damp, lerp, smooth, stroke, top, white, still, pulling, hang, reply, shot, bounce, bare } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { cook, beam } from './lima_noon.js';
 import { mat } from '../render/materials.js';
-import { play_visitor, play_open } from '../cinema/lima.js';
+import { play_open } from '../cinema/lima.js';
 const Z0 = LINE.z, v = new V3();
 /** the sun behind him goes straight through an old man's ear; when the lens is on his face it is turned down */
 const lit = v => G.sky.set({ sunI: v });
@@ -67,7 +67,7 @@ export const floor = [
       // he lowers his face to it
       await L.wait(8.2); G.audio.music(null, { fade: 0 }); bare(false);
       // and the picture gets up and goes out by every door nobody shut
-      await play_open(L, { black: true }); G.mode = 'cutscene'; G.ui.fade(true, 0); await L.wait(3); await L.say(...S.last_word); await L.wait(3.5); p.control = null; bare(false); L.unlock('lima'); L.unlock('measure'); L.unlock('struck2'); L.unlock('world_turned'); st().done = true;
+      G.director.release(); await play_open(L, { black: true }); G.mode = 'cutscene'; G.ui.fade(true, 0); await L.wait(3); await L.say(...S.last_word); await L.wait(3.5); p.control = null; bare(false); L.unlock('lima'); L.unlock('measure'); L.unlock('struck2'); L.unlock('world_turned'); st().done = true;
     }, out: 'cut',
   }),
 ];

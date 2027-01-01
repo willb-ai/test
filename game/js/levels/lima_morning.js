@@ -1,10 +1,9 @@
 // LIMA, the quiet half: Thursday's oranges; Sunday before light; the garden; Mass at home. Owner: level lima.
 import * as THREE from 'three';
 import * as P from '../world/props.js';
-import { noGoal, G, S, W, F1, PI, V3, st, stage, N, use, go, optional, scene, shot, two, close, walk, path, bark, bg, echoes, anim, sfx, near, tick, keep, hang, chess, caption, hero, bare, setSky, deepen, clamp, damp, reply, pickOf } from './lima_kit.js';
+import { noGoal, G, S, W, F1, PI, V3, st, stage, N, use, go, optional, scene, shot, two, close, path, bark, bg, echoes, anim, sfx, near, tick, keep, hang, chess, hero, bare, clamp, reply } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { mat } from '../render/materials.js';
-import { createWeapon } from '../chars/weapons.js';
 
 const E = PI / 2; let stepCol = null; const unstep = () => { if (stepCol) G.world.remove(stepCol); stepCol = null; };
 /** orchard steps: two rails, four treads, and something to stand on */

@@ -1,5 +1,5 @@
-// The Sun and his son: litter, pavilions, sun disc, golden garden, Coricancha, royal baths. Owner: inca-arch.
-// Litter "lined with many-coloured macaw plumes, plated in gold and silver" (Xerez). Coricancha: dark fitted stone, gold band two palms wide, ~700 nailed plates 3-4 palms long, golden maize, llamas and shepherds (Cieza). Baths: glossy red walls, eaves painted to match, four bell vaults "white as snow", hot and cold pipes (Xerez).
+// The Sun and his son: litter, pavilions, sun disc, golden garden, Coricancha, royal baths (the litter itself is world/litter.js). Owner: inca-arch.
+// Coricancha: dark fitted stone, gold band two palms wide, ~700 nailed plates 3-4 palms long, golden maize, llamas and shepherds (Cieza). Baths: glossy red walls, eaves painted to match, four bell vaults "white as snow", hot and cold pipes (Xerez).
 import * as THREE from 'three';
 import { G, clamp, lerp } from '../core/ctx.js';
 import { C, mul, mix, STONE, PAINT, WOOD, GOLD, SILVER, ROPE, STRAW, Kit } from './inca_kit.js';
@@ -12,8 +12,6 @@ const MACAW = ['#e0202c', '#ffc21f', '#1b6fd6', '#19b5a5', '#f2641c', '#2f9e44']
 
 /** One curved plume in the current frame, quill at origin, growing +Y, face +-Z */
 function feather(K, l, w, c, tip, bend = 0.25, wind = 1) { const a = C(c), b = C(tip || c), n = 5; K.grid('sway', 2, n, (u, v) => { const k = v > 0.99 ? 0.22 : v > 0.8 ? 0.9 : Math.min(1, 0.35 + v * 1.5), x = (u - 0.5) * w * k; return [x, v * l * (1 - bend * 0.12), bend * l * v * v * 0.6 - Math.abs(u - 0.5) * w * 0.25]; }, (u, v) => mul(mix(a, b, clamp((v - 0.55) * 3)), (Math.abs(u - 0.5) < 0.1 ? 0.72 : 1) * lerp(0.62, 1.12, v)), { out: [0, 0, 1], w: (u, v) => v * v * wind }); }
-/** ring fan of plumes around the Z axis, angles a0..a1 measured from +Y */
-function fan(K, r, a0, a1, n, l, w, cols, tip, z = 0) { for (let i = 0; i < n; i++) { const a = lerp(a0, a1, n > 1 ? i / (n - 1) : 0.5), c = cols[i % cols.length]; K.at(Math.sin(a) * r, Math.cos(a) * r, z, [0, 0, -a], () => K.at(0, 0, 0, [-0.12, 0, 0], () => feather(K, l * (0.94 + K.r() * 0.12), w, c, tip, 0.2))); } }
 /** cloth strip of tocapu squares. size along X, hangs down */
 function tocapuBand(K, x0, x1, y, h, z, o = {}) { const n = Math.max(1, Math.round((x1 - x0) / h)), off = o.off ?? Math.floor(K.r() * 8); K.grid('tocapu', o.nu || Math.max(2, n), 1, (u, v) => [lerp(x0, x1, u), y - v * h, z + (o.wave ? Math.sin(u * 21) * o.wave * v : 0)], C(W1), { out: [0, 0, 1], uv: (u, v) => [(u * n + off) / 8, (o.row || 0) * 0.5 + (1 - v) * 0.5] }); }
 

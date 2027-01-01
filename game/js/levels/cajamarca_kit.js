@@ -20,8 +20,10 @@ export function begin(L, fresh, { sky, x, z, yaw = 0, y, music, amb, keep = fals
   if (fresh || !G.player) createPlayer({ cast: 'pizarro', x, z, yaw });
   const p = G.player; if (fresh || !keep) p.place(x, z, yaw, y ?? G.world.groundY(x, z, 2.5)); p.freeze?.(false); p.anim?.setStance?.('relaxed'); p.coldness = 0; p.canClimb = false; p.setCameraMode?.('follow'); p.resetCamera?.(yaw);
   if (music !== undefined) G.audio.music(music, { fade: 2.5 }); if (amb !== undefined) G.audio.ambience(amb);
-  tick(L, lod); return p;
+  tick(L, lod); tick(L, stay); return p;
 }
+/** a man at his post is not furniture on wheels: walked into, he gives a hand's breadth and comes back */
+function stay(dt) { for (const a of G.actors) { if (a === G.player || a._go || a._follow || a.anchor || a.brain || a.control || a.dead) { a.cajHome = null; continue; } const h = a.cajHome ||= { x: a.pos.x, z: a.pos.z }, dx = h.x - a.pos.x, dz = h.z - a.pos.z; if (dx * dx + dz * dz > 2) { h.x = a.pos.x; h.z = a.pos.z; continue; } const k = 1 - Math.exp(-9 * dt); a.pos.x += dx * k; a.pos.z += dz * k; } }
 export const tick = (L, fn) => later(L.tick(fn));
 export const inter = (L, t, label, fn, o) => { const h = L.interact(t, label, fn, o); later(h.remove); return h; };
 export const onEv = (L, ev, fn) => later(L.on(ev, fn));
@@ -37,6 +39,8 @@ export const animal = (L, id, kind, x, z, yaw) => beast(L, id, createAnimal(kind
 // ---------------------------------------------------------------- talk
 const OWN = new Set(['atahualpa', 'inca_noble', 'Crowd']);
 if (typeof document !== 'undefined' && !document.getElementById('caj-css')) { const s = document.createElement('style'); s.id = 'caj-css'; s.textContent = '.caj-own .dlg-text,.caj-own .dlg-text span{font-style:italic;color:#f3d48a}'; document.head.append(s); }
+/** a leaf for the codex; never over a picture: it waits until he has the reins again */
+export const unlock = (L, id) => { L.until(() => G.mode === 'play').then(() => L.unlock(id)).catch(() => { }); };
 /** lines: [[who,text,{mood}]...]. own: Andean speakers get the second subtitle colour (the player understands; Pizarro does not) */
 export async function say(L, lines, { walk, own = false } = {}) {
   if (!lines?.length) return; const o = walk == null ? undefined : { walk };

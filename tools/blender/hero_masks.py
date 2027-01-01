@@ -9,7 +9,7 @@ def box(pos, *b):
     for i, q in enumerate(b):
         if q: w = w * (pos[..., i] > q[0]) * (pos[..., i] < q[1])
     return w
-HEAD = lambda y0, y1, z0=.015: (lambda U, c, mx, s: ss(y0, y0 + .01, U[:, 1]) * ss(y1 + .002, y1 - .004, U[:, 1]) * ss(z0 - .01, z0 + .01, U[:, 2]) * ss(.078, .072, np.abs(U[:, 0])))
+HEAD = lambda y0, y1, z0=.015: (lambda U, c, mx, s: ss(y0, y0 + .01, U[:, 1]) * ss(y1 + .002, y1 - .004, U[:, 1]) * ss(z0 - .01, z0 + .01, U[:, 2]) * ss(.090, .083, np.abs(U[:, 0])))
 def skinlike(y0=0): return lambda U, c, mx, s: (ss(.22, .32, s) * (c[:, 0] > c[:, 1] * 1.12) * (c[:, 1] > c[:, 2] * .95) * (c[:, 1] < c[:, 0] * .72) * (mx > .12)) * (U[:, 1] > y0)
 # ---- guard
 def guard_gold(col, pos): x, y, z = np.moveaxis(pos, -1, 0); g = golden(col); disc = (np.abs(x) < .09) & (y > 1.0) & (y < 1.28) & (z > .05); cuff = (np.abs(x) > .25) & (y > .84) & (y < 1.02); ear = (np.abs(x) > .07) & (y > 1.455) & (y < 1.525); med = (np.abs(x) < .025) & (y > 1.595) & (z > .1); return g * (disc | cuff | ear) + .6 * med * golden(col, .3)

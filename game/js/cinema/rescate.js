@@ -14,7 +14,7 @@ const nobody = C => { C.hide(G.actors.filter(a => a !== G.player)); if (G.player
 /** a moon of our own, if the level has not put one up. az, el in degrees */
 function moon(C, az, el, deg, color) {
   const own = C.a.moon || C.L.state?.moon; if (own?.color) return { color: (c, k) => own.color(c, k), az, el, own: true };
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: true, depthWrite: false })); m.renderOrder = -5; m.frustumCulled = false; C.prop(m, 0, 0, 0, 0); m.geometry.userData.cine = true; const a = az / 57.3, e = el / 57.3, d = 1400; m.scale.setScalar(Math.tan(deg / 114.6) * d); C.tick(() => m.position.set(G.camera.position.x + Math.sin(a) * Math.cos(e) * d, G.camera.position.y + Math.sin(e) * d, G.camera.position.z + Math.cos(a) * Math.cos(e) * d)); return { color: (c, k = 1) => m.material.color.set(c).multiplyScalar(k), az, el };
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: true, depthWrite: false })); m.renderOrder = -5; m.frustumCulled = false; C.prop(m, 0, 0, 0, 0); m.geometry.userData.cine = true; let a = az / 57.3, e = el / 57.3; const d = 1400; m.scale.setScalar(Math.tan(deg / 114.6) * d); C.tick(() => m.position.set(G.camera.position.x + Math.sin(a) * Math.cos(e) * d, G.camera.position.y + Math.sin(e) * d, G.camera.position.z + Math.cos(a) * Math.cos(e) * d)); return { color: (c, k = 1) => m.material.color.set(c).multiplyScalar(k), az, el, move: (A, E) => { a = A / 57.3; e = E / 57.3; } };
 }
 // ================================================================ the room
 export const play_room = scene({
@@ -73,8 +73,9 @@ export const play_eclipse = scene({
     C.sfx('crowd_roar', { vol: 0.35, rate: 1.2 }); C.sfx('drum', { vol: 0.5 }); await C.take({ from: [x + 19, FL + 2.6, z - 12], to: [x + 21, FL + 3.0, z - 8], look: [x + 50, FL + 1.1, z + 2], lens: 42, dur: 8, tag: 'everyone' });
     await C.take({ from: at(C.w, 0.9, 1.25, 1.2), to: at(C.w, 0.8, 1.1, 1.25), look: C.w, lens: 70, dur: 5, dof: C.w, frame: [-0.2, 0.06], fill: 1.7, fillColor: '#ffab74', tag: 'a woman' });
     // 3. And there is an emptiness in the crowd, and he is standing in it, and the moon is over him, and he is looking at the ground.
-    C.amb(null); C.sky({ ambI: 1.5, exposure: 1.2 }); C.light({ x: x - 1.6, y: FL + 2.9, z: z - 0.5 }, { color: '#d8502a', intensity: 12, range: 7 }); await C.take({ from: [x + 3.1, FL + 0.28, z + 1.0], to: [x + 2.4, FL + 0.3, z + 0.75], look: [x - 40, FL + 28, z - 3], lens: 24, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
+    C.amb(null); C.m.move?.(258, 36); C.sky({ ambI: 2.6, exposure: 1.5 }); const red = C.light({ x: x + 1.2, y: FL + 2.4, z: z + 2.2 }, { color: '#d8502a', intensity: 26, range: 9 }); await C.take({ from: [x + 3.1, FL + 0.28, z + 1.0], to: [x + 2.4, FL + 0.3, z + 0.75], look: [x - 40, FL + 28, z - 3], lens: 24, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
     // 4. He knows what it means. He does not say so until he is asked.
+    C.m.move?.(270, 47); C.sky({ ambI: 1.5, exposure: 1.2 }); red?.set?.({ intensity: 6 });
     C.look(a, V(x - 4, FL + 0.6, z + 2)); C.shot({ from: at(a, 0.55, 1.5, 1.25), to: at(a, 0.45, 1.2, 1.32), look: a, lens: 78, dur: 12, ease: 'settle', free: true, dof: a, frame: [0.18, 0.08], fill: 0.8, fillColor: '#ff8a5a', tag: 'he knows' }); await C.wait(6.5); C.look(a, V(x - 300, 320, z)); await C.wait(5);
   },
   end(C) { C.L.state?.moon?.color?.('#9a2c16', 0.9); C.amb('night_camp'); C.a.onEnd?.(C); },
@@ -82,7 +83,7 @@ export const play_eclipse = scene({
 // ================================================================ one post
 export const play_post = scene({
   id: 'post', level: 'rescate', len: 32, demo: { stage: 'last', args: { black: true } },
-  async setup(C) { nobody(C); C.hide(C.L.state?.ring, C.L.state?.flat); C.sky({ reset: true, ...SK.stars, starShift: 20.3, stars: 1.9, ambI: 1.05 }); C.silence(2); C.amb('night_camp'); const P = await import('../world/props.js'); if (!C.a.post) C.prop(P.cross({ h: 3, kind: 'post', cairn: false }), STAKE.x, STAKE.z, 0, FL); C.v = C.cast('v', 'valverde', STAKE.x + 1.5, STAKE.z + 1.3, -2.2, { y: FL, hold: null, off: null, stance: 'kneel' }); },
+  async setup(C) { nobody(C); C.hide(C.L.state?.ring, C.L.state?.flat); C.sky({ reset: true, ...SK.stars, starShift: 20.3, stars: 1.9, ambI: 2.2, exposure: 1.35 }); C.silence(2); C.amb('night_camp'); const P = await import('../world/props.js'); if (!C.a.post) C.prop(P.cross({ h: 3, kind: 'post', cairn: false }), STAKE.x, STAKE.z, 0, FL); C.v = C.cast('v', 'valverde', STAKE.x + 1.5, STAKE.z + 1.3, -2.2, { y: FL, hold: null, off: null, stance: 'kneel' }); },
   async run(C) {
     const { x, z } = STAKE; C.music('lament', 6);
     // 1. A very large white square, and one upright thing in it.

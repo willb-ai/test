@@ -37,9 +37,9 @@ export const deepen = v => { if (env) { env.deep = v ?? env.deep; env.k = -9; } 
 
 /** the two nearest faces get everything; the rest of the room is drawn as the eye has it */
 function lean() {
-  let t = 0; const A = []; tick(dt => {
-    if ((t -= dt) > 0) return; t = .25; A.length = 0; const c = G.camera, f = Math.tan(c.fov * PI / 360) / .52; for (const a of G.actors) if (a !== G.player && a.human && !String(a.id).startsWith('cine:')) { a._d = a.pos.distanceTo(c.position) * f; A.push(a); }
-    A.sort((p, q) => p._d - q._d); const play = G.mode === 'play' && !G.director.active; A.forEach((a, i) => { const was = a.human.forceLod; a.human.forceLod = !a._still && ((i < 2 && a._d < 5.5 && !play) || a._d < 2.2) ? null : a._d < 12 ? 1 : 2; if (a._still && was !== a.human.forceLod) a.human.update(0); }); const h = G.player?.human; if (h) h.forceLod = play && G.player.canLock ? 1 : null;
+  let t = 0; const A = [], dir = new V3(), behind = a => (a.pos.x - G.camera.position.x) * dir.x + (a.pos.y + 1 - G.camera.position.y) * dir.y + (a.pos.z - G.camera.position.z) * dir.z < -.1; tick(dt => {
+    if ((t -= dt) > 0) return; t = .25; A.length = 0; G.camera.getWorldDirection(dir); const c = G.camera, f = Math.tan(c.fov * PI / 360) / .52; for (const a of G.actors) if (a !== G.player && a.human && !String(a.id).startsWith('cine:')) { a._d = a.pos.distanceTo(c.position) * f; A.push(a); }
+    A.sort((p, q) => p._d - q._d); const play = G.mode === 'play' && !G.director.active; A.forEach((a, i) => { const was = a.human.forceLod; a.human.forceLod = !a._still && !(!play && behind(a)) && ((i < 2 && a._d < 2.8 && !play) || a._d < 2.2) ? null : a._d < 12 ? 1 : 2; if (a._still && was !== a.human.forceLod) a.human.update(0); }); const h = G.player?.human; if (h) h.forceLod = (play && G.player.canLock) || (!play && behind(G.player)) ? 1 : null;
   });
 }
 // ---------------------------------------------------------------- stage wrapper
@@ -69,7 +69,7 @@ export function stage(id, o) {
       await o.setup?.(L); p.resetCamera(o.look ?? o.at[3], .12);
     },
     async run(L) {
-      if (o.intro && !st().intro) { st().intro = true; G.mode = 'cutscene'; G.ui.fade(true, 0); await L.guard(G.ui.interlude(INTERLUDES.lima)); await L.guard(G.ui.chapter(G.level.meta)); G.mode = 'play'; await play_house(L, { land: { x: o.at[0], y: o.at[1], z: o.at[2], yaw: o.at[3] }, hide: G.actors.filter(a => a !== G.player) }); deepen(); }
+      if (o.intro && !st().intro) { st().intro = true; G.mode = 'cutscene'; G.ui.fade(true, 0); await L.guard(G.ui.interlude(INTERLUDES.lima)); await L.guard(G.ui.chapter(G.level.meta)); G.mode = 'play'; G.director.release(); await play_house(L, { land: { x: o.at[0], y: o.at[1], z: o.at[2], yaw: o.at[3] }, hide: G.actors.filter(a => a !== G.player) }); deepen(); }
       if (o.fadeIn !== 0) G.ui.fade(false, o.fadeIn ?? 1.6); if (o.date) caption(o.date); await o.run(L); noGoal(); if (o.out !== 'cut') await L.fade(true, 1.4);
     },
   };

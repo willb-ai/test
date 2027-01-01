@@ -5,7 +5,7 @@
 //   A.set(i, { x, y, z, yaw, clip, phase, rate, visible });   A.update(dt);   A.dispose();       // call update once per frame before rendering
 //
 // A.root is added to the scene by you. Poses are baked once from the real animator (so the army moves like the heroes), kept in one float texture, and skinned on the GPU.
-// Three meshes per model: under 14 m the 20k one, under 40 m the 5k one, beyond that 1.3k. People who speak or fight should be createHuman() actors; swap one in by A.set(i, {visible: false}).
+// Three meshes per model: under 8 m the 20k one, under 26 m the 5k one, beyond that 1.6k. People who speak or fight should be createHuman() actors; swap one in by A.set(i, {visible: false}).
 // chars/crowd.js can hand its near ring to this (its far tiers are cheaper still): keep the same x, z, yaw, and hide the instance there.
 import * as THREE from 'three';
 import { G } from '../../core/ctx.js';
@@ -37,16 +37,16 @@ export async function createHeroCrowd(o) {
   const root = new THREE.Group(); root.name = 'heroes:' + model; const U = { uBones: { value: P.t }, uT: { value: 0 }, uBn: { value: P.n } }, L = [1, 2, 3].map(q => { const p = H.parts.find(e => e.lod === q && !e.opt); return make(partGeo(model, p.name), q); }), N = []; let n = 0; const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), V = new THREE.Vector3(), FRU = new THREE.Frustum(), SP = new THREE.Sphere(new THREE.Vector3(), 1.3);
   function make(src, q) {
     const g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'aMat']) g.setAttribute(a, src.attributes[a]); g.setIndex(src.index); const m = heroMaterial({ model, map: 'b', still: true }), pre = m.onBeforeCompile, ck = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { pre.call(m, s, r); pose(s, U, true); }; m.customProgramCacheKey = () => ck.call(m) + 'heroI';
-    const I = new THREE.InstancedMesh(g, m, max), at = (nm, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * w), w); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(nm, a); return a; }; I.aClip = at('aClip', 4); I.aTint = at('aTint', 4); I.aTint2 = at('aTint2', 3); I.frustumCulled = false; I.castShadow = q < 3; I.receiveShadow = true; I.count = 0;
+    const I = new THREE.InstancedMesh(g, m, max), at = (nm, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * w), w); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(nm, a); return a; }; I.aClip = at('aClip', 4); I.aTint = at('aTint', 4); I.aTint2 = at('aTint2', 4); I.frustumCulled = false; I.castShadow = q < 3; I.receiveShadow = true; I.count = 0;
     const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = s => pose(s, U, false); d.customProgramCacheKey = () => 'heroID'; I.customDepthMaterial = d; root.add(I); return I;
   }
   const api = {
     root, get count() { return n; },
-    add(e = {}) { if (n >= max) return -1; const s = e.seed ?? n + 1, lk = lookFor(role, s); N[n] = { x: 0, y: 0, z: 0, yaw: 0, clip: clips[0], phase: (s * .618) % 1, rate: .94 + .12 * ((s * .37) % 1), scale: 1, visible: true, ...e, h: (H.height / 1.7) * (lk.heightK || 1), skin: lk.skinT || [1, 1, 1], dye: lk.dye || [1, 1, 1, 0] }; return n++; },
+    add(e = {}) { if (n >= max) return -1; const s = e.seed ?? n + 1, lk = lookFor(role, s); N[n] = { x: 0, y: 0, z: 0, yaw: 0, clip: clips[0], phase: (s * .618) % 1, rate: .94 + .12 * ((s * .37) % 1), scale: 1, visible: true, ...e, h: (H.height / 1.7) * (lk.heightK || 1), skin: lk.skinT || [1, 1, 1], dye: lk.dye || [1, 1, 1, 0], wear: lk.wear || 0 }; return n++; },
     set(i, e) { Object.assign(N[i], e); },
     update(dt) {
-      U.uT.value += dt; const cam = G.camera, z = Math.tan(cam.fov * Math.PI / 360) / .466; cam.updateMatrixWorld(); FRU.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = [0, 0, 0], lim = (G.quality === 0 ? [7, 22] : [14, 40]);
-      for (let i = 0; i < n; i++) { const e = N[i]; if (!e.visible) continue; V.set(e.x, e.y, e.z); const d = V.distanceTo(cam.position) * z; SP.center.set(e.x, e.y + .9, e.z); SP.radius = d < 25 ? 7 : 1.3; if (!FRU.intersectsSphere(SP)) continue; const q = d < lim[0] ? 0 : d < lim[1] ? 1 : 2, I = L[q], j = c[q]++, f = P.info[e.clip] || P.info[clips[0]], s = e.h * e.scale; M4.compose(V, Q.setFromAxisAngle(UP, e.yaw), S.set(s, s, s)); I.setMatrixAt(j, M4); I.aClip.setXYZW(j, f.row, e.phase, e.rate / f.dur, 0); I.aTint.setXYZW(j, ...e.dye); I.aTint2.setXYZ(j, ...e.skin); }
+      U.uT.value += dt; const cam = G.camera, z = Math.tan(cam.fov * Math.PI / 360) / .466; cam.updateMatrixWorld(); FRU.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = [0, 0, 0], lim = (G.quality === 0 ? [5, 18] : [8, 26]);
+      for (let i = 0; i < n; i++) { const e = N[i]; if (!e.visible) continue; V.set(e.x, e.y, e.z); const d = V.distanceTo(cam.position) * z; SP.center.set(e.x, e.y + .9, e.z); SP.radius = d < 25 ? 7 : 1.3; if (!FRU.intersectsSphere(SP)) continue; const q = d < lim[0] ? 0 : d < lim[1] ? 1 : 2, I = L[q], j = c[q]++, f = P.info[e.clip] || P.info[clips[0]], s = e.h * e.scale; M4.compose(V, Q.setFromAxisAngle(UP, e.yaw), S.set(s, s, s)); I.setMatrixAt(j, M4); I.aClip.setXYZW(j, f.row, e.phase, e.rate / f.dur, 0); I.aTint.setXYZW(j, ...e.dye); I.aTint2.setXYZW(j, ...e.skin, e.wear); }
       L.forEach((I, q) => { I.count = c[q]; I.visible = c[q] > 0; if (c[q]) { I.instanceMatrix.needsUpdate = I.aClip.needsUpdate = I.aTint.needsUpdate = I.aTint2.needsUpdate = true; } });
     },
     dispose() { root.parent?.remove(root); for (const I of L) { I.material.dispose(); I.customDepthMaterial.dispose(); I.dispose(); } },

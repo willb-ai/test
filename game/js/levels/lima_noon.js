@@ -2,7 +2,7 @@
 // Nothing here counts anything. The player is never told that he cannot win.
 import * as THREE from 'three';
 import * as P from '../world/props.js';
-import { noGoal, G, S, W, F1, F2, LINE, PI, V3, st, stage, N, use, optional, scene, shot, two, close, walk, path, bark, bg, anim, sfx, near, tick, keep, hang, chess, clamp, damp, lerp, stroke, top, white, deepen, smooth, bounce, bare } from './lima_kit.js';
+import { noGoal, G, S, W, F1, F2, LINE, PI, V3, st, stage, N, optional, scene, shot, two, close, walk, path, bark, bg, anim, sfx, near, tick, keep, hang, chess, clamp, damp, lerp, stroke, top, white, deepen, smooth, bounce, bare } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { mat } from '../render/materials.js';
@@ -42,7 +42,7 @@ export const noon = [
       // ---- across three hundred paces of open ground
       sfx('shout_m', { vol: .35, rate: .9 }); await L.say(...S.square_cry); await L.wait(1.2);
       // the film of it, up to his face. The door he still has to ask for, so the picture stops at his face
-      { await play_walk(L, { hide: [v, ch, al, pg, ...gs], land: { x: clamp(p.pos.x, -4, 3), y: F1, z: clamp(p.pos.z, -12, -5), yaw: 0 } }); deepen(); }
+      { G.director.release(); await play_walk(L, { hide: [v, ch, al, pg, ...gs], land: { x: clamp(p.pos.x, -4, 3), y: F1, z: clamp(p.pos.z, -12, -5), yaw: 0 } }); deepen(); }
       const men = G.crowd.add({ kind: 'spaniard', count: 19, area: { x: 0, z: 104, w: 12, d: 11 }, yaw: PI, anim: 'march', drill: .1, variation: .9, seed: 3 }); men.moveTo({ dz: -50, dx: 0 }, G.test ? 4 : 1.9, { stagger: 1 }); G.crowd.add({ kind: 'commoner', count: 16, positions: Array.from({ length: 16 }, (_, i) => ({ x: i % 2 ? 78 - L.rng() * 3 : -68 + L.rng() * 3, z: 70 + i * 8, yaw: i % 2 ? -E : E })), anim: 'idle', gaze: 1 });
       let fs = 0; const steps = tick(dt => { if ((fs -= dt) < 0) { fs = .16 + L.rng() * .16; sfx('step_stone', { vol: .12 + .3 * clamp(1 - (men.positions[0]?.z - 50) / 60), rate: .75 + L.rng() * .3 }); } });
       bg(async () => { await L.wait(1); bark(gs[3], S.barks.crowd[2], 3.5); await L.wait(3.5); bark(gs[1], S.barks.crowd[0], 3.5); }); await L.wait(3);
@@ -73,7 +73,7 @@ export const noon = [
       const p = G.player, al = L.actor('alcantara'), C = G.combat, crew = ['page', 'page2', 'chman', 'cook'].map(i => L.actor(i)); C.setRules({ noAttack: true, callouts: false });
       // ---- the strap. Three times; it is worse each time; nobody has ever been able to do this buckle alone
       let noise = 0; const din = tick(dt => { if ((noise -= dt) < 0) { noise = 1.2 + L.rng() * 1.6; sfx(L.rng() < .5 ? 'shout_m' : 'hit_shield', { pos: { x: 0, y: F1, z: -4 }, vol: .5, rate: .8 + L.rng() * .3 }); } });
-      const cx = p.pos.x, cz = p.pos.z, y = p.yaw, f = (d, s, h) => [cx + Math.sin(y) * d + Math.cos(y) * s, F2 + h, cz + Math.cos(y) * d - Math.sin(y) * s]; p.restStance = 'relaxed'; G.mode = 'play'; shot(f(1.5, .6, 1.42), f(0, .05, 1.3), 38, { to: f(1.25, .52, 1.4), dur: 24 });
+      const cx = p.pos.x, cz = p.pos.z, y = p.yaw, f = (d, s, h) => [cx + Math.sin(y) * d + Math.cos(y) * s, F2 + h, cz + Math.cos(y) * d - Math.sin(y) * s]; p.restStance = 'relaxed'; G.mode = 'play'; shot(f(1.85, .7, 1.5), f(0, .05, 1.4), 38, { to: f(1.55, .6, 1.48), dur: 24 });
       const strap = async (need, h) => { let k = 0, idle = 0; G.ui.hint('Hold {interact}: buckle the strap', 5); const c = anim(p, 'write', { loop: true, upper: true }); void c; let sn = 0; await L.until(() => { const d = G.input.down('interact') || G.input.down('light'); idle += G.dt; if (d) { k += G.dt; if ((sn -= G.dt) < 0) { sn = .34; sfx('climb', { vol: .35, rate: 1.1 + k * .2 }); } } else k = Math.max(0, k - G.dt * .8); return k >= need || idle > (G.test ? 3 : 14); }); p.anim.stop?.(.1); sfx('hit_metal', { vol: h, rate: .6 }); anim(p, 'hit', { upper: true }); G.director.shake?.(.15); await L.wait(.7); };
       await strap(1.1, .35); sfx('shout_m', { pos: { x: 0, y: F1, z: -2 }, vol: .7 }); await strap(1.5, .5); G.input.clear(); await strap(.8, .8); G.ui.hint('', .01);
       await scene(L, () => { al.face(p); p.face(al); two(p, al, { dist: 2.7 }); }, () => L.say(...S.arming)); p.freeze(false); p.draw?.(); p.autoSheathe = false; p.restStance = null; sfx('sword_draw');

@@ -1,9 +1,13 @@
 // Hero assets (tools/blender/hero_*.py): assets/people/hero/<name>.hmz + webp maps -> BufferGeometries and textures, shared by every instance. Nothing here touches the scene.
 import * as THREE from 'three';
+import { G } from '../../core/ctx.js';
 import { loadHmz, loadImage, once, get } from '../body/load.js';
 const key = n => 'hero/' + n;
 export const heroData = n => get(key(n));
-const tex = (n, srgb) => once('herotex:' + n, async () => { const t = new THREE.Texture(await loadImage(key(n))); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.name = n; t.needsUpdate = true; return t; });
+// memory: one model at full size is 125 MB of maps. Standard quality holds clothes to 2k and the faces of companies to 1k, low quality halves everything
+const SQUAD = /^(soldier|guard)_/, cap = n => G.quality === 0 ? 1024 : G.quality === 1 ? (SQUAD.test(n) && /_f_nrm/.test(n) ? 1024 : 2048) : 4096;
+async function fetchMap(n) { const im = await loadImage(key(n)), c = cap(n); if (im.width <= c) return im; const k = document.createElement('canvas'); k.width = k.height = c; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c, c); return k; }
+const tex = (n, srgb) => once('herotex:' + n, async () => { const t = new THREE.Texture(await fetchMap(n)); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.name = n; t.needsUpdate = true; return t; });
 export const heroTex = n => get('herotex:' + n);
 export const mapName = (model, m, k) => `${model}_${m}_${k}.webp`;
 /** everything one model needs. Resolves false when the model is not there: callers fall back to the sculpted people */
