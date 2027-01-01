@@ -1,0 +1,4 @@
+// node gen_murals.mjs <tmpdir>: renders paint.html compositions to PNG; weather.py ages them and writes the shipped webp.
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; const require = createRequire(import.meta.url); const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const out = process.argv[2], only = process.argv[3]?.split(','), b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', e => console.log(e.stack)); await p.goto('file://' + path.resolve(path.dirname(new URL(import.meta.url).pathname), 'paint.html'));
+for (const n of await p.evaluate(() => Object.keys(PAINT))) { if (only && !only.includes(n)) continue; const d = await p.evaluate(n => PAINT[n]().toDataURL('image/png'), n); fs.writeFileSync(`${out}/${n}.png`, Buffer.from(d.split(',')[1], 'base64')); console.log(n); } await b.close();

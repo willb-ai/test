@@ -85,7 +85,7 @@ Feet and llamas. No wheeled transport, no riding animals. So the builders used *
 
 **What it did to horses [all solid]**
 - Going up to Caxamarca: "the horsemen led their horses up"; in places "they had to ascend by steps, and there was no other place but the road" (XER).
-- North of Jauja: a flight cut in stone, "very dangerous for the horses" (EST).
+- On the ride to Pachacamac: a flight cut in stone, "very dangerous for the horses" (EST).
 - On the Cusco march: "a very steep and long mountain all made of steps of very small stones... the greater part of them had lost their shoes and worn down the hoofs of all four feet" (SAN). Next great climb: steps again "even though they were led by the bridle".
 - Hernando Pizarro: neither horse nor foot could cross those mountains *except* by the road, and a few men could have held it (HP).
 - At Vilcaconga, five riders whose horses could not get up the slope were cut off; two could not even dismount (SAN).

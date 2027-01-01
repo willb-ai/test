@@ -1,0 +1,8 @@
+// Jukebox: index.html?demo=audio/demo  (add &test=1&audio=1 for the harness). Lists and plays everything.
+import { G } from '../core/ctx.js';
+export async function demo() {
+  const A = G.audio, d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;overflow:auto;background:#140d09;color:#e8dcc4;font:15px/1.5 Georgia,serif;padding:32px;z-index:99;pointer-events:auto'; const st = document.createElement('p');
+  const row = (name, ids, fn) => { const h = document.createElement('h3'); h.textContent = name; h.style.cssText = 'margin:20px 0 6px;color:#d8a13a;font-weight:400'; d.append(h); for (const id of ids) { const b = document.createElement('button'); b.textContent = id.replace(/_/g, ' '); b.style.cssText = 'margin:3px;padding:6px 12px;background:#2a1a12;color:inherit;border:1px solid #5a3a22;font:inherit;cursor:pointer'; b.onclick = () => fn(id); d.append(b); } };
+  row('Music', [...A.ids.music, 'none'], id => A.music(id, { fade: 1.5 })); row('Stingers', A.ids.stinger, id => A.stinger(id)); row('Ambience', [...A.ids.ambience, 'none'], id => A.ambience(id === 'none' ? null : id)); row('Effects', A.ids.sfx, id => A.sfx(id));
+  const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 1; r.step = 0.01; r.value = 0.6; r.oninput = () => A.intensity(+r.value); d.append(Object.assign(document.createElement('h3'), { textContent: 'Intensity' }), r, st); document.body.append(d); setInterval(() => { const s = A.state; if (s) st.textContent = `${s.ctx} | ${s.music || (s.waiting ? 'rendering ' + s.waiting : 'silence')} | clips ${s.clips} (${s.queued} queued) | ${s.mb} MB | sources ${s.sources}`; }, 250);
+}
