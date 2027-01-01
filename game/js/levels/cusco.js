@@ -1,12 +1,24 @@
-// PLACEHOLDER for the cusco level (system-test slab). Level agent replaces this whole file.
+// VIII. THE NAVEL OF THE WORLD. Cusco, 14-15 November 1533 and the weeks after. Saffron sun on black stone. Wonder; rooftops and hush.
+// Set: world/hero_cusco.js (the whole city). Script: data/script/cusco.js. This file: level definition. Stages live in cusco_a..d.js, helpers in cusco_kit.js, extra set in cusco_set.js.
 import { G } from '../core/ctx.js';
-import { fbm } from '../core/noise.js';
-import { Actor } from '../core/actor.js';
-import { createPlayer } from '../game/player.js';
+import { PRESETS } from '../render/sky.js';
+import { buildCusco, CUSCO_TERRAIN, CUSCO_SKY } from '../world/hero_cusco.js';
+import { S, installBot } from './cusco_kit.js';
+import { buildNorth, buildCamp, buildLife, buildStore, buildPost } from './cusco_set.js';
+import { mist, terraces, sunrise, entry } from './cusco_a.js';
+import * as B from './cusco_b.js';
+import * as C from './cusco_c.js';
+import * as D from './cusco_d.js';
+const more = [B.city, B.coricancha, C.roofs, C.priests, C.garden, D.mummies, D.huayna, D.founding, D.casana].filter(Boolean);
 export default {
-  sky: { time: 9 },
-  terrain: { size: 300, segments: 150, height: (x, z) => fbm(x / 60, z / 60, 4) * 6 * Math.min(1, Math.hypot(x, z) / 40), water: null },
-  async build(L) { G.world.addBox({ x: 6, z: 8, w: 4, h: 3, d: 4 }); G.flora.scatter('ichu', { count: 400, area: { x: 0, z: 0, r: 90 } }); },
-  stages: [{ id: 'start', enter(L, { fresh }) { if (fresh) createPlayer({ cast: 'pizarro', x: 0, z: 0 }); L.ensure('foe', { cast: 'inca_macero', x: 0, z: 9, yaw: Math.PI }); }, async run(L) { L.objective('Walk to the marker', { x: 0, y: 0, z: 30 }); await L.reach(0, 30, 4); } }],
-  chronicle: { title: 'Placeholder', happened: '—', disputed: '—', sources: [] },
+  sky: { ...PRESETS.cusco, ...CUSCO_SKY.dawn }, terrain: CUSCO_TERRAIN,
+  async build(L) {
+    const city = L.state.C = await buildCusco(L, { burned: false }); G.cusco = city;
+    const N = buildNorth(L); L.state.north = N.group; L.state.flames = N.flames; L.state.camp = buildCamp(L); L.state.life = buildLife(L); L.state.store = buildStore(L); L.state.post = buildPost(L);
+    { const d = city.anchors.sunRoom?.door; if (d) G.world.addBox({ x: d.x + 1.5, y: d.y - 1, z: d.z, w: .5, h: 6, d: 8, climb: false, cam: false, tag: 'sill' }); } // nobody goes in to the Sun
+    installBot();
+    try { const { mapRoad, mapMark } = await import('../ui/map.js'); mapRoad(city.path.descent); mapRoad(city.path.street); for (const [k, label] of [['plaza', 'Haukaypata'], ['kusipata', 'Kusipata'], ['coricanchaGate', 'Coricancha'], ['summit', 'Sunturwasi'], ['fortress', 'Sacsayhuaman']]) { const a = city.anchors[k]; a && mapMark({ x: a.x, z: a.z, label, kind: 'place' }); } } catch { }
+  },
+  stages: [mist, terraces, sunrise, entry, ...more],
+  chronicle: { ...S.chronicle, invented: S.chronicle.invented + " The fight above the city is one dawn here; Quisquis held the pass through an afternoon and slipped away in the night. The store of dried birds is Sancho's; that Candia sat in it is ours. The post, the banner and Manco's fringe were three occasions between December 1533 and March 1534. The city is built larger and darker than it stood." },
 };

@@ -51,21 +51,25 @@ export function flourPlan() {
 export async function build(L) {
   const p = W.plaza = M.cajamarcaPlaza({ w: PL.w, d: PL.d }); M.put(L, p, 0, 0, 0); W.A = p.userData.anchors || {}; W.breach = p.userData.breach; G.caj = W;
   const R = rng(41), q = [0.6, 1, 1.2][G.quality] ?? 1, N = n => Math.round(n * q);
+  // the last lip of the fort stair is a hand too high for a walking man: three unseen treads
+  { const T = W.A.usnuTop, top = G.world.groundY(T.x, T.z, T.y + 1), e = T.x - 3, ramp = x => top - 0.403 + (x - e) * 0.677; for (let i = 0; i < 9; i++) { const x0 = e - 0.8 + i * 0.1; G.world.addBox({ x: (x0 + e + 0.05) / 2, y: 0, z: T.z, w: e + 0.05 - x0, h: Math.min(top, ramp(x0) + 0.12 + i * 0.035), d: 4.2, cam: false }); } }
+  // the wall that will come down: keep its collider in our own hands so a retry can stand it up again
+  { const live = p.userData.live || p.userData.world || [], c = live.find(k => k.tag === 'breach'); W.bc = c ? { live: c, spec: { ...c } } : null; }
   // ---- the lodging (north-west hall): cloth baled to the roof, a brazier, benches
   const bale = (x, z, n, seed) => { const r = rng(seed); for (let i = 0; i < n; i++) { const k = r(), o = k < 0.45 ? P.crate({ s: 0.7 + r() * 0.3 }) : k < 0.8 ? P.sack({ c: ['#d9bd8c', '#b8452a', '#c9a24a', '#7a2f3a'][i % 4] }) : P.pot_aribalo({ h: 0.7 + r() * 0.5 }); put(L, o, x + (r() - 0.5) * 2.6, z + (r() - 0.5) * 1.1, r() * 6.3); } };
-  safe('bales', () => { bale(-133.5, -92, 9, 1); bale(-129, -91.2, 7, 2); bale(-124, -92, 6, 3); bale(-134, -100, 6, 4); for (let i = 0; i < 5; i++) put(L, P.crate({ s: 0.9 }), -134.2 + (i % 3) * 0.95, -93 - (i / 3 | 0) * 0.3, 0, F + (i > 2 ? 0.9 : 0)); put(L, P.rug({ w: 2.6, d: 1.8, tex: 'cumbi' }), -130, -98.5, 0.2); put(L, P.pot_aribalo({ h: 0.55 }), -131.3, -99.6, 0); });
+  safe('bales', () => { bale(-133.5, -92, 9, 1); bale(-129, -91.2, 7, 2); bale(-124, -92, 6, 3); bale(-134, -100, 6, 4); for (let i = 0; i < 5; i++) put(L, P.crate({ s: 0.9 }), -134.2 + (i % 3) * 0.95, -93 - (i / 3 | 0) * 0.3, 0, F + (i > 2 ? 0.9 : 0)); put(L, P.rug({ w: 2.6, d: 1.8 }), -130, -98.5, 0.2); put(L, P.pot_aribalo({ h: 0.55 }), -131.3, -99.6, 0); });
   safe('brazier', () => { put(L, P.brazier({ lit: true }), -128, -50); for (const [dx, dz, ry] of [[-2.1, 0, 1.57], [2.1, 0, -1.57], [0, 2.2, 3.14]]) put(L, P.bench({ w: 1.6 }), -128 + dx, -50 + dz, ry); put(L, P.weapon_rack({}), -134.6, -55, 1.57); put(L, P.armour_stand(), -134.4, -46, 1.57); put(L, P.banner({ kind: 'burgundy', h: 4 }), -134.2, -50.5, 1.57); });
   safe('table', () => { put(L, P.table({ w: 2.4, d: 1.1 }), -129.5, -66.8, 0); for (const [x, z] of [[-133, -70], [-133, -60], [-125, -73]]) put(L, P.sack({}), x, z, R() * 6); });
   // ---- the halls of the horse: hitching rails, fodder, saddles' worth of clutter
-  safe('rails', () => { for (const tag of ['N', 'S']) (W.A[tag + '.hide'] || []).forEach((a, i) => { if (i % 2) return; const s = tag === 'N' ? -1 : 1; put(L, P.hitching_post(), a.x - Math.sin(a.yaw) * 6, a.z - Math.cos(a.yaw) * 6, a.yaw); put(L, P.basket({ fill: 'maize' }), a.x - Math.sin(a.yaw) * 4 + s, a.z - Math.cos(a.yaw) * 4, 0); }); });
+  safe('rails', () => { for (const tag of ['N', 'S']) (W.A[tag + '.hide'] || []).forEach((a, i) => { if (i !== 3 && i !== 7) return; const s = tag === 'N' ? -1 : 1; put(L, P.hitching_post(), a.x - Math.sin(a.yaw) * 6, a.z - Math.cos(a.yaw) * 6, a.yaw); put(L, P.basket({ fill: 'maize' }), a.x - Math.sin(a.yaw) * 4 + s, a.z - Math.cos(a.yaw) * 4, 0); }); });
   // ---- the fort: Candia's two guns look east
   safe('guns', () => { const c = W.A.cannon || []; for (const i of [2, 3]) if (c[i]) put(L, P.falconet({}), c[i].x + 2.5, c[i].z, Math.PI / 2, c[i].y); if (c[0]) { put(L, P.crate({ s: 0.6 }), c[0].x + 1, c[0].z + 1.5, 0.4, c[0].y); put(L, P.barrel?.({}) || P.crate({}), c[1].x + 1, c[1].z - 1.5, 0, c[1].y); } });
   // ---- things a town leaves when it leaves in a hurry (nothing on the swept floor of the square itself)
   safe('left', () => { for (const [x, z, k] of [[-118, 12, 0], [-112, -112, 1], [-101, 112, 2], [96, 30, 0], [100, -30, 1]]) put(L, [P.pot_aribalo({ h: 1.1 }), P.basket({ fill: 'maize' }), P.loom?.({}) || P.basket({})][k], x, z, R() * 6); });
   // ---- the town behind the sunset gate: kanchas along the street, shut and silent
   safe('town', () => {
-    const r = rng(9); for (let i = 0; i < N(16); i++) { const s = i % 2 ? 1 : -1, x = -168 - (i >> 1) * 27 - r() * 6, z = s * (17 + r() * 5), ry = s > 0 ? Math.PI : 0, y = G.terrain.heightAt(x, z + s * 6); const o = i % 3 === 0 ? I.kancha({ w: 20, d: 16 }) : I.house({ w: 9 + r() * 4, d: 6 + r() * 2 }); I.put(L, o, x, z + s * (i % 3 === 0 ? 8 : 3), ry); }
-    for (let i = 0; i < N(22); i++) { const a = r() * 6.3, d = 230 + r() * 210, x = -190 + Math.cos(a) * d * 0.55 - 120, z = Math.sin(a) * d; if (Math.abs(z) < 34 || plazaK(x, z) > 0) continue; I.put(L, r() < 0.3 ? I.qollqa({}) : I.house({ w: 8 + r() * 5, d: 6 + r() * 2 }), x, z, r() * 6.3); }
+    const r = rng(9); for (let i = 0; i < N(9); i++) { const s = i % 2 ? 1 : -1, x = -168 - (i >> 1) * 27 - r() * 6, z = s * (17 + r() * 5), ry = s > 0 ? Math.PI : 0, y = G.terrain.heightAt(x, z + s * 6); const o = i % 3 === 0 ? I.kancha({ w: 20, d: 16 }) : I.house({ w: 9 + r() * 4, d: 6 + r() * 2 }); I.put(L, o, x, z + s * (i % 3 === 0 ? 8 : 3), ry); }
+    for (let i = 0; i < N(9); i++) { const a = r() * 6.3, d = 230 + r() * 210, x = -190 + Math.cos(a) * d * 0.55 - 120, z = Math.sin(a) * d; if (Math.abs(z) < 34 || plazaK(x, z) > 0) continue; I.put(L, r() < 0.3 ? I.qollqa({}) : I.house({ w: 8 + r() * 5, d: 6 + r() * 2 }), x, z, r() * 6.3); }
   });
   safe('road', async () => { const { createRoad } = await import('../world/roads.js'); createRoad(L, { points: CAUSEWAY, width: 7, style: 'highland_paved', colliders: false }); });
   // ---- plants: only outside the walls
@@ -77,4 +81,17 @@ export async function build(L) {
     Fl.scatter('rock_cluster', { count: N(40), area: { x0: -600, z0: -450, x1: 450, z1: 450 }, mask: out, seed: 8, scale: [0.6, 1.8] });
     Fl.scatter('totora', { count: N(260), area: { x0: 240, z0: -160, x1: 430, z1: 20 }, mask: out, seed: 12 });
   });
+}
+
+/** the halls are lit by what comes in at the doors: nothing at night but firelight, a blade at dawn, a furnace at noon */
+const INSIDE = { night: ['#5a3a2c', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#ffffff', 1], dusk: ['#c86a4a', 0.5] };
+export function interior(mode = 'night', k = 1) {
+  const [hex, beams] = INSIDE[mode] || INSIDE.night, c = new THREE.Color(hex).multiplyScalar(k); if (!W.plaza) return;
+  W.plaza.traverse(o => { if (!o.isMesh) return; if (/^mon:i/.test(o.material.name || '')) o.material.color.copy(c); else if (o.name === 'beam' || o.name === 'pools') { o.visible = beams > 0; } });
+}
+
+/** the mud wall by the fort: standing, or down */
+export function setBreach(down) {
+  if (!W.plaza) return; W.plaza.traverse(o => { if (/^breachWall/.test(o.name)) o.visible = !down; else if (/^rubble/.test(o.name)) o.visible = !!down; });
+  const b = W.bc; if (!b) return; if (down && b.live) { G.world.remove(b.live); b.live = null; } else if (!down && !b.live) { const s = b.spec; b.live = G.world.addBox({ x: s.x, y: s.y, z: s.z, w: s.w, h: s.h, d: s.d, ry: s.ry, tag: 'breach' }); }
 }

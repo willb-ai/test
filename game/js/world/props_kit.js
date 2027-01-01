@@ -16,7 +16,7 @@ const METAL = { steel: 'steel', silver: 'steel', gold: 'gold', bronze: 'bronze' 
 // canvas textures replaced by photo scans (vertex colour stays the colour: norm 1). value: [matlib id, options]
 const SCANS = {
   hull: ['planks_tarred', { scale: 0.8, bump: 1.2 }], deck: ['planks', { scale: 0.7 }], plaster: ['plaster', { dust: 0.15, bump: 0.6, scale: 1.5 }], adobe: ['adobe', { dust: 0.2, norm: 0.6 }], cobble: ['cobble', { norm: 0.3 }], rooftile: ['roof_tile', { scale: 0.55, norm: 0, tint: '#ffd9c4' }], thatch: ['thatch', { bump: 1.4, norm: 0.35 }],
-  leather: ['leather', {}], canvas: ['linen', { scale: 1.6 }], quilt: ['linen', { scale: 1.2 }], lawn: ['grass_lush', { norm: 0 }], reed: ['thatch', { scale: 0.6, bump: 1.5, norm: 0.5 }],
+  leather: ['leather', {}], canvas: ['linen', { scale: 2.2, antitile: false, bump: 0.7 }], quilt: ['linen', { scale: 1.2, antitile: false }], lawn: ['grass_lush', { norm: 0 }], reed: ['thatch', { scale: 0.6, bump: 1.5, norm: 0.5 }],
 };
 export function M(name) {
   let m = mcache.get(name); if (m) return m; const [a, b] = name.split(':'), sc = (id, o) => SCAN(id, { vertexColors: true, norm: 1, key: 'prop', ...o });

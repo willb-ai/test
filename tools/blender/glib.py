@@ -36,8 +36,8 @@ class Body:
         Ns = s.N.copy()
         for _ in range(5): Ns = unit(.4 * Ns + .6 * (s.nb @ Ns) + 1e-9)
         s.Ns = Ns * (np.linalg.norm(s.N, axis=1, keepdims=True) > 0); s.J = {k[2:]: T[k] for k in T.files if k.startswith('J_')}; s.P = bind_frames(s.J)[1]; s.skin = np.zeros(s.n, bool); s.skin[np.unique(s.Qd)] = True
-        m, a = read_hmz(f'{OUT}/human.hmz'); s.meta = m; i0 = np.arange(s.n); s.lod = [(np.stack([i0, i0, i0], 1), np.tile([1., 0, 0], (s.n, 1)), s.T)]
-        for L in (1, 2): s.lod.append((a[f'l{L}_id'].astype(int), a[f'l{L}_bw'] / 65535., a[f'l{L}_ix'].astype(int)))
+        m, a = read_hmz(f'{OUT}/human.hmz'); s.meta = m; i0 = np.arange(s.n); s.lod = [(np.stack([i0, i0, i0], 1), np.tile([1., 0, 0], (s.n, 1)), s.T)]   # 0: every base quad, 1..3: the body's own LOD meshes
+        for L in (0, 1, 2): s.lod.append((a[f'l{L}_id'].astype(int), a[f'l{L}_bw'] / 65535., a[f'l{L}_ix'].astype(int)))
         # head atlas masks (scalp, beard, brow) per base vertex, from the same sheet the skin shader uses
         from PIL import Image
         mk = np.asarray(Image.open(f'{OUT}/mask.webp').convert('RGB'), float) / 255; am = a['l0_bw'].argmax(1); e = a['l0_bw'].max(1) > 65000; uv = a['l0_uv'][e] / 65535.; v = a['l0_id'][e, am[e]]; h = uv[:, 1] > .3345
@@ -108,7 +108,7 @@ class Mesh:
         return s
     def boundary(s):
         """ordered directed boundary edges (a, b)"""
-        e = np.concatenate([s.T[:, [0, 1]], s.T[:, [1, 2]], s.T[:, [2, 0]]]); key = np.sort(e, 1); _, idx, cnt = np.unique(key, axis=0, return_index=True, return_counts=True); return e[idx[cnt == 1]]
+        e = np.concatenate([s.T[:, [0, 1]], s.T[:, [1, 2]], s.T[:, [2, 0]]]); key = np.sort(e, 1); _, idx, cnt = np.unique(key, axis=0, return_index=True, return_counts=True); s._bi = idx[cnt == 1]; return e[s._bi]
     def rim(s, depth=.006, back=.0):
         """turns every open edge inward so cloth has a thickness at hems and cuffs"""
         e = s.boundary()
@@ -116,14 +116,18 @@ class Mesh:
         N = s.normals(); v = np.unique(e); rm = np.full(len(s.P), -1); rm[v] = len(s.P) + np.arange(len(v)); s.P = np.vstack([s.P, s.P[v] - N[v] * depth])
         for q in s.A: s.A[q] = np.concatenate([s.A[q], s.A[q][v]])
         if s.ids is not None: s.ids = np.vstack([s.ids, s.ids[v]]); s.bw = np.vstack([s.bw, s.bw[v]])
+        m = len(s.T); t, c = s._bi % m, s._bi // m
+        for q in ('UV', 'PU'):
+            U = getattr(s, q)
+            if U is not None: ua, ub = U[t, c], U[t, (c + 1) % 3]; setattr(s, q, np.concatenate([U, np.stack([ub, ua, ua], 1), np.stack([ub, ua, ub], 1)]))
         s.T = np.vstack([s.T, np.stack([e[:, 1], e[:, 0], rm[e[:, 0]]], 1), np.stack([e[:, 1], rm[e[:, 0]], rm[e[:, 1]]], 1)]); s._rim = rm; return s
     # ---- uv (metres). Each triangle is mapped whole, so seams fall between triangles and vertices are split there when the garment is saved
     def uv_planar(s, flip_back=True):
         """front and back projected flat on x,y like a tunic laid on a table"""
         n = np.cross(s.P[s.T[:, 1]] - s.P[s.T[:, 0]], s.P[s.T[:, 2]] - s.P[s.T[:, 0]]); c = s.P[s.T]; back = (n[:, 2] < 0)[:, None]; s.UV = np.stack([np.where(back & flip_back, -c[..., 0] + 2., c[..., 0]), c[..., 1]], -1); return s
-    def uv_tube(s, a, b, ref=(0, 0, 1), tris=None, twist=0.):
+    def uv_tube(s, a, b, ref=(0, 0, 1), tris=None, twist=0., R=None):
         """wrapped round the axis a->b: u = arc length round, v = length along"""
-        a, b = np.asarray(a, float), np.asarray(b, float); ax = unit(b - a); r0 = unit(np.asarray(ref, float) - ax * (ax @ np.asarray(ref, float))); r1 = np.cross(ax, r0); d = s.P - a; v = d @ ax; rad = d - np.outer(v, ax); ang = np.arctan2(rad @ r1, rad @ r0) + twist * v; R = np.median(np.linalg.norm(rad, axis=1))
+        a, b = np.asarray(a, float), np.asarray(b, float); ax = unit(b - a); r0 = unit(np.asarray(ref, float) - ax * (ax @ np.asarray(ref, float))); r1 = np.cross(ax, r0); d = s.P - a; v = d @ ax; rad = d - np.outer(v, ax); ang = np.arctan2(rad @ r1, rad @ r0) + twist * v; R = R or np.median(np.linalg.norm(rad, axis=1))
         T = s.T if tris is None else s.T[tris]; A = ang[T]; A = A[:, :1] + (A - A[:, :1] + np.pi) % (2 * np.pi) - np.pi; uv = np.stack([A * R, v[T]], -1)
         if s.UV is None: s.UV = np.zeros((len(s.T), 3, 2))
         s.UV[slice(None) if tris is None else tris] = uv; return s
@@ -133,21 +137,21 @@ class Mesh:
         for i, (w, *m) in enumerate(groups):
             t = np.where(g == i)[0]
             if not len(t): continue
-            if m[0] == 'planar': q = Mesh(s.P, s.T[t]).uv_planar(); s.UV = np.zeros((len(s.T), 3, 2)) if s.UV is None else s.UV; s.UV[t] = q.UV
+            if isinstance(m[0], str): q = Mesh(s.P, s.T[t]).uv_planar(); s.UV = np.zeros((len(s.T), 3, 2)) if s.UV is None else s.UV; s.UV[t] = q.UV
             else: s.uv_tube(m[0], m[1], tris=t)
         return s
     def pattern(s, u0, u1, v0, v1):
         """pattern uv = the metric uv window [u0,u1] x [v0,v1] stretched to 0..1"""
         s.PU = np.stack([(s.UV[..., 0] - u0) / (u1 - u0), (s.UV[..., 1] - v0) / (v1 - v0)], -1); return s
 
-def shell(lod, offset=.004, taut=0, mask=None, fold=None, src=None):
+def shell(lod, offset=.004, taut=0, mask=None, fold=None, fine=False):
     """the skin pushed out by `offset` (metres; number, per-vertex array or fn(body)), then relaxed `taut` times so it bridges hollows the way stretched cloth does.
-    mask: per-vertex 0..1, where the garment is (tautness stays inside it). fold: fn(body, P) -> extra push along the normal. Returns the whole body as a Mesh: cut it with .clip()"""
+    mask: per-vertex 0..1, where the garment is (tautness stays inside it). fine: LOD0 on every base quad (twice the triangles; for hero pieces seen very close). fold: fn(body, P) -> extra push along the normal. Returns the whole body as a Mesh: cut it with .clip()"""
     B = body(); d0 = offset(B) if callable(offset) else np.broadcast_to(np.asarray(offset, float), (B.n,)).copy(); d = d0.copy(); mk = np.ones(B.n) if mask is None else np.clip(mask, 0, 1)
     for _ in range(taut): P = B.X + B.Ns * d[:, None]; dn = (((B.nb @ P) - B.X) * B.Ns).sum(1); d = np.maximum(d0, d + mk * (dn - d))
     P = B.X + B.Ns * d[:, None]
     if fold is not None: P = P + B.Ns * (np.asarray(fold(B, P)) * mk)[:, None]
-    ids, bw, T = B.lod[lod]; return Mesh((P[ids] * bw[..., None]).sum(1), T.copy(), ids.copy(), bw.copy())
+    ids, bw, T = B.lod[lod + (0 if fine and lod == 0 else 1)]; return Mesh((P[ids] * bw[..., None]).sum(1), T.copy(), ids.copy(), bw.copy())
 def field(M, f):
     """a per-base-vertex array seen from mesh M's vertices"""
     return (np.asarray(f)[M.ids] * M.bw).sum(1)
@@ -155,21 +159,44 @@ def loft(R, closed=True, flip=False):
     """R (nv, nu, 3): rings from top to bottom. uv: u arc length round (metres), v downward length"""
     R = np.asarray(R, float); nv, nu = R.shape[:2]; P = R.reshape(-1, 3); j = np.arange(nu if closed else nu - 1); j1 = (j + 1) % nu; T = []; ua = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.concatenate([R, R[:, :1]], 1), axis=1), axis=2).mean(0))]); va = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(R, axis=0), axis=2).mean(1))]); UV = []
     for i in range(nv - 1):
-        a, b, c, d = i * nu + j, i * nu + j1, (i + 1) * nu + j1, (i + 1) * nu + j; q = [np.stack([a, c, b], 1), np.stack([a, d, c], 1)] if not flip else [np.stack([a, b, c], 1), np.stack([a, c, d], 1)]; T += q
-        ua0, ua1, v0, v1 = ua[j], ua[j + 1], -va[i], -va[i + 1]; A, Bc, C, D = np.stack([ua0, v0 + 0 * ua0], 1), np.stack([ua1, v0 + 0 * ua0], 1), np.stack([ua1, v1 + 0 * ua0], 1), np.stack([ua0, v1 + 0 * ua0], 1); UV += [np.stack([A, C, Bc], 1), np.stack([A, D, C], 1)] if not flip else [np.stack([A, Bc, C], 1), np.stack([A, C, D], 1)]
+        a, b, c, d = i * nu + j, i * nu + j1, (i + 1) * nu + j1, (i + 1) * nu + j; q = [np.stack([a, c, b], 1), np.stack([a, d, c], 1)] if flip else [np.stack([a, b, c], 1), np.stack([a, c, d], 1)]; T += q
+        ua0, ua1, v0, v1 = ua[j], ua[j + 1], -va[i], -va[i + 1]; A, Bc, C, D = np.stack([ua0, v0 + 0 * ua0], 1), np.stack([ua1, v0 + 0 * ua0], 1), np.stack([ua1, v1 + 0 * ua0], 1), np.stack([ua0, v1 + 0 * ua0], 1); UV += [np.stack([A, C, Bc], 1), np.stack([A, D, C], 1)] if flip else [np.stack([A, Bc, C], 1), np.stack([A, C, D], 1)]
     m = Mesh(P, np.concatenate(T)); m.UV = np.concatenate(UV); m.grid = (nv, nu); return m
 def ring(c, rx, rz, nu, y=None, ph=0.):
     """horizontal ellipse of nu points, starting at the back (-z) and running over the left side (+x) to the front"""
     a = np.arange(nu) / nu * 2 * np.pi + ph; return np.stack([c[0] + np.sin(a) * rx, np.full(nu, c[1] if y is None else y), c[2] - np.cos(a) * rz], 1)
-def hull_ring(y, nu, ease=.01, sel=None, slab=.03, ph=0.):
-    """the body's outline at height y as seen by cloth hanging round it: convex hull of the slab, pushed out by ease. -> (nu,3), same order as ring()"""
+def hull_radial(q, nu, ease, ph=0.):
+    """2-d points -> nu points on their convex hull pushed out by ease, by angle from the hull's centre (counter-clockwise from +u)"""
     from scipy.spatial import ConvexHull
-    B = body(); m = (np.abs(B.X[:, 1] - y) < slab) & B.skin
-    if sel is not None: m &= sel > .5
-    p = B.X[m][:, [0, 2]]; h = p[ConvexHull(p).vertices]; c = h.mean(0); a = np.arange(nu) / nu * 2 * np.pi + ph; d = np.stack([np.sin(a), -np.cos(a)], 1); e0, e1 = h, np.roll(h, -1, 0); r = np.zeros(nu)
-    for k in range(nu):   # ray from the centre to the hull polygon
-        dx, dz = d[k]; den = dx * (e1[:, 1] - e0[:, 1]) - dz * (e1[:, 0] - e0[:, 0]); t = ((e0[:, 0] - c[0]) * (e1[:, 1] - e0[:, 1]) - (e0[:, 1] - c[1]) * (e1[:, 0] - e0[:, 0])) / np.where(np.abs(den) < 1e-12, 1e-12, den); u = ((e0[:, 0] - c[0]) * dz - (e0[:, 1] - c[1]) * dx) / np.where(np.abs(den) < 1e-12, 1e-12, den); ok = (t > 0) & (u >= -1e-6) & (u <= 1 + 1e-6); r[k] = t[ok].max() if ok.any() else 0
-    return np.stack([c[0] + d[:, 0] * (r + ease), np.full(nu, y), c[1] + d[:, 1] * (r + ease)], 1)
+    h = q[ConvexHull(q).vertices]; c = h.mean(0); a = np.arange(nu) / nu * 2 * np.pi + ph; d = np.stack([np.cos(a), np.sin(a)], 1); e0, sv = h, np.roll(h, -1, 0) - h; r = np.zeros(nu)
+    for k in range(nu):
+        den = d[k, 0] * sv[:, 1] - d[k, 1] * sv[:, 0]; den = np.where(np.abs(den) < 1e-12, 1e-12, den); t = ((e0[:, 0] - c[0]) * sv[:, 1] - (e0[:, 1] - c[1]) * sv[:, 0]) / den; u = ((e0[:, 0] - c[0]) * d[k, 1] - (e0[:, 1] - c[1]) * d[k, 0]) / den; ok = (t > 0) & (u >= -1e-6) & (u <= 1 + 1e-6); r[k] = t[ok].max() if ok.any() else 0
+    return c + d * (r + ease)[:, None]
+def hull_slice(p, t, e1, nu, ease=.008, sel=None, slab=.012):
+    """outline of the body cut by the plane through p with normal t, as cloth wrapped round it would lie. e1: where the ring starts. -> (nu,3) or None"""
+    B = body(); p = np.asarray(p, float); t = unit(np.asarray(t, float)); e1 = np.asarray(e1, float); e1 = unit(e1 - t * (e1 @ t)); e2 = np.cross(t, e1); d = B.X - p; m = (np.abs(d @ t) < slab) & B.skin
+    if sel is not None: m &= sel
+    if m.sum() < 4: return None
+    q = hull_radial(np.stack([d[m] @ e1, d[m] @ e2], 1), nu, ease); return p + np.outer(q[:, 0], e1) + np.outer(q[:, 1], e2)
+def hull_ring(y, nu, ease=.01, sel=None, slab=.02):
+    """horizontal outline at height y, starting at the back (-z) and running over the LEFT side (+x) to the front, like ring()"""
+    return hull_slice([0, y, 0], [0, -1, 0], [0, 0, -1], nu, ease, sel, slab)
+def loop_ring(M, y0, nu, tol=2e-3, sel=None):
+    """the open edge of mesh M lying at height y0, resampled by angle to nu points in ring() order: lets a loft continue a shell without a step. sel: per-vertex bool of M (e.g. not the sleeves)"""
+    e = np.unique(M.boundary()); e = e[np.abs(M.P[e, 1] - y0) < tol]; e = e if sel is None else e[sel[e]]; p = M.P[e]; c = p.mean(0); a = np.arctan2(p[:, 0] - c[0], -(p[:, 2] - c[2])); o = np.argsort(a); a, r = a[o], np.hypot(p[o, 0] - c[0], p[o, 2] - c[2]); q = np.arange(nu) / nu * 2 * np.pi; q = (q + np.pi) % (2 * np.pi) - np.pi; rr = np.interp(q, a, r, period=2 * np.pi); return np.stack([c[0] + np.sin(q) * rr, np.full(nu, y0), c[2] - np.cos(q) * rr], 1)
+_BT = None
+def drop(P, d=(0, 0, -1), lift=.004, far=1.):
+    """points thrown onto the skin along direction d, left `lift` above it"""
+    global _BT
+    B = body(); _BT = _BT or bvh(B.X, B.T); o = []
+    for p in np.asarray(P, float):
+        h = _BT.ray_cast(Vector(p), Vector(d), far); o.append(np.array(h[0]) + np.array(h[1]) * lift if h[0] is not None else p)
+    return np.array(o)
+def skirt(top, hem, nv, flare=.1, folds=.012, lobes=(5, 8, 13), seed=1, dip=0., stiff=.8):
+    """rings hanging from ring `top` down to height hem: flares, and gathers into folds that deepen toward the hem"""
+    r = np.random.default_rng(seed); c = top.mean(0); d = top - c; th = np.arctan2(d[:, 0], -d[:, 2]); f = sum(np.sin(n * th + r.random() * 6.28) / (1 + .25 * i) for i, n in enumerate(lobes)) / 1.6; R = []
+    for v in np.linspace(0, 1, nv): k = 1 + flare * v ** stiff + folds * f * v ** .7 / np.maximum(np.hypot(d[:, 0], d[:, 2]), 1e-3); p = c + d * k[:, None]; p[:, 1] = top[:, 1] + (hem - top[:, 1]) * v - dip * v * np.cos(th) ** 2; R.append(p)
+    return loft(np.array(R))
 def merge(ms):
     o = 0; P, T, I, W, UV, PU, SL, AO = [], [], [], [], [], [], [], []; wf = []
     for m in ms:

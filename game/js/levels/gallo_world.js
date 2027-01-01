@@ -35,7 +35,7 @@ export function height(x, z) {
   return h;
 }
 export const terrain = {
-  size: 440, segments: 384, height, palette: { base: 'jungle', sand: ['#55564a', '#7d7c68', '#a5a288'], rock: ['#1d2624', '#394541', '#68736a'] },
+  size: 440, segments: 384, height, palette: { base: 'jungle', sand: ['#77786a', '#a09f88', '#c4c1a4'], rock: ['#1d2624', '#394541', '#68736a'] },
   water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, beach: 2.1 },
   splat(x, z, h, slope, n) {
     const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
@@ -57,8 +57,8 @@ export function plant() {
   F.scatter('jungle_thicket', { count: N(90), area: box, mask: (x, z) => smooth(29, 33, dn(x, z)) * (1 - smooth(44, 54, dn(x, z))) * smooth(3.6, 5.5, dt(x, z)) + (dn(x, z) > 44 && dt(x, z) > 4 && dt(x, z) < 9 ? 0.9 : 0) * (top(x, z) > 15 ? 1 : 0), seed: 5, scale: [0.8, 1.5], collide: true });
   // along the climb: close, tall, dripping
   F.scatter('jungle_tree', { count: N(70), area: box, mask: (x, z) => dn(x, z) > 40 && top(x, z) > 20 ? smooth(3.8, 5.5, dt(x, z)) * (1 - smooth(13, 20, dt(x, z))) : 0, seed: 13, scale: [0.85, 1.3], collide: true });
-  F.scatter('heliconia', { count: N(210), area: box, mask: (x, z) => dn(x, z) > 27 && top(x, z) > 10 ? smooth(1.5, 2.3, dt(x, z)) * (1 - smooth(6, 9, dt(x, z))) : 0, seed: 21, scale: [0.8, 1.6] });
-  F.scatter('fern_bush', { count: N(420), area: box, mask: (x, z) => dn(x, z) > 25 && top(x, z) > 8 ? smooth(1.1, 1.8, dt(x, z)) * (1 - smooth(5, 9, dt(x, z))) + (dn(x, z) < 36 ? 0.35 : 0) : 0, seed: 31, scale: [0.8, 1.7] });
+  F.scatter('heliconia', { count: N(150), area: box, mask: (x, z) => dn(x, z) > 27 && top(x, z) > 10 ? smooth(1.5, 2.3, dt(x, z)) * (1 - smooth(6, 9, dt(x, z))) : 0, seed: 21, scale: [0.8, 1.6] });
+  F.scatter('fern_bush', { count: N(300), area: box, mask: (x, z) => dn(x, z) > 25 && top(x, z) > 8 ? smooth(1.1, 1.8, dt(x, z)) * (1 - smooth(5, 9, dt(x, z))) + (dn(x, z) < 36 ? 0.35 : 0) : 0, seed: 31, scale: [0.8, 1.7] });
   F.scatter('moss_rock', { count: N(70), area: box, mask: (x, z) => dn(x, z) > 32 ? smooth(1.9, 2.8, dt(x, z)) * (1 - smooth(5, 8, dt(x, z))) : 0, seed: 41, scale: [0.5, 1.4], collide: true });
   F.scatter('bush', { count: N(70), area: { x: TOP.x, z: TOP.z, r: 24 }, mask: (x, z) => smooth(8, 11, top(x, z)) * smooth(2, 3, dt(x, z)), seed: 51, scale: [0.7, 1.3] });
   // what the sea has left
@@ -89,8 +89,8 @@ export function dress(L) {
   put(P.corpse_cover({ c: '#5b4a3a', cross: false }), S.dead[0], S.dead[1], 0.3); put(P.corpse_cover({ c: '#6d5b47', cross: false }), S.dead[0] + 1.5, S.dead[1] + 0.2, 0.42);
   for (let i = 0; i < 9; i++) { const x = -78 - (i % 5) * 2.1 + (i > 4 ? 1 : 0), d = 21 + (i > 4 ? 2.4 : 0); put(P.cross({ h: 1.25 + (i % 3) * 0.12, cairn: i % 2 === 0 }), x, d, 0.1 * (i % 3) - 0.1); }
   // Ruiz's seat, the drip, the lookout's roof and the cross somebody put up there in better weather
-  G.flora.place('log', S.ruiz[0] - 0.2, Z(S.ruiz[0], S.ruiz[1]) + 0.9, { scale: 1.1, ry: 1.45, collide: true });
-  P.put(L, P.palm_shelter(), TOP.x - 5.5, TOP.z + 3.5, 1.9); P.put(L, P.cross({ h: 4.2, cairn: true }), TOP.x + 2.5, TOP.z - 3.2, -0.9);
+  G.flora.place('log', S.ruiz[0] + 0.5, Z(S.ruiz[0], S.ruiz[1]) + 0.32, { scale: 1.0, ry: 0.06, collide: false });
+  P.put(L, P.palm_shelter(), TOP.x - 7, TOP.z - 4.5, 0.6); P.put(L, P.cross({ h: 4.2, cairn: true }), TOP.x + 2.5, TOP.z - 3.2, -0.9);
   // the islanders left rather than share it: one house in the trees, its fire cold, a pot, a canoe hauled up and never fetched
   const [hx, hz] = S.hut; P.put(L, P.hut_coastal(), hx, hz, 2.2); P.put(L, P.pot_aribalo({ h: 0.55, c: '#8a4a2c' }), hx + 2.6, hz - 1.2, 0); P.put(L, P.campfire({ lit: false }), hx + 2.2, hz - 3, 0); P.put(L, P.basket({ fill: 'chili' }), hx + 3.3, hz - 2.2, 0);
   // the log over the stream gorge: a walkable beam

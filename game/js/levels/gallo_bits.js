@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, rng, clamp, lerp } from '../core/ctx.js';
 import { noise2 } from '../core/noise.js';
 import { mat, tex } from '../render/materials.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = rng(1527), rr = (a, b) => a + (b - a) * R();
 const M = (color, o = {}) => mat({ color, rough: 0.7, ...o });
@@ -18,19 +19,18 @@ export function shellClump(n = 9) {
   for (let i = 0; i < 4; i++) { const a = rr(0, 6.28), r = 0.18 + R() * 0.2, m = mesh(cone, pale, Math.cos(a) * r, 0.01, Math.sin(a) * r); m.scale.setScalar(rr(0.03, 0.05)); g.add(m); }
   return g;
 }
-/** Spondylus: the thorny oyster, red as meat, spined, white at the lip. s = size in metres */
-export function spondylus(s = 0.11, color = '#c22f24') {
-  const g = new THREE.Group(), body = geo('spon', () => { const b = new THREE.SphereGeometry(1, 16, 10); const p = b.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), rib = 1 + 0.07 * Math.sin(a * 14); p.setXYZ(i, x * rib, y * 0.42 * (1 + 0.3 * (1 - Math.abs(y))), z * rib * 0.92); } b.computeVertexNormals(); return b; }), sp = geo('spine', () => { const c = new THREE.ConeGeometry(0.07, 0.55, 5); c.translate(0, 0.27, 0); return c; });
-  const red = M(color, { rough: 0.45 }), lip = M('#f1e3d0', { rough: 0.5 });
-  const b = mesh(body, red); g.add(b); const l = mesh(body, lip, 0, -0.1, 0); l.scale.set(0.93, 0.8, 0.93); g.add(l);
-  for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.35 + (i % 4) * 0.17, m = mesh(sp, red, Math.cos(a) * r, 0.3 * (1 - r * r * 0.6), Math.sin(a) * r); m.rotation.set(Math.sin(a) * r * 1.1, 0, -Math.cos(a) * r * 1.1); m.scale.setScalar(0.7 + (i % 3) * 0.25); g.add(m); }
-  g.scale.setScalar(s); return g;
-}
-/** a heap of shells in a shallow basket: what the raft was full of */
+/** Spondylus: the thorny oyster, red as meat, spined, white at the lip. One merged shell + its lip. */
+const sponGeo = () => geo('spon', () => { const parts = [], b = new THREE.SphereGeometry(1, 14, 9), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), rib = 1 + 0.07 * Math.sin(a * 14); p.setXYZ(i, x * rib, y * 0.42 * (1 + 0.3 * (1 - Math.abs(y))), z * rib * 0.92); } parts.push(b);
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.35 + (i % 4) * 0.17, c = new THREE.ConeGeometry(0.07, 0.55, 5); c.translate(0, 0.27, 0); c.scale(0.7 + (i % 3) * 0.25, 0.7 + (i % 3) * 0.25, 0.7 + (i % 3) * 0.25); c.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.sin(a) * r * 1.1, 0, -Math.cos(a) * r * 1.1))); c.translate(Math.cos(a) * r, 0.3 * (1 - r * r * 0.6), Math.sin(a) * r); parts.push(c); }
+  const g = mergeGeometries(parts.map(q => q.index ? q.toNonIndexed() : q)); g.computeVertexNormals(); return g; });
+const lipGeo = () => geo('sponlip', () => { const b = new THREE.SphereGeometry(0.93, 12, 7); b.scale(1, 0.34, 0.92); b.translate(0, -0.1, 0); return b; });
+export function spondylus(s = 0.11, color = '#c22f24') { const g = new THREE.Group(); g.add(mesh(sponGeo(), M(color, { rough: 0.45 })), mesh(lipGeo(), M('#f1e3d0', { rough: 0.5 }))); g.scale.setScalar(s); return g; }
+/** a heap of shells in a shallow basket: what the raft was full of (3 draw calls) */
 export function shellHeap(n = 26, r = 0.42) {
   const g = new THREE.Group(); g.add(mesh(lathe([[0, 0], [r * 0.8, 0], [r * 1.05, 0.2], [r, 0.2], [r * 0.74, 0.04], [0, 0.03]], 20), mat({ color: '#b9a06a', map: tex.get('thatch'), rough: 0.9 })));
-  for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt(i / n) * r * 0.82, s = spondylus(rr(0.07, 0.11), i % 5 === 0 ? '#ece4d6' : i % 3 ? '#c22f24' : '#a4231f'); s.position.set(Math.cos(a) * q, 0.1 + 0.16 * (1 - q / r), Math.sin(a) * q); s.rotation.set(rr(-0.6, 0.6), rr(0, 6), rr(-0.6, 0.6)); g.add(s); }
-  return g;
+  const A = new THREE.InstancedMesh(sponGeo(), M('#ffffff', { rough: 0.45 }), n), L = new THREE.InstancedMesh(lipGeo(), M('#f1e3d0', { rough: 0.5 }), n), o = new THREE.Object3D(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt(i / n) * r * 0.82; o.position.set(Math.cos(a) * q, 0.1 + 0.16 * (1 - q / r), Math.sin(a) * q); o.rotation.set(rr(-0.6, 0.6), rr(0, 6), rr(-0.6, 0.6)); o.scale.setScalar(rr(0.07, 0.11)); o.updateMatrix(); A.setMatrixAt(i, o.matrix); L.setMatrixAt(i, o.matrix); A.setColorAt(i, c.set(i % 5 === 0 ? '#ece4d6' : i % 3 ? '#c22f24' : '#a4231f')); }
+  A.castShadow = A.receiveShadow = true; g.add(A, L); return g;
 }
 /** the toy-sized balance: a rod, two little pans of beaten gold on threads, a bag of stone weights */
 export function balance(s = 1) {

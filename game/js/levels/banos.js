@@ -18,7 +18,7 @@ let X = null; // everything that dies with a stage restart
 function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart = 'pillion', amb = 'puna_wind' } = {}) {
   const B = L.B;
   if (fresh) {
-    X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); B.veil(0); B.populate({ night, army, guards: true });
+    X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); B.veil(0); B.populate({ night, army, guards: true, n: army ? [7000, 19000, 26000][G.quality | 0] ?? 19000 : undefined }); if (army) lane(L, night);
     const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = .55; p.canAim = false; p.canLock = false; if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
     L.tick(dt => { B.update(dt); if (X) X.t += dt; }); X.H = createHandling(L); discoveries(L); G.audio?.ambience?.(amb);
     for (let i = 0; i < riders; i++) { const r = i >> 1, s = i % 2 ? 1 : -1, x = at.x - Math.sin(yaw) * (5 + r * 3.4) + Math.cos(yaw) * s * 1.3, z = at.z - Math.cos(yaw) * (5 + r * 3.4) - Math.sin(yaw) * s * 1.3; const a = L.ensure('jin' + i, { cast: 'jinete', faction: 'spain', x, z, yaw }); a.nonCombat = true; createMount({ id: 'jh' + i, x, z, yaw, coat: ['bay', 'chestnut', 'grey', 'dun', 'black', 'bay'][i % 6], rider: a, rideable: false }); a.follow(p, { dist: 5 + r * 3.4, side: s * 1.3, speed: 9 }); X.riders.push(a); }
@@ -27,6 +27,11 @@ function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart 
   const p = G.player, m = L.ensure('martinillo', { cast: 'martinillo', faction: 'spain', x: at.x + 1, z: at.z + 1, yaw, weapon: null, offhand: null }); m.nonCombat = true;
   if (mart === 'pillion') { if (p.horse && m.pillion !== p.horse) pillion(m, p.horse); } else if (mart) { if (m.anchor) unpillion(m, mart.x, mart.z, mart.yaw ?? yaw); else if (fresh) m.place(mart.x, mart.z, mart.yaw ?? yaw); m.human?.expression?.('fear'); }
   return p;
+}
+// the lane itself: four more files each side of the royal road, shoulder to shoulder for its whole length, so that from the saddle there is no end to them
+function lane(L, night) {
+  const B = L.B, pts = B.path.filter(q => q.s > 300 && q.x > -34 && q.z > 34 && q.x < 200), cr = G.crowd; if (!cr?.add || pts.length < 4) return;
+  for (const s of [-1, 1]) opt(() => cr.add({ kind: 'inca_army', count: [500, 1000, 1400][G.quality | 0] ?? 1000, area: { path: pts.map(q => [q.x + Math.cos(q.yaw) * s * 10.4, q.z - Math.sin(q.yaw) * s * 10.4]), w: 5.6, dx: 1.3, dz: 1.45 }, livery: s > 0 ? ['bone', 'crimson'] : ['chequer_red', 'bone'], weapon: night ? 'none' : 'pike', shields: 0, yaw: (x, z) => { let b = pts[0], bd = 1e9; for (const q of pts) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < bd) { bd = d; b = q; } } return Math.atan2(b.x - x, b.z - z); }, drill: 1, variation: .1, anim: night ? 'sit' : 'guard' }));
 }
 // small things worth riding over to: a page for the codex and one plain sentence. Remembered for the level, so a retry does not repeat them.
 const FINDS = [
@@ -72,7 +77,7 @@ const orders = {
   async run(L) {
     const an = L.B.anchors, p = G.player, H = X.H, piz = L.actor('piz');
     if (!L.state.intro) { L.state.intro = 1; L.cutscene(true); await L.guard(G.ui.interlude(INTERLUDES.banos)); G.ui.chapter(L.def.meta); await L.wait(1.2); }
-    L.cutscene(true); music(null); await cam(L, { from: [p.pos.x + 7, p.pos.y + 1.2, p.pos.z - 6.5], to: [p.pos.x + 5.5, p.pos.y + 1.5, p.pos.z - 5.5], look: () => [p.pos.x, p.pos.y + 1.9, p.pos.z - .6], fov: 34, dur: 2.5 });
+    L.cutscene(true); music(null); await cam(L, { from: [p.pos.x + 6.5, p.pos.y + 1.5, p.pos.z - 7.5], to: [p.pos.x + 5.2, p.pos.y + 1.6, p.pos.z - 6.4], look: () => [p.pos.x - .4, p.pos.y + 1.45, p.pos.z - .5], fov: 38, dur: 2.5 });
     await beat(L, 'orders'); opt(() => G.sky.tween({ weather: 'clear' }, 6)); L.cutscene(false);
     H.zone({ cap: 7.4, T: 0 }); L.objective('Ride out along the causeway', { x: -36, y: 2, z: 172 }); G.ui.hint('{block} takes up the reins. {sprint} lets him go.', 7); music('cajamarca_eve');
     await L.reach(an.start.x + 60, 172, 9); bark('ride', X.riders[0]);

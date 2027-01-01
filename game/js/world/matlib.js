@@ -1,4 +1,4 @@
-// Scanned material library: 46 CC0 photo-scanned surfaces behind one call, lit by render/materials.js. Owner: matlib.
+// Scanned material library: 48 CC0 photo-scanned surfaces behind one call, lit by render/materials.js. Owner: matlib.
 //
 //   await preloadMaterials(['adobe','ashlar'], f => bar(f))   ids omitted = everything. Never required: M() works at once (flat mean colour) and sharpens when the scan arrives.
 //   mesh.material = M('adobe', { tint:'#d8a06a', scale:1, wet:0, moss:0, snow:0, paint:{color:'#b5301f', amount:.7} })     -> shared, cached material
@@ -15,7 +15,6 @@
 //
 // terrainLayers(ids) -> { c, n, mean, rough, index, ready }     DataArrayTexture pair (512 px) for heightfield shaders. c = sRGB albedo + height in alpha, n = normal xy, height, roughness
 // MATGLSL.tile / .blend                                          stochastic tiling and height blending snippets for hand-written shaders
-// skyEnv(name) -> Promise<DataTexture|null>                      small CC0 HDR panoramas for reflections: see ENVS
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { patchToon } from '../render/materials.js';
@@ -23,10 +22,10 @@ import { MANIFEST } from './matlib_manifest.js';
 export { MANIFEST };
 export const MATERIAL_IDS = Object.keys(MANIFEST);
 const ROOT = new URL('../../assets/tex/mat/', import.meta.url), TEST = typeof location !== 'undefined' && /[?&]test/.test(location.search);
-const ALIAS = { stone: 'granite', rock: 'granite', basalt: 'volcanic', whitewash: 'plaster', mud: 'adobe', straw: 'thatch', deck: 'planks', hull: 'planks_tarred', bronze: 'steel', cloth: 'linen', road: 'flagstone', gravel: 'scree', grass: 'grass_alpine', tile: 'roof_tile', bark: 'bark_rough' };
+const ALIAS = { stone: 'granite', rock: 'granite', basalt: 'volcanic', whitewash: 'plaster', mud: 'adobe', straw: 'thatch', deck: 'planks', hull: 'planks_tarred', cloth: 'linen', road: 'flagstone', gravel: 'scree', grass: 'grass_alpine', tile: 'roof_tile', bark: 'bark_rough' };
 const idOf = id => MANIFEST[id] ? id : MANIFEST[ALIAS[id]] ? ALIAS[id] : (console.warn('matlib: unknown material', id), 'granite');
 // micro surface family of render/materials.js laid over the scan for extreme close-ups
-const SURF = { adobe: 'sand', adobe_eroded: 'sand', plaster: 'sand', plaster_flaking: 'sand', clay_cracked: 'sand', sand: 'sand', sand_fine: 'sand', sand_wet: 'sand', wood: 'wood', planks: 'wood', planks_tarred: 'wood', thatch: 'wood', bark_palm: 'wood', bark_rough: 'wood', bark_papery: 'wood', rope: 'cloth', linen: 'cloth', wool: 'cloth', leather: 'hide', gold: 'hammered', silver: 'steel', steel: 'steel' };
+const SURF = { adobe: 'sand', adobe_eroded: 'sand', plaster: 'sand', plaster_flaking: 'sand', clay_cracked: 'sand', sand: 'sand', sand_fine: 'sand', sand_wet: 'sand', wood: 'wood', planks: 'wood', planks_tarred: 'wood', thatch: 'wood', bark_palm: 'wood', bark_rough: 'wood', bark_papery: 'wood', rope: 'cloth', linen: 'cloth', wool: 'cloth', leather: 'hide', gold: 'hammered', silver: 'steel', steel: 'steel', bronze: 'hammered' };
 
 // ---------------------------------------------------------------- loading
 const maps = new Map(), px = (r, g, b) => { const d = new Uint8Array([r, g, b, 255]); return { data: d, width: 1, height: 1 }; }, s8 = v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
@@ -154,7 +153,7 @@ export function M(id, o = {}) {
   id = idOf(id); const key = id + '|' + ser(o); let m = o.unique ? null : cache.get(key); if (m) return m; m = build(id, o); if (!o.unique) cache.set(key, m); return m;
 }
 function build(id, o) {
-  const s = slot(id), info = MANIFEST[id]; load(id); const metal = o.metal ?? (id === 'gold' ? 'gold' : id === 'silver' || id === 'steel' ? 'steel' : undefined);
+  const s = slot(id), info = MANIFEST[id]; load(id); const metal = o.metal ?? (id === 'gold' ? 'gold' : id === 'silver' || id === 'steel' ? 'steel' : id === 'bronze' ? 'bronze' : undefined);
   const m = new THREE.MeshLambertMaterial({ color: o.tint ?? o.color ?? '#ffffff', vertexColors: !!o.vertexColors, side: o.double ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1, emissive: o.emissive ?? '#000000', emissiveIntensity: o.emissiveIntensity ?? 1 }), uvm = o.triplanar === false; if (uvm) m.defines = { ...(m.defines || {}), USE_UV: '' };
   const anti = o.antitile ?? !info.t, paint = o.paint ? typeof o.paint === 'string' || o.paint.isColor ? { color: o.paint } : o.paint : null, layers = !!(o.wet || o.moss || o.snow || o.dust || paint), pc = paint ? ncol.set(paint.color) : null, relief = uvm && o.relief !== 0 && info.t ? (o.relief ?? 0.5) * 0.05 : 0;
   const D = (uvm ? '#define TM_UV\n' : '') + (anti ? '#define TM_ANTI\n' : '') + (layers ? '#define TM_LAYERS\n' : '') + (relief ? '#define TM_RELIEF\n' : '') + (o.flow === 'x' ? '#define TM_TURN\n' : '') + (o.flow === 'z' ? '#define TM_TURNY\n' : '') + (metal ? '#define TM_METAL\n' : '');

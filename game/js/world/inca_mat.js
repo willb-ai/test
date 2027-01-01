@@ -105,8 +105,8 @@ const mats = new Map();
 // scanned surface behind each key: [matlib id, options]. Vertex colour stays the local stone colour (norm 1), the scan brings grain, joints and relief.
 const SCAN = {
   ashlar: ['ashlar', { relief: 0.7, bump: 1.15 }], ashlar_big: ['ashlar_big', { scale: 1.9, relief: 0.8, bump: 1.2 }], polygonal: ['polygonal', { scale: 1.25, relief: 0.8, bump: 1.25 }], fieldstone: ['fieldstone', { relief: 0.7, bump: 1.2 }],
-  rock: ['granite', { tri: 1, bump: 1.2 }], adobe: ['adobe', { tri: 1, dust: 0.25 }], plaster: ['plaster', { tri: 1 }], thatch: ['thatch', { tri: 1, bump: 1.4, rough: 0.05 }], pave: ['flagstone', { tri: 1, dust: 0.3 }], sand: ['sand_fine', { tri: 1 }], turf: ['grass_alpine', { tri: 1 }],
-  rope: ['rope', { antitile: false }], cloth: ['linen', { tri: 1, double: true, scale: 0.6 }],
+  rock: ['granite', { tri: 1, bump: 1.2 }], adobe: ['adobe', { tri: 1, dust: 0.25 }], plaster: ['plaster', { tri: 1 }], thatch: ['thatch', { tri: 1, bump: 1.4, rough: 0.05, norm: 0.6, tint: new THREE.Color(1.4, 1.36, 1.32) }], pave: ['flagstone', { tri: 1, dust: 0.3 }], sand: ['sand_fine', { tri: 1 }], turf: ['grass_alpine', { tri: 1 }],
+  rope: ['rope', { antitile: false }], cloth: ['wool', { tri: 1, double: true, scale: 1.5, antitile: false }],
 };
 /** every mesh of this module goes through here; all use vertex colours */
 export function surf(k) {

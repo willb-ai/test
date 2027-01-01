@@ -24,7 +24,7 @@ L={
  'wood':('rough_wood',512,1.2,0,{}),'planks':('weathered_brown_planks',1024,2.2,1,{}),'planks_tarred':('dark_wooden_planks',512,2.2,1,{}),
  'thatch':('thatch_roof_angled',1024,2.0,0,{'flat':.7,'tgt':(178,140,82),'sat':.5,'contrast':1.25}),'roof_tile':('clay_roof_tiles_02',1024,3.2,1,{'flat':.3}),
  'rope':('Rope001',512,.5,1,{}),'linen':('rough_linen',512,.35,0,{'flat':1,'tgt':(214,203,180)}),'wool':('Fabric045',512,.35,0,{'flat':1}),'leather':('brown_leather',512,.5,0,{'flat':.8}),
- 'gold':('Metal042A',512,1.2,0,{'flat':1}),'silver':('Metal041A',512,1.2,0,{'flat':1}),'steel':('Metal061A',512,1.0,0,{'flat':1}),
+ 'gold':('Metal042A',512,1.2,0,{'flat':1}),'silver':('Metal041A',512,1.2,0,{'flat':1}),'steel':('Metal061A',512,1.0,0,{'flat':1}),'bronze':('Metal048A',512,1.0,0,{'flat':1,'tgt':(168,112,58)}),
  'cobble':('cobblestone_floor_08',1024,2.6,1,{}),'flagstone':('monastery_stone_floor',1024,3.4,1,{'flat':.5}),
 }
 LUM=np.array([.2126,.7152,.0722],np.float32)

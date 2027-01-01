@@ -123,8 +123,8 @@ export async function createBoard(L, { x, y, z, yaw = 0, s = .075 } = {}) {
   await deps(); const THREE = T3, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; L.addDyn(g);
   const base = new THREE.Mesh(new THREE.BoxGeometry(s * 8 + .08, .035, s * 8 + .08), MATF({ color: '#4a1c10', rough: .5 })); base.position.y = -.0185; g.add(base);
   const sqGeo = new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), light = MATF({ color: '#f1dca8', rough: .35 }), dark = MATF({ color: '#7a1a20', rough: .35 });
-  for (let i = 0; i < 64; i++) { const m = new THREE.Mesh(sqGeo, (F(i) + R(i)) % 2 ? light : dark); m.position.set((F(i) - 3.5) * s, .001, (R(i) - 3.5) * s); m.receiveShadow = true; g.add(m); }
-  const P3 = i => new THREE.Vector3((F(i) - 3.5) * s, 0, (R(i) - 3.5) * s), pieces = new Map(), pool = [];
+  for (let i = 0; i < 64; i++) { const m = new THREE.Mesh(sqGeo, (F(i) + R(i)) % 2 ? light : dark); m.position.set((3.5 - F(i)) * s, .001, (R(i) - 3.5) * s); m.receiveShadow = true; g.add(m); }
+  const P3 = i => new THREE.Vector3((3.5 - F(i)) * s, 0, (R(i) - 3.5) * s), pieces = new Map(), pool = [];
   const mk = p => { const o = PROPS.chess_piece({ type: TYPE[p.toUpperCase()], white: isW(p) }); o.scale.setScalar(s / .065); o.userData.p = p; g.add(o); return o; };
   const glow = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(s * .36, s * .5, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), glow('#ffd36a', .95)); ring.position.y = .004; ring.visible = false; g.add(ring);
@@ -148,7 +148,7 @@ export async function createBoard(L, { x, y, z, yaw = 0, s = .075 } = {}) {
    * o: {G, game | fen, style, maxMoves (White moves), minMoves (before leaving is offered), onMove(n, who, move, state) async hook, hintAfter (s idle before the assist glows), label}
    */
   B.play = async o => {
-    const G = o.G, spec = GAMES[o.game] || {}, style = { ...STYLES[o.style || spec.style || 'lord'], rnd: L.rng }, helper = { ...STYLES.helper, rnd: L.rng }; let st = o.state || fromFEN(o.fen || spec.fen || START), n = 0, result = null; B.set(st); B.cursor = 12; B.sel = -1;
+    const G = o.G, spec = GAMES[o.game] || {}, style = { ...STYLES[o.style || spec.style || 'lord'], rnd: L.rng }, helper = { ...STYLES.helper, depth: o.helpDepth || STYLES.helper.depth, rnd: L.rng }; let st = o.state || fromFEN(o.fen || spec.fen || START), n = 0, result = null; B.set(st); B.cursor = 12; B.sel = -1;
     const end = () => { const s2 = status(st); return s2 === 'mate' ? (st.turn === 'w' ? 'black' : 'white') : s2 === 'play' ? null : 'draw'; };
     const HELP = 'Move: choose a square   {interact}: lift / set down   {jump}: ask for a move' + (o.canLeave === false ? '' : '   {dodge}: leave the board');
     while (!(result = end())) {
@@ -169,7 +169,7 @@ export async function createBoard(L, { x, y, z, yaw = 0, s = .075 } = {}) {
         if (o.canLeave !== false && n >= (o.minMoves || 0) && (I.pressed('dodge') || I.pressed('skip'))) { result = 'adjourned'; return true; }
         const k = .75 + .25 * Math.sin(G.time * 5); hintM.material.opacity = hintF.material.opacity = .8 * k; const so = pieces.get(B.sel); for (const [i, p] of pieces) p.position.y = i === B.sel ? s * .35 : 0; return false;
       });
-      B.clearMarks(); if (!mv) break; for (const p of pieces.values()) p.position.y = 0; await B.move(mv, G); st = B.state; n++; if (o.onMove) await o.onMove(n, 'white', mv, st); if ((result = end())) break;
+      B.clearMarks(); if (!mv) break; for (const p of pieces.values()) p.position.y = 0; await B.move(mv, G); st = B.state; n++; if (o.onMove) await o.onMove(n, 'white', mv, st); if ((result = end())) break; if (o.stopBeforeReply && n >= o.stopBeforeReply) { result = 'adjourned'; break; }
       // ---- he thinks
       G.ui.setObjective('', ''); await L.wait(.5 + L.rng() * (style.depth > 2 ? 1.6 : .8)); const r = choose(st, style); if (!r) break; await B.move(r, G); st = B.state; if (o.onMove) await o.onMove(n, 'black', r, st);
     }

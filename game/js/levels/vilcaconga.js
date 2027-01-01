@@ -31,7 +31,7 @@ const gorge = {
     // the lady's keeper, at her door
     { const a = Math.PI / 2 + 0.25; npc(L, 'mamacona', 'mamacona', WD.HOUSE.x + Math.sin(a) * 4.4, WD.HOUSE.z + Math.cos(a) * 4.4, a); }
     // the column, strung out down the road behind
-    T(() => G.crowd.add({ kind: 'horseman', count: 14, area: { path: [{ x: -36, z: -600 }, { x: -14, z: -548 }, { x: -2, z: -512 }], w: 5 }, yaw: 0.3, anim: 'idle', seed: 3 }));
+    T(() => G.crowd.add({ kind: 'horseman', count: 14, area: { path: [{ x: -52, z: -672 }, { x: -44, z: -630 }, { x: -38, z: -606 }], w: 5 }, yaw: 0.2, anim: 'idle', seed: 3 }));
     T(() => G.crowd.add({ kind: 'spaniard', count: 18, area: { x: -14, z: -500, w: 16, d: 14 }, anim: 'idle', yaw: { x: 0, z: -470 }, seed: 5 }));
     T(() => G.crowd.add({ kind: 'bearer', count: 34, area: { x: 22, z: -512, w: 20, d: 22 }, anim: 'sit', seed: 7 }));
     T(() => G.crowd.add({ kind: 'inca_army', count: 26, area: { x: -22, z: -476, w: 18, d: 8 }, anim: 'idle', livery: ['earth3', 'ochre'], weapon: 'spear', yaw: { x: 0, z: -436 }, drill: 0, seed: 11 }));
@@ -43,6 +43,10 @@ const gorge = {
     T(() => WD.world.houseLamp.intensity = 14);
     K.fire({ x: WD.HOUSE.x + 0.6, y: G.world.terrainAt(WD.HOUSE.x, WD.HOUSE.z) + 0.25, z: WD.HOUSE.z + 0.3 }, { size: 0.32, light: false, smoke: 0.3 });
     const condors = T(() => G.L && import('../chars/animals.js').then(m => T(() => m.flock('condor', 5, { x: 30, z: -436, r: 70, h: -18 }))));
+    // nothing here is for climbing, and the river does not give people back
+    p.canClimb = false; K.tick(() => { if (p.pos.y < -45 && !p.dead) { L.fail('The river took you.', 'Apurímac: the lord who speaks.'); return false; } });
+    const gate = G.world.addBox({ x: 0, y: -1, z: B.n - 4.2, w: 3.2, h: 4, d: 0.5, cam: false, climb: false }); K.own({ remove: () => G.world.remove(gate) });
+    T(() => A('canari1').place(0, B.n - 4.9, Math.PI));
     // ---- AWE: nobody speaks until he has walked to the edge and looked down
     L.objective('Walk to the edge', { x: WD.OVER.x, y: 1, z: WD.OVER.z });
     let sarpayDone = false;
@@ -64,6 +68,7 @@ const gorge = {
     // ---- the crossing
     L.objective('Lead your horse across', { x: 0, y: 0, z: B.s + 6 }, 'Walk. When he snorts, stop and hold {interact}: talk to him.');
     await L.useOnce(H, 'Take the rein', { r: 3 });
+    G.world.remove(gate); T(() => A('canari1').moveTo(-4.4, B.n - 9.5, { speed: 1.6, face: 0.6 }));
     T(() => A('page').moveTo(-8, -488, { speed: 1.4 }));
     await crossing(L, K, H);
     // ---- the far bank: fire, and a man coming down out of the dusk
@@ -77,7 +82,7 @@ const gorge = {
     T(() => m.face(p.pos)); T(() => p.face?.(m.pos)); T(() => m.human.expression('fear'));
     await L.say(...S.messenger);
     music('ride_night', { fade: 3 });
-    await L.fade(true, 0.9); K.end();
+    await L.fade(true, 0.9); p.canClimb = true; K.end();
   },
 };
 // The bridge is alive: it has its own swing, the wind adds to it, and a horse hates it. Nothing on screen but the horse tells you how he is.
@@ -221,7 +226,7 @@ const trumpet = {
 
 export default {
   sky: SKY.dusk, terrain: WD.terrain,
-  async build(L) { WD.build(L); },
+  async build(L) { await WD.build(L); },
   stages: [gorge, ride, trumpet, ...ringStages],
   chronicle: { ...S.chronicle, invented: S.chronicle.invented + ' The painted house stood above the river and its keeper is recorded; her meeting with Pizarro is not. The scale of the bridge towers and the number of torches are exaggerated for drama.' },
 };

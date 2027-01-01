@@ -11,6 +11,9 @@ import * as INCA from '../world/inca.js';
 import * as P from '../world/props.js';
 import * as MON from '../world/monuments.js';
 
+// The finished battle set for this ridge belongs to world/arenas.js. Until it exists this file builds its own ring; when it does, its ground and
+// scenery are laid over ours (the ring floor itself stays flat, because the staging stands on it). ?noarena=1 keeps ours.
+let ARENA = null; try { const m = await import('../world/arenas.js'); if (typeof m.arenaVilcacongaRidge === 'function' && m.arenaVilcacongaRidge.plan && !/noarena/.test(globalThis.location?.search || '')) ARENA = m.arenaVilcacongaRidge; } catch (e) { ARENA = null; }
 export const T = (f, d = null) => { try { return f(); } catch (e) { console.warn('[vilca] ' + (e?.message || e)); return d; } };
 // ------------------------------------------------------------------------------------------------ the line of the land
 export const DEPTH = 128;
@@ -26,9 +29,11 @@ export const RING = { x: -30, z: 372, y: 168, r: 15 };
 export const PLAIN = { x: 455, z: 455, y: 188, r: 100 };
 export const OVER = { x: 54, z: zc(54) - rimW(54) - 5 };
 export const HOUSE = { x: -84, z: -524 };
-export const START = { x: -34, z: -600 };
+export const START = { x: -33, z: -592 };
 export const ROAD_N = [[-52, -676], [-40, -612], [-14, -548], [0, -506], [0, -477]];
 export const ROAD_H = [[-30, 392], [-8, 440], [-52, 500], [-18, 566], [-44, 660]];
+let aPlan;
+const arenaPlan = () => { if (aPlan === undefined) { aPlan = null; if (ARENA) try { const q = ARENA.plan({ x: RING.x, y: RING.y, z: RING.z, ry: 0 }); if (q && typeof q.height === 'function' && (q.hx || 0) < 280 && (q.hz || 0) < 280) aPlan = q; } catch (e) { aPlan = null; } } return aPlan; };
 const along = (pts, x, z) => { let m = 1e9, y = 0, s = 0, acc = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (L * L)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < m) { m = d; y = lerp(a[2], b[2], t); s = acc + L * t; } acc += L; } return [m, y, s]; };
 export const ridgeAt = (x, z) => along(RIDGE, x, z);
 
@@ -61,12 +66,17 @@ export function base(x, z) {
 // roads: cut before the terrain is made
 let carves = null;
 function getCarves() { return carves ||= [T(() => roadCarve(ROAD_N, 3.6, { style: 'highland_paved', height: base })), T(() => roadCarve(RIDGE.map(p => [p[0], p[1]]), 2.7, { style: 'stair', height: base })), T(() => roadCarve(ROAD_H, 2.6, { style: 'stair', height: base }))]; }
-export function height(x, z) { let h = base(x, z); for (const c of getCarves()) if (c) h = c(x, z, h); return h; }
+export function height(x, z) {
+  let h = base(x, z); for (const c of getCarves()) if (c) h = c(x, z, h);
+  const a = arenaPlan(); if (a) { const d = Math.hypot(x - RING.x, z - RING.z); if (d < 600) { let q = h; try { q = a.height(x, z, h); } catch (e) { q = h; } if (Number.isFinite(q)) h = flatten(q, x, z, RING.x, RING.z, RING.r + 1, RING.y, 10); } }
+  return h;
+}
 
 export const terrain = {
   size: 1360, segments: 512, height, palette: 'puna', dry: 0.8,
   splat(x, z, h, slope, n) {
     let o = {}; for (const c of getCarves()) if (c?.splat) o = c.splat(x, z, o) || o;
+    const a = arenaPlan(); if (a?.splat) try { o = a.splat(x, z, h, slope, n, o) || o; } catch (e) { }
     const d = Math.abs(z - zc(x)); if (d < rimW(x) + 6) { o.rock = Math.max(o.rock || 0, 1 - smooth(rimW(x) - 2, rimW(x) + 6, d + n * 3)); }
     const dr = Math.hypot(x - RING.x, z - RING.z); if (dr < 22) { o.dirt = 1 - smooth(13, 21, dr + n * 3); }
     const dp = Math.hypot(x - PLAIN.x, z - PLAIN.z); if (dp < 60) { o.dirt = Math.max(o.dirt || 0, (1 - smooth(16, 40, dp + n * 6)) * 0.9); }
@@ -111,7 +121,7 @@ function burnedTwin(L) {
 }
 function flag(tex, w, h, color) { return T(() => G.fx.flag({ tex, w, h, color })) || new THREE.Group(); }
 
-export function build(L) {
+export async function build(L) {
   const F = G.flora, q = [0.6, 1, 1.2][G.quality] ?? 1, N = n => Math.round(n * q), cr = getCarves();
   W.L = L;
   // ---- roads: the royal road down to the river, the stair up the ridge, the stair on the hill
@@ -141,7 +151,8 @@ export function build(L) {
   if (W.roadR) { for (const s of [70, 250, 430]) T(() => W.roadR.place(INCA.apacheta({ h: 1.1 + (s % 3) * 0.3 }), s, s % 140 ? 1 : -1, 2.6)); W.chaskiAt = W.roadR.at(Math.min(W.roadR.length - 20, 330)); }
   T(() => INCA.put(L, INCA.apacheta({ h: 3.2 }), SHOULDER.x + 7, SHOULDER.z + 3, 1.2));
   // ---- the ring: a ruined corral of field stone, open to the north
-  W.ringWalls = []; { const R = rng(12), n = 11; for (let i = 0; i < n; i++) { if (i === 0 || i === 5) continue; const a = (i / n) * Math.PI * 2, len = 6.6 + R() * 1.2, h = 0.8 + R() * 0.7; T(() => INCA.put(L, INCA.wall({ len, h, style: 'fieldstone', niches: 0, seed: i + 3 }), RING.x + Math.sin(a) * RING.r, RING.z - Math.cos(a) * RING.r, -a + Math.PI, RING.y - 0.1)); } }
+  W.arena = null; if (arenaPlan()) try { W.arena = await ARENA(L, { plan: arenaPlan() }); } catch (e) { console.warn('[vilca] arena', e?.message || e); W.arena = null; }
+  W.ringWalls = []; if (!W.arena) { const R = rng(12), n = 11; for (let i = 0; i < n; i++) { if (i === 0 || i === 5) continue; const a = (i / n) * Math.PI * 2, len = 6.6 + R() * 1.2, h = 0.8 + R() * 0.7; T(() => INCA.put(L, INCA.wall({ len, h, style: 'fieldstone', niches: 0, seed: i + 3 }), RING.x + Math.sin(a) * RING.r, RING.z - Math.cos(a) * RING.r, -a + Math.PI, RING.y - 0.1)); } }
   W.dead = []; for (let i = 0; i < 5; i++) { const x = RING.x + 6.5 + (i % 2) * 0.5, z = RING.z - 4 + i * 1.75; const c = T(() => P.put(L, P.corpse_cover({ seed: i + 1 }), x, z, Math.PI / 2 + (i - 2) * 0.06)); W.dead.push({ x, z, obj: c }); }
   T(() => P.put(L, P.campfire({ lit: false }), RING.x, RING.z + 1, 0));
   // ---- Jaquijahuana: a bare square with a low wall, a cross, and a post the camera will not look at

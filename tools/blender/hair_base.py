@@ -25,7 +25,8 @@ def scalp(recede=0., nape=0.):
 def STYLE_swept(L):   # an older man's hair, grown out a little and pushed back off a high forehead; grey at the temples
     n = int(1300 * LODN[L]); P, N, v = scatter(scalp(.8), n, 3); x = P[:, 0] - HEAD[0]; side = ss(.03, .08, np.abs(x)); grey = np.clip(.40 + .22 * side + .10 * vnoise(P, 30, 2) + (rnd(n, 4) - .5) * .16, 0, 1)
     flow = lambda P, N: np.stack([(P[:, 0] - HEAD[0]) * 2.2, np.full(len(P), -.55), np.full(len(P), -1.)], 1)
-    return [cards(P, N, flow, .05 + .035 * rnd(n, 5), (.011 + .008 * rnd(n, 6)) * LODW[L] ** 1.5, segs=[4, 3, 2][L], lift=lambda t: .0015 + .009 * np.sin(t * 2.2), col=np.random.default_rng(8).choice([0, 1, 2, 3, 4, 5], n, p=[.2, .2, .2, .2, .1, .1]), seed=9, grey=grey)]
+    edge = [] if L else [cards(*scatter(scalp(.8) * (scalp(.8) < .75), 420, 17, thr=.12)[:2], flow, .022 + .02 * rnd(420, 18), .008 + .006 * rnd(420, 19), segs=3, lift=lambda t: .001 + .006 * t, col=np.random.default_rng(20).choice([4, 5, 6], 420), seed=21, grey=np.full(420, .6))]   # thin baby hair softens the hairline
+    return edge + [cards(P, N, flow, .05 + .035 * rnd(n, 5), (.011 + .008 * rnd(n, 6)) * LODW[L] ** 1.5, segs=[4, 3, 2][L], lift=lambda t: .0015 + .009 * np.sin(t * 2.2), col=np.random.default_rng(8).choice([0, 1, 2, 3, 4, 5], n, p=[.2, .2, .2, .2, .1, .1]), seed=9, grey=grey)]
 def STYLE_cropped(L):   # cut short all round, combed forward from the crown: the Inca nobleman's head under the llautu
     n = int(1400 * LODN[L]); P, N, v = scatter(scalp(.1), n, 11)
     flow = lambda P, N: (P - CROWN) * [1, 1, 1] + [0, -.02, .0]
@@ -37,8 +38,8 @@ def STYLE_long(L):   # shoulder length, centre parting, hanging free below the e
 def beard(L, n0, length, seed, dens=1., stache=1.):
     n = int(n0 * LODN[L]); sel = B.beard.copy(); x, y, z = (B.X - HEAD).T; lipband = ss(.005, .02, y + .012) * ss(.06, .03, np.abs(x)); sel *= 1 - (1 - stache) * lipband; P, N, v = scatter(sel, n, seed, thr=.35); y = P[:, 1] - HEAD[1]; chin = ss(-.02, -.075, y) * ss(.07, .02, np.abs(P[:, 0] - HEAD[0])); up = ss(-.01, .015, y)
     flow = lambda P, N: np.stack([(P[:, 0] - HEAD[0]) * 1.5 + np.sign(P[:, 0] - HEAD[0]) * 2.2 * ss(-.012, .012, P[:, 1] - HEAD[1]), np.full(len(P), -1.), np.full(len(P), .22)], 1)
-    ln = length * (.45 + .75 * chin + .25 * rnd(n, seed + 1)) * (1 - .6 * up); return [cards(P, N, flow, ln, (.009 + .007 * rnd(n, seed + 2)) * LODW[L] ** 1.5, segs=[3, 2, 2][L], lift=lambda t: .001 + .005 * t, hug=.55, gravity=.35, col=np.random.default_rng(seed + 3).choice([2, 3, 4, 5, 7, 7], n), seed=seed + 4, grey=np.clip(.42 + .2 * chin + .1 * vnoise(P, 40, 3) + (rnd(n, seed + 5) - .5) * .16, 0, 1))]
-def STYLE_beard_thin(L): return beard(L, 900, .024, 31)           # a soldier's trimmed beard, going grey at the chin
+    ln = length * (.45 + .75 * chin + .25 * rnd(n, seed + 1)) * (1 - .72 * up); return [cards(P, N, flow, ln, (.009 + .007 * rnd(n, seed + 2)) * LODW[L] ** 1.5, segs=[3, 2, 2][L], lift=lambda t: .001 + .005 * t, hug=.55, gravity=.35, col=np.random.default_rng(seed + 3).choice([2, 3, 4, 5, 7, 7], n), seed=seed + 4, grey=np.clip(.42 + .2 * chin + .1 * vnoise(P, 40, 3) + (rnd(n, seed + 5) - .5) * .16, 0, 1))]
+def STYLE_beard_thin(L): return beard(L, 1000, .024, 31, stache=.55)           # a soldier's trimmed beard, going grey at the chin
 def STYLE_beard_full(L): return beard(L, 1100, .06, 41)
 def STYLE_stubble(L): return beard(L, 700, .008, 51)
 STYLES = {k[6:]: (v, k.startswith('STYLE_beard') or k == 'STYLE_stubble') for k, v in list(globals().items()) if k.startswith('STYLE_')}

@@ -10,5 +10,7 @@
 export { arenaPunaNight } from './arenas_puna.js';
 export { arenaFortStair } from './arenas_fort.js';
 export { arenaCajamarcaPlaza } from './arenas_plaza.js';
+export { arenaVilcacongaRidge } from './arenas_ridge.js';
+export { arenaCuscoTerraces } from './arenas_terraces.js';
 export { Arena } from './arenas_kit.js';
 export const demo = async (G, q) => (await import('./arenas_demo.js')).demo(G, q);

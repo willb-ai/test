@@ -23,3 +23,16 @@ export function tocapu(g, x, y, s, R) {
 export function weaveDrift(g, w, h, seed = 5, k = .10) { const R = rnd(seed); for (let y = 0; y < h;) { const d = 2 + R() * 9; g.fillStyle = R() < .5 ? `rgba(0,0,0,${R() * k})` : `rgba(255,235,200,${R() * k * .7})`; g.fillRect(0, y, w, d); y += d; } }
 register('tocapu', (g, w, h, [cols = 12, seed = 3]) => { const n = +cols, s = w / n, R = rnd(+seed * 977 + 13); for (let j = 0; j * s < h; j++) for (let i = 0; i < n; i++) tocapu(g, i * s, j * s, s, R); weaveDrift(g, w, h); });
 register('checker', (g, w, h, [a = 'black', b = 'white', n = 8]) => { const C = { black: '#1b1716', white: '#e9dfc8', red: '#a2202f' }, s = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? C[a] : C[b]; g.fillRect(i * s, j * s, s + 1, s + 1); } weaveDrift(g, w, h); });
+// A royal unku, laid out for the `unku` garment: x = once round the body (front centre at .5, side seams at .25 / .75), y = shoulder (top) to hem. Original composition in the Inca grammar:
+// plain field, stepped yoke at the neck, a belt of tocapu at the waist, a worked hem.
+register('unku_royal', (g, w, h, [field = '#a4161f', seed = 7]) => {
+  const R = rnd(+seed * 131 + 5); g.fillStyle = field; g.fillRect(0, 0, w, h); const s = w / 20, y0 = Math.round(h * .40);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 20; i++) tocapu(g, i * s, y0 + j * s, s, R);
+  g.fillStyle = '#1b1514'; g.fillRect(0, y0 - 5, w, 5); g.fillRect(0, y0 + 3 * s, w, 5); g.fillStyle = '#e0a92a'; g.fillRect(0, y0 - 9, w, 4); g.fillRect(0, y0 + 3 * s + 5, w, 4);
+  for (const cx of [w * .5, 0, w]) for (let k = 0; k < 8; k++) { const ww = (8 - k) * s * .5, yy = k * s * .62, hh = s * .62 + 1; g.fillStyle = '#1b1514'; g.fillRect(cx - ww, yy, ww * 2, hh); g.fillStyle = k % 2 ? '#e0a92a' : '#ede3cc'; g.fillRect(cx - ww + 3, yy, ww * 2 - 6, hh - 3); if (k < 7) { g.fillStyle = field; g.fillRect(cx - ww + s * .5 + 3, yy, (ww - s * .5 - 3) * 2, hh); } } // stepped V, front and back
+  const hy = h - s * 1.5; for (let i = 0; i < 40; i++) { g.fillStyle = ['#e0a92a', '#1b1514', '#ede3cc', '#1f2f4f'][i % 4]; g.fillRect(i * s / 2, hy, s / 2 + 1, s * .5); g.fillStyle = ['#1b1514', '#ede3cc', '#1f2f4f', '#e0a92a'][i % 4]; g.fillRect(i * s / 2, hy + s * .5, s / 2 + 1, s * .5); } g.fillStyle = '#e0a92a'; g.fillRect(0, hy - 4, w, 4);
+  weaveDrift(g, w, h, 9, .08);
+});
+// cords wound round a head (llautu) or a waist: 'cords:#a,#b,...' one colour per turn
+register('cords', (g, w, h, cols) => { const c = cols.length ? cols : ['#b3262b', '#e0a92a', '#1f2f4f', '#b3262b', '#ede3cc']; const s = h / c.length; c.forEach((k, i) => { g.fillStyle = k; g.fillRect(0, i * s, w, s + 1); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, i * s, w, Math.max(1, s * .12)); }); });
+register('stripes', (g, w, h, cols) => { const c = cols.length ? cols : ['#7a1f24', '#d9a521', '#1e1a18']; const s = w / (c.length * 4); for (let i = 0; i * s < w; i++) { g.fillStyle = c[i % c.length]; g.fillRect(i * s, 0, s + 1, h); } weaveDrift(g, w, h); });

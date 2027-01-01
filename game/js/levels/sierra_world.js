@@ -26,7 +26,8 @@ function base(x, z) {
   const crest = Math.exp(-(((z + 255) / 42) ** 2)) * smooth(22, 95, Math.abs(x + 335)) * 52 * smooth(80, 0, x); w += crest;       // the last ridge, notched at the pass
   w += smooth(-345, -395, z) * smooth(40, 120, x) * 40;                                                                       // valley closes to the east
   let h = lerp(e, w, kx); const up = smooth(430, 250, z);
-  h += 112 * Math.exp(-(((x - 96) / 62) ** 2)) * up * (1 - .35 * smooth(-300, -450, z)) + ridged(x / 110 + 3, z / 110, 4, 2) * 34 * up * Math.exp(-(((x - 96) / 90) ** 2)); // the snow ridge between the two halves
+  const rk = smooth(210, 70, z), rc = lerp(64, 96, rk), rw = lerp(45, 75, rk), rg = Math.exp(-(((x - rc) / rw) ** 2));
+  h += lerp(105, 150, rk) * rg * up * (1 - .35 * smooth(-300, -450, z)) + ridged(x / 110 + 3, z / 110, 4, 2) * 34 * up * rg; // the snow ridge between the two halves
   const rough = lerp(.25, 1, up); h += fbm(x / 46, z / 46, 4) * 6.5 * rough + fbm(x / 11, z / 11, 3) * 1.1 * rough;
   if (z > 380) h += Math.max(0, noise2(x / 38, z / 24, 4)) * 2.2 * smooth(380, 410, z) * smooth(466, 440, z);                    // dunes
   h += bump(x, z, P.sum1.x, P.sum1.z, 26, 34) + bump(x, z, P.sum2.x, P.sum2.z, 24, 30) + bump(x, z, P.sum3.x, P.sum3.z, 13, 8) + bump(x, z, -330, 34, 20, 14);
@@ -93,7 +94,7 @@ export async function build(L) {
   add(INCA.house({ w: 11, d: 6, style: 'fieldstone', paint: 'red' }), P.weavers.x, P.weavers.z, 2.2, 44); clear(P.weavers.x, P.weavers.z, 16);
   RP.chaskiHuts(L, rd.paved, 96, { off: 1.2 }); rd.paved.place(RP.topu({}), 70, 1, 1.3); rd.paved.place(RP.slabStack({}), 130, -1, 1.2);
   for (let i = 0; i < 5; i++) { const x = 200 + i * 2, z = 236 - i * 1; } // (terraces below are part of the ground)
-  try { add(INCA.terrace({ len: 56, tiers: 6 }), 208, 246, 2.35, gy(208, 246) - 4); } catch (e) { console.warn('terrace', e.message); }
+
   rd.stair.place(RP.cairn({ h: 1.1, stone: 'granite' }), 8, -1, 1.2); rd.ledge.place(RP.apacheta({ h: 2.4 }), 6, -1, 1.5);
   // ---------------- the fort: a stair on the edge of the world. Empty: its crowds are never raised.
   const A = W.fort = await arenaFortStair(L, { plan }); A.makers = {}; for (const f of A.flames) f.on = 0;
@@ -114,5 +115,8 @@ export async function build(L) {
   S('rock_cluster', 160, { x0: -460, z0: -480, x1: 40, z1: 300 }, { slope: .95 }); S('polylepis', 24, { x0: -400, z0: -40, x1: -280, z1: 90 }, { collide: true }); S('flower_mix', 160, { x0: -300, z0: -120, x1: -100, z1: 140 }); S('totora', 200, { x0: -240, z0: -70, x1: -150, z1: 80 }, { m: 3 });
   S('cliff_rock', 30, { x0: -440, z0: -300, x1: -200, z1: -210 }, { slope: 1 }); S('molle', 30, { x0: -480, z0: -490, x1: -120, z1: -350 }, { collide: false });
   try { const { mapRoad } = await import('../ui/map.js'); for (const k in ROADS) mapRoad?.(ROADS[k].p.map(p => [p[0], p[1]])); } catch (e) { }
+  /** far sets are switched off when the camera is nowhere near them: returns a tick */
+  W.cull = () => { const items = []; for (const o of L.group.children) { if (o === T.group || /^road/.test(o.name) || A.airs?.includes(o)) continue; const fort = o === A.group; if (!fort && !o.position.x && !o.position.z) continue; items.push([o, o.position.x, o.position.z, fort ? 620 : o.name === 'paintedPalace' ? 420 : 320]); }
+    let t = 0; return dt => { if ((t -= dt) > 0) return; t = .4; const c = G.camera.position; for (const [o, x, z, far] of items) o.visible = Math.hypot(c.x - x, c.z - z) < far; for (const o of A.airs || []) o.visible = A.group.visible && c.x > 120; }; };
   return W;
 }

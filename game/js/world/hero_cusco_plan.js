@@ -48,20 +48,23 @@ export const inCity = (x, z) => x > -66 && x < 121 && z > -200 && z < 316;
 export const CUSCO_TERRAIN = {
   size: 1040, segments: 620, palette: 'gold', snowLine: 400, height: groundH,
   splat(x, z, h, s, n) {
-    const o = {}; if (inR(R.haukay, x, z, 1)) return { grass: 0, dry: 0, dirt: 0, rock: 0, sand: 1, path: 0, terrace: 0 }; if (inR(R.kusi, x, z, 3)) return { grass: 0, dry: .1, dirt: .35, rock: 0, sand: .6, path: 0, terrace: 0 };
+    const o = {}; if (inR(R.haukay, x, z, 1)) return { grass: 0, dry: .3, dirt: .12, rock: 0, sand: .58, path: 0, terrace: 0 }; if (inR(R.kusi, x, z, 3)) return { grass: 0, dry: .1, dirt: .35, rock: 0, sand: .6, path: 0, terrace: 0 };
     if (x < -24 && x > -66 && z > 204 && z < 306) return { grass: 0, dry: 0, dirt: 0, rock: 0, sand: 1, path: 0, terrace: 0 };
     if (inCity(x, z) || (x > -250 && x < -60 && z > -120 && z < 320)) { o.grass = .05; o.dry = .1; o.dirt = .8; o.rock = 0; o.sand = .25; return o; }
     if (z < -112) C_().splat(x, z, o); if (Math.abs(x) > 130) { o.terrace = .5 * smooth(.2, .0, Math.abs(n - .1)); } return o;
   },
   grass: { kind: 'ichu', density: .5, height: .5, mask: (x, z) => inCity(x, z) || (x > -250 && x < -60 && z > -130 && z < 330) || (x > 120 && x < 250 && z > -130 && z < 330) ? 0 : Math.min(1, Math.max(0, C_().dist(x, z))) },
-  far: [{ kind: 'andes', height: .92, snow: .8, seed: 11, heroes: 9 }], water: null,
+  far: [{ kind: 'andes', dir: Math.PI + .5, arc: 3.5, soft: .5, height: .92, snow: .8, seed: 11, heroes: 9 }, { kind: 'hills', height: .35, snow: 0, seed: 5 }], water: null, // snow ranges north and west, behind and beside the rider; the sunrise side stays bare so the Sun clears the ridge of the pillars
 };
 /** light. G.sky.set(CUSCO_SKY.dawn); G.sky.tween(CUSCO_SKY.sunrise, 14) ... sunAz is measured from +Z towards +X in this frame */
 export const CUSCO_SKY = {
-  dawn: { preset: 'cusco', time: 5.6, sunEl: 5.2, sunAz: 15, sunI: .55, ambI: .62, zenith: '#141a3e', mid: '#5a4a66', horizon: '#f08a30', glow: '#ffb040', ambSky: '#4c5496', dust: .5, stars: .12, cloud: .42, shafts: .7, cloudShadow: 0 },
-  sunrise: { preset: 'cusco', time: 6.4, sunEl: 11.5, sunAz: 17, sunI: 1.55, ambI: .72, dust: .62, shafts: 1, cloudShadow: .12 },
-  morning: { preset: 'cusco', time: 8.6, sunEl: 36, sunAz: 34, sunI: 1.5, ambI: .8, dust: .5, dustH: 26, shafts: .9, zenith: '#2f5a9a', mid: '#b99a6c', horizon: '#ffc458', cloudShadow: .1 },
-  noon: { preset: 'cusco', time: 11.7, sunEl: 66, sunAz: -38, sunI: 1.7, ambI: .85, dust: .34, dustH: 22, shafts: .5, zenith: '#16418c', mid: '#5f8fb4', horizon: '#ffd894', glow: '#fff0c0', aerial: '#b89a78', ambSky: '#7c92d0', sunSize: 1, cloudShadow: .1 },
+  // saffron on black: the light is yellow, the shade is violet-blue, and the dust lies in the valley floor below the eye, never in the lanes
+  dawn: { preset: 'cusco', time: 5.6, sunEl: 3.2, sunAz: 15, sunI: .32, ambI: .5, zenith: '#0d1236', mid: '#3d3a6a', horizon: '#e8742a', glow: '#ff9c34', aerial: '#4a4470', ambSky: '#3c4696', ambGround: '#5a4050', dust: .3, dustH: 16, dustY: -22, stars: .2, cloud: .42, shafts: .5, cloudShadow: 0, fogNear: 160 },
+  sunrise: { preset: 'cusco', time: 6.4, sunEl: 11.5, sunAz: 17, sunI: 1.75, ambI: .62, zenith: '#1a2c72', mid: '#7a6a98', horizon: '#ffb02e', glow: '#ffd05a', aerial: '#9a7a78', ambSky: '#5a66cc', ambGround: '#a06a44', dust: .36, dustH: 15, dustY: -22, shafts: 1, cloudShadow: .1, fogNear: 160 },
+  morning: { preset: 'cusco', time: 8.6, sunEl: 36, sunAz: 34, sunI: 1.6, ambI: .72, zenith: '#1c4690', mid: '#7f94b4', horizon: '#ffc868', glow: '#ffe09a', aerial: '#a89a90', ambSky: '#6a7ed4', ambGround: '#b08050', dust: .26, dustH: 15, dustY: -22, shafts: .8, cloudShadow: .1, fogNear: 180 },
+  noon: { preset: 'cusco', time: 11.7, sunEl: 66, sunAz: -38, sunI: 1.75, ambI: .8, dust: .2, dustH: 14, dustY: -22, shafts: .5, zenith: '#113a88', mid: '#5f8fb8', horizon: '#ffd894', glow: '#fff0c0', aerial: '#a8a090', ambSky: '#7c92d8', ambGround: '#b89060', sunSize: 1, cloudShadow: .1, fogNear: 200 },
   burning: { preset: 'cusco', time: 6.2, sunEl: 7, sunAz: 17, sunI: .8, ambI: .5, zenith: '#14080c', mid: '#5a1c14', horizon: '#ff6a1c', glow: '#ff8a2c', aerial: '#6a2a1c', dust: 1, dustH: 60, cloud: .8, shafts: 1, sunColor: '#ff6a2a' },
 };
+// inside the great halls: CUSCO_SKY.inside(name) = the same hour with no sky light and no dust
+CUSCO_SKY.inside = (n = 'noon') => ({ ...CUSCO_SKY[n], indoor: 1, dust: 0, shafts: 0 });
 export { raw, pl, inR };

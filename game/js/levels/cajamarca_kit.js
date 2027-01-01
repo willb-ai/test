@@ -5,19 +5,19 @@ import { Actor } from '../core/actor.js';
 import { createPlayer } from '../game/player.js';
 import { createHorse, createAnimal } from '../chars/animals.js';
 import { SCRIPT } from '../data/script/index.js';
-import { W, F, CAMP, put } from './cajamarca_world.js';
+import { W, F, CAMP, put, interior, setBreach } from './cajamarca_world.js';
 export const S = SCRIPT.cajamarca, PI = Math.PI, auto = () => !!G.test?.auto;
 const OFF = [];
 /** run when the stage ends or restarts */
 export const later = fn => (OFF.push(fn), fn);
 /** every stage starts from the same state whether fresh or continued: only the player is carried over */
-export function begin(L, fresh, { sky, x, z, yaw = 0, y = F, music, amb }) {
+export function begin(L, fresh, { sky, x, z, yaw = 0, y, music, amb, keep = false, inside = 'night', breach = false }) {
   for (const f of OFF.splice(0)) try { f(); } catch (e) { /* already gone */ }
   if (!fresh) { for (const a of [...G.actors]) if (a !== G.player) a.remove(); G.crowd?.clear(); G.fx?.reset?.(); L.cam.release(); G.mode = 'play'; }
   G.pipeline?.duotone?.(null); G.pipeline?.desat?.(0); G.timeScale = 1; G.ui.letterbox?.(false); G.ui.counter?.('caj', null); G.cajVia = []; document.body.classList.remove('caj-own');
-  G.sky.set({ reset: true, ...sky }); G.combat.setRules({});
+  G.sky.set({ reset: true, ...sky }); G.combat.setRules({}); interior(inside); setBreach(breach); G.cajGuard = false;
   if (fresh || !G.player) createPlayer({ cast: 'pizarro', x, z, yaw });
-  const p = G.player; p.place(x, z, yaw, y); p.freeze?.(false); p.anim?.setStance?.('relaxed'); p.coldness = 0; p.setCameraMode?.('follow'); p.resetCamera?.(yaw);
+  const p = G.player; if (fresh || !keep) p.place(x, z, yaw, y ?? G.world.groundY(x, z, 2.5)); p.freeze?.(false); p.anim?.setStance?.('relaxed'); p.coldness = 0; p.canClimb = false; p.setCameraMode?.('follow'); p.resetCamera?.(yaw);
   if (music !== undefined) G.audio.music(music, { fade: 2.5 }); if (amb !== undefined) G.audio.ambience(amb);
   return p;
 }
@@ -46,7 +46,12 @@ export async function say(L, lines, { walk, own = false } = {}) {
 export async function scene(L, fn) { L.cutscene(true); try { await fn(); } finally { L.cutscene(false); G.ui.letterbox?.(false); } }
 export const shot = (L, o) => { L.cam.shot({ dur: 6, ...o }); };
 /** objective, plus the way there for the test driver */
-export function goal(L, text, target = null, via = [], sub = '') { L.objective(text, target, sub); G.cajVia = via.map(v => Array.isArray(v) ? { x: v[0], z: v[1] } : v); }
+export function hallOf(q) { for (const t of ['N', 'S', 'P', 'V']) { const ds = W.A[t + '.door']; if (!ds) continue; let b = null, bd = 1e9; for (const d of ds) { const dd = Math.hypot(q.x - d.x, q.z - d.z); if (dd < bd) { bd = dd; b = d; } } const nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), dep = (q.x - b.x) * nx + (q.z - b.z) * nz; if (dep < -1.2 && dep > -21 && bd < 24) return { tag: t, d: b, nx, nz }; } return null; }
+export function goal(L, text, target = null, via = [], sub = '') {
+  L.objective(text, target, sub); const p = G.player, tp = target && (target.pos || target.position || target), h = p && hallOf(p.pos), ht = tp && hallOf(tp), thru = (q, s) => [[q.d.x - q.nx * 3 * s, q.d.z - q.nz * 3 * s], [q.d.x + q.nx * 3 * s, q.d.z + q.nz * 3 * s]];
+  if (h?.tag !== ht?.tag) via = [...(h ? thru(h, 1) : []), ...via, ...(ht ? thru(ht, -1) : [])];
+  G.cajVia = via.map(v => Array.isArray(v) ? { x: v[0], z: v[1] } : v);
+}
 export const bark = (who, text, dur = 3.2) => { if (!G.ui.busy) G.ui.bark(who, text, dur); };
 /** stay and hold {interact}: resolves when held long enough */
 export function hold(L, target, label, secs, { r = 2.4 } = {}) {

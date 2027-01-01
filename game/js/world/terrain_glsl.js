@@ -191,7 +191,7 @@ export const GROUND_COLOR = `
   // sand: wind ripples, damp and dark at the tide line, a film of water that mirrors the sky
   float wl = gtI.w;
   if (wSand > .01) {
-    vec4 q; vec3 n2; gtScan(6., P.xz + vec2(z0.r, z0.g) * 5., dx.xz, dy.xz, D, q, n2); float rp = z0.r * .55 + texture2D(gtZ, P.xz * .0041).r * .45; vec3 sc = mix(mix(gtP[12], gtP[13], .6), gtP[13], smoothstep(.25, .55, rp)); sc = mix(sc, gtP[14], smoothstep(.50, .75, rp) * .8); sc *= mix(vec3(1.), q.rgb, 1.15);
+    vec4 q; vec3 n2; gtScan(6., P.xz + vec2(z0.r, z0.g) * .7, dx.xz, dy.xz, D, q, n2); float rp = z0.r * .55 + texture2D(gtZ, P.xz * .0041).r * .45; vec3 sc = mix(mix(gtP[12], gtP[13], .6), gtP[13], smoothstep(.25, .55, rp)); sc = mix(sc, gtP[14], smoothstep(.50, .75, rp) * .8); sc *= mix(vec3(1.), q.rgb, 1.15);
     float k = tmOver(H, q.a * .5 + .35, clamp(wSand + (nb - .5) * 1.2 * wSand * (1. - wSand) * 3., 0., 1.), s);
     float lap = sin(uTime * .55 + z0.r * 9.) * .5 + .5, wet = 1. - smoothstep(wl + .10 + gtWaves * (.10 + .22 * lap), wl + .30 + gtWaves * (.45 + .30 * lap), P.y + (z1.r - .5) * .22), film = 1. - smoothstep(wl + .02 + gtWaves * (.06 + .2 * lap), wl + .10 + gtWaves * (.16 + .25 * lap), P.y + (z1.r - .5) * .10);
     c = mix(c, sc, k); G = mix(G, vec3(n2.x, 0., n2.y) * 1.25, k); ro = mix(ro, .88, k); H = mix(H, q.a, k); wet *= max(k, .55 * step(P.y, wl + 1.)); film *= k; c *= mix(vec3(1.), vec3(.42, .42, .46), wet); ro = mix(ro, .42, wet); ro = mix(ro, .09, film); G *= (1. - .45 * wet) * (1. - .85 * film);

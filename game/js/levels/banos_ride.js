@@ -52,7 +52,7 @@ export function createHandling(L) {
 // ------------------------------------------------------------------ the boy on the crupper
 /** seat an actor behind the saddle of a mount. Returns undo(). */
 export function pillion(actor, mount) {
-  const seat = mount.seat, o = new THREE.Object3D(); (seat.parent || mount.root).add(o); o.position.copy(seat.position); o.quaternion.copy(seat.quaternion); o.translateZ(-.52); o.translateY(.03);
+  const seat = mount.seat, o = new THREE.Object3D(); (seat.parent || mount.root).add(o); o.position.copy(seat.position); o.quaternion.copy(seat.quaternion); o.translateZ(-.78); o.translateY(-.06);
   actor.anchor = o; actor.ghost = true; actor.pillion = mount; actor.anim?.setStance?.('ride'); actor.human?.expression?.('closed');
   return () => { o.removeFromParent(); if (actor.anchor === o) actor.anchor = null; actor.pillion = null; actor.anim?.setStance?.('relaxed'); };
 }

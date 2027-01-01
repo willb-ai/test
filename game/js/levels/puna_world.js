@@ -13,7 +13,7 @@ import { createWeapon } from '../chars/weapons.js';
 const PI = Math.PI;
 export const PLAN = arenaPunaNight.plan({ x: 0, y: 0, z: -250, ry: 0 });
 /** Tumbes: local +Z looks down the street to the sea (world -Z) */
-export const TUM = { x: 60, z: 345, y: 3.2, ry: PI };
+export const TUM = { x: 60, z: 375, y: 3.2, ry: PI };
 export const EMB = { x: -250, z: 262 };
 export const EST = { x: -222, z: -264 };
 export const shoreM = x => 252 + 9 * Math.sin(x * 0.013 + 1) + 5 * Math.sin(x * 0.041) + 4 * noise2(x / 30, 2.2);
@@ -40,13 +40,14 @@ function splat(x, z, h, sl, n) {
   return PLAN.splat(x, z, h, sl, n, o);
 }
 export const terrain = {
-  ...PLAN.terrainOpts, size: 1000, height, splat, palette: 'coast', grass: false,
+  ...PLAN.terrainOpts, size: 1000, segments: 512, height, splat, palette: 'coast', grass: false,
   water: { level: 0, waves: 0.75, color: '#c2562a', shallow: '#e08a3c', deep: '#3a1c4e', foam: 0.3 },
-  far: [{ kind: 'jungle', dir: PI, arc: 1.5, height: 0.9 }, { kind: 'hills', dir: 0, arc: 1.5, height: 0.8 }, { kind: 'sea' }],
+  far: [{ kind: 'jungle', dir: PI, arc: 1.5, height: 0.4 }, { kind: 'hills', dir: 0, arc: 1.5, height: 0.7 }, { kind: 'sea' }],
 };
 /** water colours by hour */
 export const SEA = { gold: ['#d07a3a', '#f0b060', '#4a2a5a'], day: ['#2a8aa8', '#7fd0c4', '#143a7a'], sunset: ['#d4501e', '#ff9a3a', '#3a1650'], dusk: ['#5a2e58', '#b0563c', '#1a1040'], night: ['#06222e', '#0a1c24', '#02081a'], ash: ['#4a5560', '#7a8488', '#1c2430'], noon: ['#3a7e98', '#9cc8b8', '#1c3a68'] };
-export function sea(name) { const c = SEA[name]; G.terrain?.group.traverse(o => { const u = o.material?.uniforms; if (u?.wMid && c) { u.wMid.value.set(c[0]).convertSRGBToLinear?.(); u.wShal.value.set(c[1]).convertSRGBToLinear?.(); u.wDeep.value.set(c[2]).convertSRGBToLinear?.(); } }); }
+const _c = new THREE.Color(); const setC = (u, hex) => { if (!u) return; _c.set(hex); const v = u.value; if (v.isColor) v.copy(_c); else if (v.isVector3 || v.isVector4) { v.x = _c.r; v.y = _c.g; v.z = _c.b; } };
+export function sea(name) { const c = SEA[name]; if (!c) return; G.terrain?.group.traverse(o => { const u = o.material?.uniforms; if (u?.wMid) { setC(u.wMid, c[0]); setC(u.wShal, c[1]); setC(u.wDeep, c[2]); } }); }
 
 // ------------------------------------------------------------------ static set: a group in its own frame, with colliders and plants that can be switched off
 const SIG = g => Object.keys(g.attributes).sort().map(k => k + g.attributes[k].itemSize).join('|') + (g.index ? 'i' : '');
@@ -111,7 +112,7 @@ const RED = '#d8321c', YEL = '#ffb321', WHT = '#fff4e0', MUD = M.ST.mud;
 function tumbesAlive() {
   const S = new Scene('tumbes1528', TUM.x, TUM.z, TUM.ry, TUM.y), R = rng(528), PAINTS = [RED, YEL, null, RED, '#f2e2c4', null, YEL]; let hi = 0;
   for (let gx = -3; gx <= 3; gx++) for (let gz = -1; gz <= 3; gz++) {
-    if (!gx || !gz || (gz === -1 && Math.abs(gx) < 2)) continue; const cx = gx * 15 + Math.sign(gx), cz = gz * 15 + 1; if (Math.hypot(cx, cz) > 56) continue;
+    if (!gx || !gz || (gz === -1 && Math.abs(gx) < 2) || (Math.abs(gx) === 3 && gz !== 1)) continue; const cx = gx * 15 + Math.sign(gx), cz = gz * 15 + 1; if (Math.hypot(cx, cz) > 56) continue;
     const w = 9.6 + R() * 1.6, d = 8.8 + R() * 1.4, h = 3.1 + R() * 1.7, side = Math.abs(gx) === 1, ry = side ? (gx > 0 ? -PI / 2 : PI / 2) : gz > 1 && R() < 0.5 ? PI : 0;
     S.put(M.adobeHouse({ w, d, h, style: 'coast', paint: PAINTS[hi++ % 7], seed: 40 + hi }), cx, cz, ry, 0);
   }
@@ -153,11 +154,11 @@ function tumbesAlive() {
   S.put(P.well({ roof: false }), -21, -9.5, 0, 0); S.mark('wash', -19, -7.2, 0.6);
   // green around the town: maize, palms, algarrobo
   for (let i = 0; i < 120; i++) { const a = R() * PI * 2, r = 64 + R() * 34, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) < 7 && z > 0) continue; if (z < -40 && Math.abs(x) < 40) continue; S.plant(i % 4 === 3 ? 'palm' : i % 9 === 0 ? 'algarrobo' : 'maize', x, z, { scale: 0.9 + R() * 0.5 }); }
-  for (const [x, z] of [[-9, 58], [9.5, 60], [-8.5, 50], [8, 9], [-8.6, -9.4], [30, -12], [-36, 10], [37, 26], [-24, 52], [26, 52]]) S.plant('palm', x, z, { scale: 1 + R() * 0.5 });
+  for (const [x, z] of [[-9, 58], [9.5, 60], [-8.5, 50], [-11, 74], [10, 79], [-9, 90], [12, 94], [8, 9], [-8.6, -9.4], [30, -12], [-36, 10], [37, 26], [-24, 52], [26, 52]]) S.plant('palm', x, z, { scale: 1 + R() * 0.5 });
   // the beach: balsas drawn up, nets drying
-  S.put(P.balsa_raft({ sail: false }), -16, 84, 0.4, S.gy(-16, 84) + 0.3, false); S.put(P.balsa_raft({ sail: false, hut: false }), 19, 86, -0.5, S.gy(19, 86) + 0.3, false);
-  for (const [x, z] of [[-7, 76], [11, 74], [24, 79]]) { const a = cloth(4.2, 2.2, '#8a7a5a', { hang: true, wind: 0.15, texName: 'rope' }); S.add(a, x, S.gy(x, z) + 2.3, z, R() * 3); for (const s of [-1, 1]) { const p = box(0.08, 2.4, 0.08, { color: '#6d4427' }); p.position.set(s * 2.1 * Math.cos(a.rotation.y), 1.2 + S.gy(x, z), -s * 2.1 * Math.sin(a.rotation.y)); p.position.x += x; p.position.z += z; S.g.add(p); } }
-  S.mark('beach', 0, 86, PI); S.mark('square', 0, 2, PI); S.mark('street', 0, 40, PI);
+  S.put(P.balsa_raft({ sail: false }), -16, 111, 0.4, S.gy(-16, 111) + 0.3, false); S.put(P.balsa_raft({ sail: false, hut: false }), 19, 113, -0.5, S.gy(19, 113) + 0.3, false);
+  for (const [x, z] of [[-9, 98], [11, 95], [25, 101]]) { const a = cloth(4.2, 2.2, '#8a7a5a', { hang: true, wind: 0.15, texName: 'rope' }); S.add(a, x, S.gy(x, z) + 2.3, z, R() * 3); for (const s of [-1, 1]) { const p = box(0.08, 2.4, 0.08, { color: '#6d4427' }); p.position.set(s * 2.1 * Math.cos(a.rotation.y), 1.2 + S.gy(x, z), -s * 2.1 * Math.sin(a.rotation.y)); p.position.x += x; p.position.z += z; S.g.add(p); } }
+  S.mark('beach', 0, 104, PI); S.mark('square', 0, 2, PI); S.mark('street', 0, 40, PI);
   bake(S.g); return S;
 }
 function tumbesAsh() {
@@ -168,7 +169,7 @@ function tumbesAsh() {
   try { S.put(fountain({}), 20, -27, -PI / 2, 0); } catch { /* no fountain */ }
   for (let i = 0; i < 40; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.025, 0.4 + R() * 0.8, 4), mat({ color: '#15110f', rough: 1 })); p.position.set(14 + R() * 11, 0.3, -35 + R() * 16); p.rotation.set((R() - 0.5) * 0.7, 0, (R() - 0.5) * 0.7); S.g.add(p); }
   for (const [x, z] of [[5.3, 15], [-5.4, 26], [3.2, -12], [-30, -5.4], [8, -8]]) { const j = P.pot_aribalo({ h: 0.9, c: '#3a2a24' }); S.put(j, x, z, R() * 6, 0.12, false); j.rotation.z = 1.45; }
-  S.put(P.balsa_raft({ sail: false, hut: false, cargo: false }), 19, 86, -0.5, S.gy(19, 86) + 0.2, false);
+  S.put(P.balsa_raft({ sail: false, hut: false, cargo: false }), 19, 113, -0.5, S.gy(19, 113) + 0.2, false);
   for (const n of ['bird', 'top', 'dais', 'plank', 'gun', 'stairFoot', 'arbour', 'fountain', 'garden', 'wash', 'beach', 'square', 'street', 'loom']) { /* same marks as the living town, filled by world() */ }
   for (const [x, z, sc] of [[-9, 58, 1.2], [9.5, 60, 1], [37, 26, 1.1]]) S.plant('palm', x, z, { scale: sc });
   for (let i = 0; i < 30; i++) { const a = R() * PI * 2, rr = 66 + R() * 30; S.plant(i % 3 ? 'bush' : 'algarrobo', Math.sin(a) * rr, Math.cos(a) * rr, { scale: 0.8 + R() * 0.5 }); }
@@ -223,7 +224,7 @@ export async function build(L) {
   const t = W.sets.alive = tumbesAlive(), a = W.sets.ash = tumbesAsh(); a.marks = { ...t.marks, ...a.marks }; W.sets.embark = embark(); W.sets.estero = estero();
   for (const s of Object.values(W.sets)) { L.group.add(s.g); s.isOn = true; s.on(false); }
   // the ship of 1528, at anchor off Tumbes; only seen in the memory
-  try { const ship = P.caravel({ sails: 'furled' }); ship.position.set(TUM.x + 34, 0, shoreM(TUM.x + 34) - 92); ship.rotation.y = 1.2; L.group.add(ship); W.ship = ship; ship.visible = false; } catch (e) { console.warn('puna: no caravel', e); }
+  try { const ship = P.caravel({ sails: 'furled' }); ship.position.set(TUM.x + 30, 0, shoreM(TUM.x + 30) - 84); ship.rotation.y = 1.2; L.group.add(ship); W.ship = ship; ship.visible = false; } catch (e) { console.warn('puna: no caravel', e); }
   W.arena = await arenaPunaNight(L, { plan: PLAN }); arenaShow(false);
 }
 export function arenaShow(v) { const A = W.arena; if (!A) return; A.group.visible = v; for (const o of A.airs || []) o.visible = v; for (const l of A.pool || []) l.visible = v; }
