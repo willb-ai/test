@@ -22,7 +22,7 @@ export const loadFabrics = () => once('fabrics', async () => {
 });
 const keys = Object.keys(FABRIC), U = v => ({ value: v }), LA = keys.map(k => new THREE.Vector4(...FABRIC[k].slice(0, 4))), LB = keys.map(k => new THREE.Vector4(...FABRIC[k].slice(4))), LC = keys.map((k, i) => SRC[k] ?? i);
 const PARS = NOISE + `
-precision highp sampler2DArray; uniform sampler2DArray uFab, uPat; uniform vec4 uLA[${NF}], uLB[${NF}]; uniform float uLC[${NF}]; uniform vec3 uFlash; uniform vec3 uDirtC; varying vec4 vMat; varying vec2 vFu, vPu; varying vec3 vHP; float cMetal, cAO, cSpec, cSheen;
+precision highp sampler2DArray; uniform sampler2DArray uFab, uPat; uniform vec4 uLA[${NF}], uLB[${NF}]; uniform float uLC[${NF}]; uniform vec3 uFlash; uniform vec3 uDirtC; varying vec4 vMat; varying vec2 vFu, vPu; varying vec3 vHP; varying float vBend; float cMetal, cAO, cSpec, cSheen;
 `;
 const COLOR = `
 {
@@ -30,19 +30,24 @@ const COLOR = `
   vec4 t = texture(uFab, vec3(vFu * la.x, uLC[L])); float pt = vMat.y * 255. - 1.;
   if (pt > -.5) { vec4 p = texture(uPat, vec3(vPu, floor(pt + .5))); diffuseColor.rgb *= p.rgb; float g = smoothstep(.75, .25, p.a); cMetal = max(cMetal, g); } // pattern alpha below .5 = metal thread
   float tone = mix(.5, t.r, 1. - smoothstep(6., 22., dz)); diffuseColor.rgb *= 1. + (tone - .5) * 2. * lb.x;
-  float n1 = pN(vHP * 7.), n2 = pN(vHP * 38.); diffuseColor.rgb *= .90 + .20 * n1; tRough = clamp(la.z + (t.a - .5) * .55 + (n2 - .5) * .12, .08, 1.); tDetK = 0.; tSkinW = 0.;
+  float n1 = pN(vHP * 7.), n2 = pN(vHP * 38.), n3 = pN(vec3(vFu * vec2(420., 5.), 2.)), n4 = pN(vec3(vFu * vec2(4., 380.), 5.)); diffuseColor.rgb *= .92 + .16 * n1;
+  if (cMetal < .5) { // plant and insect dyes on hand-spun yarn: never a pure primary, every thread took the dye a little differently, and the sun has been at it
+    float lu = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)), sa = 1. - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lu) * vec3(1.06, .99, .90), (.10 + .24 * sa * sa) + .10 * (n1 - .5));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.80, .74, .70), sa * .55) * (1. + ((n3 * .35 + n4 * .65) - .5) * .26 * (1. - smoothstep(3., 11., dz)) * (1. - step(float(L_LEA), float(L)) * step(float(L), float(L_SUE)))); } tRough = clamp(la.z + (t.a - .5) * .55 + (n2 - .5) * .12, .08, 1.); tDetK = 0.; tSkinW = 0.;
   float wear = vMat.w * 2. - 1.; // + ridge, - crevice
-  if (cMetal < .5) { float ed = smoothstep(.15, .8, wear + (n2 - .5) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + .012, ed * .55); }
-  else { float rust = smoothstep(.52, .80, n1 * .55 + n2 * .45 - wear * .30) * uDirtC.z * step(L_STEEL_A, float(L)) * step(float(L), L_STEEL_B); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.115, .050, .022), rust * .75); cMetal *= 1. - rust * .8; tRough = mix(tRough, .85, rust); tRough *= 1. - .30 * smoothstep(.1, .8, wear); diffuseColor.rgb *= .62 + .38 * smoothstep(-.6, .1, wear); }
+  if (cMetal < .5) { float ed = smoothstep(.15, .8, wear + (n2 - .5) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + .012, ed * .40); }
+  else { float rust = .7 * smoothstep(.56, .86, n1 * .30 + n2 * .70 - wear * .34) * uDirtC.z * step(L_STEEL_A, float(L)) * step(float(L), L_STEEL_B); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.115, .050, .022), rust * .75); cMetal *= 1. - rust * .8; tRough = mix(tRough, .85, rust); tRough *= 1. - .30 * smoothstep(.1, .8, wear); diffuseColor.rgb *= .62 + .38 * smoothstep(-.6, .1, wear); }
   // road dust climbs from the hem and sits in the folds
-  float du = uDirtC.x * smoothstep(.35, .85, n2 * .45 + n1 * .35 + .55 * smoothstep(.85, .0, vHP.y) * uDirtC.y + .15 * (1. - cAO)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .19, .12), du * .6 * (1. - .6 * cMetal)); tRough = mix(tRough, .95, du * .7);
+  float hem = smoothstep(.75, .02, vHP.y) * uDirtC.y, du = uDirtC.x * (.16 + .84 * smoothstep(.30, .95, hem * .85 + n2 * .28 + .10 * n1)) * (.8 + .4 * n2); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20, .145, .095), diffuseColor.rgb * 1.5 + .03, .35), du * .55 * (1. - .6 * cMetal)); tRough = mix(tRough, .95, du * .7);
 }
-`.replace('L_STEEL_A', FAB.mail + '.').replace('L_STEEL_B', FAB.steel + '.');
+`.replace('L_LEA', FAB.leather + '.').replace('L_SUE', FAB.suede + '.').replace('L_STEEL_A', FAB.mail + '.').replace('L_STEEL_B', FAB.steel + '.');
 const NORMAL = `
 { // cotangent frame from the cloth's own metres, so weave never stretches with the texture atlas
   int L = int(vMat.x * 255. + .5); vec4 la = uLA[L]; float cr = uLB[L].z, dz = length(vViewPosition); vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vFu), s1 = dFdy(vFu); vec3 q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y; float dt = max(dot(T, T), dot(B, B)), sc = dt == 0. ? 0. : inversesqrt(dt); cGN = normal;
   float ff = 1. - smoothstep(4., 16., dz); vec2 m = (texture(uFab, vec3(vFu * la.x, uLC[L])).gb * 2. - 1.) * la.y * ff; 
   if (cr > 0.) m += (texture(uFab, vec3(vFu * 1.15 + .3, 14.)).gb * 2. - 1.) * cr * 1.2 * (1. - smoothstep(10., 40., dz)) ;
+  if (cr > 0. && vBend > .02) { // cloth that is being bent gathers across the limb: ridges round the elbow, the knee, the waist
+    vec2 q = vec2(vFu.y * 1.9 + .2 * vFu.x, vFu.x * .62 + .1); m += (texture(uFab, vec3(q, 14.)).bg * 2. - 1.) * vec2(.5, 1.) * vBend * 2.4 * min(1., cr * 1.8) * (1. - smoothstep(8., 30., dz)); }
   normal = normalize(normal + (T * m.x + B * m.y) * sc * 1.1); }
 `;
 const LIGHT = `
@@ -60,13 +65,15 @@ const LIGHT = `
 `;
 export function clothMaterial(o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'vec3 cGN;\nvoid main() {').replace('#include <normal_fragment_maps>', NORMAL); }; m.customProgramCacheKey = () => 'clothN1';
-  const u = m.userData.u = { uFab: U(get('fabrics')), uPat: { get value() { return patternTex(); } }, uLA: U(LA), uLB: U(LB), uLC: U(LC), uFlash: U(new THREE.Color(0, 0, 0)), uDirtC: U(new THREE.Vector3(o.dust ?? .35, 1, o.rust ?? .5)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .5, sheen: 0, rim: .3, vertexPars: 'attribute vec4 aMat; attribute vec2 aFu, aPu; varying vec4 vMat; varying vec2 vFu, vPu; varying vec3 vHP;', vertexCode: 'vMat = aMat; vFu = aFu; vPu = aPu; vHP = position;', fragPars: PARS, colorCode: COLOR, lightCode: LIGHT, uniforms: u, key: 'cloth5' });
+  const u = m.userData.u = { uFab: U(get('fabrics')), uPat: { get value() { return patternTex(); } }, uLA: U(LA), uLB: U(LB), uLC: U(LC), uBend: U(new Float32Array(80)), uFlash: U(new THREE.Color(0, 0, 0)), uDirtC: U(new THREE.Vector3(o.dust ?? .35, 1, o.rust ?? .5)) };
+  return patchToon(m, { skinned: true, surf: 'none', rough: .5, sheen: 0, rim: .3, vertexPars: 'attribute vec4 aMat; attribute vec2 aFu, aPu; varying vec4 vMat; varying vec2 vFu, vPu; varying vec3 vHP; varying float vBend; uniform float uBend[80];', vertexCode: 'vMat = aMat; vFu = aFu; vPu = aPu; vHP = position; vBend = 0.;\n#ifdef USE_SKINNING\nvBend = dot(skinWeight, vec4(uBend[int(skinIndex.x)], uBend[int(skinIndex.y)], uBend[int(skinIndex.z)], uBend[int(skinIndex.w)]));\n#endif\n', fragPars: PARS, colorCode: COLOR, lightCode: LIGHT, uniforms: u, key: 'cloth8' });
 }
 // ------------------------------------------------------------------ garments
 const refs = new Map(), refD = ref => { if (!ref) return null; const k = JSON.stringify(ref); let d = refs.get(k); if (!d) refs.set(k, d = shapeOf(ref).D); return d; };
 /** base vertices this garment hides */
 export function hideOf(A) { if (!A.a.hide) return null; if (!A.hide) { A.hide = new Uint8Array(human().n); for (let i = 0; i < A.hide.length; i++) A.hide[i] = A.a.hide[i >> 3] >> (i & 7) & 1; } return A.hide; }
+/** how close a base vertex is to the edge of something worn over it: 1 under the edge .. 0 a few centimetres away. Collars, cuffs, hems and cloaks sit in their own shade because of this */
+export function nearEdge(h, steps = 4) { const B = human(), q = B.a.quads; let w = Float32Array.from(h); for (let k = 0; k < steps; k++) { const s = new Float32Array(B.n), c = new Uint8Array(B.n); for (let i = 0; i < q.length; i++) { const a = q[i], b = q[i % 4 === 3 ? i - 3 : i + 1]; s[a] += w[b]; s[b] += w[a]; c[a]++; c[b]++; } const o = w.slice(); for (let i = 0; i < B.n; i++) if (c[i]) o[i] = Math.max(h[i], .45 * w[i] + .55 * s[i] / c[i]); w = o; } return w; }
 const col = new THREE.Color();
 /** pieces: [{asset, opts}] sorted inner to outer. opts: {<slot>: '#colour' | {c, fabric, pattern, uv}, c: default} -> one BufferGeometry */
 export function clothGeo(S, pieces, lod, extra = []) {
@@ -76,13 +83,14 @@ export function clothGeo(S, pieces, lod, extra = []) {
     let F = follow(P, id, bw, D); if (R) F = follow(F, id, bw, R, -1);
     // inner layers lose what an outer layer covers
     let ix = a[q + 'ix']; const over = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide).map(o => hideOf(o.asset)); if (over.length && !A.keep) { const c = new Uint8Array(n); for (let i = 0; i < n; i++) c[i] = over.some(h => h[id[i * 3]] && h[id[i * 3 + 1]] && h[id[i * 3 + 2]]) ? 1 : 0; const o = []; for (let i = 0; i < ix.length; i += 3) if (!(c[ix[i]] && c[ix[i + 1]] && c[ix[i + 2]])) o.push(ix[i], ix[i + 1], ix[i + 2]); ix = o; }
-    parts.push({ n, P: F, N: a[q + 'nrm'], ix, a, q, A, o: p.opts || {} }); nV += n; nI += ix.length;
+    let sh = null; if (lod < 2) { const ov = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide); if (ov.length) { const e = ov.map(o => o.near ||= nearEdge(hideOf(o.asset), 3)); sh = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; for (const w of e) for (let j = 0; j < 3; j++) m = Math.max(m, w[id[i * 3 + j]]); sh[i] = 1 - .55 * m; } } }
+    parts.push({ n, sh, P: F, N: a[q + 'nrm'], ix, a, q, A, o: p.opts || {} }); nV += n; nI += ix.length;
   });
   for (const e of extra) { nV += e.n; nI += e.ix.length; }
   const pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), fu = new Float32Array(nV * 2), pu = new Float32Array(nV * 2), mt = new Uint8Array(nV * 4), co = new Float32Array(nV * 3), wi = new Uint8Array(nV * 4), ww = new Uint8Array(nV * 4), idx = new (nV > 65535 ? Uint32Array : Uint16Array)(nI); let v = 0, t = 0;
   for (const g of parts) {
     const { a, q, A, o, n } = g, sl = a[q + 'sl'], slots = A.slots.map(s => { const e = o[s.name] ?? (s.main ? o.c : null), d = typeof e === 'string' ? { c: e } : e || {}; col.set(d.c || s.color || '#888888'); const pt = d.pattern === undefined ? s.pattern : d.pattern; if (pt && !d.c && !s.color) col.set('#ffffff'); else if (pt && !d.tint) col.set('#ffffff'); return { r: col.r, g: col.g, b: col.b, f: FAB[d.fabric || s.fabric] ?? 0, p: pt ? patternLayer(pt) + 1 : 0, s: d.uv || 1 }; });
-    pos.set(g.P, v * 3); for (let i = 0; i < n; i++) { const s = slots[sl[i]] || slots[0], j = v + i; for (let k = 0; k < 3; k++) nor[j * 3 + k] = g.N[i * 3 + k] / 127; fu[j * 2] = a[q + 'uv'][i * 2] / 4096 * s.s; fu[j * 2 + 1] = a[q + 'uv'][i * 2 + 1] / 4096 * s.s; if (a[q + 'pu']) { pu[j * 2] = a[q + 'pu'][i * 2] / 65535; pu[j * 2 + 1] = a[q + 'pu'][i * 2 + 1] / 65535; } mt[j * 4] = s.f; mt[j * 4 + 1] = s.p; mt[j * 4 + 2] = a[q + 'ao'][i]; mt[j * 4 + 3] = a[q + 'we'] ? a[q + 'we'][i] : 128; co[j * 3] = s.r; co[j * 3 + 1] = s.g; co[j * 3 + 2] = s.b; }
+    pos.set(g.P, v * 3); for (let i = 0; i < n; i++) { const s = slots[sl[i]] || slots[0], j = v + i; for (let k = 0; k < 3; k++) nor[j * 3 + k] = g.N[i * 3 + k] / 127; fu[j * 2] = a[q + 'uv'][i * 2] / 4096 * s.s; fu[j * 2 + 1] = a[q + 'uv'][i * 2 + 1] / 4096 * s.s; if (a[q + 'pu']) { pu[j * 2] = a[q + 'pu'][i * 2] / 65535; pu[j * 2 + 1] = a[q + 'pu'][i * 2 + 1] / 65535; } mt[j * 4] = s.f; mt[j * 4 + 1] = s.p; mt[j * 4 + 2] = a[q + 'ao'][i] * (g.sh ? g.sh[i] : 1); mt[j * 4 + 3] = a[q + 'we'] ? a[q + 'we'][i] : 128; co[j * 3] = s.r; co[j * 3 + 1] = s.g; co[j * 3 + 2] = s.b; }
     wi.set(a[q + 'wi'], v * 4); ww.set(a[q + 'ww'], v * 4); for (let i = 0; i < g.ix.length; i++) idx[t++] = g.ix[i] + v; v += n;
   }
   for (const e of extra) { pos.set(e.P, v * 3); nor.set(e.N, v * 3); co.set(e.C, v * 3); wi.set(e.wi, v * 4); ww.set(e.ww, v * 4); for (let i = 0; i < e.n; i++) { const j = v + i; mt[j * 4] = FAB[e.fabric]; mt[j * 4 + 2] = e.ao?.[i] ?? 255; mt[j * 4 + 3] = 128; if (e.U) { fu[j * 2] = e.U[i * 2]; fu[j * 2 + 1] = e.U[i * 2 + 1]; } } for (let i = 0; i < e.ix.length; i++) idx[t++] = e.ix[i] + v; v += e.n; }

@@ -10,6 +10,7 @@ const HAIR_PARS = NOISE + 'varying vec3 vHP; uniform vec3 uFlash; uniform vec4 u
 const HAIR_COLOR = `
 {
   vec4 h = texture2D(map, vMapUv, .8); vec2 dxy = fwidth(vMapUv) * vec2(textureSize(map, 0)) * 1.7; float mip = clamp(log2(max(dxy.x, dxy.y)), 0., 5.), cov = min(1., h.g * (1.0 + mip * .05)); hS = h.r; hD = h.b;
+  cov *= smoothstep(.02, .17, hD + (h.r - .5) * .10);     // only cards on the hairline start at the sheet's root: they come out of the skin thin
   // every strand keeps its own shade close up; from afar they average out
   float sv = mix(h.r, .5, min(1., mip * .12)); diffuseColor = vec4(vColor.rgb * (.30 + 1.35 * sv), cov);
   tRough = .42; tDetK = 0.; tSheenW = 0.;
@@ -36,6 +37,6 @@ export function hairMaterial({ soft = false, gloss = 1, map = null, all = false 
   const t = map || get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .70, transparent: soft, depthWrite: !soft }); if (soft) m.defines = all ? { HAIR_ALL: 1 } : { HAIR_SOFT: 1 };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <map_fragment>', ''); }; m.customProgramCacheKey = () => 'hairN' + soft;
   const u = m.userData.u = { uFlash: U(new THREE.Color(0, 0, 0)), uHairK: U(new THREE.Vector4(gloss, 1, 0, 0)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hairB1' + soft + all });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hairB2' + soft + all });
 }
 let depth = null; export const hairDepth = () => depth ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: get('hair.webp'), alphaTest: .3 });

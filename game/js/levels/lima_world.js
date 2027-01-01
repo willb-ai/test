@@ -91,7 +91,7 @@ function house() {
   // floors: burnished lime in the rooms, baked tile on the gallery
   const fl = p => { const t = .86 + .07 * noise2(p[0] * .6, p[2] * .6); return [t * 1.22, t * 1.0, t * .76]; }; for (const [x0, x1, z0, z1, y] of [[-20.4, 20.4, -18.9, -1.9, F1], [-7.3, 7.3, -32.8, -18.5, F2]]) plane(k, 'plaster', x0, x1, z0, z1, y + .006, fl, Math.ceil((x1 - x0) / 1.5), Math.ceil((z1 - z0) / 1.5));
   k.paving('pave', -20.9, 24.3, -2, 1.5, F1 + .012, C('#d8754a'), { size: .42, dep: .03 }); k.paving('pave', -4.9, 4.9, 1.5, 2.6, F1 + .012, C('#d8754a'), { size: .42, dep: .03 });
-  plane(k, 'earth', -20.9, 24.3, -2, 1.5, F1 + .0095, C('#6e4a36')); plane(k, 'earth', -4.9, 4.9, 1.5, 2.6, F1 + .0095, C('#6e4a36'));
+  plane(k, 'earth', -20.9, 24.3, -2, 1.5, F1 + .0095, C('#a8815f')); plane(k, 'earth', -4.9, 4.9, 1.5, 2.6, F1 + .0095, C('#a8815f'));
   // window lattices of turned cedar in the two slots; frames in the inner doorway
   for (const x of [-5.9, 5.9]) for (let i = 1; i < 4; i++) k.tube('wood', [[x - .475 + i * .2375, F1 + 1.1, -2.3], [x - .475 + i * .2375, F1 + 5.1, -2.3]], t => .022 + .008 * Math.sin(t * 60), WOOD, { sides: 6 });
   for (const s of [-1, 1]) k.slab('wood', s * 1.1, F2, -18.62, .16, 5.3, .22, WOOD, { bev: .03 }); k.slab('wood', 0, F2 + 5.2, -18.62, 2.7, .26, .3, WOOD, { bev: .04 });

@@ -4,14 +4,14 @@
 import { I, clamp, sstep } from './anim_core.js';
 const HANDS = { // outward-x space, wrist targets; f fingers, d thumb, e elbow
   hang: [{ p: [.262, .888, .012], f: [-.10, -1, .10], d: [-.25, .05, 1] }, { p: [.256, .902, .088], f: [-.14, -1, .22], d: [-.35, .1, 1] }],
-  belt: [{ p: [.262, .888, .012], f: [-.10, -1, .10], d: [-.25, .05, 1] }, { p: [.205, 1.045, .165], f: [-.86, -.42, .12], d: [-.25, .80, .30], e: [.72, -.35, -.62] }],
+  belt: [{ p: [.262, .888, .012], f: [-.10, -1, .10], d: [-.25, .05, 1] }, { p: [.212, 1.030, .135], f: [-.72, -.60, .20], d: [-.15, .75, .30], e: [.78, -.35, -.55] }],
   folded: [{ p: [.088, .925, .212], f: [-.80, -.58, .10], d: [-.10, .62, .75], e: [.74, -.5, -.38] }, { p: [.066, .945, .238], f: [-.78, -.60, -.06], d: [-.10, .62, .75], e: [.74, -.5, -.38] }],
   hip: [{ p: [.262, .888, .012], f: [-.10, -1, .10], d: [-.25, .05, 1] }, { p: [.262, 1.075, .035], f: [-.58, -.62, .52], d: [-.50, .25, -.80], e: [.92, .05, -.42] }],
   mantle: [{ p: [.262, .888, .012], f: [-.10, -1, .10], d: [-.25, .05, 1] }, { p: [.105, 1.235, .225], f: [-.62, .50, .30], d: [.1, .7, .45], e: [.55, -.80, -.2] }],
 };
 export function createIdle(h, seed) {
   let r = Math.floor(seed * 1e5 + 71) % 2147483647 || 1; const R = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) R();
-  const sp = h.spec || {}, pref = sp.idle || (sp.sex === 'f' ? ['folded', 'hang', 'folded', 'hang'] : ['hang', 'belt', 'hang', 'hip', 'folded'])[Math.floor(R() * (sp.sex === 'f' ? 4 : 5))], amt = pref === 'stiff' ? .25 : .75 + .45 * R(), own = { toe: R(), drop: R(), slouch: (R() - .45) * .07 * (sp.calm ? .6 : 1), turn: (R() - .5) * .3, head: (R() - .5) * .10, chin: (R() - .5) * .08 };
+  const sp = h.spec || {}, wrapped = (sp.outfit || []).some(e => /yacolla|lliclla|cape|cloak|mant|manto|capp/.test(Array.isArray(e) ? e[0] : e)), armed = (sp.outfit || []).some(e => /cuirass|breastplate|brigandine|belt/.test(Array.isArray(e) ? e[0] : e)), pref = sp.idle || (wrapped && 'hang') || (!armed && sp.sex !== 'f' && (R() < .6 ? 'hang' : 'folded')) || (sp.sex === 'f' ? ['folded', 'hang', 'folded', 'hang'] : ['hang', 'belt', 'hang', 'hip', 'folded'])[Math.floor(R() * (sp.sex === 'f' ? 4 : 5))], amt = pref === 'stiff' ? .25 : .75 + .45 * R(), own = { toe: R(), drop: R(), slouch: (R() - .45) * .07 * (sp.calm ? .6 : 1), turn: (R() - .5) * .3, head: (R() - .5) * .10, chin: (R() - .5) * .08 };
   let side = R() < .5 ? -1 : 1, cur = side, next = 4 + R() * 9, w = 0, hands = HANDS[pref] ? pref : 'hang', mix = HANDS[pref] && pref !== 'hang' ? 1 : 0, mixT = mix, gy = 0, gp = 0, ty = 0, tp = 0, gt = 1 + R() * 4, t = R() * 20, flip = R() < .5;
   const out = { gx: 0, gy: 0 };
   function set(P, o, H, k) { if (k <= 0) return; const lerp3 = (i, v) => { for (let j = 0; j < 3; j++) P[i + j] += (v[j] - P[i + j]) * k; }; lerp3(o, H.p); lerp3(o + 3, H.d); lerp3(o + 6, H.f); if (H.e) lerp3(o + 9, H.e); }

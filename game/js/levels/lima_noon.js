@@ -2,7 +2,7 @@
 // Nothing here counts anything. The player is never told that he cannot win.
 import * as THREE from 'three';
 import * as P from '../world/props.js';
-import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, use, optional, scene, shot, two, close, walk, path, bark, bg, anim, sfx, near, tick, keep, hang, chess, clamp, damp, lerp, stroke, top, white, deepen, smooth } from './lima_kit.js';
+import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, use, optional, scene, shot, two, close, walk, path, bark, bg, anim, sfx, near, tick, keep, hang, chess, clamp, damp, lerp, stroke, top, white, deepen, smooth, bounce } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { mat } from '../render/materials.js';
@@ -20,14 +20,14 @@ async function over(L, a, x) { await path(L, a, [[clamp(a.pos.x, -1, 1), -1.2], 
 export const noon = [
   // ============================================================ 4. NOON. The sala, the board, the knife on the plate, the white square
   stage('noon', {
-    at: [1.6, F1, -5.6, PI], dress: 'house', sky: 'noon', skyO: { deep: .6 }, music: null, amb: 'court',
+    at: [1.6, F1, -5.6, PI], dress: 'house', sky: 'noon', skyO: { deep: .5 }, music: null, amb: 'court',
     async setup(L) {
       const b = await chess(L, A.board.x, F1 + .775, A.board.z, { king: false }); st().board = b; st().put = false;
-      N(L, 'velazquez', 'xerez', [2.1, F1, -8.6, -.2], { name: 'Velázquez', human: { hat: 'flatcap', outfit: [['gown', { c: '#22202a' }], ['shirt', { c: '#efe6d2' }], ['hose', { c: '#1c1a20' }], ['shoes', { c: '#1c1410' }]] } }); const rod = new THREE.Mesh(new THREE.CylinderGeometry(.011, .014, 1.1, 8), mat({ color: '#e8dcc0', surf: 'wood', rough: .5 })); hang(L.actor('velazquez'), 'handR', rod, 0, -.06, .1).rotation.x = .2; st().rod = rod;
+      N(L, 'velazquez', 'xerez', [2.1, F1, -8.6, -.2], { name: 'Velázquez', weapon: '', offhand: '', human: { hat: 'flatcap', outfit: [['gown', { c: '#22202a' }], ['shirt', { c: '#efe6d2' }], ['hose', { c: '#1c1a20' }], ['shoes', { c: '#1c1410' }]] } }); const rod = new THREE.Mesh(new THREE.CylinderGeometry(.011, .014, 1.1, 8), mat({ color: '#e8dcc0', surf: 'wood', rough: .5 })); hang(L.actor('velazquez'), 'handR', rod, 0, -.06, .1).rotation.x = .2; st().rod = rod;
       N(L, 'chaves', 'molina', [-1.3, F1, -9.3, .6], { name: 'Francisco de Chaves', human: { seed: 7, hat: null }, weapon: '', offhand: '' }); alcantara(L, [3.2, F1, -13.9, -E]); N(L, 'page', 'page', [6.2, F1, -9.6, -E]);
       [['g1', 'settler', 2.9, -11.7, E], ['g2', 'settler_f', 6.9, -12.6, -E], ['g3', 'settler', -2.6, -13.6, 2], ['g4', 'settler', -3.6, -14.3, .8], ['g5', 'friar', 6.9, -8.3, -E]].forEach(([id, c, x, z, y], i) => N(L, id, c, [x, F1, z, y], { weapon: '', human: { seed: 11 + i } })); cook(L, [7.6, F1, -14.6, -E]);
       const K = new THREE.Group(), pl = new THREE.Mesh(new THREE.CylinderGeometry(.15, .1, .02, 28), mat({ color: '#c9c6bd', rough: .25, metal: .8 })), kn = new THREE.Mesh(new THREE.BoxGeometry(.022, .008, .26), mat({ color: '#9a9aa0', rough: .2, metal: 1 })); kn.position.set(.02, .018, .01); kn.rotation.y = .7; K.add(pl, kn); L.addDyn(K, 4.5, F1 + .79, -9.1); st().knife = { x: 4.5, y: F1, z: -9.1, pos: null };
-      keep(G.fx.ambient('motes', { amount: .5 })); beam(.5);
+      keep(G.fx.ambient('motes', { amount: .5 })); beam(.5); bounce(1, .8);
     },
     async run(L) {
       const p = G.player, v = L.actor('velazquez'), ch = L.actor('chaves'), al = L.actor('alcantara'), pg = L.actor('page'), gs = ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => L.actor(i)); await L.wait(1); L.objective('The judge has something to say', v); await L.until(() => near(p, v, 2.6)); G.ui.setObjective('', ''); G.ui.marker(null); v.face(p); p.face(v); anim(v, 'raise_sword', { upper: true });
@@ -60,11 +60,11 @@ export const noon = [
   }),
   // ============================================================ 5. THE STAND. The strap, the line, the doorway
   stage('stand', {
-    at: [A.stand.x + .6, F2, A.stand.z + .5, .9], dress: 'armed', armed: true, sky: 'noon', skyO: { deep: .66 }, music: 'last_stand', amb: 'silence', fadeIn: .01,
+    at: [A.stand.x + .6, F2, A.stand.z + .5, .9], dress: 'armed', armed: true, sky: 'noon', skyO: { deep: .56 }, music: 'last_stand', amb: 'silence', fadeIn: .01,
     async setup(L) {
       const p = G.player; p.canLock = true; p.freeze(true); alcantara(L, [-2.5, F2, -27.1, -2.2], { weapon: 'sword', faction: 'spain', hp: 200 }); N(L, 'page', 'page', [-.9, F2, -25.2, 0], { weapon: 'dagger', faction: 'spain', hp: 80 }); N(L, 'page2', 'page', [1.3, F2, -25, 0], { name: 'The other page', weapon: 'dagger', faction: 'spain', hp: 80, human: { seed: 8, hat: null } }); N(L, 'chman', 'rodelero', [.9, F2, -22.6, 0], { name: "Chaves's man", faction: 'spain', hp: 140 }); const c = cook(L, [-1.1, F2, -22.9, 0]); try { c.human.equip('R', 'lance'); const w = c.human.held.R; w.scale.y = .5; } catch (e) { }
       for (const id of ['alcantara', 'page', 'page2', 'chman', 'cook']) { const a = L.actor(id); a.nonCombat = true; a.essential = true; a.anim.setStance('combat'); }
-      st().line = stroke(L, { x: -LINE.half, z: Z0 }, { x: LINE.half, z: Z0 }, F2, { w: .035 }); st().board = await chess(L, A.board.x, F1 + .775, A.board.z); beam(1); keep(G.fx.ambient('motes', { amount: .9 })); const s0 = G.combat.santiago; G.combat.santiago = () => false; keep({ remove() { G.combat.santiago = s0; } });
+      st().line = stroke(L, { x: -LINE.half, z: Z0 }, { x: LINE.half, z: Z0 }, F2, { w: .035 }); st().board = await chess(L, A.board.x, F1 + .775, A.board.z); beam(1); bounce(.8, 1); keep(G.fx.ambient('motes', { amount: .9 })); const s0 = G.combat.santiago; G.combat.santiago = () => false; keep({ remove() { G.combat.santiago = s0; } });
       W.doors.salaL.set(1); W.doors.salaR.set(1);
     },
     async run(L) {

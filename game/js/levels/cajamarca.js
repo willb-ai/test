@@ -161,7 +161,7 @@ const stages = [
       const Z = L.state.z = { camp: camp(L, { lit: true }) }; p.coldness = 1;
       dyn(L, P.altar({ field: true, lit: true }), -127, -46.4, PI); light({ x: -127, y: F + 1.6, z: -47.8 }, { color: '#ffc070', intensity: 3, range: 14, flicker: 0.2 }); dyn(L, P.banner({ kind: 'burgundy', h: 4.4 }), -131.5, -45.6, PI);
       Z.val = npc(L, 'valverde', 'valverde', -127, -48.6, 0);
-      Z.rows = men(grid(-134, -90, -120.5, -57, 7, 13, 0, R, 0.35).filter(q => Math.hypot(q.x - CW.BRZ.x, q.z - CW.BRZ.z) > 3.4 && Math.hypot(q.x + 129.5, q.z + 66.8) > 2.2), 'kneel', { seed: 21, drill: 0.3 });
+      Z.rows = men(grid(-134, -90, -120.5, -57, 7, 13, 0, R, 0.35).filter(q => Math.hypot(q.x - CW.BRZ.x, q.z - CW.BRZ.z) > 3.4 && Math.hypot(q.x + 129.5, q.z + 66.8) > 2.2 && !(Math.abs(q.x + 127) < 1.5 && q.z > -66)), 'kneel', { seed: 21, drill: 0.3 });
       Z.cap = [npc(L, 'hernando', 'hernando', -124.6, -54.4, 0, { stance: 'kneel' }), npc(L, 'juan', 'juan', -129.4, -54.4, 0, { stance: 'kneel' }), npc(L, 'soto', 'soto', -131.6, -54.8, 0, { stance: 'kneel' }), npc(L, 'candia', 'candia', -122.6, -55, 0, { stance: 'kneel' })];
       fadeIn(false);
     },

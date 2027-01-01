@@ -17,6 +17,17 @@ XH = hang(B.X, B.W)
 _clip = Mesh.clip
 def _clip2(s, f): s.UV = s.PU = None; return _clip(s, f)   # cutting invalidates corner uvs: map after the last cut
 Mesh.clip = _clip2
+SEAMS = set()   # heights where a bodice meets its skirt: no hem is folded there
+_bnd, _rim = Mesh.boundary, Mesh.rim
+def _rim2(s, depth=.006, back=.0):
+    def b(s):
+        e = _bnd(s)
+        if SEAMS and len(e): P = s.P[e]; k = ~np.any([(np.abs(P[..., 1] - yy) < .003).all(1) & (np.abs(P[..., 0]) < .29).all(1) for yy in SEAMS], axis=0); s._bi = s._bi[k]; e = e[k]
+        return e
+    Mesh.boundary = b
+    try: return _rim(s, depth, back)
+    finally: Mesh.boundary = _bnd
+Mesh.rim = _rim2
 # ------------------------------------------------------------------ distance field
 class SDF:
     """signed distance to a closed-ish surface on a 12 mm grid. infl: per-vertex or constant inflation (armour worn underneath)"""
@@ -146,7 +157,7 @@ def pipe(M, r=.0035, n=6, slot=None, wfn=None, sel=None, step=.012, inset=0., li
     return o
 class Onto:
     """throws points on finished meshes (and the body), so straps and buckles lie on top of what is already worn"""
-    def __init__(s, ms=()): P = [B.X]; T = [B.T]; o = B.n; s.t = [bvh(B.X, B.T)] + [bvh(m.P, m.T) for m in ms]
+    def __init__(s, ms=(), head=True): s.t = [bvh(B.X, B.T) if head else _tb] + [bvh(m.P, m.T) for m in ms]   # head=False: neck and trunk only, for things thrown over the shoulders
     def __call__(s, P, d=(0, 0, -1), lift=.002, far=1.5):
         o, N = [], []; d = np.broadcast_to(np.asarray(d, float), np.shape(P))
         for p, dd in zip(np.asarray(P, float), d):
@@ -201,7 +212,7 @@ def once(key, f):
     return CASE[key]
 def run(G_, names):
     for n in names:
-        f, kw = G_[n]; kw = dict(kw); ha = kw.pop('hide_above', None); hat = kw.pop('hat', False); hs = kw.pop('hsel', None); print(n, flush=True); sel = (y > ha) if ha else None
+        f, kw = G_[n]; kw = dict(kw); ha = kw.pop('hide_above', None); hat = kw.pop('hat', False); hs = kw.pop('hsel', None); print(n, flush=True); SEAMS.clear(); sel = (y > ha) if ha else None
         if hs is not None: sel = hs if sel is None else sel & hs
         if not hat: sel = (HEADW < .5) if sel is None else sel & (HEADW < .5)
         try: save_garment(n, f, hide_sel=sel, extra={'hat': True} if hat else None, **kw)

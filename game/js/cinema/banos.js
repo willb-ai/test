@@ -63,7 +63,7 @@ export const play_veil = scene({
   id: 'veil', level: 'banos', len: 72, demo: { stage: 'court' },
   async setup(C) {
     keep(C); off(C); const b = B(C), an = b.anchors, T = an.throne; C.silence(0.3); C.amb('court'); b.veil(0); C.made.push(() => b.veil(C.a.lands ?? 1));
-    C.hide(G.actors.filter(a => /^(ata|vw\d|w\d|noble|hernando|hh)$/.test(a.id || ''))); C.ata = await C.sapa('ata', 'atahualpa', T.x, T.z, T.yaw, { y: T.y, stance: 'sit' }); C.ata.noGravity = true; C.ata.play('sit_throne', { loop: true, fade: 0 }); C.look(C.ata, new THREE.Vector3(...W(0, -9.6, 0.4)));
+    C.hide(G.actors.filter(a => /^(ata|vw\d|w\d|noble|hernando|hh)$/.test(a.id || ''))); C.ata = await C.sapa('ata', 'atahualpa', T.x, T.z, T.yaw, { y: T.y, stance: 'sit' }); C.ata.noGravity = true; C.ata.play('sit_throne', { loop: true, fade: 0 }); { const sh = []; C.ata.root.traverse(o => { if (o.isMesh && o.castShadow) { sh.push(o); o.castShadow = false; } }); C.shade = () => { for (const o of sh) o.castShadow = true; sh.length = 0; }; }   /* one shape on the gauze, not two */ C.look(C.ata, new THREE.Vector3(...W(0, -9.6, 0.4)));
     C.women = (an.veilWoman || []).slice(0, 2).map((a, i) => { const k = C.cast('veil' + i, 'mamacona', a.x, a.z, a.yaw, { y: a.y, mood: 'closed', hold: null, off: null }); k.noGravity = true; return k; });
     C.riders = [[an.parley, 'soto', 'black'], [an.parley2, 'hernando', 'grey']].map(([a, c, k]) => { const r = C.rider(c, c, a.x, a.z, WEST, k, { off: null, hold: null }); return r; });
     // the lords: barefoot, a token load on each back, foreheads toward the ground
@@ -80,12 +80,13 @@ export const play_veil = scene({
     // 4. Two women, as if the cloth were water.
     { const k0 = C.t; C.tick(() => { b.veil(smooth(0, 1, (C.t - k0 - 1) / 7.5)); }); C.amb(null); const w = C.women[0]; if (w) await C.take({ from: at(w, 1.0, 1.55, 1.25), to: at(w, 0.85, 1.4, 1.2), look: at(w, 0, 0.3, 1.25), lens: 65, dur: 3.6, dof: w, free: true, tag: 'the women' });
     // 5. Low, and the light behind him. The cloth goes down past him and he is not changed by it.
-      await C.take({ from: W(-0.5, -7.7, 0.95), to: W(-0.35, -8.6, 1.0), look: W(0, -14.4, 3.55), lens: 42, dur: 9, free: true, tag: 'down' }); }
+      await C.take({ from: W(-0.5, -7.0, 1.5), to: W(-0.3, -7.9, 1.72), look: W(0, -14.4, 3.45), lens: 50, dur: 9, free: true, tag: 'down' }); }
     // 6. A hand. The fringe. He is looking at the ground between them, as one looks at weather.
-    await C.take({ from: [E[0] + 1.7, chest[1] - 0.5, E[2] + 0.9], to: [E[0] + 1.6, chest[1] - 0.42, E[2] + 0.8], look: [E[0] + 0.35, chest[1] - 0.62, E[2] + 0.15], lens: 85, dur: 4.5, free: true, dof: [E[0] + 0.35, chest[1] - 0.6, E[2] + 0.15], tag: 'the hand' });
+    C.shade(); const hl = C.light({ x: E[0] + 1.3, y: chest[1] + 0.5, z: E[2] + 1.3 }, { color: '#ffd49a', intensity: 3, range: 3 }); C.go(async () => { await C.wait(4.4); hl?.set?.({ intensity: 0 }); });
+    await C.take({ from: [E[0] + 1.7, chest[1] - 0.25, E[2] + 0.9], to: [E[0] + 1.6, chest[1] - 0.2, E[2] + 0.8], look: [E[0] + 0.4, chest[1] - 0.52, E[2] + 0.16], lens: 105, dur: 4.5, free: true, dof: [E[0] + 0.35, chest[1] - 0.6, E[2] + 0.15], tag: 'the hand' });
     await C.take({ from: [E[0] + 2.3, E[1] - 0.85, E[2] + 0.75], to: [E[0] + 2.0, E[1] - 0.75, E[2] + 0.65], look: a, lens: 80, dur: 7, free: true, dof: a, frame: [0.12, 0.1], tag: 'not looking' });
     // 7. What he would see if he looked: two wet men on animals, small, with the sun in their faces. Over his shoulder.
-    await C.take({ from: [T.x - 1.9, T.y + 1.95, T.z + 1.25], to: [T.x - 1.7, T.y + 1.9, T.z + 1.05], look: W(0, 7, 1.9), lens: 42, dur: 7, free: true, dof: C.riders[0].man, range: 6, tag: 'over him' });
+    await C.take({ from: [T.x - 2.7, T.y + 1.85, T.z + 0.95], to: [T.x - 2.5, T.y + 1.8, T.z + 0.8], look: W(0, 7, 1.9), lens: 42, dur: 7, free: true, dof: C.riders[0].man, range: 6, tag: 'over him' });
     // 8. He looks.
     C.shot({ from: [E[0] + 2.5, E[1] - 0.28, E[2] + 0.02], to: [E[0] + 1.75, E[1] - 0.16, E[2] + 0.01], look: a, lens: 85, dur: 13, ease: 'settle', free: true, dof: a, frame: [0, 0.06], tag: 'the eyes' }); await C.wait(3.5); C.look(a, new THREE.Vector3(E[0] + 6, E[1] - 0.1, E[2])); C.sfx('drum', { vol: 0.35, rate: 0.6 }); await C.wait(9); void ground;
   },

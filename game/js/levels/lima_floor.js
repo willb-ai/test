@@ -1,7 +1,7 @@
 // LIMA, the floor. He is down; the voice he has been confessing to comes in from the door and sits lower than he ever sat; and then one stroke. Owner: level lima.
 // Order, words and silences are the script's. Nothing is explained by the picture that the lines leave open: nobody in the room looks at him.
 import * as THREE from 'three';
-import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, bark, bg, anim, sfx, tick, keep, chess, clamp, damp, lerp, smooth, stroke, top, white, still, pulling, hang, reply, shot } from './lima_kit.js';
+import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, bark, bg, anim, sfx, tick, keep, chess, clamp, damp, lerp, smooth, stroke, top, white, still, pulling, hang, reply, shot, bounce } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { cook, beam } from './lima_noon.js';
@@ -15,9 +15,9 @@ const lie = (a, clip, yaw) => { a.nonCombat = true; if (yaw != null) a.yaw = yaw
 
 export const floor = [
   stage('floor', {
-    at: [.25, F2, Z0 - 3.7, 0], dress: 'armed', sky: 'noon', skyO: { deep: .6, exposure: 1.04 }, music: null, amb: 'silence', fadeIn: .01,
+    at: [.25, F2, Z0 - 3.7, 0], dress: 'armed', sky: 'noon', skyO: { deep: .55, exposure: 1.04 }, music: null, amb: 'silence', fadeIn: .01,
     async setup(L) {
-      const p = G.player; p.freeze(true); p.ghost = true; st().line = stroke(L, { x: -LINE.half, z: Z0 }, { x: LINE.half, z: Z0 }, F2, { w: .035 }); st().line.set(1); st().board = await chess(L, A.board.x, F1 + .775, A.board.z); beam(1.15); keep(G.fx.ambient('motes', { amount: 1 }));
+      const p = G.player; p.freeze(true); p.ghost = true; st().line = stroke(L, { x: -LINE.half, z: Z0 }, { x: LINE.half, z: Z0 }, F2, { w: .035 }); st().line.set(1); st().board = await chess(L, A.board.x, F1 + .775, A.board.z); beam(1.15); bounce(.5, .9); keep(G.fx.ambient('motes', { amount: 1 }));
       // where his hand falls when he reaches: measured on whatever body he has today
       p.playRaw('die_cross', { hold: true }); const read = t => { p.anim.seek(t); for (let i = 0; i < 3; i++) p.human.update(.0001); p.root.updateMatrixWorld(true); const h = bone(p, 'handR'); return { x: h.x - p.pos.x, z: h.z - p.pos.z }; }; const a = read(5), b = read(6.1); st().hand = { a, b }; p.anim.stop?.(0);
       const put = (id, c, x, y, z, yaw, o = {}) => { const q = N(L, id, c, [x, y, z, yaw], { ...o }); q.nonCombat = true; q.anim.setStance('combat'); return q; };

@@ -65,7 +65,7 @@ export const REST = [
       await lapse(96, 76, { from: [-113.4, 1.7, -63.2], to: [-113.2, 1.8, -63.6], look: [60, 12, -16], fov: 44 }, 11, () => { Z.dog.moveTo(20, 58, { speed: 5.5 }); G.audio.sfx('dog', { vol: 0.25 }); });
       bark(Z.rod, S.barks.wait[0], 3); await L.wait(3.5); bark(L.actor('juan'), S.barks.wait[1], 3);
       // the message: a courtesy asked on behalf of frightened people
-      const d1 = door('P', 1), mar = Z.mar = npc(L, 'martinillo', 'martinillo', d1.x + 4, d1.z, -PI / 2); mar.moveTo(-121, -55.5, { speed: 2.2, face: -PI / 2 });
+      const d1 = door('P', 1), mar = Z.mar = npc(L, 'martinillo', 'martinillo', d1.x + 4, d1.z, -PI / 2); Promise.resolve(mar.moveTo(d1.x - 3.4, d1.z, { speed: 2.4 })).then(() => mar.removed || mar.moveTo(-119.5, -54.5, { speed: 2.2, face: -PI / 2 }), () => { });
       G.ui.setObjective('The interpreter is back'); G.ui.marker(mar); { let t0 = 0; await L.until(() => mar.pos.x < -117 || (t0 += G.dt) > 9); } goal(L, 'The interpreter is back', mar); await L.until(() => Math.hypot(p.pos.x - mar.pos.x, p.pos.z - mar.pos.z) < 3.4);
       await scene(L, async () => { mar.face(p); L.cam.twoShot(p, mar, { dist: 4.2, side: -1, dur: 30 }); await say(L, S.wait_hide); });
       await watch();

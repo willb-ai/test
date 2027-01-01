@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { patchToon } from '../../render/materials.js';
 import { get } from './load.js';
+import { G } from '../../core/ctx.js';
 import { NOISE } from './glsl.js';
 export const MEAN = new THREE.Color(0.775, 0.600, 0.490).convertSRGBToLinear(); // face colour every skin sheet is balanced to (tools/blender/skins.py); colours here are linear
 const C = c => c instanceof THREE.Color ? c.clone() : new THREE.Color(c), U = v => ({ value: v });
@@ -62,7 +63,7 @@ const SKIN_NORMAL = 'vec3 tGN2 = normal;' + NRM('1.25') + `
 const SKIN_LIGHT = `
 {
   // flesh keeps its own hue: half the colour of a sunset, a red wall or an orange plain is held off the skin, as a film light would
-  vec3 LW = vec3(.2126, .7152, .0722); vec3 sunC = mix(vec3(dot(tSunC, LW)) * vec3(1.05, .985, .93), tSunC, .58), amb0 = mix(vec3(dot(tAmb, LW)), tAmb, .52);
+  vec3 LW = vec3(.2126, .7152, .0722); vec3 sunC = mix(vec3(dot(tSunC, LW)) * vec3(1.10, .975, .86), tSunC, .66), amb0 = mix(vec3(dot(tAmb, LW)) * vec3(1.16, .97, .84), tAmb, .36);
   float lift = selfVis(tSunL), shd = tShadow * lift, ao = clamp(vS1.w, 0., 1.), cu = clamp(vS2.w, -1., 1.);
   // diffusion: red travels furthest, so it sees the smoothest normal, the widest terminator and the softest shadow
   vec3 w = vec3(.22, .105, .06) * (1. + .9 * pThin + .3 * max(cu, 0.)), Nr = normalize(mix(tGN2, tN, .30)), Ng = normalize(mix(tGN2, tN, .75)), nl = vec3(dot(Nr, tSunL), dot(Ng, tSunL), dot(tN, tSunL));
@@ -70,13 +71,15 @@ const SKIN_LIGHT = `
   // light that comes through: ears, nostrils, fingers
   float thin = clamp(pThin * 1.3 + .14 * max(cu, 0.) + .05 * tFres, 0., 1.4), back = pow(clamp(dot(-tV, tSunL) * .65 + .35, 0., 1.), 2.) * clamp(.45 - nl.x, 0., 1.); sun += sunC * vec3(1.05, .22, .075) * back * thin * mix(.30, 1., tShadow);
   // sky: bounced twice inside a hollow it comes out redder
-  vec3 occ = pow(vec3(ao), vec3(.85, 1.15, 1.25)); vec3 amb = amb0 * occ * mix(vec3(1.), vec3(1.04, .99, .96), .8) * 1.08;
+  vec3 occ = pow(vec3(ao), vec3(.85, 1.15, 1.25)); vec3 amb = amb0 * occ * mix(vec3(1.), vec3(1.04, .99, .96), .8) * 1.22;
+  // the reflector a cameraman would hold: a face turned from a low sun still gets some of it back, from where we stand
+  amb += (sunC * .15 + vec3(.037, .033, .029)) * (.35 + .65 * clamp(dot(Ng, tV), 0., 1.)) * mix(.45, 1., ao);
   vec3 pt = vec3(0.), ps = vec3(0.); float a1 = tRough * tRough, a2 = min(1., a1 * 2.4);
   #if NUM_POINT_LIGHTS > 0
   { vec3 tL, tE; float tD, v;
   #pragma unroll_loop_start
   for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
-    tL = pointLights[ i ].position + vViewPosition; tD = length( tL ); tL /= max( tD, 1e-3 ); tE = pointLights[ i ].color * ( getDistanceAttenuation( tD, pointLights[ i ].distance, pointLights[ i ].decay ) * RECIPROCAL_PI ); tE = mix( vec3( dot( tE, LW ) ) * vec3( 1.25, .96, .62 ), tE, .55 ); v = selfVis( tL );
+    tL = pointLights[ i ].position + vViewPosition; tD = length( tL ); tL /= max( tD, 1e-3 ); tE = pointLights[ i ].color * ( getDistanceAttenuation( tD, pointLights[ i ].distance, pointLights[ i ].decay ) * RECIPROCAL_PI ); tE = mix( vec3( dot( tE, LW ) ) * vec3( 1.30, .97, .62 ), tE, .36 ); v = selfVis( tL );
     { vec3 k3 = clamp( ( vec3( dot( Nr, tL ), dot( Ng, tL ), dot( tN, tL ) ) + w * 1.3 ) / ( 1. + w * 1.3 ), 0., 1. ); pt += tE * k3 * vec3( pow( v, .7 ), v, v * v * .3 + v * .7 ); } ps += tE * v * ( .7 * min( toonGGX( tN, tV, tL, max( a1, .03 ) ), 9. ) + .5 * toonGGX( tN, tV, tL, a2 ) );
   }
   #pragma unroll_loop_end
@@ -109,7 +112,7 @@ const fleshy = c => { const L = c.r * .2126 + c.g * .7152 + c.b * .0722, r = c.r
 export function skinMaterial(o) {
   const m = new THREE.MeshLambertMaterial({ map: get('skin_' + o.sheet + '.webp'), normalMap: get('skinn_' + o.relief + '.webp') }); m.normalScale.setScalar(o.bump ?? 1); withNormals(m, SKIN_NORMAL);
   const tone = fleshy(C(o.tone || '#c69a7c')), u = m.userData.u = { uTone: U(new THREE.Color(tone.r / MEAN.r, tone.g / MEAN.g, tone.b / MEAN.b)), uHairC: U(C(o.hairColor || '#2a1d17').multiplyScalar(.9)), uBeardC: U(C(o.beardColor || o.hairColor || '#2a1d17')), uLipC: U(C(o.lip || '#e2a8a0')), uFlash: U(new THREE.Color(0, 0, 0)), uHairA: U(new THREE.Vector4(o.scalp ?? .9, o.beardShade ?? 0, o.brow ?? 0, o.flush ?? .55)), uDirtA: U(new THREE.Vector4(o.dirt ?? .12, o.sweat ?? .15, 0, o.gloss ?? 1)), uMaskT: U(get('mask.webp')), uPore: U(get('skinp.webp')), uSunB: U(o.sunburn ?? .8), uPoreK: U(o.pores ?? { young: .36, mid: .50, old: .62 }[o.relief] ?? .5) };
-  return patchToon(m, { skin: true, skinned: true, surf: 'none', rim: .15, vertexPars: SELF_V + 'attribute vec4 aMask; attribute vec2 aDu; varying vec4 vMask; varying vec3 vHP; varying vec2 vDu;', vertexCode: 'vMask = aMask; vHP = position; vDu = aDu;' + SELF_VC, fragPars: SKIN_PARS.replace('uniform vec3 uTone', 'uniform float uSunB, uPoreK; uniform vec3 uTone'), colorCode: SKIN_COLOR, lightCode: SKIN_LIGHT, uniforms: u, key: 'skin5' });
+  return patchToon(m, { skin: true, skinned: true, surf: 'none', rim: .15, vertexPars: SELF_V + 'attribute vec4 aMask; attribute vec2 aDu; varying vec4 vMask; varying vec3 vHP; varying vec2 vDu;', vertexCode: 'vMask = aMask; vHP = position; vDu = aDu;' + SELF_VC, fragPars: SKIN_PARS.replace('uniform vec3 uTone', 'uniform float uSunB, uPoreK; uniform vec3 uTone'), colorCode: SKIN_COLOR, lightCode: SKIN_LIGHT, uniforms: u, key: 'skin9' });
 }
 
 // ------------------------------------------------------------------ eyes: one mesh, both eyeballs; the iris is a disc below a bulged cornea
@@ -132,14 +135,16 @@ const EYE_COLOR = `
   // caustic: light crossing the cornea gathers on the far side of the iris
   vec3 ve = vec3(.5); float vn = pN(vec3(p.xy * 26., side * 5.)), vn2 = pN(vec3(p.x * 9. + vn * 3., p.y * 60., side)); float red = uEyeA.z * smoothstep(R, .95, rs) * (.35 + .65 * smoothstep(.55, .80, vn2)) + .25 * smoothstep(.62, .95, abs(p.x));
   vec3 scl = uSclera * mix(vec3(1.), vec3(1., .62, .55), clamp(red, 0., 1.)); scl *= 1. - .10 * vn; scl = mix(scl, scl * vec3(.66, .62, .62), smoothstep(R * 1.25, R * 1.0, rs));
-  diffuseColor.rgb = mix(scl, ir, 1. - smoothstep(.96, 1.05, r)); 
+  float inn = -side * p.x, car = smoothstep(.66, .84, inn + .10 * vn - .25 * max(p.y, 0.)); scl = mix(scl, scl * vec3(.98, .66, .60), .55 * smoothstep(.30, .80, abs(p.x))); scl = mix(scl, vec3(.42, .17, .135), car); // pink toward the corners, the caruncle in the inner one
+  scl *= mix(vec3(1.), vec3(.74, .58, .54), 1. - smoothstep(.0, .13, min(uLids.x - p.y, p.y - uLids.y) + .02)); // blood of the lid margin shines through the wet edge
+  diffuseColor.rgb = mix(scl, ir, 1. - smoothstep(.93, 1.07, r)); 
   // the lids, lashes and socket keep the ball in soft shadow; its top edge is darkest
-  float up = smoothstep(uLids.x + .02, uLids.x - .44, p.y), lo = smoothstep(uLids.y - .06, uLids.y + .20, p.y), co = smoothstep(1.02, .55, abs(p.x)); eAO = (.16 + .84 * up) * (.5 + .5 * lo) * (.42 + .58 * co); diffuseColor.rgb *= .30 + .70 * eAO; diffuseColor.rgb *= mix(1., 1.1, eCor);
+  float up = smoothstep(uLids.x + .02, uLids.x - .44, p.y), lo = smoothstep(uLids.y - .06, uLids.y + .20, p.y), co = smoothstep(.98, .42, abs(p.x)); eAO = (.16 + .84 * up) * (.5 + .5 * lo) * (.26 + .74 * co); diffuseColor.rgb *= .30 + .70 * eAO; diffuseColor.rgb *= mix(1., 1.45, eCor);
   tRough = mix(.30, .05, eCor); tDetK = 0.;
 }
 `;
 const EYE_LIGHT = `
-{
+{ { vec3 LW = vec3(.2126, .7152, .0722); tSunC = mix(vec3(dot(tSunC, LW)), tSunC, .5); tAmb = mix(vec3(dot(tAmb, LW)), tAmb, .5); tPt = mix(vec3(dot(tPt, LW)), tPt, .6); }
   // matte part is lit by the eyeball's own round normal, the film by the cornea
   vec3 B = normalize(mix(tN, normalize(vEX) * vEye.x + normalize(vEY) * vEye.y + normalize(vEZ) * max(vEye.z, .05), .999)); float nl = dot(B, tSunL); vec3 w = vec3(.35, .24, .2), sk = clamp((nl + w) / (1. + w), 0., 1.);
   float caust = eCor * clamp(.75 - .9 * dot(vec2(dot(tSunL, normalize(vEX)), dot(tSunL, normalize(vEY))), vEye.xy) * 1.6, .35, 1.7);
@@ -149,12 +154,12 @@ const EYE_LIGHT = `
   // one clean catchlight high on the cornea: the thing that makes an eye look alive
   { vec3 rv = reflect(-tV, normalize(mix(B, tN, .6))); float kx = dot(rv, normalize(vec3(-.42, .62, .66))), k2 = dot(rv, normalize(vec3(.55, .2, .8))); tOut += (tAmb * 5.5 + tSunC * .16 * mix(.35, 1., tShadow) + tPt * 2.5) * (smoothstep(.962, .985, kx) + .10 * smoothstep(.93, .99, k2)) * eCor * smoothstep(.02, .25, eAO) * uEyeA.w * .55; }
   // tear line along the lower lid
-  float tl = exp(-pow((vEye.y - uLids.y - .035) / .035, 2.)) * (1. - .5 * eCor); tOut += (tAmb * 1.2 + tSunC * tShadow * .35 + tPt * .4) * tl * .10 * uEyeA.w; tOut += uFlash; tSunPart = .3;
+  float tl = exp(-pow((vEye.y - uLids.y - .035) / .035, 2.)) * (1. - .5 * eCor); tOut += (tAmb * 1.2 + tSunC * tShadow * .35 + tPt * .4) * tl * .20 * uEyeA.w; tOut += uFlash; tSunPart = .3;
 }
 `;
 export function eyeMaterial(o = {}) {
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff' }), ir = C(o.iris || '#4a2c16'); const u = m.userData.u = { uIris: U(ir), uIris2: U(o.iris2 ? C(o.iris2) : ir.clone().lerp(new THREE.Color(.42, .22, .07), .45).multiplyScalar(1.25)), uSclera: U(C(o.sclera || '#cfc4ba')), uFlash: U(new THREE.Color(0, 0, 0)), uEyeA: U(new THREE.Vector4(o.irisR ?? .47, o.pupil ?? .36, o.red ?? .35, o.wet ?? 1)), uLids: U(new THREE.Vector2(.45, -.42)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .2, rim: 0, vertexPars: EYE_V, vertexCode: EYE_VC, fragPars: EYE_PARS, colorCode: EYE_COLOR, lightCode: EYE_LIGHT, uniforms: u, key: 'eye6' });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .2, rim: 0, vertexPars: EYE_V, vertexCode: EYE_VC, fragPars: EYE_PARS, colorCode: EYE_COLOR, lightCode: EYE_LIGHT, uniforms: u, key: 'eye5' });
 }
 /** both eyeballs around their joints, cornea bulge included */
 export function eyeGeo(S, R = .47, bones, seg = 36, ring = 26) {
@@ -189,16 +194,16 @@ const HAIR_LIGHT = `
 {
   vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition); vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv); vec3 T = dp1 * du2.x - dp2 * du1.x; T = dot(T, T) > 1e-16 ? normalize(T) : tUp; T = normalize(T - tN * dot(T, tN) + 1e-5); float sh = (hS - .5) * .30;
   vec3 T1 = normalize(T + tN * (-.10 + sh)), T2 = normalize(T + tN * (.14 + sh)), H = normalize(tSunL + tV); float s1 = sqrt(max(0., 1. - pow(dot(T1, H), 2.))), s2 = sqrt(max(0., 1. - pow(dot(T2, H), 2.))), nl = dot(tN, tSunL), wr = clamp((nl + .45) / 1.45, 0., 1.);
-  vec3 tint = tAlb / max(max(tAlb.r, max(tAlb.g, tAlb.b)), .02), sun = tSunC * tShadow; float occ = mix(1., .45 + .55 * hS, .8) * (.62 + .38 * uHairK.y);
-  tOut = tAlb * (sun * wr * 1.05 + tAmb * 1.15 + tPt) * occ; tOut += sun * smoothstep(-.25, .5, nl) * (vec3(.040) * pow(s1, 90.) * uHairK.x + tint * .085 * pow(s2, 22.) * uHairK.x) * occ;
-  float b = pow(clamp(dot(-tV, tSunL), 0., 1.), 4.); tOut += sun * tint * (.02 + tAlb) * b * 1.4 * (.3 + .7 * tFres); tOut += tint * toonSky(reflect(-tV, normalize(tN + T * .3)), .55) * .030 * occ * uHairK.x; tOut += tPtSpec * .02 * tint; tOut += uFlash; tSunPart = dot(tAlb * sun * wr, vec3(.33));
+  vec3 tint = tAlb / max(max(tAlb.r, max(tAlb.g, tAlb.b)), .02), sun = tSunC * tShadow; float occ = mix(1., .45 + .55 * hS, .8) * (.62 + .38 * uHairK.y) * mix(.38, 1., smoothstep(.0, .42, hD)); { vec3 LW = vec3(.2126, .7152, .0722); tAmb = mix(vec3(dot(tAmb, LW)), tAmb, .6); sun = mix(vec3(dot(sun, LW)), sun, .7); tPt = mix(vec3(dot(tPt, LW)), tPt, .7); }
+  tOut = tAlb * (sun * wr * 1.05 + tAmb * 1.15 + tPt) * occ; tOut += sun * smoothstep(-.25, .5, nl) * (vec3(.055) * pow(s1, 110.) * uHairK.x + tint * .11 * pow(s2, 26.) * uHairK.x + tint * .03 * pow(s2, 7.)) * occ;
+  float b = pow(clamp(dot(-tV, tSunL), 0., 1.), 4.); tOut += sun * tint * (.02 + tAlb) * b * 1.4 * (.3 + .7 * tFres); tOut += tint * toonSky(reflect(-tV, normalize(tN + T * .3)), .55) * .030 * occ * uHairK.x; tOut += tPt * tint * .10 * pow(tFres, 2.); tOut += uFlash; tSunPart = dot(tAlb * sun * wr, vec3(.33));
 }
 tSunPart = clamp(tSunPart / max(dot(tOut, vec3(.33)), 1e-4), 0., 1.);
 `;
 export function hairMaterial({ soft = false, gloss = 1, map = null, all = false } = {}) {
-  const t = map || get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .55, transparent: soft, depthWrite: !soft }); if (soft) m.defines = all ? { HAIR_ALL: 1 } : { HAIR_SOFT: 1 };
+  const t = map || get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .55, transparent: soft, depthWrite: !soft }); if (!soft && G.quality > 1) m.alphaToCoverage = true; if (soft) m.defines = all ? { HAIR_ALL: 1 } : { HAIR_SOFT: 1 };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <map_fragment>', ''); }; m.customProgramCacheKey = () => 'hairN' + soft;
   const u = m.userData.u = { uFlash: U(new THREE.Color(0, 0, 0)), uHairK: U(new THREE.Vector4(gloss, 1, 0, 0)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hair6' + soft + all });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hair7' + soft + all });
 }
 let depth = null; export const hairDepth = () => depth ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: get('hair.webp'), alphaTest: .3 });

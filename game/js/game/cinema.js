@@ -114,7 +114,7 @@ class Set_ {
   hide(...list) { for (const o of list.flat()) { if (!o) continue; if (o.root && o.pos) { this.borrow(o); o.root.visible = false; } else if (o.setVisible) { o.setVisible(false); this.made.push(() => o.setVisible(true)); } else if (o.isObject3D && o.visible) { o.visible = false; this.made.push(() => { o.visible = true; }); } } }
   /** the player is never puppeteered: a double in the same clothes does the acting */
   hero(x, z, yaw, o = {}) { const p = G.player, id = o.cast || p?.spec?.cast || 'pizarro'; this.hide(p); const d = this.cast('hero', id, x, z, yaw, o); return d; }
-  walk(a, x, z, o = {}) { if (this.dead) throw this.dead; if (a.horse) a = a.horse; const g = { stop: 0.15, timeout: 90, speed: 1.3, ...o }; const p = a.moveTo(x, z, g); return this._w(() => !a._go || Math.hypot(a.pos.x - x, a.pos.z - z) < 0.3).then(() => p && undefined); }
+  walk(a, x, z, o = {}) { if (this.dead) throw this.dead; if (a.horse) a = a.horse; const g = { stop: 0.15, timeout: 90, speed: 1.3, ...o }; const p = a.moveTo(x, z, g); const w = this._w(() => !a._go || Math.hypot(a.pos.x - x, a.pos.z - z) < 0.3).then(() => p && undefined); w.catch(() => {}); return w; }
   mark(a, x, z, yaw, y) { a.place(x, z, yaw, y ?? this.floor(x, z, a.pos.y)); return a; }
   look(a, t) { a.anim?.lookAt?.(t || null); }
   /** the floor under a roof, not the roof */

@@ -7,7 +7,7 @@ import { loadHmz, loadTex, loadImage, get, sampler } from './load.js';
 import { createBody } from './skeleton.js';
 import { human, shapeOf, skinGeo, addExpressions, follow, packW } from './shape.js';
 import { skinMaterial, eyeMaterial, eyeGeo, hairMaterial, hairDepth, MEAN } from './skin.js';
-import { loadFabrics, clothGeo, clothMaterial, hideOf } from './cloth.js';
+import { loadFabrics, clothGeo, clothMaterial, hideOf, nearEdge } from './cloth.js';
 import { createFace } from './face.js';
 import { weaponShadow } from './weapon_lod.js';
 import { PEOPLE, person } from './people.js';
@@ -52,6 +52,8 @@ function browGeo(S, s, face) {
   let n = 0; for (const p of parts) n += a[p[0] + 'id'].length / 3; const id = new Uint16Array(n * 3), bw = new Float32Array(n * 3), of = new Float32Array(n * 3), uv = new Uint16Array(n * 2), co = new Float32Array(n * 3), ix = []; let o = 0;
   for (const [q, c, lift] of parts) { const m = a[q + 'id'].length / 3; id.set(a[q + 'id'], o * 3); bw.set(a[q + 'bw'], o * 3); of.set(a[q + 'of'], o * 3); uv.set(a[q + 'uv'], o * 2); for (let i = 0; i < m; i++) { co[(o + i) * 3] = c.r; co[(o + i) * 3 + 1] = c.g; co[(o + i) * 3 + 2] = c.b; of[(o + i) * 3 + 2] += lift; } for (const t of a[q + 'ix']) ix.push(t + o); o += m; }
   const P = at(S, id, bw, of), N = at({ V: S.N }, id, bw), [wi, ww] = bound(id, bw); for (let i = 0; i < n; i++) if (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) < .3) { const e = S.joints[P[i * 3] > 0 ? 'eyeL' : 'eyeR'], d = [0, 1, 2].map(k => P[i * 3 + k] - e[k]), l = Math.hypot(...d); for (let k = 0; k < 3; k++) N[i * 3 + k] = d[k] / l; } // lashes hang on helper vertices that have no surface
+  // lower lashes are short and sparse, not a comb; upper ones a touch shorter too
+  for (let i = parts.length > 1 || !s.brows ? a[parts[0][0] + 'id'].length / 3 : 0; i < n; i++) { const e = S.joints[P[i * 3] > 0 ? 'eyeL' : 'eyeR'], d = [0, 1, 2].map(k => P[i * 3 + k] - e[k]), l = Math.hypot(...d), lid = S.eyeR * 1.05, low = d[1] < 0; if (l > lid) { const q = (lid + (l - lid) * (low ? .42 : .86)) / l; for (let k = 0; k < 3; k++) P[i * 3 + k] = e[k] + d[k] * q; } if (low) for (let k = 0; k < 3; k++) co[i * 3 + k] = co[i * 3 + k] * .5 + .5 * [.10, .055, .04][k]; }
   return hairGeo({ P, N, C: co, uv, wi, ww, ix, id, bw }, S, true);
 }
 const tmp = [0, 0, 0];
@@ -62,13 +64,13 @@ function skinExtra(S, s, lod, hide) { // far skin, coloured per vertex from the 
 }
 const samplers = new Map(); function lookSampler(n) { let s = samplers.get(n); if (!s) samplers.set(n, s = sampler(n === 'mask' ? get('mask.webp').image : get('skin_' + n + '.webp').image, 192)); return s; }
 function geoOf(L, q) {
-  if (L.lod[q]) return L.lod[q]; const t0 = performance.now(), { s, S } = L, B = human(), P = piecesOf(s), o = { list: [] }, hide = new Uint8Array(B.n); let any = false; for (const p of P) { const h = hideOf(p.asset); if (h) { any = true; for (let i = 0; i < h.length; i++) hide[i] |= h[i]; } } const H = any ? hide : null, hatA = s.hat && get('g_' + nameOf(s.hat)), hh = hatA ? hideOf(hatA) : null, ex = [], add = (kind, geo, k) => o.list.push({ kind, geo, ...k });
+  if (L.lod[q]) return L.lod[q]; const t0 = performance.now(), { s, S } = L, B = human(), P = piecesOf(s), o = { list: [] }, hide = new Uint8Array(B.n); let any = false; for (const p of P) { const h = hideOf(p.asset); if (h) { any = true; for (let i = 0; i < h.length; i++) hide[i] |= h[i]; } } const H = any ? hide : null, E = H && q < 2 ? nearEdge(H) : null, hatA = s.hat && get('g_' + nameOf(s.hat)), hh = hatA ? hideOf(hatA) : null, ex = [], add = (kind, geo, k) => o.list.push({ kind, geo, ...k });
   const hairs = []; for (const [e, face] of [[s.hair, 0], [s.beard, 1]]) if (e?.style) { const A = get('h_' + e.style); if (A) hairs.push([A, e, face]); else console.warn('people: hair not loaded', e.style); }
   if (q === 0) {
-    const g = skinGeo(S, 0, 'head', H); addExpressions(g, S, g.userData.id, g.userData.bw); add('skin', g, { morph: true }); const b = skinGeo(S, 0, 'body', H); if (b.index.count) add('skin', b); add('eyes', s.hero ? eyeGeo(S, .47, B.H.bones) : eyeGeo(S, .47, B.H.bones, 20, 12)); ex.push(...mouth(S)); add('brows', browGeo(S, s), { morph: true });
+    const g = skinGeo(S, 0, 'head', H, E); addExpressions(g, S, g.userData.id, g.userData.bw); add('skin', g, { morph: true }); const b = skinGeo(S, 0, 'body', H, E); if (b.index.count) add('skin', b); add('eyes', s.hero ? eyeGeo(S, .47, B.H.bones) : eyeGeo(S, .47, B.H.bones, 20, 12)); ex.push(...mouth(S)); add('brows', browGeo(S, s), { morph: true });
     for (const [A, e, face] of hairs) { const g2 = hairGeo(hairOf(S, A, s.hero ? 0 : 1, e.color, e.color2, face ? null : hh), S, !!face); add('hair', g2, { morph: !!face }); add('soft', g2, { morph: !!face }); } // the soft fringe pass is for heroes
   } else {
-    if (q === 1) add('skin', skinGeo(S, 1, 'all', H)); else ex.push(skinExtra(S, s, 2, H)); ex.push(farEyes(S, s, q === 1 ? 12 : 6, q === 1 ? 7 : 3));
+    if (q === 1) add('skin', skinGeo(S, 1, 'all', H, E)); else ex.push(skinExtra(S, s, 2, H)); ex.push(farEyes(S, s, q === 1 ? 12 : 6, q === 1 ? 7 : 3));
     for (const [A, e, face] of hairs) { const h = hairOf(S, A, q, e.color, e.color2, face ? null : hh), U = new Float32Array(h.n * 2); for (let i = 0; i < h.n * 2; i++) U[i] = h.uv[i] / 65535; ex.push({ ...h, U, fabric: 'hair' }); }
   }
   if (P.length || ex.length) add('cloth', clothGeo(S, P, q, ex)); L.ms = performance.now() - t0; return L.lod[q] = o;
@@ -77,9 +79,9 @@ function lidsOf(L) { // where the lid edges cross the middle of the eye, in eyeb
   if (L.lids) return L.lids; const S = L.S, r = S.eyeR; let up = 0, lo = 0; for (const s of 'LR') { const c = S.joints['eye' + s]; let a = 1e9, b = -1e9; const own = new Set(human().a['eye' + s]); for (let i = 0; i < S.V.length / 3; i++) { if (own.has(i)) continue; const x = S.V[i * 3] - c[0], y = S.V[i * 3 + 1] - c[1], z = S.V[i * 3 + 2] - c[2]; if (Math.abs(x) > .35 * r || z < .55 * r || Math.hypot(x, y, z) > 1.28 * r) continue; if (y > 0) a = Math.min(a, y); else b = Math.max(b, y); } up += (a < 1 ? a : r * .45) / r / 2; lo += (b > -1 ? b : -r * .45) / r / 2; } return L.lids = [up, lo];
 }
 // ------------------------------------------------------------------ instances
-let auto = 1, live = 0; const FJ = [-.6, .3, .9, -.2, .5, -.9, .1, .7]; const V3 = new THREE.Vector3(), STRAP = { rodela: 1, rodela_wood: 1, adarga: 1, shield_inca: 1, shield: 1 };
+let auto = 1, live = 0; const BIX = {}, BEND = [...'LR'].flatMap(S => [['elb' + S, 'foreArm' + S, .9], ['foreSw' + S, 'foreArm' + S, .35], ['upperArm' + S, 'foreArm' + S, .45], ['kne' + S, 'shin' + S, 1.0], ['shin' + S, 'shin' + S, .25], ['thigh' + S, 'shin' + S, .3], ['hip' + S, 'thigh' + S, .9], ['shl' + S, 'upperArm' + S, .55], ['upSw' + S, 'upperArm' + S, .3], ['foreArm' + S, 'hand' + S, .2]]).concat([['spine', 'spine', 2.2], ['chest', 'chest', .8]]); const FJ = [-.6, .3, .9, -.2, .5, -.9, .1, .7]; const V3 = new THREE.Vector3(), STRAP = { rodela: 1, rodela_wood: 1, adarga: 1, shield_inca: 1, shield: 1 };
 export function createHuman(spec = {}) {
-  const seed = spec.seed ?? auto++; let L = lookOf(person(spec, seed)); const s0 = L.s, height = s0.height || 1.7, body = createBody(human().H, L.S.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(human().expr, seed, s0.rest), lids = lidsOf(L); face.calm = !!s0.calm;
+  const seed = spec.seed ?? auto++; let L = lookOf(person(spec, seed)); const s0 = L.s, height = s0.height || 1.7, body = createBody(human().H, L.S.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(human().expr, seed, s0.rest), lids = lidsOf(L); if (s0.child) B.head.scale.setScalar(1 + .26 * s0.child); face.calm = !!s0.calm;
   let lod = -1, vis = true, flashT = 0, hat = s0.hat ?? null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
   const matOf = kind => mats[kind] ||= kind === 'skin' ? skinMaterial({ ...s0.skin, hairColor: s0.hair?.color, beardColor: s0.beard?.color }) : kind === 'eyes' ? eyeMaterial(s0.eyes) : kind === 'cloth' ? clothMaterial({ dust: s0.dust, rust: s0.rust }) : kind === 'hair' ? hairMaterial({ gloss: s0.hair?.gloss }) : kind === 'soft' ? hairMaterial({ soft: true, gloss: s0.hair?.gloss }) : hairMaterial({ soft: true, map: get('brows.webp'), all: true, gloss: .5 });
   function setLod(q) {
@@ -103,10 +105,11 @@ export function createHuman(spec = {}) {
       h.anim.update(dt); if (flashT > 0 && (flashT -= dt) <= 0) setFlash('#000', 0);
       root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, near = s0.hero ? 1.5 : live > 24 ? .6 : live > 12 ? .8 : 1, mid = (!s0.hero && G.actors?.length > 14 ? 11 : 17) * near, q = h.forceLod ?? (G.quality === 0 ? (d < 4 * near ? 0 : d < 11 * near ? 1 : 2) : d < 6 * near ? 0 : d < mid ? 1 : 2);
       if (q !== lod && (lod < 0 || Math.abs(q - lod) > 1 || q < lod || h.forceLod != null || d > [6.6 * near, mid * 1.1, 1e9][lod])) setLod(q);
-      body.solve(); if (lod > 1) return; { const g = h.anim.idle; face.lead = g || null; } const o = face.update(dt), K = 1 - Math.exp(-14 * dt); B.jaw.rotation.x = o.jaw; B.jaw.position.z = B.jaw.userData.rest.z + o.jaw * .006 * k;
+      body.solve(); if (lod > 1) return;
+      if (mats.cloth) { const u = mats.cloth.userData.u.uBend.value, A = b => 2 * Math.acos(Math.min(1, Math.abs(B[b].quaternion.w))); for (const [n, a, k] of BEND) { const i = BIX[n] ??= human().H.bones.indexOf(n), v = Math.min(1, Math.max(0, A(a) - .12) * k); if (i >= 0) u[i] = v; } } { const g = h.anim.idle; face.lead = g || null; } const o = face.update(dt), K = 1 - Math.exp(-14 * dt); B.jaw.rotation.x = o.jaw; B.jaw.position.z = B.jaw.userData.rest.z + o.jaw * .006 * k;
       for (const S of 'LR') {
         const e = B['eye' + S], sg = S === 'L' ? 1 : -1; e.rotation.set(-o.gy, o.gx - sg * .012, 0); grip[S] += (gripT[S] - grip[S]) * K; const g = grip[S], r = 1 - g; let i = 0;
-        for (const f of ['ix', 'md', 'rg', 'pk']) { const n = i++, j = FJ[(n + (S === 'L' ? 4 : 0) + seed * 3) % 8], c = r * (.13 + .065 * n + j * .07); B[f + '1' + S].rotation.set(r * (.045 - .035 * n), 0, -sg * (c + g * (1.02 + .05 * n))); B[f + '2' + S].rotation.z = -sg * (r * (.36 + .07 * n + j * .12) + g * 1.42); B[f + '3' + S].rotation.z = -sg * (r * (.20 + .03 * n) + g * .85); }
+        for (const f of ['ix', 'md', 'rg', 'pk']) { const n = i++, j = FJ[(n + (S === 'L' ? 4 : 0) + seed * 3) % 8], c = r * (.13 + .065 * n + j * .035); B[f + '1' + S].rotation.set(r * (.030 - .022 * n), 0, -sg * (c + g * (1.02 + .05 * n))); B[f + '2' + S].rotation.z = -sg * (r * (.36 + .07 * n + j * .05) + g * 1.42); B[f + '3' + S].rotation.z = -sg * (r * (.20 + .03 * n) + g * .85); }
         B['th1' + S].rotation.set(r * .05 + g * .30, sg * (r * -.10 + g * -.55), -sg * (r * .10 + g * .42)); B['th2' + S].rotation.set(r * .12 + g * .40, 0, -sg * g * .35); B['th3' + S].rotation.set(r * .15 + g * .55, 0, 0);
       }
       const e = mats.eyes; if (e) e.userData.u.uLids.value.set(lids[0] + (lids[1] - lids[0]) * .85 * o.lid - o.gy, lids[1] - o.gy);

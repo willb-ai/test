@@ -10,4 +10,6 @@ const BASE = {
   inca: o => ({ outfit: [['unku_plain', { c: o.c || '#8a6a4a' }], ['yacolla', { c: o.c2 || '#5a3326' }], 'sandals'], hat: 'llautu' }),
   inca_f: o => ({ outfit: [['unku_plain', { c: o.c || '#7a2f3a' }], ['yacolla', { c: o.c2 || '#d8c9ac' }], 'sandals'], hat: null }),
 };
-export function wear(id, o = {}, base = 'spain') { const v = O.get(id) || BASE[base], r = typeof v === 'function' ? v(o) : { outfit: v.outfit, hat: v.hat ?? null }; if (!r.outfit?.length) return wear('', o, base); return { outfit: r.outfit, hat: o.hat !== undefined && O.has(id) ? o.hat : r.hat ?? null }; }
+/** dye that has seen sun, sweat and road: a little greyer and darker than the painter's swatch. Near-blacks and off-whites keep their value */
+const aged = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), l = c[0] * .3 + c[1] * .59 + c[2] * .11, k = l < 40 ? 1 : .88, m = .24; return '#' + c.map(v => Math.round((v + (l - v) * m) * k).toString(16).padStart(2, '0')).join(''); };
+export function wear(id, o = {}, base = 'spain') { o = { ...o }; for (const k of ['c', 'c2', 'c3']) if (/^#[0-9a-f]{6}$/i.test(o[k] || '')) o[k] = aged(o[k]); const v = O.get(id) || BASE[base], r = typeof v === 'function' ? v(o) : { outfit: v.outfit, hat: v.hat ?? null }; if (!r.outfit?.length) return wear('', o, base); return { outfit: r.outfit, hat: o.hat !== undefined && O.has(id) ? o.hat : r.hat ?? null }; }

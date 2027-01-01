@@ -23,7 +23,7 @@ export const SKY = {
   mass: { time: 10, sunAz: 120, sunEl: 40, cloud: .5 },
   noon: { time: 12.1, sunAz: 179, sunEl: 31, cloud: .5, sunI: 1.2 },
 };
-const IN = { ambSky: new THREE.Color('#f3e6d2'), ambGround: new THREE.Color('#e2c6a0') }, OUT = { ambSky: new THREE.Color('#98bcd4'), ambGround: new THREE.Color('#d8c0a0') }, c1 = new THREE.Color(), c2 = new THREE.Color();
+const IN = { ambSky: new THREE.Color('#f0eae2'), ambGround: new THREE.Color('#dcc8ac') }, OUT = { ambSky: new THREE.Color('#98bcd4'), ambGround: new THREE.Color('#d8c0a0') }, c1 = new THREE.Color(), c2 = new THREE.Color();
 let env = null;
 export function setSky(name, o = {}) {
   const b = { ...SKY[name], ...o }; G.sky.set({ reset: true, preset: 'lima', ...b }); const a = new THREE.Color(b.ambSky || OUT.ambSky), g = new THREE.Color(b.ambGround || OUT.ambGround); env = { k: -1, deep: b.deep ?? .5, a, g, ex: b.exposure ?? 1, off: null };
@@ -89,6 +89,8 @@ let wEl = null;
 export function white(k, dur = .5) { if (typeof document === 'undefined') return; if (!wEl) { if (!k) return; wEl = document.createElement('div'); wEl.style.cssText = 'position:fixed;inset:0;background:#f6f1e6;pointer-events:none;opacity:0;z-index:5'; (document.getElementById('ui')?.parentNode || document.body).insertBefore(wEl, document.getElementById('ui')); } wEl.style.transition = `opacity ${dur}s ease`; void wEl.offsetWidth; wEl.style.opacity = k; }
 /** stand like something painted */
 export const still = a => { a.update = () => { }; a.frozen = true; };
+/** what the white court and the lit floor give back into the rooms at noon */
+export const bounce = (a = 1, b = 1) => { if (a) keep(G.fx.light(new V3(0, F1 + 2.4, -5.2), { color: '#fff0dc', intensity: 15 * a, range: 15 })); if (b) keep(G.fx.light(new V3(0, F2 + 1.1, -22.8), { color: '#ffdfae', intensity: 20 * b, range: 13 })); };
 /** attach a small mesh to a bone */
 export function hang(a, bone, obj, x, y, z) { const b = a.human.bones?.[bone] || a.root; obj.position.set(x, y, z); b.add(obj); return obj; }
 export const merge = (g, name = 'merged') => {

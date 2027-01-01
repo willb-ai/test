@@ -7,10 +7,10 @@ import { mat } from '../../render/materials.js';
 import { PRESETS } from '../../render/sky.js';
 import { createHuman, preloadHumans, PEOPLE } from './human.js';
 import './cast.js';
-const LIGHT = { key: { time: 16.6, cloud: .15, fogNear: 14, fogFar: 420 }, noon: { time: 11.5, cloud: .2, fogNear: 60, fogFar: 1500 }, dusk: { time: 18.1, cloud: .3, fogNear: 10, fogFar: 320 }, shade: { time: 9.5, cloud: .9, fogNear: 25, fogFar: 600 }, night: { time: 23, cloud: .2, moonEl: 34, moonAz: 40, fogNear: 10, fogFar: 300 }, fire: { time: 21, cloud: .2, fogNear: 10, fogFar: 200 },
-  portrait: { time: 15.2, cloud: .55, deck: 0, sunEl: 34, sunAz: -46, sunColor: '#ffe3c2', sunI: 1.75, ambSky: '#9db0cc', ambGround: '#8c7c6c', ambI: 1.0, bounce: .45, sunSoft: 3.2, cloudShadow: 0, fogNear: 16, fogFar: 240 } };
+const LIGHT = { key: { time: 16.6, cloud: .15, fogNear: 14, fogFar: 420 }, noon: { time: 11.5, cloud: .2, fogNear: 60, fogFar: 1500 }, dusk: { time: 17.9, cloud: .3, sunEl: 9, sunAz: -62, ambI: 1.15, fogNear: 10, fogFar: 320 }, shade: { time: 9.5, cloud: .9, fogNear: 25, fogFar: 600 }, night: { time: 23, cloud: .2, moonEl: 34, moonAz: 40, fogNear: 10, fogFar: 300 }, fire: { time: 21, cloud: .2, fogNear: 10, fogFar: 200 },
+  portrait: { time: 15.2, cloud: .55, deck: 0, sunEl: 34, sunAz: -46, sunColor: '#ffe3c2', sunI: 2.15, ambSky: '#9db0cc', ambGround: '#8c7c6c', ambI: 1.15, bounce: .5, sunSoft: 3.2, cloudShadow: 0, fogNear: 16, fogFar: 240 } };
 // fill/rim lights that go with each sky: [colour, intensity, x, y, z] as spots round the subject
-const LAMPS = { portrait: [['#ffc68a', 34, 2.6, 2.9, -3.2], ['#a9c4ff', 10, -3.4, 2.4, -2.6]], key: [['#8fb8ff', 45, -3.5, 3.2, -4]], fire: [['#8fb8ff', 30, -3.5, 3.2, -4]] };
+const LAMPS = { portrait: [['#ffdcb4', 22, 2.6, 3.1, -3.6], ['#a9c4ff', 10, -3.4, 2.4, -2.6]], key: [['#8fb8ff', 45, -3.5, 3.2, -4]], fire: [['#8fb8ff', 30, -3.5, 3.2, -4]] };
 //            cam y, target y, distance, fov, half width of one person
 const VIEW = { full: [1.02, .90, 4.9, 26, .62], back: [1.02, .90, 4.9, 26, .62], bust: [1.42, 1.36, 2.1, 24, .36], face: [1.60, 1.575, 1.15, 18, .17], q: [1.60, 1.575, 1.15, 18, .17], eye: [1.60, 1.60, .5, 13, .06], hands: [1.0, .82, 1.1, 22, .4], feet: [.5, .2, 1.3, 26, .4] };
 export async function demo(G, q) {

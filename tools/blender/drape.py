@@ -125,11 +125,11 @@ class Cloth:
         return m
     def out(s, m, X): N = normals(X, m.T); c = X.mean(0); return ((X - c) * N)[:, [0, 2]].sum() < 0
 
-def bell_w(top=1.0, lo=.74, leg=.34):
+def bell_w(top=1.0, lo=.74, leg=.72):
     """a loose hem swings as one bell: front and back bones carry it, the thighs only push its sides, so it never divides between the legs"""
     LG = [BI[b] for b in BONES if b[:-1] in ('thigh', 'shin', 'foot', 'hip', 'thSw', 'kne')]
     def f(P, Wb):
-        x, y, z = P.T; t = ss(top, lo, y); s = ss(.04, .17, np.abs(x)) * leg; fr = ss(-.10, .12, z); sn = ss(.55, .15, y) * .5; W = dense(len(P), ('skirtF', t * (1 - s) * fr), ('skirtB', t * (1 - s) * (1 - fr)), ('thighL', t * s * (x > 0) * (1 - sn)), ('thighR', t * s * (x <= 0) * (1 - sn)), ('shinL', t * s * (x > 0) * sn), ('shinR', t * s * (x <= 0) * sn)); up = Wb.copy(); l = up[:, LG].sum(1); up[:, LG] = 0; up[:, BI['hips']] += l; return W + up * (1 - t)[:, None]
+        x, y, z = P.T; t = ss(top, lo, y); s = ss(.02, .15, np.abs(x)) * leg; fr = ss(-.10, .12, z); sn = ss(.62, .30, y) * .85; W = dense(len(P), ('skirtF', t * (1 - s) * fr), ('skirtB', t * (1 - s) * (1 - fr)), ('thighL', t * s * (x > 0) * (1 - sn)), ('thighR', t * s * (x <= 0) * (1 - sn)), ('shinL', t * s * (x > 0) * sn), ('shinR', t * s * (x <= 0) * sn)); up = Wb.copy(); l = up[:, LG].sum(1); up[:, LG] = 0; up[:, BI['hips']] += l; return W + up * (1 - t)[:, None]
     return f
 class Solid:
     """a finished mesh (stiff armour, helmet) other cloth may fall on"""

@@ -4,6 +4,8 @@ import { INTERLUDES, reply } from '../data/script/index.js';
 import { PRESETS } from '../render/sky.js';
 import { CUSCO_SKY, groundH } from '../world/hero_cusco.js';
 import { S, V3, gy, dist, P, begin, npc, sit, scene, barks, vista, yawTo } from './cusco_kit.js';
+/** the minute the disc stands clear: gold on the roofs, rose and violet in the valley air */
+export const SUNRISE = { dust: .24, horizon: '#ffa24a', glow: '#ffd27a', aerial: '#8a6c9c', mid: '#8a7cb8', zenith: '#1c2f86', ambSky: '#5f68d8', shafts: .8 };
 const ring = (x, z, r0, r1, n, seed = 1) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + seed, r = r0 + ((i * 7 + seed * 3) % 5) / 5 * (r1 - r0), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; return { x: px, z: pz, y: gy(px, pz), yaw: a + Math.PI }; });
 const fire = (x, z, size, light, dy = 0) => { try { return G.fx.fire(new V3(x, groundH(x, z) + dy, z), { size, light, smoke: 1 }); } catch { return null; } };
 const tw = (o, d) => { try { G.sky.tween(o, d)?.catch?.(() => { }); } catch { } };
@@ -69,7 +71,7 @@ export const sunrise = {
   },
   async run(L) {
     const sc = L.state.sc, C = L.state.C, edge = { x: -63.5, y: groundH(-63.5, -389), z: -389 }; L.objective('Walk to the edge', edge); await L.reach(edge.x, edge.z, 4.5);
-    L.objective('', null); const give = vista({ yaw: .16, pitch: .07, dist: 6.5, fov: 64, height: .5, pace: 1.8 }); tw({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise }, 14); let k = .75; sc.tick(dt => { if (k > .42) { k -= dt * .03; C.smoke(k); } });
+    L.objective('', null); G.player.setCameraMode('fixed', { pos: [-68.5, groundH(-68.5, -409) + 12.5, -409], look: [-12, 2, 0], fov: 46, track: .1, pace: 1.5, ease: 4.5 }); const give = () => G.player?.setCameraMode('follow'); L.state.C.ignite(1, 12); tw({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }, 14); let k = .75; sc.tick(dt => { if (k > .42) { k -= dt * .03; C.smoke(k); } });
     await L.wait(10.5); await L.say(...S.sunrise); await L.wait(2.5); L.unlock('ceques'); G.audio.music('cusco_glory', { fade: 8 }); give();
     // the way down: people have come out onto the fields to look, and no one calls out
     const line = { x: -85, y: groundH(-85, -213), z: -213 }; sc.find(line, 'Look along the line of stones', async () => { const back = vista({ look: { x: 110, y: 170, z: 464 }, pitch: -.05, dist: 5, fov: 40, pace: 1.5 }); await L.wait(6); L.unlock('calendar'); back(); }, { r: 3.4 });
