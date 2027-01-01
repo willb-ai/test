@@ -26,3 +26,6 @@ Private claude.ai artifact, title "168: God, Gold & Glory", icon "game", from th
 
 ## Rules
 Push only to this branch. No pull request unless the user asks. History first, tasteful, never cringe. Show the user screenshots, flaws included. Never publish sources or private details.
+
+## Target machine (user)
+The user will play on a Mac (model unknown). Tune for it first: test Safari as well as Chrome, Retina resolution (cap the pixel ratio), trackpad and keyboard controls. Plan: slim down, browser link, then a Mac desktop app from the same code.
