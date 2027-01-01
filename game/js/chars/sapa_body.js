@@ -74,10 +74,12 @@ export function createSapa(spec = {}) {
   function setLod(q) {
     if (q === lod) return; lod = q; for (const m of meshes) root.remove(m); meshes.length = 0; if (kind === 'last') q = 0; const P = q ? [['l' + q, H.maps[0]]] : H.parts.map(p => [p.name, p.map]);
     const add = (geo, mt, name) => { const m = new THREE.SkinnedMesh(geo, mt); m.name = name; m.castShadow = name !== 'eyes'; m.receiveShadow = true; m.frustumCulled = true; m.bind(body.skeleton, body.bindMatrix); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95 * k, 0), 1.6 * k); m.computeBoundingSphere = () => {}; if (geo.morphAttributes.position) { m.updateMorphTargets(); } root.add(m); meshes.push(m); };
-    for (const [n, map] of P) { const g = geoOf(n); if (g) add(g, matOf(map), n); } if (!q && H.joints?.eyeL) { let g = geos.get('eyes'); if (!g) geos.set('eyes', g = eyeGeo({ joints: H.joints, eyeR: H.eyeR }, .47, H.bones)); add(g, matOf('eyes'), 'eyes'); }
+    for (const [n, map] of P) { const g = geoOf(n); if (g) add(g, matOf(map), n); }
+    if (!q && G.quality < 2 && kind !== 'last' && geoOf('l1')) { for (const m of meshes) m.castShadow = false; add(geoOf('l1'), mats.shade ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 'l1'); const m = meshes[meshes.length - 1]; m.receiveShadow = false; m.userData.shade = true; } // his shadow does not need two hundred thousand triangles
+    if (!q && H.joints?.eyeL) { let g = geos.get('eyes'); if (!g) geos.set('eyes', g = eyeGeo({ joints: H.joints, eyeR: H.eyeR }, .47, H.bones)); add(g, matOf('eyes'), 'eyes'); }
   }
   const mounts = {}; for (const [S, sg] of [['L', 1], ['R', -1]]) { const o = new THREE.Object3D(); o.name = 'mount' + S; o.position.set(-sg * .024 * k, -.083 * k, .004 * k); B['hand' + S].add(o); mounts[S] = o; }
-  const setFlash = (c, a) => { for (const n in mats) mats[n].userData.u.uFlash.value.set(c).multiplyScalar(a); };
+  const setFlash = (c, a) => { for (const n in mats) mats[n].userData.u?.uFlash.value.set(c).multiplyScalar(a); };
   // where is the seat? Litters and the stool at Baños anchor him by the seat; the floor is lower
   let drop = 0, look = 0, cushion = null;
   function place(dt) {
@@ -98,10 +100,10 @@ export function createSapa(spec = {}) {
       if (h.follow) { const st = h.anim.stance, cl = h.anim.current, seated = st === 'sit' || /^sit/.test(cl || ''), K = born ? 1 : 1 - Math.exp(-3.2 * dt), to = (k, v) => h.pose[k] += (v - h.pose[k]) * K; born = false; h.sit += ((seated ? 1 : 0) - h.sit) * K; to('sit', seated && (cl === 'sit' || /^sit_throne/.test(cl)) ? 1 : 0); to('stand', !seated && st === 'relaxed' && /^(idle|walk|relaxed)/.test(cl || 'idle') ? 1 : 0); }
       for (const n in POSES) lay(B, POSES[n], h.pose[n]);
       for (const n of ['cloak1', 'cloak2', 'cloak3']) B[n].quaternion.slerp(ID, 1 - h.sway * (1 - h.sit)); if (h.sit) { B.skirtF.quaternion.slerp(ID, h.sit); B.skirtB.quaternion.slerp(ID, h.sit); }
-      root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, q = h.forceLod ?? (!H.lods ? 0 : d < (G.quality === 0 ? 7 : 10) ? 0 : d < 28 ? 1 : 2); if (q !== lod && (lod < 0 || q < lod || h.forceLod != null || d > [11, 31, 1e9][lod])) setLod(q);
-      h.over?.(B, dt); place(dt); B.hips.position.y -= drop; if (h._stool) B.hips.position.z -= .09 * h.sit; body.solve(); for (const m of meshes) { const N = H.morphs?.[m.name]; if (lod && N) m.morphTargetInfluences[0] = h.sit; } if (lod) return; const o = face.update(dt); B.jaw.rotation.x = o.jaw * .6; // he barely opens his mouth
+      root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, q = h.forceLod ?? (!H.lods ? 0 : d < (G.quality === 0 ? 4.5 : G.mode === 'play' && G.quality === 1 ? 6 : 10) ? 0 : d < 28 ? 1 : 2); if (q !== lod && (lod < 0 || q < lod || h.forceLod != null || d > [11, 31, 1e9][lod])) setLod(q);
+      h.over?.(B, dt); place(dt); B.hips.position.y -= drop; if (h._stool) B.hips.position.z -= .09 * h.sit; body.solve(); for (const m of meshes) { const N = H.morphs?.[m.name]; if ((lod || m.userData.shade) && N) m.morphTargetInfluences[0] = h.sit; } if (lod) return; const o = face.update(dt); B.jaw.rotation.x = o.jaw * .6; // he barely opens his mouth
       for (const S of 'LR') B['eye' + S].rotation.set(-o.gy, o.gx, 0);
-      for (const m of meshes) { const N = H.morphs?.[m.name]; if (N) for (let i = 0; i < N.length; i++) m.morphTargetInfluences[i] = N[i] === 'sit' ? h.sit : face.weights[EXPR.indexOf(N[i])] || 0; }
+      for (const m of meshes) { const N = H.morphs?.[m.name]; if (N && !m.userData.shade) for (let i = 0; i < N.length; i++) m.morphTargetInfluences[i] = N[i] === 'sit' ? h.sit : face.weights[EXPR.indexOf(N[i])] || 0; }
     },
     dispose() { for (const m of meshes) root.remove(m); meshes.length = 0; for (const n in mats) mats[n].dispose(); body.skeleton.dispose(); }, _meshes: meshes, setLod,
   };

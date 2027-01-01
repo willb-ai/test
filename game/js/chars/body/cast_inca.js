@@ -58,7 +58,7 @@ ayllu('inca_hachero', 1, 'inca_soldier', [['#1f4c44', '#b98724', '#7c3222'], ['#
 ayllu('inca_captain', 4, 'inca_general', [['#561530', '#a87420', '#b98724'], ['#3a2346', '#7c2026', '#b98724']], { h: .06, ears: 1, hair: 'cropped', dirt: .1, variants: 4 });
 ayllu('inca_guard', 2, 'inca_guard', [['#17141a', '#ddd3bd', '#8e1626']], { h: .09, ears: 1, hair: 'cropped', dirt: .05, dust: .08 });
 ayllu('inca_noble', 7, 'inca_orejon', [['#48224f', '#d8ccb2', '#b98724'], ['#6e1c28', '#2c2a3a', '#b98724'], ['#8a651e', '#5e1820', '#d8ccb2'], ['#22384e', '#b8a67c', '#8e2f22']], { ears: 1, hair: 'cropped', dirt: .03, dust: .05 });
-ayllu('inca_litter_bearer', 1, 'inca_orejon', [['#1f3f7c', '#1f3f7c', '#b98724']], { n: 3, ears: 1, hair: 'cropped', h: .05, body: { muscle: .5 }, variants: 6 });
+ayllu('inca_litter_bearer', 1, 'inca_orejon', [['#1b2a49', '#1b2a49', '#8d7440'], ['#26395f', '#26395f', '#8d7440']], { n: 3, ears: 1, hair: 'cropped', h: .05, body: { muscle: .5 }, variants: 6 });
 ayllu('inca_sweeper', 6, 'inca_runner', [['#d2c6aa', '#8e2f22', '#6e1626']], { n: 1, variants: 6 });
 ayllu('inca_singer', 3, 'inca_singer', [['#a87a24', '#7c2026', '#7c2026'], ['#8a3a22', '#a87a24', '#1f4c44']], { variants: 6, dirt: .04 });
 ayllu('chasqui', 6, 'inca_runner', [['#d2c6aa', '#17141a', '#8e2f22']], { n: 0, body: { lean: .5 }, variants: 4 });

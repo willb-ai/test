@@ -216,23 +216,31 @@ export function createSky() {
   // ---------------------------------------------------------------- shadows
   const ex = new V3(), ey = new V3(), ez = new V3(), ctr = new V3(), fw = new V3(), lastFar = new V3(1e9, 0, 0), lastDir = new V3(); let q0 = -1;
   function shadowQuality() { const q = G.quality; if (q === q0) return; q0 = q; const s = q >= 1 ? 2048 : 1024; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } far.castShadow = q >= 1; far.visible = q >= 1; const fs = q >= 2 ? 2048 : 1024; if (far.shadow.mapSize.x !== fs) { far.shadow.mapSize.set(fs, fs); far.shadow.map?.dispose(); far.shadow.map = null; } far.shadow.autoUpdate = false; lastFar.x = 1e9; dU.uDetail.value = q >= 1 ? 1 : 0; }
+  const cover = [0, 1].map(() => ({ c: new V3(), ex: new V3(), ey: new V3(), half: 1e9 }));
   function fit(light, half, size, back) {
     const d = U.sunDir.value; ez.copy(d); ex.crossVectors(Math.abs(d.y) > 0.999 ? ex.set(0, 0, 1) : ex.set(0, 1, 0), ez).normalize(); ey.crossVectors(ez, ex); const texel = half * 2 / size, a = Math.round(ctr.dot(ex) / texel) * texel, b = Math.round(ctr.dot(ey) / texel) * texel, e = ctr.dot(ez); ctr.copy(ex).multiplyScalar(a).addScaledVector(ey, b).addScaledVector(ez, e);
     light.target.position.copy(ctr); light.position.copy(ctr).addScaledVector(d, back); light.target.updateMatrixWorld(); light.updateMatrixWorld(); const c = light.shadow.camera; if (c.right !== half || c.far !== back * 2.2) { c.left = c.bottom = -half; c.right = c.top = half; c.near = 0.5; c.far = back * 2.2; c.updateProjectionMatrix(); }
+    const cv = light === sun ? cover[0] : cover[1]; cv.c.copy(ctr); cv.ex.copy(ex); cv.ey.copy(ey); cv.half = half;
     light.shadow.normalBias = texel * 1.4; light.shadow.bias = -texel * 0.5 / (back * 2.2) - 0.00004; const sf = U.shadowFit.value; if (light === sun) { sf.x = half * 2; sf.y = back * 2.2; } else { sf.z = half * 2; sf.w = back * 2.2; }
   }
-  let half = 26;
+  // the far map covers half a kilometre: whatever lies wholly inside the near map, or is smaller than a texel of the far one, adds nothing to it but work
+  const hidden = []; { const gf = far.shadow.getFrustum.bind(far.shadow), sp = new THREE.Sphere(); far.shadow.getFrustum = () => { const c0 = cover[0], tx = cover[1].half * 2 / far.shadow.mapSize.x; scene.traverseVisible(o => { if (!o.castShadow || !o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || (!o.frustumCulled && !o.isSkinnedMesh)) return; const g = o.geometry; let b = o.isSkinnedMesh ? null : g.boundingSphere; if (!b && !o.isSkinnedMesh) { g.computeBoundingSphere(); b = g.boundingSphere; } if (b) sp.copy(b).applyMatrix4(o.matrixWorld); else { sp.center.setFromMatrixPosition(o.matrixWorld); sp.radius = 2.5; } if ((b && sp.radius < tx * 0.7) || sky.cover(0, sp.center, -sp.radius - c0.half * 0.25)) { o.castShadow = false; hidden.push(o); } }); return gf(); }; }
+  let half = 26, lastHalf = 0, nearHalf = 0; const lastNear = new V3(1e9, 0, 0);
   function updateShadows() {
     shadowQuality(); const cam = G.camera, pl = G.player; cam.getWorldDirection(fw); const gy = G.terrain ? G.terrain.heightAt(cam.position.x, cam.position.z) : 0; let h = Math.max(0, cam.position.y - gy), useP = pl && pl.pos && !G.director?.active && cam.position.distanceTo(pl.pos) < 40;
     if (useP) { ctr.copy(pl.pos); const fl = Math.hypot(fw.x, fw.z) || 1; ctr.x += fw.x / fl * 11; ctr.z += fw.z / fl * 11; h = Math.max(0, cam.position.y - pl.pos.y); }
     else { const dn = fw.y < -0.02 ? h / -fw.y : 1e9, d = Math.min(dn, 22 + h * 1.2); ctr.copy(cam.position).addScaledVector(fw, d * 0.9); if (G.terrain) ctr.y = lerp(ctr.y, G.terrain.heightAt(ctr.x, ctr.z), 0.5); }
     const want = clamp(22 + h * 1.15, 26, 200), steps = [26, 32, 40, 52, 68, 90, 120, 160, 200]; if (want > half || want < half * 0.7) half = steps.find(s => s >= want) || 200; if (G.quality < 1) { /* one cascade only: trade crispness for reach */ half = Math.max(half, 36); }
-    const keep = fw.clone().copy(ctr); fit(sun, half, sun.shadow.mapSize.x, 240);
-    if (far.castShadow) { ctr.copy(keep); cam.getWorldDirection(fw); ctr.x += fw.x * 110; ctr.z += fw.z * 110; const moved = Math.hypot(ctr.x - lastFar.x, ctr.z - lastFar.z) > 40 || lastDir.distanceTo(U.sunDir.value) > 0.01; if (moved || frame % (G.quality >= 2 ? 8 : 20) === 0) { lastFar.copy(ctr); lastDir.copy(U.sunDir.value); } else ctr.copy(lastFar); if (moved || frame % (G.quality >= 2 ? 8 : 20) === 0) { fit(far, clamp(half * 4, 240, 520), far.shadow.mapSize.x, 620); far.shadow.needsUpdate = true; } }
+    { const sh = sun.shadow, lean = (G.lean || 0) > 0 && !G.test, skip = lean && sh.map && frame % 2 && half === nearHalf; sh.autoUpdate = !lean; if (lean) sh.needsUpdate = !skip; nearHalf = half; } const keep = fw.clone().copy(ctr); fit(sun, half, sun.shadow.mapSize.x, 240);
+    if (far.castShadow) { ctr.copy(keep); cam.getWorldDirection(fw); ctr.x += fw.x * 110; ctr.z += fw.z * 110; const moved = Math.hypot(ctr.x - lastFar.x, ctr.z - lastFar.z) > 40 || lastNear.distanceTo(cover[0].c) > half * 0.2 || lastHalf !== half || lastDir.distanceTo(U.sunDir.value) > 0.01; if (moved || frame % (G.quality >= 2 ? 8 : 20) === 0) { lastFar.copy(ctr); lastDir.copy(U.sunDir.value); } else ctr.copy(lastFar); if (moved || frame % (G.quality >= 2 ? 8 : 20) === 0) { lastNear.copy(cover[0].c); lastHalf = half; fit(far, clamp(half * 4, 240, 520), far.shadow.mapSize.x, 620); far.shadow.needsUpdate = true; } }
   }
   const sky = {
     presets: PRESETS, env: cube.texture, refreshEnv() { envDirty = true; },
     sun, far, hemi, state, group,
+    /** after the frame: everyone throws shadows again */
+    unhide() { for (const o of hidden) o.castShadow = true; hidden.length = 0; },
+    /** can a sphere at p (radius r) throw a shadow into the near (0) or far (1) map? */
+    cover(k, p, r) { const v = cover[k], x = p.x - v.c.x, y = p.y - v.c.y, z = p.z - v.c.z, h = v.half + r; return Math.abs(x * v.ex.x + y * v.ex.y + z * v.ex.z) < h && Math.abs(x * v.ey.x + y * v.ey.y + z * v.ey.z) < h; },
     /** Instant change. Merges with the current sky; when no level is loaded (or reset:true) starts from defaults. null removes an override. */
     set(o = {}) { if (tw) { tw.res(); tw = null; } if (!G.L || o.reset) reset(); const w0 = tgt.wx, g0 = grade; parse(o); commit(); resolve(); if (o.grade !== undefined || o.preset || o.reset || !G.L) G.pipeline?.setGrade?.(grade || (state.night > 0.5 ? 'night' : 'neutral'), 0); if (o.weather !== undefined || w0 !== tgt.wx) G.fx?.weather?.(tgt.wx, tgt.wx === 'clear' ? 0 : o.amount ?? 1); return sky; },
     /** Smooth change over dur seconds of game time. Time runs forward through midnight if needed. */
@@ -251,7 +259,7 @@ export function createSky() {
       if (G.player?.pos) U.player.value.copy(G.player.pos); sky.sync();
     },
     /** called by the pipeline right before drawing so a camera moved after update() still has sky and shadow in place */
-    sync() { const p = G.camera.position; group.position.set(0, 0, 0); bolt.position.copy(p); sU.uPx.value = Math.max(1, rd.domElement.height / 640); updateShadows(); if (G.flora !== undefined && (envDirty && (!tw || ++envAge > 5))) shootEnv(); },
+    sync() { sky.unhide(); const p = G.camera.position; group.position.set(0, 0, 0); bolt.position.copy(p); sU.uPx.value = Math.max(1, rd.domElement.height / 640); updateShadows(); if (G.flora !== undefined && (envDirty && (!tw || ++envAge > 5))) shootEnv(); },
   };
   resolve(); return sky;
 }

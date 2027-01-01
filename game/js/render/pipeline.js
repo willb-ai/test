@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, clamp, lerp, on } from '../core/ctx.js';
 import { U } from './materials.js';
+import { packTick } from './texpack.js';
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const DEPTH = 'uniform sampler2D tDepth; uniform vec2 uNF; float rawZ(vec2 uv){ return texture2D(tDepth, uv).r; } float linZ(float d){ return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }\n';
 const LUM = 'float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }\nfloat ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }\n';
@@ -115,7 +116,7 @@ export const GRADES = {
   sierra: g(0.23, 1.20, 1, 1.18, 0.7, 0.30, 0, '#f0ecff', '#fff6e8', { fill: 1.2, ds: '#2c3c84', dm: '#c47850', dh: '#ffc898', drown: 0.2, keep: ['cyan', 'red', 'blue'], adapt: 0.45, hal: 0.6 }),
   banos: g(0.36, 1.22, 1, 1.0, 0.75, 0.26, 0, '#fff2ea', '#fffaf2', { ds: '#34505c', dm: '#dca070', dh: '#fff0d6', drown: 0.08, keep: ['red', 'cyan', 'gold'], adapt: 0.4, hal: 0.7, streak: 0.3 }),
   cajamarca_night: g(0.22, 1.16, 1, 2.05, 0.95, 0.48, 0, '#e6e6ff', '#fff4e6', { fill: 1.8, ds: '#0c0a44', dm: '#3a3cae', dh: '#ccd0ff', drown: 0.4, keep: ['orange', 'gold'], adapt: 0.12, hal: 1 }),
-  cajamarca_noon: g(0.54, 1.10, 1, 1.05, 1.0, 0.34, 0, '#ffffff', '#fffcf4', { duo: 0.95, keep: [[0.985, 0.045, 0.66], [0.112, 0.05, 0.88]], hal: 1, streak: 0.5, grain: 0.026 }),
+  cajamarca_noon: g(0.54, 1.10, 1, 1.05, 1.0, 0.34, 0, '#ffffff', '#fffcf4', { duo: 0.95, keep: [[0.985, 0.045, 0.66], [0.112, 0.05, 0.86]], hal: 1, streak: 0.5, grain: 0.026 }),
   cajamarca_dusk: g(0.32, 1.14, 1, 1.02, 1.0, 0.50, 0, '#ffeaec', '#fff0e0', { fill: 2.2, ds: '#2a0630', dm: '#c4300e', dh: '#ff9838', drown: 0.30, keep: ['red', 'gold'], adapt: 0.5, hal: 1, streak: 0.6 }),
   rescate: g(0.32, 1.20, 1, 1.55, 1.1, 0.56, 0, '#eefaf0', '#fff2d4', { fill: 2.6, ds: '#04241c', dm: '#b87414', dh: '#ffd058', drown: 0.2, keep: ['green', 'red'], adapt: 0.06, hal: 1, streak: 0.8 }),
   vilcaconga: g(0.26, 1.04, 1, 1.45, 0.95, 0.46, 0, '#e4f4f8', '#f8fffc', { fill: 1.3, ds: '#062028', dm: '#3c8494', dh: '#dcf0ec', drown: 0.42, keep: ['orange', 'red'], adapt: 0.15, hal: 0.9 }),
@@ -138,11 +139,12 @@ export function createPipeline() {
   const cu = { tDepth: uD, uNF, uTan, uCamM, tA: V(null), tBloom: V(null), tHal: V(null), tStreak: V(blank), tAO: V(null), tRay: V(null), tDof: V(null), tVol: V(null), uPx: V(new V2()), uRayC: V(C('#fff')), uVolC: V(C('#fff')), uSunW: U.sunDir, uShTint: V(C('#fff')), uHiTint: V(C('#fff')), uDs: V(C('#fff')), uDm: V(C('#fff')), uDh: V(C('#fff')), uHalC: V(new THREE.Color(1, 0.22, 0.05)), uWbS: V(C('#fff')), uWbA: V(C('#fff')), uAdapt: V(0.3), uTone: V(new THREE.Vector4(1.4, 0.97, 1, 1)), uGrade: V(new THREE.Vector4(0.16, 1.1, 1, 1)), uDof: dofU, uBloomK: V(0.6), uHalK: V(0), uStreakK: V(0), uExp: V(1), uDuo: V(0), uDesat: V(0), uDrown: V(0), uAoOn: V(0), uVolOn: V(0), uRayOn: V(0), uLift: V(0), uKeep: V([0, 1, 2, 3].map(() => new THREE.Vector4(0, 0.05, 0, 0.6))) };
   const comp = { hq: mk(COMP_F, cu, { HQ: 1 }), lq: mk(COMP_F, cu) }, fu = { tA: V(null), uPx: V(new V2()), uFlashC: V(new THREE.Vector4(1, 1, 1, 0)), uVig: V(0.2), uVigC: V(new THREE.Color(0.10, 0.08, 0.13)), uLines: V(0), uT: V(0), uAsp: V(1), uGrain: V(0.03) }, fin = mk(FIN_F, fu);
   const rt = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o }); return t; };
-  let W = 1, H = 1, q = -1, main, ldr, aoT, aoB, volT, volB, stA, stB, rayT, dofT, mips = [], scale = 1, slow = 0, fast = 0, avg = 16;
+  let W = 1, H = 1, q = -1, main, ldr, aoT, aoB, volT, volB, stA, stB, rayT, dofT, mips = [], scale = 1, step = 0, slow = 0, fast = 0, avg = 16, defsQ = -1;
+  const STEPS = [1, 0.92, 0.84, 0.76, 0.68, 0.6];
   function alloc() {
     for (const t of [main, ldr, aoT, aoB, volT, volB, stA, stB, rayT, dofT, ...mips]) { t?.depthTexture?.dispose(); t?.dispose(); } const Q = G.quality, w = Math.max(2, Math.round(W * scale)), h = Math.max(2, Math.round(H * scale));
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); dt.minFilter = dt.magFilter = THREE.NearestFilter; main = rt(w, h, { depthBuffer: true, depthTexture: dt, samples: Q >= 2 ? 4 : 0 }); ldr = rt(w, h, { type: THREE.UnsignedByteType });
-    const B8 = { type: THREE.UnsignedByteType }, hq = Q >= 1, vs = Q >= 2 ? 2 : 3; aoT = hq ? rt(w / 2, h / 2, B8) : null; aoB = hq ? rt(w / 2, h / 2, B8) : null; volT = hq ? rt(w / vs, h / vs, B8) : null; volB = hq ? rt(w / vs, h / vs, B8) : null; stA = hq ? rt(w / 8, h / 8) : null; stB = hq ? rt(w / 8, h / 8) : null; vol.defines.VOL_N = Q >= 2 ? 26 : 15; vol.needsUpdate = true; ao.defines.AO_N = Q >= 2 ? 14 : 9; ao.needsUpdate = true; rayT = Q >= 1 ? rt(w / 4, h / 4, { type: THREE.UnsignedByteType }) : null; dofT = null; mips = []; const n = Q >= 1 ? 6 : 5, b0 = Q >= 1 ? 2 : 4; for (let i = 0; i < n; i++) mips.push(rt(w / b0 / (1 << i), h / b0 / (1 << i))); q = Q; uD.value = dt;
+    const B8 = { type: THREE.UnsignedByteType }, hq = Q >= 1, vs = Q >= 2 ? 2 : 3; aoT = hq ? rt(w / 2, h / 2, B8) : null; aoB = hq ? rt(w / 2, h / 2, B8) : null; volT = hq ? rt(w / vs, h / vs, B8) : null; volB = hq ? rt(w / vs, h / vs, B8) : null; stA = hq ? rt(w / 8, h / 8) : null; stB = hq ? rt(w / 8, h / 8) : null; if (defsQ !== Q) { defsQ = Q; vol.defines.VOL_N = Q >= 2 ? 26 : 15; vol.needsUpdate = true; ao.defines.AO_N = Q >= 2 ? 14 : 9; ao.needsUpdate = true; } rayT = Q >= 1 ? rt(w / 4, h / 4, { type: THREE.UnsignedByteType }) : null; dofT = null; mips = []; const n = Q >= 1 ? 6 : 5, b0 = Q >= 1 ? 2 : 4; for (let i = 0; i < n; i++) mips.push(rt(w / b0 / (1 << i), h / b0 / (1 << i))); q = Q; uD.value = dt;
   }
   const pass = (m, target, clear = false) => { fsM.material = m; R.setRenderTarget(target); R.render(fsS, fsC); }, px = (u, t) => u.value.set(1 / t.width, 1 / t.height);
   // ---------------------------------------------------------------- animated look parameters
@@ -150,9 +152,9 @@ export function createPipeline() {
   const fl = { c: C('#fff'), t: 1, d: 0 }, ease = { vig: 0, vigT: 0, des: 0, desT: 0, lin: 0, linT: 0, duo: 0, duoF: 0, duoT: 0, duoK: 1, duoD: 0, dof: 0, dofT: 0 }, sunP = new THREE.Vector3(), SF = new V2(), cp = new THREE.Vector3(); let rayK = 0, clock = 0;
   const P = {
     grades: GRADES,
-    resize(w, h) { const Q = G.quality, dpr = Math.min(window.devicePixelRatio || 1, Q >= 2 ? 1.75 : Q >= 1 ? 1.25 : 1); R.setPixelRatio(dpr); R.setSize(w, h, false); R.getDrawingBufferSize(SF); W = SF.x; H = SF.y; alloc(); },
+    resize(w, h) { const Q = G.quality, dpr = G.test ? Math.min(window.devicePixelRatio || 1, Q >= 2 ? 1.75 : Q >= 1 ? 1.25 : 1) : Math.max(0.6, Math.min(window.devicePixelRatio || 1, [2, 1.25, 1.75][Q], Math.sqrt([0.95e6, 2.2e6, 4.4e6][Q] / (w * h)))); /* a pixel budget, not a ratio: a phone at q0 stays sharp, a 4k screen does not ask an integrated GPU for 8 megapixels */ R.setPixelRatio(dpr); R.setSize(w, h, false); R.getDrawingBufferSize(SF); W = SF.x; H = SF.y; alloc(); },
     /** 0 low, 1 medium, 2 high. Also switches shadow cascades (sky reads G.quality). */
-    setQuality(n) { if (n === G.quality && main) return; G.quality = n; scale = 1; P.resize(innerWidth, innerHeight); G.scene?.traverse(o => { for (const m of [].concat(o.material || [])) if (m.userData.toon) m.needsUpdate = true; }); },
+    setQuality(n) { if (n === G.quality && main) return; G.quality = n; scale = 1; step = slow = fast = 0; G.lean = 0; P.resize(innerWidth, innerHeight); G.scene?.traverse(o => { for (const m of [].concat(o.material || [])) if (m.userData.toon) m.needsUpdate = true; }); },
     /** name from GRADES or a partial {con,sat,gam,exp,bloom,vig,lift,sh,hi}; dur seconds */
     setGrade(name = 'neutral', dur = 1) { if (typeof name === 'string' && !GRADES[name]) name = 'neutral'; gFrom = gr; gTo = resolveG(name || 'neutral'); gT = dur > 0 ? 0 : 1; gDur = dur; if (!dur) gr = gTo; },
     /** {focus: metres | Object3D | Vector3, range: sharp half-depth (m), amount 0..1} or null */
@@ -161,17 +163,21 @@ export function createPipeline() {
     vignette(v = 0) { ease.vigT = v; }, desat(v = 0) { ease.desT = clamp(v); }, speedlines(v = 0) { ease.linT = clamp(v); },
     /** keep: hue names (red gold orange yellow green cyan blue violet) or degrees. null / amount 0 turns it off. */
     duotone(o) { ease.duoF = ease.duo; ease.duoT = o ? o.amount ?? 1 : 0; ease.duoK = 0; ease.duoD = o?.dur ?? 0.8; if (o) P.duoKeep = o.keep || ['red', 'gold']; },
+    /** compile what the level needs while the screen is still black. ms: patience */
+    async warm(ms = 9000) { if (!main) P.resize(innerWidth, innerHeight); R.setRenderTarget(main); let p = null; try { p = R.compileAsync(G.scene, G.camera); } catch (e) { console.warn('warm', e.message); } R.setRenderTarget(null); if (p) await Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, ms))]); },
+    /** automatic quality as it stands */ get auto() { return { scale, step, lean: G.lean || 0, wish: P.wish, ms: avg }; },
     /** the current look parameters (read only) */ get grade() { return gr; },
     /** drop every temporary effect (used between scenes) */
     resetFx() { Object.assign(ease, { vig: 0, vigT: 0, des: 0, desT: 0, lin: 0, linT: 0, duo: 0, duoF: 0, duoT: 0, duoK: 1, dof: 0, dofT: 0 }); fl.t = 1; fl.d = 0; P.dof = null; },
     render(dt = 1 / 60) {
       if (q !== G.quality) P.resize(innerWidth, innerHeight); if (!main) P.resize(innerWidth, innerHeight); const Q = q, cam = G.camera, sky = G.sky, HQ = Q >= 1; clock += dt; R.info.reset();
-      // dynamic resolution: hold 50+ fps on weak GPUs by shading fewer pixels, never below 60 %
-      if (!G.test && document.visibilityState === 'visible') { avg += (Math.min(dt * 1000, 50) - avg) * 0.05; if (avg > 23) { slow++; fast = 0; } else if (avg < 17.5) { fast++; slow = 0; } else slow = fast = 0; if (slow > 70 && scale > 0.6) { scale = Math.max(0.6, scale * 0.86); slow = 0; avg = 18; alloc(); } else if (fast > 900 && scale < 1) { scale = Math.min(1, scale * 1.12); fast = 0; alloc(); } }
+      // hold the frame rate: first fewer pixels (small steps nobody sees), then leaner shadows and plants (G.lean 1, 2). If that is still not enough the next level loads one quality lower (core/level.js reads P.wish)
+      if (!G.test && document.visibilityState === 'visible' && !G.RUN?.busy && dt < 0.049) { avg += (dt * 1000 - avg) * 0.05; if (avg > 20.5) { slow++; fast = 0; } else if (avg < 17.6) { fast++; slow = Math.max(0, slow - 1); } else fast = 0;
+        if (slow > 75) { slow = 0; avg = 18; if (step < STEPS.length - 1) { scale = STEPS[++step]; alloc(); } else if ((G.lean || 0) < 2) G.lean = (G.lean || 0) + 1; else P.wish = Math.max(0, Q - 1); } else if (fast > 900) { fast = 0; if (G.lean) G.lean--; else if (step > 0) { scale = STEPS[--step]; alloc(); } } }
       // ---- ease parameters
       if (gT < 1) { gT = Math.min(1, gT + dt / gDur); gr = mixG(gFrom, gTo, gT * gT * (3 - 2 * gT)); } const k = 1 - Math.exp(-dt * 7); ease.vig += (ease.vigT - ease.vig) * k; ease.des += (ease.desT - ease.des) * k; ease.lin += (ease.linT - ease.lin) * (1 - Math.exp(-dt * 14)); ease.dof += (ease.dofT - ease.dof) * k; if (ease.duoK < 1) { ease.duoK = ease.duoD > 0 ? Math.min(1, ease.duoK + dt / ease.duoD) : 1; ease.duo = lerp(ease.duoF, ease.duoT, ease.duoK * ease.duoK * (3 - 2 * ease.duoK)); } if (fl.t < fl.d) fl.t += dt;
       // ---- scene
-      cam.updateMatrixWorld(); sky?.sync?.(); R.setRenderTarget(main); R.clear(); R.render(G.scene, cam); uNF.value.set(cam.near, cam.far); const sun2 = HQ && sky?.state?.sunVisible > 0.02;
+      cam.updateMatrixWorld(); sky?.sync?.(); R.setRenderTarget(main); R.clear(); R.render(G.scene, cam); sky?.unhide?.(); packTick(); uNF.value.set(cam.near, cam.far); const sun2 = HQ && sky?.state?.sunVisible > 0.02;
       { const t = Math.tan(cam.fov / 114.5916); uTan.value.set(t * cam.aspect, t); uCamM.value.copy(cam.matrixWorld); }
       const sh0 = sky?.sun?.shadow, sh1 = sky?.far?.shadow, blurTo = (A, B, k) => { blur.uniforms.tA.value = A.texture; blur.uniforms.uDir.value.set(k / A.width, 0); pass(blur, B); blur.uniforms.tA.value = B.texture; blur.uniforms.uDir.value.set(0, k / A.height); pass(blur, A); };
       if (HQ) { ao.uniforms.uSunV.value.copy(U.sunDir.value).transformDirection(cam.matrixWorldInverse); ao.uniforms.uCon.value = sky?.sun?.intensity > 0.05 ? 1 : 0; px(ao.uniforms.uPx, aoT); pass(ao, aoT); blurTo(aoT, aoB, 1); cu.tAO.value = aoT.texture; cu.uAoOn.value = 1; } else cu.uAoOn.value = 0;

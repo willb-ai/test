@@ -2,7 +2,7 @@
 from hero_masks import *
 from hero_tex import retone
 CH = {
- 'pizarro': dict(cape=dict(hem=.30), yaw=0, height=1.80,
+ 'pizarro': dict(paintbody=[pizarro_shoulders], metal=pizarro_steel, cape=dict(hem=.30), yaw=0, height=1.80,
     J=dict(hips=(0, .93, -.02), spine=(0, 1.05, -.015), chest=(0, 1.22, -.02), neck=(.005, 1.45, -.03), head=(.006, 1.535, -.018), upperArm=(.187, 1.372, -.045), foreArm=(.303, 1.11, -.06), hand=(.392, .922, .085), thigh=(.098, .89, -.02), shin=(.155, .475, -.015), foot=(.175, .074, -.095)),
     toe=(.245, .03, .12), tips=dict(th=(.438, .91, .192), ix=(.455, .82, .187), md=(.437, .795, .176), rg=(.42, .79, .16), pk=(.39, .80, .14)),
     skirt=dict(top=.985, lo=.80, hem=.745), plate=(1.0, 1.43),
@@ -26,7 +26,7 @@ CH = {
     face=dict(mid=.001, eyeL=[(.0195, 1.5795), (.0245, 1.5840), (.0320, 1.5855), (.0395, 1.5840), (.0445, 1.5800), (.0395, 1.5757), (.0320, 1.5745), (.0245, 1.5758)], eyeR=[(-.0205, 1.5785), (-.0250, 1.5830), (-.0315, 1.5845), (-.0385, 1.5830), (-.0435, 1.5790), (-.0385, 1.5750), (-.0315, 1.5740), (-.0250, 1.5750)],
         mouth=[(-.0265, 1.5020), (-.012, 1.5035), (.002, 1.5035), (.015, 1.5035), (.028, 1.5020)], lip=(1.5095, 1.4960), nose=(.002, 1.5360), sub=(.001, 1.5265), alaR=(-.0215, 1.5390), alaL=(.0225, 1.5390), nasion=(.002, 1.581), chin=(.001, 1.467), menton=1.4445, brow=1.5905, fore=1.604, tfore=1.617, tragus=(.073, 1.553, .020), gonion=(.062, 1.495, .035),
         mask=dict(top=1.604, back=.040, low=1.4535, slope=.25), iris='#4a5245', hair='dark', hairlum=(.24, .34), strand=.10, wlow=1.452)),
- 'soto': dict(yaw=90, top=1.71, height=1.76,
+ 'soto': dict(paintbody=[soto_brow], noskin=[lambda U, w, BI: ss(1.650, 1.655, U[:, 1]) * (U[:, 2] > .02) * (np.abs(U[:, 0]) < .075)], yaw=90, top=1.71, height=1.76,
     J=dict(hips=(0, .93, -.03), spine=(0, 1.05, -.02), chest=(0, 1.22, -.03), neck=(0, 1.455, -.02), head=(.002, 1.535, -.005), upperArm=(.190, 1.372, -.045), foreArm=(.338, 1.142, -.035), hand=(.478, .930, .055), thigh=(.10, .89, -.03), shin=(.145, .47, -.04), foot=(.170, .074, -.085)),
     toe=(.225, .03, .12), tips=dict(th=(.565, .918, .14), ix=(.582, .835, .108), md=(.567, .815, .095), rg=(.546, .811, .08), pk=(.517, .817, .065)),
     skirt=dict(top=.985, lo=.78, hem=.645), skin=dict(sat=(.24, .34), lum=(.15, .25), neck=1.40), usemetal=False, metal=soto_mail, metaltex=soto_studs,

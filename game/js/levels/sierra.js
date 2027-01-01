@@ -32,9 +32,9 @@ const alongRoad = (road, s, side = 0) => { const q = road.at(clamp(s, 0, road.le
 /** a Cross goes up where the player stands; it stays for the rest of the level */
 function summit(L, key, name, line, done) {
   const p = P[key]; if (WD.raised[key]) return; L.interact({ x: p.x, y: p.y, z: p.z }, 'Raise the Cross', async () => {
-    WD.raised[key] = true; const pl = G.player; pl.vel.set(0, 0, 0); try { pl.play('raise_cross'); } catch (e) { } G.audio.sfx('church_bell', { vol: .7 }); await L.wait(1.2);
+    WD.raised[key] = true; const pl = G.player, yaw = { sum1: .12, sum2: 1.9, sum3: Math.atan2(P.valley.x - p.x, P.valley.z - p.z) }[key]; pl.vel.set(0, 0, 0); pl.face(yaw); pl.yaw = yaw; try { pl.play('raise_cross'); } catch (e) { } G.audio.sfx('church_bell', { vol: .7 }); await L.wait(1.2);
     WD.cross(L, key); G.fx?.burst?.('holy', { x: p.x, y: p.y + 2, z: p.z }, { n: 18 }); emit('vista', { id: 'sierra_' + key, name, x: p.x, z: p.z, r: 190 }); G.progress.add?.({ fe: 20, fama: 15 });
-    const m = pl.setCameraMode?.('vista', { orbit: .16, pitch: .12, dist: 11, fov: 62, hold: 9, height: 2.2, pace: null }); m?.catch?.(() => { }); G.audio.music?.('sierra_explore', { fade: 3 });
+    const m = pl.setCameraMode?.('vista', { yaw: yaw - .22, orbit: .8, pitch: .1, dist: 9, fov: 62, hold: 9, height: 2.2, pace: null }); m?.catch?.(() => { }); G.audio.music?.('sierra_explore', { fade: 3 });
     await L.wait(2.5); await walk(L, line); await L.wait(3); done?.();
   }, { r: 3.2, once: true });
 }
@@ -138,7 +138,7 @@ const stages = [
   {
     id: 'stair',
     enter(L, { fresh }) {
-      if (!fresh) return; sky('sierra_day', { time: 16.4, cloud: .4, wind: 1.3, dust: .1, dustH: 40, dustY: 50 }); G.audio.ambience('puna_wind'); G.audio.music('sierra_explore', { fade: 4 });
+      if (!fresh) return; sky('sierra_day', { time: 15.2, cloud: .4, wind: 1.3, sunAz: 214, sunEl: 27, dust: .1, dustH: 40, dustY: 50 }); G.audio.ambience('puna_wind'); G.audio.music('sierra_explore', { fade: 4 });
       const a = alongRoad(WD.roads.stair, 2); hero(L, a, a.yaw, { alt: .5 }); const b = alongRoad(WD.roads.paved, WD.roads.paved.length - 5);
       const m = createMount({ x: b.x, z: b.z, yaw: b.yaw, coat: 'bay', id: 'zaino', rideable: false }); m.follow(G.player, { dist: 2.6, speed: 3.4 });
       const v = L.ensure('valverde', { cast: 'valverde', x: b.x - 2, z: b.z + 3, yaw: b.yaw }); v.follow(G.player, { dist: 2.2, side: 1.3, speed: 4 }); const s = L.ensure('soto', { cast: 'soto', x: b.x + 1, z: b.z + 6, yaw: b.yaw }); s.follow(m, { dist: 4, speed: 4 });
@@ -174,7 +174,7 @@ const stages = [
       await L.reach(court.x, court.z, 7); L.objective(''); await L.wait(5);                                                      // swept floor, warm ash, five seconds of nothing
       const soto = L.actor('soto'); soto.follow(null); await L.guard(soto.moveTo(court.x + 2, court.z + 2.5, { speed: 2.6, stop: .6, timeout: 25 })); await scene(L, S.fort_empty, soto, pl, { dist: 5 });
       const bp = WD.spots.shirt; L.interact(bp, 'Look', async () => { const j = L.actor('juan'), mt = L.actor('martinillo'); j.follow(null); mt.follow(null); j.moveTo(bp.x - 1.5, bp.z + 2, { speed: 3 }); await L.guard(mt.moveTo(bp.x + 1.2, bp.z + 2.4, { speed: 3, timeout: 20 })); await scene(L, S.shirt_banner, j, pl, { dist: 4.6 }); }, { r: 3.5, once: true });
-      const bowl = A.W(5.5, -60, 29); L.objective('Camp in the court', null, 'Or look at what flies over the gate-post'); await L.useOnce({ x: bowl.x, y: bowl.y, z: bowl.z - 2 }, 'Camp', { r: 3.4 });
+      const bowl = A.W(-4.5, -55.4, 29); L.objective('Camp in the court', null, 'Or look at what flies over the gate-post'); await L.useOnce({ x: bowl.x, y: bowl.y, z: bowl.z - 2 }, 'Camp', { r: 3.4 });
       await L.fade(true, 1.2); await L.wait(.6);
     },
   },
@@ -182,8 +182,8 @@ const stages = [
   {
     id: 'puna',
     enter(L, { fresh }) {
-      if (!fresh) return; sky('sierra', { time: 6.5, cloud: .4, sunAz: 82, wind: 1.2, dust: .15, dustH: 14, dustY: 196 }); G.audio.ambience('puna_wind'); G.audio.music('sierra_explore', { fade: 6 });
-      const c = P.puna; hero(L, { x: c.x - 2, z: c.z - 3 }, -2.3, { alt: 1, cold: .7 }); LIFE.coldCamp(L, WD, c); crew(L, ['martinillo', 'valverde', 'hernando'], { x: c.x + 2, z: c.z }, -2.3, { follow: false });
+      if (!fresh) return; sky('sierra', { time: 6.5, cloud: .4, sunAz: 162, sunEl: 15, wind: 1.2, dust: .15, dustH: 14, dustY: 196 }); G.audio.ambience('puna_wind'); G.audio.music('sierra_explore', { fade: 6 });
+      const c = P.puna; hero(L, { x: c.x - 2, z: c.z - 3 }, -2.3, { alt: 1, cold: .7 }); LIFE.coldCamp(L, WD, c); for (const [id, x, z] of [['martinillo', -6.5, -1.5], ['valverde', -7.6, .4], ['hernando', .6, -7.4]]) L.ensure(id, { cast: id, x: c.x + x, z: c.z + z, yaw: -2.1 });
       createMount({ x: c.x - 9, z: c.z - 8, yaw: 1, coat: 'bay', id: 'zaino' }); LIFE.puna(L, WD);
     },
     async run(L) {
@@ -252,7 +252,7 @@ const stages = [
 export default {
   sky: PRESETS.sierra_day, terrain: W.terrain,
   async build(L) {
-    WD = await W.build(L); WD.raised = {}; WD.cross = (L_, key) => { const p = P[key]; try { PROPS.put(L_, PROPS.cross({ h: 3.4 }), p.x, p.z, 0, p.y - .1); } catch (e) { console.warn('cross', e.message); } };
+    WD = await W.build(L); WD.raised = {}; WD.cross = (L_, key) => { const q = G.player.pos, w = G.player.yaw, x = q.x + Math.sin(w) * 1.25, z = q.z + Math.cos(w) * 1.25; try { const c = PROPS.cross({ h: 3.4 }); c.userData.colliders = []; PROPS.put(L_, c, x, z, w, G.terrain.heightAt(x, z) - .15); L_.group.add(c); } catch (e) { console.warn('cross', e.message); } };
     await LIFE.dress(L, WD); OPT.foldTowns(L, WD); WD.cull = OPT.thrift(L, WD); G.sierra = WD; if (G.test) WD.go = LIFE.testDrive;
   },
   stages: stages.map(wrap),

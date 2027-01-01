@@ -36,7 +36,7 @@ export function createPlazaSim(o = {}) {
   const drive = lit && o.driveLitter !== false, lift = o.litterLift ?? 0, small = []; if (o.lordLitters !== false) import('../world/inca.js').then(I => { for (let k = 1; k < 3; k++) { const m = I.litter({ grand: false }); m.position.y = PARK; G.scene.add(m); small[k] = m; } }).catch(() => { });
   const PARK = -9000; let tip = 0;
   function placeLitters(dt) {
-    for (let k = 0; k < core.litters.length; k++) { const L = core.litters[k], m = k ? small[k] : drive ? lit : null; if (!m) continue; if (L.x > 300) { if (k) m.position.y = PARK; continue; } const w = toW(L.x, L.z); let roll = L.roll * .25, drop = L.sag * (k ? 1.25 : .5);
+    for (let k = 0; k < core.litters.length; k++) { const L = core.litters[k], m = k ? small[k] : drive ? lit : null; if (!m) continue; if (L.x > 300) { if (k) m.position.y = PARK; continue; } if (k) { const c = G.camera.position; m.getObjectByName('litter-lod')?.userData && (m.getObjectByName('litter-lod').userData.force = Math.hypot(m.position.x - c.x, m.position.z - c.z) * Math.tan(G.camera.fov * Math.PI / 360) > 20 ? 2 : 1); } const w = toW(L.x, L.z); let roll = L.roll * .25, drop = L.sag * (k ? 1.25 : .5);
       if (!k && L.down) { tip = Math.min(1, tip + dt / 2.6); const e = tip * tip * (3 - 2 * tip); roll = -.98 * e; drop = -.56 * e + L.sag * .5 * (1 - e); } else if (k && L.down) roll = .5 * L.sag;
       if (!k) roll += sim.lean * (1 - tip); m.position.set(w.x, w.y + (k ? .40 : lift) - drop, w.z); m.rotation.set(0, L.yaw + T.ry, roll, 'YXZ'); }
   }
@@ -136,6 +136,8 @@ export function createPlazaCrowd(o = {}) {
     strike(n, side = 0) { sim.litter.strike(n, side); },
     closeUp() { }, press() { C.signal(); },
     recoil() { sim.litter.topple(); }, /** over, and lying still */ fallen() { sim.litter.topple(); sim.tipped(); },
+    /** room round one man: nobody within r metres of this place from the cut on. clear() lifts it */
+    clear(x, z, r) { sim.core.clear(x, z, r); },
     breach() { sim.breach(0); },
     dispose() { off?.(); sim.dispose(); } };
   return C;

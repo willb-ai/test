@@ -19,6 +19,7 @@ function puffTexture() {
 export function createPuffs(L, n = 14) {
   const list = []; for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture(), transparent: true, depthWrite: false, opacity: 0, fog: false })); s.visible = false; s.renderOrder = 20; L.addDyn(s); list.push({ s, t: 1, life: 1, v: new V3(), size: 1, a: .5 }); }
   let k = 0; return {
+    tint(c) { for (const q of list) q.s.material.color.set(c); },
     emit(pos, dir, { size = .34, life = 1.5, rise = .35, a = .5, speed = .9 } = {}) { const q = list[k++ % n]; q.s.position.copy(pos); q.v.copy(dir).multiplyScalar(speed); q.v.y += rise; q.t = 0; q.life = life; q.size = size; q.a = a; q.s.visible = true; },
     tick(dt) { for (const q of list) if (q.s.visible) { q.t += dt; const u = q.t / q.life; if (u >= 1) { q.s.visible = false; continue; } q.s.position.addScaledVector(q.v, dt); q.v.multiplyScalar(Math.exp(-1.6 * dt)); q.v.y += .12 * dt; const sc = q.size * (1 + 3.2 * u); q.s.scale.set(sc, sc, 1); q.s.material.opacity = q.a * Math.sin(Math.min(1, u * 5) * 1.5708) * (1 - u) * (1 - u); } },
   };

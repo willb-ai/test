@@ -18,26 +18,36 @@
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { patchToon } from '../render/materials.js';
+import { packTexture, freeImage } from '../render/texpack.js';
 import { MANIFEST } from './matlib_manifest.js';
 export { MANIFEST };
 export const MATERIAL_IDS = Object.keys(MANIFEST);
-const ROOT = new URL('../../assets/tex/mat/', import.meta.url), TEST = typeof location !== 'undefined' && /[?&]test/.test(location.search);
+const ROOT = new URL('../../assets/tex/mat/', import.meta.url);
 const ALIAS = { stone: 'granite', rock: 'granite', basalt: 'volcanic', whitewash: 'plaster', mud: 'adobe', straw: 'thatch', deck: 'planks', hull: 'planks_tarred', cloth: 'linen', road: 'flagstone', gravel: 'scree', grass: 'grass_alpine', tile: 'roof_tile', bark: 'bark_rough' };
 const idOf = id => MANIFEST[id] ? id : MANIFEST[ALIAS[id]] ? ALIAS[id] : (console.warn('matlib: unknown material', id), 'granite');
 // micro surface family of render/materials.js laid over the scan for extreme close-ups
 const SURF = { adobe: 'sand', adobe_eroded: 'sand', plaster: 'sand', plaster_flaking: 'sand', clay_cracked: 'sand', sand: 'sand', sand_fine: 'sand', sand_wet: 'sand', wood: 'wood', planks: 'wood', planks_tarred: 'wood', thatch: 'wood', bark_palm: 'wood', bark_rough: 'wood', bark_papery: 'wood', rope: 'cloth', linen: 'cloth', wool: 'cloth', leather: 'hide', gold: 'hammered', silver: 'steel', steel: 'steel', bronze: 'hammered' };
 
 // ---------------------------------------------------------------- loading
+const PACK_N = true; // the scanned normals go into BC7 too
+const blank = c => { const p = document.createElement('canvas'); p.width = p.height = 1; const x = p.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); return p; };
 const maps = new Map(), px = (r, g, b) => { const d = new Uint8Array([r, g, b, 255]); return { data: d, width: 1, height: 1 }; }, s8 = v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
 async function bitmap(file) { const r = await fetch(new URL(file, ROOT)); if (!r.ok) throw new Error('matlib: ' + file + ' ' + r.status); return createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
 function slot(id) {
   let s = maps.get(id); if (s) return s; const m = MANIFEST[id];
-  const mk = (srgb, c) => { const t = new THREE.Texture(); const p = document.createElement('canvas'); p.width = p.height = 1; const x = p.getContext('2d'); x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, 1, 1); t.image = p; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = [2, 4, 8][G.quality ?? 1] || 4; t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.userData.shared = true; return t; };
-  maps.set(id, s = { id, c: mk(true, m.c.map(v => s8(Math.min(1, v)))), n: mk(false, [128, 128, 128]), img: null, p: null, done: false }); s.c.name = id; return s;
+  const mk = (srgb, c) => { const t = new THREE.Texture(); t.image = blank(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = [2, 4, 8][G.quality ?? 1] || 4; t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.userData.shared = true; return t; };
+  maps.set(id, s = { id, c: mk(true, m.c.map(v => s8(Math.min(1, v)))), n: mk(false, [128, 128, 128]), p: null, done: false }); s.c.name = id; return s;
 }
+const scan = id => Promise.all([bitmap(id + '_c.webp'), bitmap(id + '_n.jpg')]); let busy = 0; const idle = [];
 function load(id) {
-  const s = slot(id); return s.p ||= Promise.all([bitmap(id + '_c.webp'), bitmap(id + '_n.jpg')]).then(([c, n]) => { s.img = [c, n]; for (const [t, im] of [[s.c, c], [s.n, n]]) { t.dispose(); t.image = im; t.needsUpdate = true; } s.done = true; return s; }).catch(e => { console.warn(String(e)); s.p = null; return s; });
+  const s = slot(id); return s.p ||= (busy++, scan(id)).then(([c, n]) => { for (const [t, im] of [[s.c, c], [s.n, n]]) { t.dispose(); t.image = im; t.needsUpdate = true; } packTexture(s.c); if (!PACK_N || !packTexture(s.n)) freeImage(s.n); s.done = true; return s; }).catch(e => { console.warn(String(e)); s.p = null; return s; }).finally(() => { if (!--busy) while (idle.length) idle.pop()(); });
 }
+/** resolves when nothing is on its way any more */
+export const materialsIdle = () => busy ? new Promise(r => idle.push(r)) : Promise.resolve();
+/** every material asked for so far (tools/ship.mjs writes the per-level lists from it) */
+export const wantedMaterials = () => [...maps.keys()];
+/** drop the scans a level does not need; whoever asks again gets them back from the browser cache */
+export function keepMaterials(ids) { const k = new Set(ids.map(idOf)); for (const [id, s] of maps) if (s.done && !k.has(id)) { for (const t of [s.c, s.n]) { t.dispose(); t.image = blank(t === s.c ? MANIFEST[id].c.map(v => s8(Math.min(1, v))) : [128, 128, 128]); t.needsUpdate = true; } s.done = false; s.p = null; } }
 /** fetch and decode scans. ids: array of ids, or nothing for all of them. onProgress(0..1) */
 export async function preloadMaterials(ids, onProgress) { if (typeof ids === 'function') [ids, onProgress] = [onProgress, ids]; ids = Array.isArray(ids) ? ids : MATERIAL_IDS; const L = [...new Set(ids.map(idOf))]; let n = 0; onProgress?.(0); await Promise.all(L.map(i => load(i).then(() => onProgress?.(++n / L.length)))); return L; }
 /** raw textures of one material, for people who know what they are doing: {c (sRGB albedo), n (normal xy, height), done} */
@@ -150,7 +160,7 @@ const NCODE = `
 // ---------------------------------------------------------------- M()
 const cache = new Map(), ser = o => Object.keys(o).sort().map(k => { const v = o[k]; return k + ':' + (v == null ? '' : v.isColor ? v.getHexString() : v.isTexture ? v.uuid : typeof v === 'object' ? JSON.stringify(v) : v); }).join(';'), ncol = new THREE.Color();
 export function M(id, o = {}) {
-  id = idOf(id); const key = id + '|' + ser(o); let m = o.unique ? null : cache.get(key); if (m) return m; m = build(id, o); if (!o.unique) cache.set(key, m); return m;
+  id = idOf(id); const key = id + '|' + ser(o); let m = o.unique ? null : cache.get(key); if (m) { load(id); return m; } m = build(id, o); if (!o.unique) cache.set(key, m); return m;
 }
 function build(id, o) {
   const s = slot(id), info = MANIFEST[id]; load(id); const metal = o.metal ?? (id === 'gold' ? 'gold' : id === 'silver' || id === 'steel' ? 'steel' : id === 'bronze' ? 'bronze' : undefined);
@@ -170,11 +180,10 @@ export function terrainLayers(ids, size = 512) {
   ids.forEach((id, k) => { const c = MANIFEST[id].c.map(v => s8(Math.min(1, v))), r = 200; for (let i = k * S; i < (k + 1) * S; i += 4) { C[i] = c[0]; C[i + 1] = c[1]; C[i + 2] = c[2]; C[i + 3] = 128; B[i] = B[i + 1] = B[i + 2] = 128; B[i + 3] = r; } });
   const out = { c: mk(C, true), n: mk(B, false), ids, size, index: Object.fromEntries(ids.map((i, k) => [i, k])), mean: ids.map(i => new THREE.Vector3(...MANIFEST[i].c)), metres: ids.map(i => MANIFEST[i].m), ready: null };
   let cv = null; const read = im => { cv ||= Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d', { willReadFrequently: true }); cv.clearRect(0, 0, size, size); cv.drawImage(im, 0, 0, size, size); return cv.getImageData(0, 0, size, size).data; };
-  out.ready = Promise.all(ids.map((id, k) => load(id).then(s => { if (!s.img) return; const a = read(s.img[0]), q = new Uint8Array(a), b = read(s.img[1]), R = MANIFEST[id].r, o = k * S; for (let i = 0; i < S; i += 4) { const h = b[i + 2] / 255, l = (q[i] * 0.2126 + q[i + 1] * 0.7152 + q[i + 2] * 0.0722) / 255; C[o + i] = q[i]; C[o + i + 1] = q[i + 1]; C[o + i + 2] = q[i + 2]; C[o + i + 3] = b[i + 2]; B[o + i] = b[i]; B[o + i + 1] = b[i + 1]; B[o + i + 2] = b[i + 2]; B[o + i + 3] = 255 * Math.min(1, Math.max(0.05, R[0] + R[1] * l * l + R[2] * h)); } }))).then(() => { out.c.needsUpdate = out.n.needsUpdate = true; return out; });
+  out.ready = Promise.all(ids.map((id, k) => scan(id).then(im => { const a = read(im[0]), q = new Uint8Array(a), b = read(im[1]), R = MANIFEST[id].r, o = k * S; for (let i = 0; i < S; i += 4) { const h = b[i + 2] / 255, l = (q[i] * 0.2126 + q[i + 1] * 0.7152 + q[i + 2] * 0.0722) / 255; C[o + i] = q[i]; C[o + i + 1] = q[i + 1]; C[o + i + 2] = q[i + 2]; C[o + i + 3] = b[i + 2]; B[o + i] = b[i]; B[o + i + 1] = b[i + 1]; B[o + i + 2] = b[i + 2]; B[o + i + 3] = 255 * Math.min(1, Math.max(0.05, R[0] + R[1] * l * l + R[2] * h)); } im[0].close(); im[1].close(); }).catch(e => console.warn(String(e))))).then(() => { for (const t of [out.c, out.n]) { t.needsUpdate = true; packTexture(t); } cv = null; return out; }).finally(() => { if (!--busy) while (idle.length) idle.pop()(); }); busy++;
   arrays.set(key, out); return out;
 }
-// Screenshots and headless tests must never catch a half-loaded surface.
-if (TEST) await preloadMaterials();
+// Screenshots and headless tests must never catch a half-loaded surface: __t.run() waits for materialsIdle().
 /** showcase: --demo world/matlib   ?ids=a,b  */
 export async function demo(G_, q) {
   const ids = q?.get('ids')?.split(',') || MATERIAL_IDS, n = Math.ceil(Math.sqrt(ids.length * 1.9)), S = G_.scene; G_.sky.set({ time: +(q?.get('time') || 16.2), cloud: 0.3 });

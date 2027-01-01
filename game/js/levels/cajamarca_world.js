@@ -60,7 +60,7 @@ export async function build(L) {
   { const live = p.userData.live || p.userData.world || [], c = live.find(k => k.tag === 'breach'); W.bc = c ? { live: c, spec: { ...c } } : null; }
   cullHalls(p); slimShadows(p); paving(p);
   const still = new THREE.Group(), town = new THREE.Group(); L.group.add(still, town); const L0 = L, into = g => ({ add(o, x, y, z, ry) { o.position.set(x, y ?? G.world.groundY(x, z), z); if (ry != null) o.rotation.y = ry; g.add(o); return o; }, group: g });
-  L = into(still);
+  const gift = new THREE.Group(); L0.group.add(gift); L = into(still);
   // ---- the lodging (north-west hall): cloth baled to the roof, a brazier, benches
   const bale = (x, z, n, seed) => { const r = rng(seed); for (let i = 0; i < n; i++) { const k = r(), o = k < 0.45 ? P.crate({ s: 0.7 + r() * 0.3 }) : k < 0.8 ? P.sack({ c: ['#d9bd8c', '#b8452a', '#c9a24a', '#7a2f3a'][i % 4] }) : P.pot_aribalo({ h: 0.7 + r() * 0.5 }); put(L, o, x + (r() - 0.5) * 2.6, z + (r() - 0.5) * 1.1, r() * 6.3); } };
   safe('bales', () => { bale(-133.5, -92, 9, 1); bale(-129, -91.2, 7, 2); bale(-124, -92, 6, 3); bale(-134, -100, 6, 4); for (let i = 0; i < 5; i++) put(L, P.crate({ s: 0.9 }), -134.2 + (i % 3) * 0.95, -93 - (i / 3 | 0) * 0.3, 0, F + (i > 2 ? 0.9 : 0)); put(L, P.rug({ w: 2.6, d: 1.8 }), -130, -98.5, 0.2); put(L, P.pot_aribalo({ h: 0.55 }), -131.3, -99.6, 0); });
@@ -69,11 +69,11 @@ export async function build(L) {
   // ---- the halls of the horse: hitching rails, fodder, saddles' worth of clutter
   safe('rails', () => { for (const tag of ['N', 'S']) (W.A[tag + '.hide'] || []).forEach((a, i) => { if (i !== 3 && i !== 7) return; const s = tag === 'N' ? -1 : 1; put(L, P.hitching_post(), a.x - Math.sin(a.yaw) * 6, a.z - Math.cos(a.yaw) * 6, a.yaw); put(L, P.basket({ fill: 'maize' }), a.x - Math.sin(a.yaw) * 4 + s, a.z - Math.cos(a.yaw) * 4, 0); }); });
   // ---- the fort: Candia's two guns look east
-  safe('guns', () => { const c = W.A.cannon || []; for (const i of [2, 3]) if (c[i]) put(L, P.falconet({}), c[i].x + 2.5, c[i].z, Math.PI / 2, c[i].y); if (c[0]) { put(L, P.crate({ s: 0.6 }), c[0].x + 1, c[0].z + 1.5, 0.4, c[0].y); put(L, P.barrel?.({}) || P.crate({}), c[1].x + 1, c[1].z - 1.5, 0, c[1].y); } });
+  safe('guns', () => { const L = into(gift); const c = W.A.cannon || []; for (const i of [2, 3]) if (c[i]) put(L, P.falconet({}), c[i].x + 2.5, c[i].z, Math.PI / 2, c[i].y); if (c[0]) { put(L, P.crate({ s: 0.6 }), c[0].x + 1, c[0].z + 1.5, 0.4, c[0].y); put(L, P.barrel?.({}) || P.crate({}), c[1].x + 1, c[1].z - 1.5, 0, c[1].y); } });
   // ---- things a town leaves when it leaves in a hurry (nothing on the swept floor of the square itself)
-  safe('left', () => { for (const [x, z, k] of [[-118, 12, 0], [-112, -112, 1], [-101, 112, 2], [96, 30, 0], [100, -30, 1]]) put(L, [P.pot_aribalo({ h: 1.1 }), P.basket({ fill: 'maize' }), P.loom?.({}) || P.basket({})][k], x, z, R() * 6); });
+  safe('left', () => { const L = into(gift); for (const [x, z, k] of [[-118, 12, 0], [-112, -112, 1], [-101, 112, 2], [96, 30, 0], [100, -30, 1]]) put(L, [P.pot_aribalo({ h: 1.1 }), P.basket({ fill: 'maize' }), P.loom?.({}) || P.basket({})][k], x, z, R() * 6); });
   // ---- what is brought to the foot of the throne, and was still there when they swept
-  safe('offerings', () => { const r = rng(23), T = W.A.usnuTop || { x: 78, z: -19 }; for (let i = 0; i < N(26); i++) { const k = r(), x = T.x - 15.5 - r() * 3.2, z = T.z - 9 + r() * 21, o = k < 0.45 ? P.pot_aribalo({ h: 0.35 + r() * 0.75 }) : k < 0.7 ? P.basket({ fill: 'maize' }) : P.rug({ w: 0.9 + r() * 0.6, d: 0.6 + r() * 0.4 }); put(L, o, x, z, r() * 6.3, k < 0.7 ? F : F + 0.03); } });
+  safe('offerings', () => { const L = into(gift), r = rng(23), T = W.A.usnuTop || { x: 78, z: -19 }; for (let i = 0; i < N(26); i++) { const k = r(), x = T.x - 15.5 - r() * 3.2, z = T.z - 9 + r() * 21, o = k < 0.45 ? P.pot_aribalo({ h: 0.35 + r() * 0.75 }) : k < 0.7 ? P.basket({ fill: 'maize' }) : P.rug({ w: 0.9 + r() * 0.6, d: 0.6 + r() * 0.4 }); put(L, o, x, z, r() * 6.3, k < 0.7 ? F : F + 0.03); } });
   safe('wear', () => wear(L0));
   // ---- the town behind the sunset gate: kanchas along the street, shut and silent
   L = into(town);
@@ -81,7 +81,7 @@ export async function build(L) {
     const r = rng(9); for (let i = 0; i < N(9); i++) { const s = i % 2 ? 1 : -1, x = -168 - (i >> 1) * 27 - r() * 6, z = s * (17 + r() * 5), ry = s > 0 ? Math.PI : 0, y = G.terrain.heightAt(x, z + s * 6); const o = i % 3 === 0 ? I.kancha({ w: 20, d: 16 }) : I.house({ w: 9 + r() * 4, d: 6 + r() * 2 }); I.put(L, o, x, z + s * (i % 3 === 0 ? 8 : 3), ry); }
     for (let i = 0; i < N(9); i++) { const a = r() * 6.3, d = 230 + r() * 210, x = -190 + Math.cos(a) * d * 0.55 - 120, z = Math.sin(a) * d; if (Math.abs(z) < 34 || plazaK(x, z) > 0) continue; I.put(L, r() < 0.3 ? I.qollqa({}) : I.house({ w: 8 + r() * 5, d: 6 + r() * 2 }), x, z, r() * 6.3); }
   });
-  L = L0; town.traverse(o => { if (o.isMesh && !/thatch|plaster|fieldstone|kancha:|adobe/.test(o.name + o.material.name)) o.castShadow = false; }); still.traverse(o => { if (o.isMesh) o.castShadow = false; }); fuse(L, town); fuse(L, still); W.town = town; G.terrain?.group?.traverse?.(o => { if (o.name === 'caster') { o.castShadow = false; o.visible = false; } });
+  L = L0; town.traverse(o => { if (o.isMesh && !/thatch|plaster|fieldstone|kancha:|adobe/.test(o.name + o.material.name)) o.castShadow = false; }); still.traverse(o => { if (o.isMesh) o.castShadow = false; }); fuse(L, town); fuse(L, still); fuse(L, gift); W.still = still; W.gift = gift; W.town = town; G.terrain?.group?.traverse?.(o => { if (o.name === 'caster') { o.castShadow = false; o.visible = false; } });
   safe('road', async () => { const { createRoad } = await import('../world/roads.js'); createRoad(L, { points: CAUSEWAY, width: 7, style: 'highland_paved', colliders: false }); });
   // ---- plants: only outside the walls
   const out = (x, z) => plazaK(x, z) <= 0 ? 1 : 0, Fl = G.flora;
@@ -110,13 +110,15 @@ let lodT = 0; const _d = new THREE.Vector3();
 export function lod(dt = 1) { if ((lodT -= dt) > 0) return; lodT = 0.15; const c = G.camera.position; G.camera.getWorldDirection(_d);
   G.scene.getObjectByName('crowd')?.traverse(m => { if (/^crowd:tent/.test(m.name)) { m.castShadow = false; m.layers.mask = c.x > -140 ? 1 : 0; } });   // tents a kilometre off, and behind the gate until he is through it
   if (W.town) { W.town.visible = c.x < -150 || _d.x < 0.25; const near = c.x < -150; if (W.town.userData.near !== near) { W.town.userData.near = near; W.town.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; o.castShadow = near && o.userData.cs; } }); } }
+  if (W.still) W.still.visible = c.x < -60 || Math.abs(c.z) > 70 && c.y < 16;
+  if (W.gift) { W.gift.visible = Math.hypot(c.x - 66, c.z + 14) * Math.tan((G.camera.fov || 50) * Math.PI / 360) < 34; const near = Math.hypot(c.x - 62, c.z + 12) < 40; if (W.gift.userData.near !== near) { W.gift.userData.near = near; W.gift.traverse(o => { if (o.isMesh) o.castShadow = near; }); } }
   people(c);
   for (const a of G.actors) { const r = a.human?.root || a.visual?.root; if (!r) continue; const on = Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 24 && (a.cajRank ?? 0) < 5; if (a.cajSh === on && a.cajN === r.children.length) continue; a.cajN = r.children.length; a.cajSh = on; r.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; let w = false; for (let q = o.parent; q && q !== r; q = q.parent) if (/^weapon:/.test(q.name)) { w = true; break; } o.castShadow = on && o.userData.cs && !(w && /gold|paint|glaze/.test(o.material.name || '')); } }); }
   for (const h of W.halls || []) { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw), dx = c.x - h.x, dz = c.z - h.z, on = Math.abs(dx * nx + dz * nz) < 26 && Math.abs(dx * nz - dz * nx) < 75; for (const m of h.far) m.visible = on; } }
 /** full faces for whoever is nearest the lens (walking about: for him, or whoever he is stood in front of), plain bodies further down the line (the Inca keeps his own rule): a hall of captains is not ten portraits at once */
 const _r = []; function people(c) {
   _r.length = 0; for (const a of G.actors) { const h = a.human; if (!h?.bones || a.root.visible === false) continue; a.cajD = Math.hypot(a.pos.x - c.x, a.pos.y + 1.2 - c.y, a.pos.z - c.z) * Math.tan((G.camera.fov || 50) * Math.PI / 360) / 0.52; _r.push(a); }
-  _r.sort((a, b) => a.cajD - b.cajD); const play = G.mode === 'play', top = _r[0]?.cajD < 2 ? _r[0] : G.player; _r.forEach((a, i) => { a.cajRank = i; const d = a.cajD; if (!a.human.sapa) a.human.forceLod = (play ? a === top : i === 0 && d < 7 || d < 2.4) ? 0 : i < 6 && d < 16 ? 1 : 2; });
+  _r.sort((a, b) => a.cajD - b.cajD); const play = G.mode === 'play', top = _r[0]?.cajD < 2 ? _r[0] : G.player; _r.forEach((a, i) => { a.cajRank = i; const d = a.cajD; if (!a.human.sapa) a.human.forceLod = (play ? a === top : i === 0 && d < 7 || d < 2.4) ? 0 : i < (play ? 4 : 6) && d < (play && G.quality < 2 ? 8 : 16) ? 1 : 2; });
 }
 function slimShadows(root) { root.traverse(o => { if (o.isMesh && /rope|paint|flat|glow/.test(o.material?.name || '')) o.castShadow = false; }); }
 /** put many still things into a few meshes: same material, one draw */

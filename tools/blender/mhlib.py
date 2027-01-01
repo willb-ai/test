@@ -174,7 +174,7 @@ def adjacency(n, Q):
 def jaw_split(V, N):
     """the jaw carries the lower lip, chin and lower cheek; parted cleanly at the lips, softly outside their corners. Returns weight and the lip side (+ upper, - lower)"""
     ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); x, y, z = V.T; ax = np.abs(x); ym = np.interp(ax, [0, .012, .0247, .05], [1.5172, 1.5174, 1.5154, 1.513]); inn = z < np.interp(ax, [0, .015, .025, .04], [.117, .115, .107, .09]); s = y - ym - .0014 * N[:, 1] * (ax < .027); out = np.maximum(ax - .0235, 0); wd = np.where(inn & (ax < .03), .006, .0006 + out * .75)
-    w = ss(wd, -wd, s + out * .25); w *= ss(.0, .055, z - np.maximum(y - 1.50, 0) * .5) * ss(1.435, 1.462, y + np.maximum(z - .06, 0) * .5) * ss(.075, .05, ax - np.maximum(z, 0) * .25); return w, s
+    w = ss(wd, -wd, s + out * .25); w *= ss(.0, .055, z - np.maximum(y - 1.50, 0) * .5) * ss(1.435, 1.462, y + np.maximum(z - .06, 0) * .5) * ss(.075, .05, ax - np.maximum(z, 0) * .25); k = ss(.006, .0235, ax) * np.exp(-(s / .011) ** 2) * (ax < .034) * ss(.03, .06, z); return w + (.5 - w) * k, s # both lips meet at the corners: an open mouth is an almond, not a box
 def jaw_field(V, N, Q):
     """jaw_split, relaxed along the surface but never across the lips"""
     w, _ = jaw_split(V, N); e = np.unique(np.sort(np.concatenate([Q[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0)

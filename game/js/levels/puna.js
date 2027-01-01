@@ -9,6 +9,7 @@ import { PRESETS } from '../render/sky.js';
 import { SCRIPT, INTERLUDES, reply } from '../data/script/index.js';
 import { createAnimal, createHorse, wander, flock } from '../chars/animals.js';
 import * as P from '../world/props.js';
+import { play_loading, play_sails, play_ashes } from '../cinema/puna.js';
 import { W, PLAN, TUM, EMB, EST, shoreM, shoreP, terrain, build, show, sea, rooster, plank, cloth } from './puna_world.js';
 import { createRaft, createFleet, createSwells, course, resetProto } from './puna_sea.js';
 
@@ -17,9 +18,10 @@ const OWN = new Set(['puna_chief', 'commoner_f']);
 /** lines spoken in an Andean tongue: the player reads them, Pizarro does not. Marked ‹ › until the dialogue box has a second colour */
 const tongue = lines => lines.map(l => OWN.has(l[0]) ? [l[0], '\u2039 ' + l[1] + ' \u203a', { ...(l[2] || {}), own: true, lang: 'own' }] : l);
 const sky = o => G.sky.set({ reset: true, ...o });
-const SUNSET = { ...PRESETS.puna, sunAz: 232 };
+const SUNSET = { ...PRESETS.puna, sunAz: 232 }, EMBSKY = { sunEl: 15, sunI: 1.3, horizon: '#ffb45a', mid: '#c06a70', zenith: '#1c2a86' };
 const next = async L => { await L.fade(true, 0.7); G.RUN.startStage(G.RUN.stage + 1); await L.until(() => false); };
 const npc = (L, id, cast, m, o = {}) => { const a = L.ensure(id, { cast, x: m.x, z: m.z, y: m.y, yaw: m.yaw ?? 0, ...o }); return a; };
+const NPC = npc;
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
 const pl = () => G.player;
 const vista = (o) => { try { pl()?.setCameraMode?.('vista', o); } catch (e) { console.warn(e); } };
@@ -57,7 +59,7 @@ export default {
     // ------------------------------------------------------------------ 0. the beach: rafts loading
     { id: 'embark',
       enter(L) {
-        const E = W.sets.embark; show('embark'); sea('gold'); sky({ ...SUNSET, sunEl: 15, sunI: 1.3, horizon: '#ffb45a', mid: '#c06a70', zenith: '#1c2a86' }); G.audio.ambience('sea'); G.audio.music('beach', { fade: 3 });
+        const E = W.sets.embark; show('embark'); sea('gold'); sky({ ...SUNSET, ...EMBSKY }); G.audio.ambience('sea'); G.audio.music('beach', { fade: 3 });
         const s = E.at('start'); createPlayer({ cast: 'pizarro', x: s.x, z: s.z, yaw: s.yaw });
         const R = L.state.R = createRaft(L, { x: E.at('own').x, z: E.at('own').z, yaw: PI }); R.hold = 0; R.auto = 0;
         npc(L, 'hernando', 'hernando', E.at('hernando')); npc(L, 'ruiz', 'ruiz', E.at('ruiz'), { weapon: null }); const f = npc(L, 'felipillo', 'felipillo', { x: s.x + 1, z: s.z + 1 }, { weapon: null }); f.follow(pl(), { dist: 1.1, side: -0.8, speed: 4.6 });
@@ -69,7 +71,7 @@ export default {
       },
       async run(L) {
         const E = W.sets.embark, R = L.state.R;
-        if (!L.state.intro) { L.state.intro = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.puna)); await L.guard(G.ui.chapter(L.def.meta)); G.mode = 'play'; }
+        if (!L.state.intro) { L.state.intro = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.puna)); await L.guard(G.ui.chapter(L.def.meta)); G.mode = 'play'; const s = E.at('start'); await play_loading(L, { land: { x: s.x, z: s.z, yaw: s.yaw } }); sky({ ...SUNSET, ...EMBSKY }); G.audio.ambience('sea'); G.audio.music('beach', { fade: 3 }); }
         L.objective('Go down to the rafts', E.at('ruiz'));
         const h = L.actor('hernando'); L.interact(h, 'The letter', async () => { await L.say(...S.hernando_contract); }, { r: 2.4 });
         await L.until(() => near(pl().pos, E.at('ruiz'), 9)); await L.say(...S.embark);
@@ -99,11 +101,11 @@ export default {
     // ------------------------------------------------------------------ 2. Tumbes, 1528. Play Candia. Nobody has a word in common.
     { id: 'tumbes_1528',
       enter(L) {
-        const T = W.sets.alive, at = (x, z, yaw = 0, y) => ({ ...T.W(x, z, y ?? 0), y: y != null ? TUM.y + y : undefined, yaw: T.yaw(yaw) }); L.state.at = at;
-        show('alive'); sea('day'); sky({ ...PRESETS.puna, time: 8.2, sunEl: 36, sunAz: 128, cloud: 0.3, bands: 0.2, zenith: '#1434a8', mid: '#3f7fd8', horizon: '#ffdca8', glow: '#ffc56a', aerial: '#d8a070', sunColor: '#ffd49a', sunI: 1.3, ambSky: '#6f86d8', ambGround: '#c87c3c', ambI: 1.0, cloudLit: '#fff0d0', cloudMid: '#e8a878', cloudShade: '#6a6ab0', fogNear: 80, fogFar: 2800, dust: 0.28, shafts: 0.5, sunSize: 1.2 });
+        const T = W.sets.alive, at = (x, z, yaw = 0, y) => ({ ...T.W(x, z, y ?? 0), y: y != null ? TUM.y + y : undefined, yaw: T.yaw(yaw) }), npc = (L, id, cast, m, o) => NPC(L, id, cast, m, { faction: 'neutral', ...o }); L.state.at = at;
+        show('alive'); sea('day'); sky({ ...PRESETS.puna, grade: 'cusco', time: 8.6, sunEl: 36, sunAz: 128, cloud: 0.3, bands: 0.2, zenith: '#0c48c0', mid: '#3f98e4', horizon: '#ffe6bc', glow: '#ffd890', aerial: '#62b2c4', sunColor: '#ffe0aa', sunI: 1.6, ambSky: '#8fb0f0', ambGround: '#d89858', ambI: 1.15, cloudLit: '#fff6e0', cloudMid: '#f0c8a8', cloudShade: '#8a90c8', fogNear: 220, fogFar: 4600, dust: 0.14, shafts: 0.45, sunSize: 1.2 });
         G.audio.ambience('town'); G.audio.music('sierra_explore', { fade: 3 });
-        const b = at(0, 101, PI); createPlayer({ cast: 'candia', x: b.x, z: b.z, yaw: b.yaw }); pl().canSprint = true;
-        const g = npc(L, 'orejon', 'inca_noble', at(0, 86, 0), { name: 'The lord\u2019s man' }); g.wp = 0;
+        const b = at(0, 88, PI); createPlayer({ cast: 'candia', x: b.x, z: b.z, yaw: b.yaw }); pl().canSprint = true;
+        const g = npc(L, 'orejon', 'inca_noble', at(0.9, 74, 0), { name: 'The lord\u2019s man' }); g.wp = 0;
         // the people: lining the street, in the square; heads follow the stranger
         const R = rng(28), line = []; for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, z = 9 + (i >> 1) * 2.2 + R(), x = s * (4.7 + R() * 1.6); if (Math.abs(z - 30) < 3 && s < 0) continue; line.push({ ...T.W(x, z), yaw: T.yaw(-s * PI / 2 + (R() - 0.5) * 0.5) }); }
         const sq = []; for (let i = 0; i < 44; i++) { const x = (R() - 0.5) * 56, z = (R() - 0.5) * 7; if (Math.abs(x) < 4.2) continue; sq.push({ ...T.W(x, z), yaw: T.yaw(Math.atan2(-x, 6 - z)) }); }
@@ -113,7 +115,7 @@ export default {
         const up = []; for (let i = 0; i < 26; i++) { const x = -26 + R() * 52; if (Math.abs(x + 2) < 4.5) continue; up.push({ ...T.W(x, -37.5 - R() * 2), yaw: T.yaw((R() - 0.5) * 0.6) }); } mk('commoner', up, 'idle');
         try { G.crowd.gaze(pl(), { radius: 26, amount: 1 }); } catch { /* */ }
         // children who follow
-        for (let i = 0; i < 5; i++) { const c = npc(L, 'kid' + i, 'child', at(-3 + i * 1.5, 95 + (i % 2) * 2, PI)); c.follow(pl(), { dist: 2.6 + i * 0.7, side: (i - 2) * 1.1, speed: 5.2 }); }
+        for (let i = 0; i < 5; i++) { const c = npc(L, 'kid' + i, 'child', at(-3 + i * 1.5, 82 + (i % 2) * 2, 0)); c.follow(pl(), { dist: 2.6 + i * 0.7, side: (i - 2) * 1.1, speed: 5.2 }); }
         // the women who want to see if the beard is real
         npc(L, 'beard1', 'commoner_f', at(-5.4, 30, -PI / 2)); npc(L, 'beard2', 'commoner_f', at(-5.9, 31.4, -PI / 2 - 0.4)); npc(L, 'beard3', 'child', at(-5.0, 28.8, -PI / 2 + 0.3));
         // the washing
@@ -124,9 +126,9 @@ export default {
         const ar = T.at('arbour'); loop(npc(L, 'lady', 'aclla', { x: ar.x, z: ar.z + 1.2, yaw: ar.yaw + PI }, { name: 'The lady', offhand: 'kero' }), 'talk_calm', { upper: true });
         const lm = T.at('loom'); sit(npc(L, 'weaver', 'commoner_f', { x: lm.x, z: lm.z, yaw: lm.yaw }, { name: 'Weaver' }));
         const ck = at(3.2, 3, 0), cage = rooster(); L.addDyn(cage, ck.x, TUM.y, ck.z, 0.6); L.state.cage = cage; npc(L, 'sailor_c', 'sailor', at(4.4, 3.6, -2));
-        try { const pig = L.spawn({ id: 'pig', visual: createAnimal('pig'), x: at(6, 1.5).x, z: at(6, 1.5).z, name: '' }); pig.isMount = true; wander(pig, { x: at(2, 0).x, z: at(2, 0).z, r: 7 }); const ll = L.spawn({ id: 'llama', visual: createAnimal('llama'), x: at(-14, -3).x, z: at(-14, -3).z, name: '' }); ll.isMount = true; wander(ll, { x: at(-12, -2).x, z: at(-12, -2).z, r: 4 }); } catch (e) { console.warn('puna: animals', e); }
+        try { const pig = L.spawn({ id: 'pig', visual: createAnimal('pig'), x: at(6, 1.5).x, z: at(6, 1.5).z, name: '', faction: 'neutral' }); pig.isMount = true; wander(pig, { x: at(2, 0).x, z: at(2, 0).z, r: 7 }); const ll = L.spawn({ id: 'llama', visual: createAnimal('llama'), x: at(-14, -3).x, z: at(-14, -3).z, name: '', faction: 'neutral' }); ll.isMount = true; wander(ll, { x: at(-12, -2).x, z: at(-12, -2).z, r: 4 }); } catch (e) { console.warn('puna: animals', e); }
         // the garden: hummingbirds, and the lord's cat
-        try { const gd = T.at('garden'); flock('hummingbird', 4, { x: gd.x, z: gd.z + 4, r: 5, h: 1.4 }); const cat = L.spawn({ id: 'cat', visual: createAnimal('puma', { scale: 0.42 }), x: gd.x - 1.5, z: gd.z + 5, yaw: 2, name: '' }); cat.isMount = true; try { cat.play('sleep', { loop: true }); } catch { /* */ } flock('parrot', 7, { x: TUM.x, z: TUM.z + 30, r: 34, h: 15 }); flock('seagull', 6, { x: TUM.x, z: TUM.z - 86, r: 30, h: 12 }); } catch (e) { console.warn('puna: birds', e); }
+        try { const gd = T.at('garden'); flock('hummingbird', 4, { x: gd.x, z: gd.z + 4, r: 5, h: 1.4 }); const cat = L.spawn({ id: 'cat', visual: createAnimal('puma', { scale: 0.42 }), x: gd.x - 1.5, z: gd.z + 5, yaw: 2, name: '', faction: 'neutral' }); cat.isMount = true; try { cat.play('sleep', { loop: true }); } catch { /* */ } flock('parrot', 7, { x: TUM.x, z: TUM.z + 30, r: 34, h: 15 }); flock('seagull', 6, { x: TUM.x, z: TUM.z - 86, r: 30, h: 12 }); } catch (e) { console.warn('puna: birds', e); }
         // the five doors and the summit
         for (let i = 0; i < 2; i++) npc(L, 'guard' + i, 'inca_guard', at(i % 2 ? 3.1 : -3.1, -11.5, 0), { faction: 'neutral' });
         const d = T.at('dais'); sit(npc(L, 'lord', 'inca_noble', { x: d.x, z: d.z, y: d.y, yaw: d.yaw + PI }, { name: 'Lord of Tumbes', offhand: 'kero' })); for (let i = 0; i < 3; i++) npc(L, 'att' + i, i % 2 ? 'aclla' : 'inca_noble', at(1 + (i < 2 ? -1 : 1) * (2.8 + (i % 2) * 1.5), -55.8 - (i % 2) * 0.9, 0, 13.5), { faction: 'neutral' });
@@ -178,7 +180,7 @@ export default {
         // the horse shifts
         await L.until(() => R.s > 26); R.heel = 0.2; try { R.horse.anim.play('rear'); } catch { /* */ } G.audio.sfx('horse_neigh'); bark(L.actor('paddler2'), S.barks.raft[0], 3); L.state.H.drop(); L.objective('Stand on the high side', R.world(1.7, -1.2)); let lvl = 0, tt = 0; await L.until(() => { tt += G.dt; lvl = Math.abs(R.roll) < 0.075 ? lvl + G.dt : 0; return lvl > 2.2 || tt > 20; }); R.heel = 0; bark(L.actor('paddler'), S.barks.raft[1], 3.5); L.objective('Hold the course for Pun\u00e1', L.actor('ruiz'));
         // AWE: the fleet under sail at sunset. Eight seconds of nothing.
-        await L.until(() => R.s > 62); L.state.quiet = true; L.state.H.drop(); L.objective(''); R.hold = 0.55; G.sky.tween({ sunEl: 2.5 }, 10); G.audio.stinger('vista'); vista({ yaw: R.yaw + PI - 0.5, pitch: 0.05, dist: 10, fov: 64, height: 2.6, orbit: 0.02, pace: null }); await L.wait(8); await L.say(...S.sunset); await L.wait(3); follow(); R.hold = 1;
+        await L.until(() => R.s > 62); L.state.quiet = true; L.state.H.drop(); L.objective(''); R.hold = 0; await play_sails(L, { onEnd() { R.board(p); } }); sky({ ...SUNSET, sunEl: 3.4 }); G.audio.ambience('sea'); R.hold = 0.55; G.sky.tween({ sunEl: 2.5 }, 10); vista({ yaw: R.yaw + PI - 0.5, pitch: 0.05, dist: 10, fov: 64, height: 2.6, orbit: 0.02, pace: null }); await L.wait(1.6); await L.say(...S.sunset); await L.wait(4.5); follow(); R.hold = 1;
         // Tumala closes
         L.state.TR.rafts[0].dx = -9.5; L.state.TR.rafts[0].ds = 1; await L.until(() => R.s > 104 && Math.hypot(TR.x - R.x, TR.z - R.z) < 16); R.hold = 0.35; L.cutscene(true); const fp = R.world(1.2, -1.8, 2.3), tp = TR.g.position; L.cam.shot({ from: [fp.x + 2.5 * Math.cos(R.yaw), fp.y + 0.3, fp.z - 2.5 * Math.sin(R.yaw)], look: [tp.x, 1.9, tp.z], fov: 38, dur: 8 });
         await L.say(...tongue(S.tumala_offer)); const pick = await L.choice(S.choices.puna_raft); await L.say(...tongue(reply(S, 'puna_raft', pick)));
@@ -331,8 +333,8 @@ export default {
         // evening among the ruins: an old man who stayed
         G.sky.tween({ sunEl: 1, horizon: '#d8501e', ambI: 0.8, fogFar: 520 }, 40); const om = L.actor('oldman'); try { G.fx.fire(new V3(om.pos.x + 1.1, om.pos.y + 0.15, om.pos.z + 0.6), { size: 0.7, light: true }); } catch { /* */ } f.moveTo(om.pos.x + 1.8, om.pos.z - 1.2, { speed: 3 }).then(() => f.face(om));
         L.objective('A fire, where the garden was', om); await L.until(() => near(p.pos, om.pos, 4.5)); L.cutscene(true); L.cam.twoShot(f, om, { dist: 3.4, side: -1, dur: 12 }); await L.say(...S.the_name);
-        // the hills, and somewhere behind them a man who has known for a year
-        const h = at(0, -40, 0, 16); L.cam.shot({ from: [h.x, TUM.y + 6, h.z - 24], to: [h.x, TUM.y + 20, h.z - 6], look: [h.x, TUM.y + 24, h.z + 400], fov: 44, fovTo: 36, dur: 9 }); await L.wait(8); L.cutscene(false); void j;
+        // the same street, and the hills; somewhere behind them a man who has known for a year
+        L.cutscene(false); void j; await play_ashes(L, { black: true });
       } },
   ],
   chronicle: { ...S.chronicle, invented: S.chronicle.invented + ' The walk through Tumbes in 1528 is assembled from Cieza\u2019s account of the first landings (the washing, the cock, the shot plank and the maize beer poured into the gun); its streets follow the ruin at Cabeza de Vaca only loosely, and the town is painted brighter and built taller than the record allows. The swells, the shifting horse and the falconet fired across the channel are play.' },

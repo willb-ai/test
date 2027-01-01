@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { G, emit, on, dist2, rng } from './ctx.js';
 import { Actor, actorById } from './actor.js';
 import { LEVELS } from '../levels/index.js';
+import { MATERIALS, FILES } from './preload_list.js';
+import { sweepTextures } from '../render/texpack.js';
+import { preloadMaterials, keepMaterials, materialsIdle } from '../world/matlib.js';
 export const CANCEL = Symbol('cancel');
 class LevelCtx {
   constructor(def) { this.def = def; this.group = new THREE.Group(); this.group.name = 'level'; G.scene.add(this.group); this.dyn = new THREE.Group(); G.scene.add(this.dyn); this.waits = new Set(); this.subs = []; this.ticks = new Set(); this.zones = []; this.interacts = []; this.state = {}; this.rng = rng(7); this.cancelled = false; this.token = 0; this.cam = G.director; this.score = { start: 0, hits: 0, kills: 0, deaths: 0 }; }
@@ -52,18 +55,24 @@ class LevelCtx {
   }
   teardownStage() { this.token++; for (const w of this.waits) w.rej(CANCEL); this.waits.clear(); this.ticks.clear(); this.interacts.length = 0; this.subs.forEach(f => f()); this.subs.length = 0; for (const a of [...G.actors]) a.remove(); G.player = null; disposeTree(this.dyn); this.dyn.clear(); G.crowd?.clear(); G.combat.reset(); G.party.reset(); G.fx?.reset?.(); this.cam.release(); G.ui.reset(); G.timeScale = 1; this.failed = false; }
 }
-export function disposeTree(o) { o.traverse(c => { if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); }); }
+export function disposeTree(o) { o.traverse(c => { if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); if (c.isInstancedMesh || c.isBatchedMesh) c.dispose(); }); }
+/** the GPU side of everything a level drew with: programs, and every texture that can come back from its source. Materials and textures live on in their modules' caches and are uploaded again when asked for. */
+function disposeLook(...roots) {
+  const mats = new Set(), props = G.renderer.properties; for (const r of roots) r.traverse(c => { for (const m of [].concat(c.material || [], c.customDepthMaterial || [])) mats.add(m); });
+  const drop = t => { if (!t?.isTexture || t.userData.shared || t.isRenderTargetTexture || t.isDataArrayTexture) return; const d = t.source?.data; if (d && (d instanceof HTMLImageElement || (d instanceof HTMLCanvasElement && d.width > 4) || ArrayBuffer.isView(d.data))) t.dispose(); };
+  for (const m of mats) { for (const k in m) if (m[k]?.isTexture) drop(m[k]); const u = props.get(m).uniforms; for (const k in u || {}) drop(u[k]?.value); m.dispose(); }
+}
 export const RUN = {
   index: -1, stage: 0, def: null, busy: false,
   async load(i, stage = 0) {
-    RUN.busy = true; await G.ui.fade(true, G.test ? 0 : 0.6); RUN.unload(); const meta = LEVELS[i]; RUN.index = i; G.mode = 'cutscene'; G.ui.loading(meta, 0.05);
-    const def = (await meta.load()).default; RUN.def = G.level = def; def.meta = meta; G.sky.set(def.sky || {}); G.terrain = null;
+    RUN.busy = true; await G.ui.fade(true, G.test ? 0 : 0.6); RUN.unload(); const meta = LEVELS[i], wish = G.pipeline.wish; if (wish != null && G.progress.settings.quality == null && wish < G.quality) G.pipeline.setQuality(wish); G.pipeline.wish = null; RUN.index = i; G.mode = 'cutscene'; G.ui.loading(meta, 0.05);
+    keepMaterials(MATERIALS[meta.id] || []); const mats = preloadMaterials(MATERIALS[meta.id] || []); const def = (await meta.load()).default; RUN.def = G.level = def; def.meta = meta; G.sky.set(def.sky || {}); G.terrain = null;
     const L = G.L = new LevelCtx(def); await frame(); if (def.terrain) { const { createTerrain } = await import('../world/terrain.js'); G.terrain = createTerrain(def.terrain); L.group.add(G.terrain.group); } G.ui.loading(meta, 0.5); await frame();
-    { const { preloadLevel } = await import('../chars/human.js'); await preloadLevel(meta.id, k => G.ui.loading(meta, 0.5 + 0.3 * k)); } await def.build(L); G.ui.loading(meta, 0.9); await frame(); G.ui.loading(null); L.score.start = G.time; emit('level-loaded', meta); RUN.startStage(typeof stage === 'string' ? def.stages.findIndex(s => s.id === stage) : stage); RUN.busy = false;
+    { const { preloadLevel } = await import('../chars/human.js'); await preloadLevel(meta.id, k => G.ui.loading(meta, 0.5 + 0.3 * k)); } await mats; await def.build(L); G.ui.loading(meta, 0.9); await materialsIdle(); await frame(); sweepTextures(G.scene); if (!G.test) { await G.pipeline.warm(); ahead(i); } G.ui.loading(null); L.score.start = G.time; emit('level-loaded', meta); RUN.startStage(typeof stage === 'string' ? def.stages.findIndex(s => s.id === stage) : stage); RUN.busy = false;
   },
   async startStage(s) {
     const L = G.L, def = RUN.def; L.teardownStage(); await Promise.resolve(); const tk = L.token; let fresh = true; G.input.clear();
-    try { for (RUN.stage = s; RUN.stage < def.stages.length; RUN.stage++) { const st = def.stages[RUN.stage]; G.progress.checkpoint(RUN.index, RUN.stage); emit('stage', st.id); await st.enter?.(L, { fresh }); if (!G.player) console.error('stage did not create a player', st.id); if (fresh) { G.player?.resetCamera?.(); G.ui.fade(false, 0.8); } fresh = false; if (G.mode === 'cutscene' && !G.director.active) G.mode = 'play'; await st.run(L); if (tk !== L.token) throw CANCEL; } }
+    try { for (RUN.stage = s; RUN.stage < def.stages.length; RUN.stage++) { const st = def.stages[RUN.stage]; G.progress.checkpoint(RUN.index, RUN.stage); emit('stage', st.id); await st.enter?.(L, { fresh }); if (fresh) sweepTextures(G.scene); if (!G.player) console.error('stage did not create a player', st.id); if (fresh) { G.player?.resetCamera?.(); G.ui.fade(false, 0.8); } fresh = false; if (G.mode === 'cutscene' && !G.director.active) G.mode = 'play'; await st.run(L); if (tk !== L.token) throw CANCEL; } }
     catch (e) { if (e === CANCEL || tk !== L.token) return; console.error('stage error', def.stages[RUN.stage]?.id, e); G.lastError = String(e.stack || e); return; }
     RUN.complete();
   },
@@ -72,7 +81,14 @@ export const RUN = {
     if (RUN.index + 1 < LEVELS.length) RUN.load(RUN.index + 1); else { await G.ui.credits(); RUN.toTitle(); }
   },
   async fail(reason, quote) { G.timeScale = 0.35; setTimeout(() => { G.timeScale = 1; }, 900); G.mode = 'menu'; G.input.unlockPointer(); const r = await G.ui.gameOver({ reason, quote }); if (r === 'quit') return RUN.toTitle(); await G.ui.fade(true, G.test ? 0 : 0.5); RUN.startStage(RUN.stage); },
-  unload() { const L = G.L; if (!L) return; L.teardownStage(); disposeTree(L.group); G.scene.remove(L.group, L.dyn); G.terrain?.dispose?.(); G.terrain = null; G.world.clear(); G.flora.clear(); G.L = null; G.level = null; },
+  unload() { const L = G.L; if (!L) return; L.teardownStage(); disposeLook(L.group, L.dyn); disposeTree(L.group); G.scene.remove(L.group, L.dyn); G.terrain?.dispose?.(); G.terrain = null; G.world.clear(); G.flora.clear(); G.L = null; G.level = null; },
   async toTitle() { await G.ui.fade(true, G.test ? 0 : 0.6); RUN.unload(); G.mode = 'title'; await G.ui.title(); },
 };
 const frame = () => G.test ? Promise.resolve() : new Promise(r => requestAnimationFrame(() => r()));
+// ---- the next chapter comes down the line while this one is played: one file at a time, quietly, into the browser's own cache
+let aheadOf = -1;
+async function ahead(i) {
+  if (aheadOf === i || navigator.connection?.saveData) return; aheadOf = i; const have = new Set(FILES[LEVELS[i].id] || []), next = (FILES[LEVELS[i + 1]?.id] || []).filter(f => !have.has(f)), base = new URL('../../', import.meta.url), pause = ms => new Promise(r => setTimeout(r, ms));
+  await pause(15000); for (const f of next) { if (aheadOf !== i) return; while (RUN.busy || document.visibilityState !== 'visible') await pause(2000); const href = new URL(f, base).href;
+    if (f.endsWith('.js')) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.fetchPriority = 'low'; document.head.append(l); await pause(60); } else { try { await (await fetch(href, { priority: 'low' })).blob(); } catch { return; } await pause(120); } }
+}

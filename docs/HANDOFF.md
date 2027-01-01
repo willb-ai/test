@@ -10,11 +10,11 @@ STORY.md holds a secret about the ending. Never tell the user without warning, a
 ## Run and look
 `node tools/serve.mjs` then http://localhost:8168. Screenshots: `node tools/shot.mjs --level gallo --stage 0 --out x.png` (flags are at the top of the file). Run one browser at a time: levels are heavy and the container runs out of memory.
 
-## State on 1 January 2027
-- Done: engine, renderer, roads, flora, animals, combat, party, menus, codex, 37 cutscenes, Mozart's Mass as score (Kyrie at Cajamarca only), plaza crowd simulation, new people in every level, rigged Atahualpa, no-hand-holding HUD, Lima level.
-- In progress: rigging of the generated Pizarro, guard, soldier, Soto, Valverde (`game/js/chars/hero/`, `tools/blender/hero_*`); new golden litter; people review; Spain as the new Rome (standards, lines, codex leaf); levels cajamarca, cusco, gallo.
-- Not started: final authoring of banos, sierra, puna, rescate, vilcaconga (order as in `docs/workflows/finish-level-authoring*.js`); Cusco imperial capital; hero sets for baths and Cusco; churches and battlefields finish. Their briefs are the scripts in `docs/workflows/` (paths inside point to an old scratch folder).
-- Then: hook the plaza simulation into Cajamarca; play every level start to finish with guidance off; optimise to about 300 draw calls / 900k triangles; cut asset size; test Safari, Firefox, phones; measure frame rate on a real GPU.
+## State on 2 January 2027 (all workers stopped on purpose, usage nearly spent)
+- Finished levels: lima, cajamarca, cusco, gallo. Interrupted: banos, sierra, puna (drafts run). Not started: rescate, vilcaconga. Brief: `docs/workflows/finish-level-authoring*.js`.
+- Interrupted jobs, work saved and loading, NOT reviewed: (a) Cajamarca climax: plaza simulation + cutscenes + Kyrie + blue-clad lords + lower triangle counts; (b) hero characters round two: red cloak by default, player light, distinct Pizarro brothers, old Pizarro in Lima, varied army faces (`chars/hero/kit.js`, `heads.js` are new); (c) performance: `tools/perf.mjs`, `tools/ship.mjs`, `render/texpack.js`, `core/preload_list.js` are new.
+- Not started: Cusco imperial capital, hero baths, churches and battlefields finish (briefs in `docs/workflows/`).
+- Then: play every level start to finish with guidance off; about 300 draw calls / 900k triangles; asset size; Safari, Firefox, phones; real GPU frame rate; publish.
 
 ## Publish
 Private claude.ai artifact, title "168: God, Gold & Glory", icon "game", from the `game/` folder. Limits per call: 256 files, 64 MB; so several calls. Leave out `game/assets/people/hero/*_src.glb` and the demo pages.

@@ -24,3 +24,10 @@ def soto_studs(col, pos): x, y, z = np.moveaxis(pos, -1, 0); return golden(col, 
 def friar_cloak(P, c): x, y, z = P.T; return (c @ L < .17) & (y > .125) & ~((z > .0) & (np.abs(x) < .21) & (y < 1.25)) & ~((np.abs(x) < .24) & (z > -.10) & (y < 1.20)) & ((y < 1.52) & ~((y > 1.47) & (z > -.06)))
 def friar_habit(P): return np.abs(P[:, 0]) < .33
 guard_arm = lambda U: ss(-.01, .012, np.abs(U[:, 0]) - .185 - (1.40 - U[:, 1]) * .25) * ss(1.02, 1.04, U[:, 1]) * ss(1.43, 1.41, U[:, 1]) # only bare skin lives out there
+def pizarro_shoulders(col, pos, m):
+    """the black shoulder caps and the strap ends: pale torn texels along their edges become cloth and leather, never steel"""
+    x, y, z = np.moveaxis(pos, -1, 0); a = np.abs(x); l = col @ L; cap = ss(.128, .138, a) * ss(1.285, 1.295, y) * ss(1.47, 1.45, y) * ss(.33, .28, a); stp = ss(.075, .085, a) * ss(1.405, 1.412, y) * (1 - cap) * ss(1.50, 1.48, y); k = np.minimum(1, (.075 * cap + .12 * stp + 9 * (1 - np.maximum(cap, stp))) / np.maximum(l, .01)); return col * k[..., None]
+def pizarro_steel(U, w, BI, c, mm): x, y, z = U.T; a = np.abs(x); return 1. - np.maximum((a > .132) & (y > 1.29) & (y < 1.47) & (a < .33), (a > .078) & (y > 1.408) & (y < 1.5))
+def soto_brow(col, pos, m):
+    """forehead colour that ran onto the underside of his fringe"""
+    x, y, z = np.moveaxis(pos, -1, 0); k = ss(1.652, 1.657, y) * (np.abs(x) < .075) * ss(.02, .04, z) * ss(.12, .2, col @ L); return col * (1 - k[..., None]) + np.array([.055, .045, .042]) * k[..., None]

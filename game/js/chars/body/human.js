@@ -78,7 +78,7 @@ function geoOf(L, q) {
     if (q === 1) add('skin', skinGeo(S, 1, 'all', H, E)); else ex.push(skinExtra(S, s, 2, H)); ex.push(farEyes(S, s, q === 1 ? 12 : 6, q === 1 ? 7 : 3));
     for (const [A, e, face] of hairs) { const h = hairOf(S, A, q, e.color, e.color2, face ? null : hh), U = new Float32Array(h.n * 2); for (let i = 0; i < h.n * 2; i++) U[i] = h.uv[i] / 65535; ex.push({ ...h, U, fabric: 'hair' }); }
   }
-  if (P.length || ex.length) add('cloth', clothGeo(S, P, q, ex)); L.ms = performance.now() - t0; return L.lod[q] = o;
+  if (P.length || ex.length) add('cloth', clothGeo(S, P, q, ex)); if (q === 0) S.ex = null; /* 5 MB of scratch per face: rebuilt in the rare case of a new hat */ L.ms = performance.now() - t0; return L.lod[q] = o;
 }
 function lidsOf(L) { // where the lid edges cross the middle of the eye, in eyeball radii
   if (L.lids) return L.lids; const S = L.S, r = S.eyeR; let up = 0, lo = 0; for (const s of 'LR') { const c = S.joints['eye' + s]; let a = 1e9, b = -1e9; const own = new Set(human().a['eye' + s]); for (let i = 0; i < S.V.length / 3; i++) { if (own.has(i)) continue; const x = S.V[i * 3] - c[0], y = S.V[i * 3 + 1] - c[1], z = S.V[i * 3 + 2] - c[2]; if (Math.abs(x) > .35 * r || z < .55 * r || Math.hypot(x, y, z) > 1.28 * r) continue; if (y > 0) a = Math.min(a, y); else b = Math.max(b, y); } up += (a < 1 ? a : r * .45) / r / 2; lo += (b > -1 ? b : -r * .45) / r / 2; } return L.lids = [up, lo];

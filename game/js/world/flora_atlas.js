@@ -2,6 +2,7 @@
 // Alpha-cut tiles are bled outward (no dark fringes) so mip-mapped foliage stays clean and bright.
 import * as THREE from 'three';
 import { rng } from '../core/ctx.js';
+import { packTexture } from '../render/texpack.js';
 const W = 2048, H = 1024;
 export const TILES = {
   frond: [0, 0, 256, 512], fern: [256, 0, 256, 512], strand: [512, 0, 256, 512], puyabloom: [768, 0, 256, 512], tuft: [1024, 0, 256, 512],
@@ -23,7 +24,7 @@ export function floraAtlas() {
   if (cached) return cached; const t = cached = new THREE.Texture(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); t.name = 'flora-atlas'; t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; t.userData.shared = true; preloadFlora(); return t;
 }
 export function preloadFlora() {
-  floraAtlas(); return loading ||= fetch(SRC).then(r => r.ok ? r.blob() : Promise.reject(new Error('flora atlas ' + r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => { cached.dispose(); cached.image = im; cached.needsUpdate = true; return cached; }).catch(e => { console.warn(e); return cached; });
+  floraAtlas(); return loading ||= fetch(SRC).then(r => r.ok ? r.blob() : Promise.reject(new Error('flora atlas ' + r.status))).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(im => { cached.dispose(); cached.image = im; cached.needsUpdate = true; if (packTexture(cached)) im.close(); return cached; }).catch(e => { console.warn(e); return cached; });
 }
 if (TEST) await preloadFlora();
 /** tileable tone noise for rock strata and lichen: R broad patches, G fine grain, B cracks */

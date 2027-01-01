@@ -8,6 +8,7 @@ import { createRoad, roadCarve, roadProps as RP } from '../world/roads.js';
 import * as INCA from '../world/inca.js';
 import * as PROPS from '../world/props.js';
 import { planFort, arenaFortStair } from '../world/arenas_fort.js';
+import { loadRocks, rockField } from '../world/arenas_kit.js';
 
 const pl = (k, v) => { if (v <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (v <= k[i][0]) { const a = k[i - 1], b = k[i]; return lerp(a[1], b[1], (v - a[0]) / (b[0] - a[0])); } return k[k.length - 1][1]; };
 const bump = (x, z, cx, cz, r, h) => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
@@ -16,7 +17,7 @@ export const SIZE = 1000, FORT = { x: 300, y: 120, z: -60, ry: 0 };
 export const P = {
   start: { x: 236, z: 431 }, fork: { x: 140, z: 428 }, palace: { x: 214, z: 402 }, camp: { x: 198, z: 272 }, tambo: { x: 270, z: 190 }, weavers: { x: 214, z: 214 }, sum1: { x: 196, z: 152 },
   stairFoot: { x: 240, z: 166 }, fortFoot: { x: 300, z: 6 }, court: { x: 300, z: -116 }, post: { x: 306, z: -128 },
-  puna: { x: -96, z: 150 }, huaca: { x: -326, z: 17 }, sum2: { x: -372, z: 38 }, herd: { x: -150, z: -20 }, chase: { x: -240, z: -80 }, pass: { x: -335, z: -255 }, sum3: { x: -318, z: -259 }, valley: { x: -300, z: -420 }, down: { x: -352, z: -335 },
+  puna: { x: -96, z: 150 }, huaca: { x: -326, z: 17 }, sum2: { x: -290, z: 62 }, herd: { x: -150, z: -20 }, chase: { x: -240, z: -80 }, pass: { x: -335, z: -255 }, sum3: { x: -318, z: -259 }, valley: { x: -300, z: -420 }, down: { x: -352, z: -335 },
 };
 const EAST = [[-500, 172], [-250, 160], [-60, 126], [30, 118], [110, 100], [160, 64], [210, 38], [250, 20], [300, 14], [380, 5.5], [440, 2.6], [462, 0.4], [500, -7]];
 const WEST = [[-500, 149], [-345, 151], [-300, 206], [-255, 247], [-215, 236], [-150, 203], [250, 199], [330, 168], [420, 8], [462, 0.4], [500, -7]];
@@ -30,10 +31,10 @@ function base(x, z) {
   h += lerp(105, 150, rk) * rg * up * (1 - .35 * smooth(-300, -450, z)) + ridged(x / 110 + 3, z / 110, 4, 2) * 34 * up * rg; // the snow ridge between the two halves
   const rough = lerp(.25, 1, up); h += fbm(x / 46, z / 46, 4) * 6.5 * rough + fbm(x / 11, z / 11, 3) * 1.1 * rough;
   if (z > 380) h += Math.max(0, noise2(x / 38, z / 24, 4)) * 2.2 * smooth(380, 410, z) * smooth(466, 440, z);                    // dunes
-  h += bump(x, z, P.sum1.x, P.sum1.z, 26, 34) + bump(x, z, P.sum2.x, P.sum2.z, 24, 30) + bump(x, z, P.sum3.x, P.sum3.z, 13, 8) + bump(x, z, -330, 34, 20, 14);
+  h += bump(x, z, P.sum1.x, P.sum1.z, 26, 34) + bump(x, z, P.sum2.x, P.sum2.z, 25, 36) + bump(x, z, P.sum3.x, P.sum3.z, 13, 8);
   h -= bump(x, z, -190, 40, 46, 3.5) + bump(x, z, -235, -40, 38, 3);                                                          // bofedal hollows under the causeway
   h = flatten(h, x, z, P.camp.x, P.camp.z, 27, 19, 14); h = flatten(h, x, z, P.tambo.x, P.tambo.z, 31, 62.4, 14); h = flatten(h, x, z, P.weavers.x, P.weavers.z, 9, 44, 8);
-  h = flatten(h, x, z, P.puna.x, P.puna.z, 24, 200, 14); h = flatten(h, x, z, P.palace.x, P.palace.z, 34, 4.2, 12); h = flatten(h, x, z, P.valley.x, P.valley.z + 10, 120, 150, 70);
+  h = flatten(h, x, z, -328, 18, 13, 221, 8); h = flatten(h, x, z, P.puna.x, P.puna.z, 24, 200, 14); h = flatten(h, x, z, P.palace.x, P.palace.z, 34, 4.2, 12); h = flatten(h, x, z, P.valley.x, P.valley.z + 10, 120, 150, 70);
   return h;
 }
 // ---- the roads. [x, z, y?]
@@ -49,6 +50,8 @@ export const ROADS = {
   pass: { style: 'highland_paved', w: 3.4, p: [[-240, -80, 201], [-268, -128, 211], [-298, -180, 226], [-326, -226, 240], [-335, -255, 246.5], [-345, -292, 227], [-352, -335, 197], [-350, -372, 166]] },
 };
 export const PROF = {}; const plan = planFort(FORT), carves = {}; let H = (x, z) => plan.height(x, z, base(x, z));
+// the far side of the gulf: foothills that come up out of the cloud, instead of a wall where the fort's own ground stops
+{ const prev = H; H = (x, z) => { const h = prev(x, z), k = Math.max(smooth(436, 450, x), smooth(-184, -200, z), smooth(66, 80, z)) * smooth(325, 348, x) * smooth(150, 128, z) * smooth(-380, -330, z); if (k <= 0) return h; const t = Math.max(smooth(440, 590, x), smooth(-188, -345, z), smooth(68, 146, z)), b = base(x, z); return lerp(h, lerp(34, b, Math.pow(t, 1.25)) + (ridged(x / 64 + 7, z / 64, 4) - .35) * 46 * Math.min(1, 4 * t * (1 - t) + .15), k); }; }
 // the fort's first landing is laid on made ground: fill under the paving, a straight drop at its edge
 { const prev = H; H = (x, z) => { const h = prev(x, z), k = smooth(40, 33, z) * smooth(-2, 4, z) * smooth(9.4, 7.4, Math.abs(x - 300)); return k > 0 ? Math.max(h, lerp(h, 119.5, k)) : h; }; }
 for (const k in ROADS) { const r = ROADS[k], prev = H, c = carves[k] = roadCarve(r.p, r.w, { style: r.style, height: prev }); H = (x, z) => c(x, z, prev(x, z)); }
@@ -69,7 +72,7 @@ export const terrain = {
   },
   grass: { kind: 'ichu', density: .75, mask: (x, z) => z > 396 || inSpot(x, z) || (inFort(x, z) && Math.abs(x - 300) < 12) ? 0 : green(x, z) > .3 ? .35 : 1 },
   water: { level: 0, waves: .5, color: '#3f8f96', deep: '#174a66', foam: 1 },
-  far: [{ kind: 'andes', height: 1.7, snow: .55, heroes: 9 }, { kind: 'sea', dir: 0, arc: 1.75 }],
+  far: [{ kind: 'andes', height: 1.5, snow: .6, heroes: 9 }, { kind: 'sea', dir: 0, arc: 2.1 }],
 };
 export const sky = plan.sky;
 
@@ -79,8 +82,8 @@ const gy = (x, z) => G.terrain.heightAt(x, z);
 
 export async function build(L) {
   const W = { roads: {}, P, plan, roadDist }, T = G.terrain, R = rng(168), add = (o, x, z, ry = 0, y) => INCA.put(L, o, x, z, ry, y ?? gy(x, z));
-  for (const k in ROADS) W.roads[k] = createRoad(L, { carve: carves[k], style: ROADS[k].style, seed: 5 + k.length, lod: .72, ...(ROADS[k].o || {}) });
-  for (const k in P) P[k].y = gy(P[k].x, P[k].z); for (const k of ['sum1', 'sum2', 'sum3']) Object.assign(P[k], peak(P[k]));
+  for (const k in ROADS) W.roads[k] = createRoad(L, { carve: carves[k], style: ROADS[k].style, seed: 5 + k.length, lod: .62, ...(ROADS[k].o || {}) });
+  for (const k in P) P[k].y = gy(P[k].x, P[k].z); for (const k of ['sum1', 'sum2', 'sum3']) Object.assign(P[k], peak(P[k], k === 'sum1' ? 5 : 12));
   const rd = W.roads, clear = (x, z, w, d = w) => T.clearGrass?.(x, z, w, d);
   // ---------------- coast: the painted adobe tambo, ruled road between posts, the sea on the left hand
   const MA = await import('../world/monuments.js').catch(() => null);
@@ -105,6 +108,8 @@ export async function build(L) {
   rd.causeway.place(RP.apacheta({ h: 2.8, seed: 3 }), 118, 1, 2.6); rd.causeway.place(RP.topu({ h: 2.4 }), 40, -1, 1.2); RP.chaskiHuts(L, rd.pass, 58, { off: 1.1 });
   rd.pass.place(RP.apacheta({ h: 3.6, seed: 9 }), 196, -1, 3); rd.pass.place(RP.topu({ h: 2.8 }), 150, 1, 1.2);
   const hu = P.huaca; try { add(INCA.huaca({}), hu.x - 5, hu.z + 3, 1.35, gy(hu.x - 5, hu.z + 3) - .3); clear(hu.x, hu.z, 22); } catch (e) { console.warn('huaca', e.message); }
+  { const rk = await loadRocks(), g = new THREE.Group(); g.name = 'overhang'; g.position.set(hu.x - 7, 221, hu.z + 1); // the rock that shelters him: three crags leaning together over the shelf
+    g.add(rockField(rk, 'crag', [[-9, -3, 0, [13, 15, 17], .6, .1, .2], [-5, 8.5, 1, [15, 6.5, 15], 2.2, .05, -.2], [-3, -4, 14, [11, 12, 10], 4.1, 0, -.15], [-3, -4, -13, [10, 11, 10], 1.3, 0, -.1]], { tint: '#b98a76', weather: true })); L.group.add(g); }
   // ---------------- beyond the pass: Cajamarca, small and far, on the valley floor
   const v = P.valley; try { add(INCA.plaza_wall({ w: 62, d: 50, h: 4.5, gates: [{ side: 's', at: 0, w: 4, h: 6 }] }), v.x + 90, v.z - 20, .2, 150); add(INCA.kallanka({ len: 50, width: 11, doors: 5 }), v.x + 90, v.z - 42, .2, 150); add(INCA.usnu({}), v.x + 84, v.z - 16, .2, 150); add(INCA.tower({}), v.x + 128, v.z - 58, 0, gy(v.x + 128, v.z - 58)); } catch (e) { console.warn('town', e.message); }
   // ---------------- flora by altitude

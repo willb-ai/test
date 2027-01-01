@@ -21,7 +21,7 @@ float toonF5(float x){ x = clamp(1. - x, 0., 1.); float q = x * x; return q * q 
 vec3 toonSky(vec3 d, float r){ return mix(uSkyGround, mix(uSkyHorizon, uSkyZenith, smoothstep(0., .8, d.y)), smoothstep(-.12 - r * .3, .12 + r * .3, d.y)) * .8; }
 float toonGGX(vec3 N, vec3 V, vec3 L, float a){ vec3 H = normalize(L + V + 1e-5); float nh = max(dot(N, H), 0.), q = nh * nh * (a * a - 1.) + 1.; return max(dot(N, L), 0.) * a * a / (3.1416 * q * q) * .25; }
 `, SHIM_LIGHT = 'vec3 tRw = (vec4(reflect(-tV, tN), 0.) * viewMatrix).xyz; float tHo = 1.;\n';
-const TIER = [{ near: 8, mid: 24, far: 75, cap: [30, 180, 700] }, { near: 12, mid: 38, far: 115, cap: [26, 170, 900] }, { near: 20, mid: 70, far: 220, cap: [130, 800, 3000] }];
+const TIER = [{ near: 8, mid: 24, far: 75, cap: [30, 180, 700] }, { near: 11, mid: 32, far: 92, cap: [24, 130, 640] }, { near: 20, mid: 70, far: 220, cap: [130, 800, 3000] }];
 export function createCrowd() {
   let cap = 0, A, B, tA, tB, spec, px2, tx, tz, tyaw, spd, arc, lat, wait, md, hx, hz, hyaw, host; // per-slot state
   let T = 0, frame = 0, groups = [], fires = [], lanes = [], used = [], allA = true, allB = true, gaze = null, camKey = '', dirtyCull = true; const rowsA = new Set(), rowsB = new Set();

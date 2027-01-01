@@ -82,8 +82,8 @@ function materials() {
 // ---------------------------------------------------------------- geometry cache (built on demand, kept for the session)
 const GEO = new Map();
 function geometry(kind, variant, lod) { const k = kind + variant + '/' + lod; if (!GEO.has(k)) GEO.set(k, SPECIES[kind].make(lod, variant)); return GEO.get(k); }
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new V3(), _s = new V3(), _n = new V3(), UP = new V3(0, 1, 0), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(), _d = new V3();
-const lodScale = () => [.62, .85, 1.2][G.quality] ?? 1, cullScale = () => [.65, 1, 1.25][G.quality] ?? 1;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new V3(), _s = new V3(), _n = new V3(), UP = new V3(0, 1, 0), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(), _d = new V3(), _d2 = new V3();
+const lodScale = () => ([.62, .85, 1.2][G.quality] ?? 1) * (G.lean > 1 ? .8 : 1), cullScale = () => [.65, 1, 1.25][G.quality] ?? 1;
 
 /** all instances of one species variant: world data sorted by cell + one InstancedMesh per LOD */
 class Batch {
@@ -97,16 +97,24 @@ class Batch {
       const src = geometry(this.kind, this.variant, l), g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; g.userData.shared = true;
       const cap = n, ta = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); ta.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTint', ta); const m = new THREE.InstancedMesh(g, this.sp.rock ? mt.rock : mt.leaf, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = this.sp.rock ? mt.rdepth : mt.depth;
       m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.castShadow = !!this.cfg.shadow && l < (G.quality > 1 ? 2 : this.sp.lods > 2 ? 2 : 1); m.name = `flora:${this.kind}${this.variant}/${l}`; m.userData.noOutline = true; this.group.add(m); this.mesh.push(m);
+      if (m.castShadow) { m.onBeforeShadow = (r, o, c, sc) => { m.count = (sc === G.sky?.far?.shadow.camera ? this.n1 : this.n0)?.[l] ?? m.count; }; m.onAfterShadow = () => { m.count = this.n[l]; }; }
     }
   }
   cull(cam, fr) {
     if (this.dirty) this.rebuild(); const ms = this.mesh; if (!ms.length) return; const ls = lodScale(), d0 = this.cfg.lod[0] * ls, d1 = (this.cfg.lod[1] ?? 1e9) * ls, L = ms.length, N = this.n ||= [0, 0, 0]; N[0] = N[1] = N[2] = 0; const far = this.cfg.cull * cullScale(), D0 = d0 * d0, D1 = d1 * d1, grow = this.cfg.shadow ? 9 : 1.5;
+    // cells that can throw a shadow into the near map come first, then those of the far map, then the rest: each shadow pass draws only the front of the list (onBeforeShadow below)
+    const near0 = this.n0 ||= [0, 0, 0], near1 = this.n1 ||= [0, 0, 0], cast = this.cfg.shadow && G.sky?.cover, cls = this.cls ||= [[], [], []]; cls[0].length = cls[1].length = cls[2].length = 0;
     for (const c of this.cells) {
-      const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z); if (d - c.r > far) continue; _sph.center.set(c.x, c.y, c.z); _sph.radius = c.r + (d < 90 ? grow : 1); if (!fr.intersectsSphere(_sph)) continue;
-      const near = d - c.r, fa = d + c.r; let l = -1; if (fa < d0) l = 0; else if (near > d0 && (L < 3 || fa < d1)) l = 1; else if (near > d1) l = 2;
-      if (l >= 0) { const m = ms[l], o = N[l]; m.instanceMatrix.array.set(this.M.subarray(c.a * 16, (c.a + c.n) * 16), o * 16); m.geometry.attributes.iTint.array.set(this.T.subarray(c.a * 4, (c.a + c.n) * 4), o * 4); N[l] += c.n; continue; }
-      for (let i = c.a, e = c.a + c.n; i < e; i++) { const a = i * 16, x = this.M[a + 12] - cam.x, y = this.M[a + 13] - cam.y, z = this.M[a + 14] - cam.z, q = x * x + y * y + z * z; l = q < D0 ? 0 : q < D1 || L < 3 ? 1 : 2; const m = ms[l], o = N[l]++, A = m.instanceMatrix.array, B = m.geometry.attributes.iTint.array; for (let k = 0; k < 16; k++) A[o * 16 + k] = this.M[a + k]; for (let k = 0; k < 4; k++) B[o * 4 + k] = this.T[i * 4 + k]; }
+      const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z); if (d - c.r > far) continue; _sph.center.set(c.x, c.y, c.z); _sph.radius = c.r + (d < 90 ? grow : 1); if (!fr.intersectsSphere(_sph)) continue; c.d = d;
+      cls[!cast || cast(0, c, c.r + 3) ? 0 : cast(1, c, c.r + 42) ? 1 : 2].push(c);
     }
+    const late = this.late ||= []; late.length = 0; const one = (i, l) => { const a = i * 16, m = ms[l], o = N[l]++, A = m.instanceMatrix.array, B = m.geometry.attributes.iTint.array; for (let k = 0; k < 16; k++) A[o * 16 + k] = this.M[a + k]; for (let k = 0; k < 4; k++) B[o * 4 + k] = this.T[i * 4 + k]; }, bs = ms[0].geometry.boundingSphere, R = bs.radius + Math.hypot(bs.center.x, bs.center.z), lodOf = a => { const x = this.M[a + 12] - cam.x, y = this.M[a + 13] - cam.y, z = this.M[a + 14] - cam.z, q = x * x + y * y + z * z; return q < D0 ? 0 : q < D1 || L < 3 ? 1 : 2; };
+    for (let k_ = 0; k_ < 3; k_++) { if (k_ === 1) for (const i of late) one(i, lodOf(i * 16)); for (const c of cls[k_]) {
+      if (cast && k_ === 0) { for (let i = c.a, e = c.a + c.n; i < e; i++) { const a = i * 16, sc = Math.hypot(this.M[a + 4], this.M[a + 5], this.M[a + 6]); _d2.set(this.M[a + 12] + bs.center.x, this.M[a + 13] + bs.center.y * sc, this.M[a + 14] + bs.center.z); if (cast(0, _d2, R * sc + 1.5)) one(i, lodOf(a)); else late.push(i); } continue; }
+      const d = c.d, near = d - c.r, fa = d + c.r; let l = -1; if (fa < d0) l = 0; else if (near > d0 && (L < 3 || fa < d1)) l = 1; else if (near > d1) l = 2;
+      if (l >= 0) { const m = ms[l], o = N[l]; m.instanceMatrix.array.set(this.M.subarray(c.a * 16, (c.a + c.n) * 16), o * 16); m.geometry.attributes.iTint.array.set(this.T.subarray(c.a * 4, (c.a + c.n) * 4), o * 4); N[l] += c.n; continue; }
+      for (let i = c.a, e = c.a + c.n; i < e; i++) one(i, lodOf(i * 16));
+    } if (k_ < 2) for (let l = 0; l < L; l++) (k_ ? near1 : near0)[l] = N[l]; }
     for (let l = 0; l < L; l++) { const m = ms[l], c = N[l]; m.count = c; m.visible = c > 0; if (!c) continue; const t = m.geometry.attributes.iTint, im = m.instanceMatrix; im.clearUpdateRanges(); im.addUpdateRange(0, c * 16); im.needsUpdate = true; t.clearUpdateRanges(); t.addUpdateRange(0, c * 4); t.needsUpdate = true; }
   }
   dispose() { for (const m of this.mesh) { this.group.remove(m); m.geometry.dispose(); m.dispose(); } this.mesh = []; }

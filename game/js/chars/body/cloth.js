@@ -2,6 +2,7 @@
 // the surface comes from a layer of `fabric` (texture array: tone, normal xy, roughness), the design from a layer of `pattern` (drawn on canvas in patterns.js), the colour from the outfit entry.
 import * as THREE from 'three';
 import { patchToon } from '../../render/materials.js';
+import { packTexture } from '../../render/texpack.js';
 import { get, once, loadImage } from './load.js';
 import { shapeOf, follow, human } from './shape.js';
 import { patternLayer, patternTex } from './patterns.js';
@@ -18,7 +19,7 @@ const SRC = { crease: 14, hair: 12, skin: BLANK, gem: BLANK, eye: BLANK }; // fa
 export const loadFabrics = () => once('fabrics', async () => {
   const [A, Bi] = await Promise.all([loadImage('fabrics_a.webp'), loadImage('fabrics_b.webp')]), S = A.width, px = (im) => { const c = document.createElement('canvas'); c.width = S; c.height = S * SHEETS; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S * SHEETS); return g.getImageData(0, 0, S, S * SHEETS).data; }, a = px(A), b = px(Bi), d = new Uint8Array(S * S * 4 * (SHEETS + 1));
   for (let i = 0; i < S * S * SHEETS; i++) { d[i * 4] = a[i * 4]; d[i * 4 + 1] = a[i * 4 + 1]; d[i * 4 + 2] = a[i * 4 + 2]; d[i * 4 + 3] = b[i * 4]; } d.fill(128, S * S * 4 * SHEETS);
-  const t = new THREE.DataArrayTexture(d, S, S, SHEETS + 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataArrayTexture(d, S, S, SHEETS + 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; packTexture(t); return t;
 });
 const keys = Object.keys(FABRIC), U = v => ({ value: v }), LA = keys.map(k => new THREE.Vector4(...FABRIC[k].slice(0, 4))), LB = keys.map(k => new THREE.Vector4(...FABRIC[k].slice(4))), LC = keys.map((k, i) => SRC[k] ?? i);
 const PARS = NOISE + `

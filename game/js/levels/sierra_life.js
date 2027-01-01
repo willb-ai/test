@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { G, clamp, rng } from '../core/ctx.js';
 import * as PROPS from '../world/props.js';
 import * as INCA from '../world/inca.js';
+import { mat, tex } from '../render/materials.js';
 import { roadProps as RP } from '../world/roads.js';
 import { createHorse, flock } from '../chars/animals.js';
 
 const PI = Math.PI, gy = (x, z) => G.terrain.heightAt(x, z), tryy = (f, d) => { try { return f(); } catch (e) { console.warn('sierra life:', e.message); return d; } };
 const put = (L, o, x, z, ry = 0, y) => PROPS.put(L, o, x, z, ry, y ?? gy(x, z));
-const man = (L, id, cast, x, z, yaw = 0, o = {}) => { const a = L.ensure(id, { cast, x, z, yaw, faction: o.faction || (/(inca|commoner|chasqui|mamacona|aclla|priest|child)/.test(cast) ? 'neutral' : 'spain'), name: o.name }); if (o.sit) tryy(() => a.anim.setStance('sit')); if (o.clip) loop(L, a, o.clip, o.every || 5); return a; };
+const man = (L, id, cast, x, z, yaw = 0, o = {}) => { const a = L.ensure(id, { cast, x, z, yaw, faction: o.faction || (/(inca|commoner|chasqui|mamacona|aclla|priest|child)/.test(cast) ? 'neutral' : 'spain'), name: o.name }); if (o.sit || o.bare) tryy(() => { a.human.equip('R', null); a.human.equip('L', null); }); if (o.sit) { tryy(() => a.anim.setStance('sit')); tryy(() => { const y = G.world.groundY(x, z), st = INCA.wall({ len: .74, h: .44, style: 'ashlar' }); st.userData.colliders = []; st.position.set(x - Math.sin(yaw) * .16, y - .03, z - Math.cos(yaw) * .16); st.rotation.y = yaw; st.scale.z = Math.min(1, .5 / (st.userData.th || .8)); L.dyn.add(st); }); } if (o.clip) loop(L, a, o.clip, o.every || 5); return a; };
 function loop(L, a, clip, every) { let t = Math.random() * every; L.tick(dt => { if (a.removed || a.dead) return false; if ((t -= dt) < 0 && !a.anim?.busy && !a._go) { t = every * (.7 + Math.random() * .6); tryy(() => a.play(clip)); } }); }
 const horse = (L, id, x, z, yaw, coat) => tryy(() => L.ensure(id, { visual: createHorse({ coat }), x, z, yaw, faction: 'neutral', name: 'Horse' }));
 const herd = (kind, n, o) => tryy(() => flock(kind, n, o));
@@ -34,7 +35,13 @@ export async function dress(L, WD) {
   // ---- the keeper of dust: coca, wool, a little red shell, a very small fire
   const h = P.huaca; WD.spots.dust = { x: h.x + 2.5, z: h.z + 2 }; tryy(() => put(L, PROPS.campfire({ size: .5 }), h.x + 3.6, h.z + 3.4, 0)); for (let i = 0; i < 3; i++) tryy(() => put(L, PROPS.pot_aribalo(), h.x + 1 + i * .7, h.z - 1 + i * .3, i)); tryy(() => put(L, PROPS.basket(), h.x + 4, h.z + .6, 1));
   // ---- the fort: their banner on the gate-post is a Spanish shirt
-  const A = WD.fort, sp = A.W(4.6, -63, 29); WD.spots.shirt = sp; tryy(() => { const post = RP.post({ h: 5.2 }); put(L, post, sp.x, sp.z, 0, sp.y); const f = G.fx.flag({ w: 1.5, h: 1.25, color: '#f3eee2', amp: 1.2, hang: 'side' }); f.position.set(sp.x, sp.y + 3.9, sp.z); L.group.add(f); });
+  const A = WD.fort, sp = A.W(4.6, -63, 29); WD.spots.shirt = sp; tryy(() => { const post = RP.post({ h: 5.2 }); put(L, post, sp.x, sp.z, 0, sp.y); const f = shirt(); f.position.set(sp.x + .08, sp.y + 5.0, sp.z); L.group.add(f); WD.shirt = f; });
+}
+/** a fine linen shirt, tied to a pole by one shoulder and filled by the wind: body, two sleeves, an open neck */
+function shirt() {
+  const W = 1.9, H = 1.35, tx = tex.canvas(256, 192, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#efe7d6'; x.beginPath(); for (const [i, [u, v]] of [[.30, .05], [.42, .03], [.47, .10], [.5, .30], [.53, .10], [.58, .03], [.70, .05], [.98, .44], [.90, .56], [.69, .36], [.70, .70], [.73, .97], [.5, .99], [.27, .97], [.30, .70], [.31, .36], [.10, .56], [.02, .44]].entries()) i ? x.lineTo(u * w, v * h) : x.moveTo(u * w, v * h); x.fill(); x.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 60; i++) { x.strokeStyle = i % 3 ? 'rgba(120,96,70,.10)' : 'rgba(255,255,255,.3)'; x.lineWidth = 1 + i % 4; const a = (i * 37 % 100) / 100 * w; x.beginPath(); x.moveTo(a, 0); x.quadraticCurveTo(a + 14 - i % 29, h * .5, a + 6, h); x.stroke(); } x.fillStyle = 'rgba(112,82,52,.22)'; x.fillRect(0, h * .9, w, h * .1); });
+  const g = new THREE.PlaneGeometry(W, H, 26, 14); g.translate(W * .18, -H / 2, 0); const m = mat({ map: tx, double: true, rough: .95, surf: 'cloth' }); m.alphaTest = .5; const o = new THREE.Mesh(g, m); o.castShadow = true; o.name = 'cloth:shirt'; const P = g.attributes.position, B = P.array.slice();
+  o.userData.wind = t => { for (let i = 0; i < P.count; i++) { const x = B[i * 3], y = B[i * 3 + 1], k = Math.max(0, Math.min(1, (x + .55) / 1.7)), a = k * k; P.setXYZ(i, x - a * .18, y + a * .34 + Math.sin(t * 5 + x * 3) * .05 * k, Math.sin(t * 6.2 - x * 4.4 + y * 2) * .24 * k + Math.sin(t * 2.3 + y * 3) * .12 * k); } P.needsUpdate = true; g.computeVertexNormals(); }; o.userData.wind(0); return o;
 }
 /** the halted column: soldiers, porters, a few horsemen. Crowd figures, kept beyond arm's reach */
 export function column(L, at, yaw, n = 12, far = false) {
@@ -49,11 +56,11 @@ export function coast(L, WD) {
 }
 /** Serran on an ordinary morning: the barber, the farrier, Morillo who tumbles, a man darning, a man fetching water */
 export function camp(L, WD, c) {
-  const s = WD.stations; man(L, 'barber', 'rodelero', s.barber.x, s.barber.z, 2.3, { name: 'The Barber', clip: 'talk1', every: 3 }); man(L, 'shaved', 'piquero', s.barber.x + .75, s.barber.z - .7, 2.3, { sit: true });
-  man(L, 'farrier', 'ballestero', s.farrier.x, s.farrier.z, .4, { name: 'The Farrier', clip: 'mace_over', every: 4 }); horse(L, 'camphorse', s.farrier.x + .5, s.farrier.z + 1.7, 2, 'chestnut'); horse(L, 'camphorse2', c.x + 17.5, c.z + 9.5, 2.6, 'grey'); horse(L, 'camphorse3', c.x + 16, c.z + 12, 2.2, 'black');
-  man(L, 'morillo', 'sailor', s.tumbler.x, s.tumbler.z, -2.6, { name: 'Morillo' }); man(L, 'watch1', 'arcabucero', s.tumbler.x - 2.4, s.tumbler.z + 1.6, 2, { clip: 'laugh', every: 6 }); man(L, 'watch2', 'sailor_2', s.tumbler.x + 2.2, s.tumbler.z + 2.2, -2.4, { clip: 'cheer', every: 8 });
+  const s = WD.stations; man(L, 'barber', 'rodelero', s.barber.x, s.barber.z, 2.3, { name: 'The Barber', bare: true, clip: 'talk1', every: 3 }); man(L, 'shaved', 'piquero', s.barber.x + .75, s.barber.z - .7, 2.3, { sit: true });
+  man(L, 'farrier', 'ballestero', s.farrier.x, s.farrier.z, .4, { name: 'The Farrier', bare: true, clip: 'mace_over', every: 4 }); horse(L, 'camphorse', s.farrier.x + .5, s.farrier.z + 1.7, 2, 'chestnut'); horse(L, 'camphorse2', c.x + 17.5, c.z + 9.5, 2.6, 'grey'); horse(L, 'camphorse3', c.x + 16, c.z + 12, 2.2, 'black');
+  man(L, 'morillo', 'sailor', s.tumbler.x, s.tumbler.z, -2.6, { bare: true, name: 'Morillo' }); man(L, 'watch1', 'arcabucero', s.tumbler.x - 2.4, s.tumbler.z + 1.6, 2, { clip: 'laugh', every: 6 }); man(L, 'watch2', 'sailor_2', s.tumbler.x + 2.2, s.tumbler.z + 2.2, -2.4, { clip: 'cheer', every: 8 });
   man(L, 'bearded', 'piquero', c.x - 6.5, c.z - 6, 1.2, { clip: 'talk2', every: 6 }); man(L, 'mender', 'ballestero', c.x - 15.5, c.z + 11.5, 1.8, { sit: true, clip: 'write', every: 2.5 });
-  const w = man(L, 'water', 'jinete', c.x - 18, c.z + 14, 0); let k = 0; const pts = [[c.x - 18, c.z + 14], [c.x - 12, c.z + 9.5]]; const go = () => { if (w.removed) return; k ^= 1; w.moveTo(pts[k][0], pts[k][1], { speed: 1.3 }).then(() => L.wait(4)).then(go, () => { }); }; go();
+  const w = man(L, 'water', 'jinete', c.x - 18, c.z + 14, 0, { bare: true }); let k = 0; const pts = [[c.x - 18, c.z + 14], [c.x - 12, c.z + 9.5]]; const go = () => { if (w.removed) return; k ^= 1; w.moveTo(pts[k][0], pts[k][1], { speed: 1.3 }).then(() => L.wait(4)).then(go, () => { }); }; go();
   man(L, 'cook', 'friar', c.x + 2.3, c.z - 2.2, -2.4, { clip: 'talk_calm', every: 6 }); tryy(() => G.crowd.add({ kind: 'spaniard', positions: [[8, 8], [9.5, 9], [-9, -14], [15, -2], [16, -3.4], [4, 15], [-17, -2], [0, -14]].map(([x, z], i) => ({ x: c.x + x, z: c.z + z, yaw: i * 1.7 })), anim: 'idle' }));
   herd('dog', 1, { x: c.x + 3, z: c.z + 4, r: 6 });
 }
@@ -68,7 +75,9 @@ export function tambo(L, WD) {
   tryy(() => G.crowd.add({ kind: 'bearer', positions: Array.from({ length: 9 }, (_, i) => ({ x: P.tambo.x + 30 + (i % 3) * 9, z: P.tambo.z - 20 + i * 5, yaw: i })), anim: 'carry' }));
 }
 export function heights(L, WD) { herd('condor', 3, { x: 320, z: 90, r: 70, h: 30 }); herd('viscacha', 4, { x: 262, z: 150, r: 8 }); herd('hawk', 1, { x: 270, z: 150, r: 30, h: 20 }); }
-export function fort(L, WD) { herd('condor', 1, { x: 360, z: -60, r: 90, h: 50 }); }
+export function fort(L, WD) { { let t = 0; L.tick(dt => { WD.shirt?.userData.wind?.(t += dt); }); } const A = WD.fort; for (const f of A.flames) f.on = .55; A.group.traverse(o => { const g = o.geometry?.attributes.iA; if (o.name !== 'flame' || !g || o.userData.low) return; o.userData.low = true; for (let i = 0; i < g.count; i++) { g.setW(i, g.getW(i) * .46); g.setY(i, g.getY(i) - .1); } g.needsUpdate = true;
+    const m = o.material; m.fragmentShader = m.fragmentShader.replace('smoothstep(.02,.1,d)', 'smoothstep(0.,.5,d)*.8').replace('smoothstep(.22,.3,d)', 'smoothstep(.12,.7,d)').replace('smoothstep(.42,.5,d)', 'smoothstep(.35,.95,d)'); m.needsUpdate = true; });
+   herd('condor', 1, { x: 360, z: -60, r: 90, h: 50 }); }
 export function coldCamp(L, WD, c) {
   man(L, 'jinete', 'jinete', c.x + 2.4, c.z + 3.6, -2.4, { sit: true, clip: 'talk1', every: 8 }); man(L, 'piquero', 'piquero', c.x - .6, c.z + 3.8, 2.4, { sit: true }); man(L, 'sleeper', 'rodelero', c.x + 3, c.z + .4, -1.2, { sit: true, clip: 'drink', every: 9 });
   horse(L, 'coldhorse1', c.x - 10.5, c.z - 10.5, .6, 'grey'); horse(L, 'coldhorse2', c.x - 12, c.z - 7, 1.2, 'chestnut');
@@ -83,15 +92,15 @@ export function puna(L, WD) {
 export function pass(L, WD) { const rd = WD.roads.pass, q = rd.at(60, {}); man(L, 'relay1', 'chasqui', q.x + q.nx * 2.4, q.z + q.nz * 2.4, q.yaw - PI / 2, { clip: 'blow_pututu', every: 14 }); herd('condor', 2, { x: -300, z: -180, r: 80, h: 50 }); herd('vicuna', 6, { x: -250, z: -150, r: 14 }); }
 /** beyond the last pass: white tents for half a league, pitched by nations: each block its own rows, its own square, lanes wide enough for a column between them. The fires lie in the lanes */
 function camp1532() {
-  const R = rng(1532), tents = [], fires = [], men = [], P = { x0: -470, x1: -96, z0: -566, z1: -352 }, town = (x, z) => Math.hypot(x + 208, z + 442) < 66, ok = (x, z) => { const y = gy(x, z); return y < 176 && !town(x, z) && Math.hypot(gy(x + 4, z) - y, gy(x, z + 4) - y) < 2.4 && Math.hypot(x + 351, z + 358) > 24; };
-  for (let j = 0, z = P.z1; z > P.z0; z -= 30 + R() * 5, j++) for (let x = P.x0 + (j % 2) * 16; x < P.x1; x += 36 + R() * 8) {
-    const cx = x + R() * 5, cz = z + (R() - .5) * 6, yaw = Math.sin(x * .013 + z * .02) * .5 + (R() - .5) * .18, c = Math.cos(yaw), s = Math.sin(yaw), nx = 5 + (R() * 2.4 | 0), nz = 4 + (R() * 1.6 | 0), hollow = R() > .42; if (R() < .07) continue;
-    for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const hole = hollow && a > 0 && a < nx - 1 && b > 0 && b < nz - 1; const u = (a - (nx - 1) / 2) * 5.3 + (R() - .5) * 1.1, v = (b - (nz - 1) / 2) * 5.1 + (R() - .5) * 1.1, X = cx + u * c + v * s, Z = cz - u * s + v * c; if (!ok(X, Z)) continue; if (hole) { if (R() < .5) men.push({ x: X, z: Z, yaw: R() * 6.3 }); continue; } tents.push({ x: X, z: Z, yaw: yaw + (b < nz / 2 ? 0 : PI) }); if (R() < .46) fires.push({ x: X + s * 2.7 + c * 1.4, z: Z + c * 2.7 - s * 1.4 }); }
+  const R = rng(1532), tents = [], fires = [], men = [], P = { x0: -470, x1: -96, z0: -566, z1: -352 }, town = (x, z) => Math.hypot(x + 208, z + 442) < 66, ok = (x, z) => { const y = gy(x, z); return y < 186 && !town(x, z) && Math.hypot(gy(x + 4, z) - y, gy(x, z + 4) - y) < 2.4 && Math.hypot(x + 351, z + 358) > 24; };
+  for (let j = 0, z = P.z1; z > P.z0; z -= 26 + R() * 4, j++) for (let x = P.x0 + (j % 2) * 15; x < P.x1; x += 30 + R() * 7) {
+    const cx = x + R() * 5, cz = z + (R() - .5) * 6, yaw = Math.sin(x * .013 + z * .02) * .5 + (R() - .5) * .18, c = Math.cos(yaw), s = Math.sin(yaw), nx = 6 + (R() * 1.8 | 0), nz = 5 + (R() * 1.5 | 0), hollow = R() > .5; if (R() < .05) continue;
+    for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const hole = hollow && a > 0 && a < nx - 1 && b > 0 && b < nz - 1; const u = (a - (nx - 1) / 2) * 4.3 + (R() - .5) * 1.1, v = (b - (nz - 1) / 2) * 4.4 + (R() - .5) * 1.1, X = cx + u * c + v * s, Z = cz - u * s + v * c; if (!ok(X, Z)) continue; if (hole) { if (R() < .5) men.push({ x: X, z: Z, yaw: R() * 6.3 }); continue; } tents.push({ x: X, z: Z, yaw: yaw + (b < nz / 2 ? 0 : PI) }); if (R() < .34) fires.push({ x: X + s * 2.7 + c * 1.4, z: Z + c * 2.7 - s * 1.4 }); }
     if (hollow) fires.push({ x: cx, z: cz }); }
   return { tents, fires: fires.filter(p => ok(p.x, p.z)), men };
 }
 export function valley(L, WD) {
-  const C = WD.camp1532 ||= camp1532(), lim = G.quality ? 1700 : 900; tryy(() => G.crowd.add({ kind: 'tent_row', positions: C.tents.length > lim ? C.tents.filter((_, i) => i % C.tents.length < lim) : C.tents, seed: 4 }));
+  const C = WD.camp1532 ||= camp1532(), lim = G.quality ? 3000 : 1400; tryy(() => G.crowd.add({ kind: 'tent_row', positions: C.tents.length > lim ? C.tents.slice(0, lim) : C.tents, seed: 4 }));
   tryy(() => G.crowd.add({ kind: 'inca_army', positions: C.men.slice(0, G.quality ? 420 : 200), anim: 'idle', seed: 8 })); WD.fires = tryy(() => G.crowd.fires({ positions: C.fires, lit: false, size: 1.5, glow: true, seed: 3 })); herd('condor', 2, { x: -330, z: -300, r: 70, h: 40 });
 }
 /** headless driver: steer the real player with the stick toward a point. await G.sierra.go(t, x, z, {r, max, sprint}) */

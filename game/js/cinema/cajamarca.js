@@ -17,7 +17,7 @@ import { createPlazaCrowd } from '../game/plaza_sim.js';
 const S = SCRIPT.cajamarca, PI = Math.PI, F = 0.12, ground = () => F;
 const anc = C => C.a.A || G.caj?.A || {}, door = (C, t, i) => (anc(C)[t + '.door'] || [])[i] || { x: -114, y: F, z: -31.2, yaw: PI / 2 }, into = (d, k, side = 0) => [d.x - Math.sin(d.yaw) * k + Math.cos(d.yaw) * side, d.z - Math.cos(d.yaw) * k - Math.sin(d.yaw) * side];
 /** the two colours that live at noon: the same as grade cajamarca_noon keeps */
-export const KEEP = [[0.985, 0.045, 0.66], [0.112, 0.05, 0.88]];
+export const KEEP = [[0.985, 0.045, 0.66], [0.112, 0.05, 0.86]];
 /** the square, its people and the litter: the level's own (C.a.sq, levels/cajamarca_crowd.js makeSquare), or one built for this scene alone. {g, ata, lord, crowd} */
 async function square(C) {
   if (C.a.sq) return C.a.sq; const g = I.litter({ grand: true }); C.prop(g, 1, 0, -PI / 2, F); g.rotation.order = 'YXZ'; const lord = await C.sapa('lord', 'atahualpa_litter', 1, 0, -PI / 2, { y: F, stance: 'sit', anchor: g.userData.seat }), crowd = createPlazaCrowd({ litter: g }); C.made.push(() => crowd.dispose()); return { g, lit: g, ata: lord, lord, crowd };
@@ -135,20 +135,20 @@ export const play_gun = scene({
 // ================================================================ THE LITTER. The Kyrie comes back as it goes over. Then there is a good deal of room round one man.
 export const play_fall = scene({
   id: 'fall', level: 'cajamarca', len: 43, demo: { stage: 'wait', args: { land: { x: -2.4, z: 6.7, yaw: PI, y: F } } },
-  async setup(C) { C.sky({ ...NOON, sunEl: 15, dust: 0.3, shafts: 0.4, exposure: 1, ambI: 1.35 }); C.amb(null); C.duo({ keep: KEEP, amount: 1, dur: 0 }); if (C.a.hide) C.hide(C.a.hide); const own = !C.a.sq; C.Q = await square(C); if (own) C.Q.crowd.panic(24); C.tilt = C.Q.crowd.lean || -0.1; C.tick((dt, t) => { if (!C.down) C.Q.crowd.lean = C.tilt + 0.03 * Math.sin(t * 1.9); }); C.air('feathers', { amount: 0.4 }); },
+  async setup(C) { C.sky({ ...NOON, sunEl: 33, dust: 0.1, shafts: 0.25, exposure: 0.95, ambI: 1.25 }); C.amb(null); C.duo({ keep: KEEP, amount: 1, dur: 0 }); if (C.a.hide) C.hide(C.a.hide); const own = !C.a.sq; C.Q = await square(C); if (own) C.Q.crowd.panic(24); C.Q.crowd.haze(0.35); C.tilt = C.Q.crowd.lean || -0.1; C.tick((dt, t) => { if (!C.down) C.Q.crowd.lean = C.tilt + 0.03 * Math.sin(t * 1.9); }); C.air('feathers', { amount: 0.4 }); },
   async run(C) {
     const { crowd, ata: l } = C.Q, lerpTilt = (a, b, sec, e = x => x * x) => { const t0 = C.t; C.tick(() => { const k = clamp((C.t - t0) / sec); C.tilt = lerp(a, b, e(k)); return k < 1; }); };
     // 1. From under it. He has one hand on the rail, and he is not looking down. The men give way, and there are others.
-    lerpTilt(C.tilt, -0.34, 6); C.go(async () => { await C.wait(1.2); crowd.strike(4, 1); await C.wait(2); crowd.strike(5, 1); await C.wait(1.6); crowd.strike(8, 1); }); await C.take({ from: [-7.5, 0.55, 7.2], to: [-6.8, 0.5, 6.6], look: { of: l, off: [0, 0.5, 0] }, lens: 46, dur: 6.5, fill: 0.01, free: true, tag: 'under it' });
+    lerpTilt(C.tilt, -0.34, 6); C.go(async () => { await C.wait(1.2); crowd.strike(4, 1); await C.wait(2); crowd.strike(5, 1); await C.wait(1.6); crowd.strike(8, 1); }); crowd.clear(-6.4, 6.3, 3.4); await C.take({ from: [-7.5, 0.55, 7.2], to: [-6.8, 0.5, 6.6], look: { of: l, off: [0, 0.5, 0] }, lens: 46, dur: 6.5, fill: 0.01, free: true, tag: 'under it' });
     // 2. Over. It takes a long time: there is a great deal of gold in it, and they are still trying to hold it up.
-    beat(C, 'fall'); C.slow(0.6); C.shot({ from: [-25, 10.5, 21], to: [-20, 8, 17], look: [0, 2.6, 1.2], lens: 42, dur: 9, free: true, tag: 'over' }); await C.wait(0.8); C.down = true; crowd.recoil(); await C.wait(2.2); C.burst('dust', { x: -1, y: 0.4, z: 4 }, { n: 16, size: 3 }); C.burst('feathers', { x: -1, y: 2.5, z: 4 }, { n: 30 }); C.sfx('stone_hit', { vol: 0.5, rate: 0.6 }); C.shake(0.25);
+    beat(C, 'fall'); crowd.clear(); C.slow(0.6); C.shot({ from: [-25, 10.5, 21], to: [-20, 8, 17], look: [0, 2.6, 1.2], lens: 42, dur: 9, free: true, tag: 'over' }); await C.wait(0.8); C.down = true; crowd.recoil(); await C.wait(2.2); C.burst('dust', { x: -1, y: 0.4, z: 4 }, { n: 7, size: 2.2 }); C.burst('feathers', { x: -1, y: 2.5, z: 4 }, { n: 30 }); C.sfx('stone_hit', { vol: 0.5, rate: 0.6 }); C.shake(0.25);
     l.anchor = null; C.mark(l, -1.8, 5.2, -PI / 2 - 0.25, F); l.anim?.stop?.(0.1); l.anim?.setStance?.('sit', { seat: 0.1 }); await C.wait(5.2); C.slow(1);
     // 3. Feathers. He has sat up. He has arranged himself. There is nobody within ten metres of him, and it is the first time in his life that he has touched the ground.
-    await C.take({ from: [-8.6, 0.42, 6.9], to: [-7.2, 0.45, 6.5], look: { of: l, off: [0, 0.72, 0] }, lens: 58, dur: 12, ease: 'linear', fill: 0.7, fillColor: '#ffe2b0', free: true, dof: l, range: 1.6, frame: [0.12, -0.05], tag: 'the ground' });
+    crowd.clear(-1.8, 5.2, 9); await C.take({ from: [-8.6, 0.42, 6.9], to: [-7.2, 0.45, 6.5], look: { of: l, off: [0, 0.72, 0] }, lens: 58, dur: 12, ease: 'linear', fill: 0.7, fillColor: '#ffe2b0', free: true, dof: l, range: 1.6, frame: [0.12, -0.05], tag: 'the ground' });
     // 4. Up, and up. One red point in a white place.
     await C.take({ from: [-2.6, 17, 11], to: [-2.2, 62, 15], look: [-1.8, 0, 5], lookTo: [-1.2, 0, 4], lens: 35, dur: 14, ease: 'heavy', free: true, roll: -8, rollTo: 10, tag: 'one point' });
   },
-  end(C) { if (C.torn) kyrie('end'); else beat(C, 'fall'); if (!C.torn) (C.Q || C.a.sq)?.crowd.fallen(); C.a.onEnd?.(C); },
+  end(C) { if (C.torn) kyrie('end'); else beat(C, 'fall'); (C.Q || C.a.sq)?.crowd.clear(-1.8, 5.2, 7); if (!C.torn) (C.Q || C.a.sq)?.crowd.fallen(); C.a.onEnd?.(C); },
 });
 // ================================================================ red dusk. Supper.
 export const play_table = scene({

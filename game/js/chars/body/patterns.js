@@ -1,12 +1,12 @@
 // Woven, painted and embroidered designs as layers of one texture array. register(name, draw(ctx, w, h)) adds one; garments refer to it by name. Alpha < .5 marks metal thread.
 import * as THREE from 'three';
-const S = 512, MAX = 36, defs = new Map(), layers = new Map(); let tex = null;
+const S = 512, MAX = 36, GROW = 8, defs = new Map(), layers = new Map(); let tex = null, whole = true; // starts with 8 layers and grows by 8: 36 blank layers would be 48 MB on the card and 36 MB beside it
 export const register = (name, draw) => defs.set(name, draw);
-export function patternTex() { if (!tex) { tex = new THREE.DataArrayTexture(new Uint8Array(S * S * 4 * MAX).fill(255), S, S, MAX); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; } return tex; }
+export function patternTex() { if (!tex) { tex = new THREE.DataArrayTexture(new Uint8Array(S * S * 4 * GROW).fill(255), S, S, GROW); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.onUpdate = () => { whole = false; }; tex.needsUpdate = true; } return tex; }
 /** layer index of a pattern, drawing it on first use. 'name' or 'name:arg,arg' */
 export function patternLayer(name) {
   if (layers.has(name)) return layers.get(name); const [n, arg] = name.split(':'), d = defs.get(n); if (!d) { console.warn('people: unknown pattern', name); return 0; } if (layers.size >= MAX) { console.warn('people: pattern array full', name); return 0; }
-  const i = layers.size, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); d(g, S, S, arg ? arg.split(',') : []); const t = patternTex(), px = g.getImageData(0, 0, S, S).data, o = S * S * 4 * i; for (let y = 0; y < S; y++) t.image.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), o + y * S * 4); layers.set(name, i); t.needsUpdate = true; return i;
+  const i = layers.size, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); d(g, S, S, arg ? arg.split(',') : []); const t = patternTex(); if (i >= t.image.depth) { const n = Math.min(MAX, t.image.depth + GROW), d2 = new Uint8Array(S * S * 4 * n).fill(255); d2.set(t.image.data); t.dispose(); t.image = { data: d2, width: S, height: S, depth: n }; t.clearLayerUpdates(); whole = true; } const px = g.getImageData(0, 0, S, S).data, o = S * S * 4 * i; for (let y = 0; y < S; y++) t.image.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), o + y * S * 4); layers.set(name, i); if (!whole) t.addLayerUpdate(i); t.needsUpdate = true; return i;
 }
 // ------------------------------------------------------------------ helpers
 export const rnd = s => () => (s = (s * 16807 + 11) % 2147483647) / 2147483647;

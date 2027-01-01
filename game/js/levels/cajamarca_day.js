@@ -9,6 +9,8 @@ import { play_procession, play_silence, play_gun, play_fall, play_table, kyrie, 
 import * as CW from './cajamarca_world.js';
 import { W, F } from './cajamarca_world.js';
 import { carry } from '../world/standards.js';
+import { createLitterfall, LEFT } from '../game/plaza_sim_fx.js';
+import { mat } from '../render/materials.js';
 import { makeSquare, shade } from './cajamarca_crowd.js';
 import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, unlock, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
 
@@ -21,6 +23,21 @@ const stand = () => { const hall = G.progress.choices?.caja_stand === 'hall', d 
 function hidden(L, tag) { tick(L, () => { const p = G.player, ds = W.A[tag + '.door']; let b = ds[0], bd = 1e9; for (const d of ds) { const dd = Math.hypot(p.pos.x - d.x, p.pos.z - d.z); if (dd < bd) { bd = dd; b = d; } } const nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), dep = (p.pos.x - b.x) * nx + (p.pos.z - b.z) * nz; if (dep > -0.9 && bd < 30) { p.pos.x -= nx * (dep + 0.9); p.pos.z -= nz * (dep + 0.9); } }); }
 /** the king's standard, and the man who will not put it down. One in the level */
 function ensign(L, x, z, yaw) { const m = npc(L, 'ensign', 'rodelero', x, z, yaw, { weapon: null, offhand: null }); try { carry(m.human, 'R', { kind: 'plusultra' }); } catch (e) { console.warn('ensign', e.message); } return m; }
+/** what is left on the ground. Cloth, hide, feathers, a little gold: thick where they stood round him, a drift of it toward the gate, and at the wall a tide line. One headdress by itself on the bare stone. Returns a disposer */
+function aftermath() {
+  const k = [0.5, 1, 1.6][G.quality] ?? 1, n = v => v * k | 0, X = createLitterfall({ cloak: n(330), rag: n(260), sandal: n(560), feather: n(330), standard: n(26), disc: n(44) }, { shadows: G.quality > 0, fine: G.quality > 0 }); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() - 1.5) / 1.5;
+  const a = W.A, bx = a.breach?.x ?? 108, bz = a.breach?.z ?? -49, WOOL = ['#5a1620', '#6b5436', '#9c9078', '#4a1018', '#7d6d52', '#a39a84', '#1f2f4f', '#26395f', '#1f2f4f'], PL_ = ['#7c1a20', '#b08a34', '#1f5a44', '#24406c', '#a9a08a', '#221d20'], pick = l => l[r() * l.length | 0];
+  const one = (x, z) => { if ((x + 5.4) ** 2 + (z - 3.2) ** 2 < 2.6 || (x + 11.6) ** 2 + (z - 7.6) ** 2 < 2) return; const q = r(), kind = q < 0.25 ? 'cloak' : q < 0.42 ? 'rag' : q < 0.74 ? 'sandal' : q < 0.955 ? 'feather' : q < 0.975 ? 'standard' : 'disc', y = F + 0.03; X.put(kind, x, y, z, r() * 6.283, kind === 'sandal' ? '#4a3220' : kind === 'feather' ? pick(PL_) : kind === 'disc' ? (r() < 0.4 ? '#b9b6ae' : '#c8913a') : kind === 'standard' ? '#6a1620' : pick(WOOL), 0.85 + r() * 0.4); if (kind === 'sandal' && r() < 0.3) X.put('sandal', x + 0.2, y, z + 0.22, r() * 6.283, '#4a3220', 1); };
+  for (let i = 0, N_ = n(520); i < N_; i++) { const t = r() * 6.283, d = 3.5 + 15 * r() ** 1.7; one(1 + Math.cos(t) * d * 1.25, Math.sin(t) * d); }                    // round him: they did not leave
+  for (let i = 0, N_ = n(360); i < N_; i++) { const u = r() ** 0.7; one(14 + u * 82, 2 + u * 14 + g() * (26 - 17 * u)); }                                     // toward the gate
+  for (let i = 0, N_ = n(430); i < N_; i++) { const d = 14 * r() ** 1.8, w = g() * 13, c = Math.cos(a.breach?.yaw || 0), v = -Math.sin(a.breach?.yaw || 0); one(bx - 1.5 - d * 0.9 + w * c, bz + d * 0.45 + w * v); }   // the wall
+  for (let i = 0, N_ = n(240); i < N_; i++) one(-62 + r() * 160, (r() - 0.5) * 92);                                                                          // and everywhere, one thing at a time
+  // the headdress of somebody whose name nobody wrote down
+  const c = new THREE.Group(), T = (o, x, y, z, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; c.add(o); return o; }, wool = mat({ color: '#3a0d14', surf: 'cloth', rough: .95 }), gold = mat({ color: '#b98a3a', metal: 'gold', rough: .45 }), pl = mat({ color: '#a79c86', surf: 'cloth', rough: .9, double: true }), dk = mat({ color: '#241d1c', surf: 'cloth', rough: .9, double: true });
+  for (const [i, h] of [-0.018, 0, 0.018].entries()) T(new THREE.Mesh(new THREE.TorusGeometry(0.097 - i * 0.001, 0.0105, 7, 40).rotateX(PI / 2), wool), 0, h, 0); T(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.109, 0.026, 36, 1, true, -1.2, 2.4), Object.assign(gold, { side: THREE.DoubleSide })), 0, 0, 0.001); T(new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 10, 0, 6.3, 0, 1.1).rotateX(PI / 2), gold), 0, 0.025, 0.088); { const f = LEFT.feather(true); for (const [q, m, w] of [[-0.22, dk, 0.85], [0.03, pl, 1], [0.27, dk, 0.8]]) { const o = T(new THREE.Mesh(f, m), q * 0.13, 0.02 + 0.17 * w, 0.092, -PI / 2, 0, 0); o.rotation.set(-PI / 2 + 0.12, 0, q, 'ZXY'); o.scale.setScalar(w); } }
+  const p = new THREE.Group(); c.rotation.set(-1.32, 0, 0.1); c.position.y = 0.105; p.add(c); p.position.set(-5.4, F + 0.02, 3.2); p.rotation.y = 2.3; p.scale.setScalar(1.15); p.name = 'headdress'; G.scene.add(p);
+  return () => { X.dispose(); G.scene.remove(p); p.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } }); for (const m of [wool, gold, pl, dk]) m.dispose(); };
+}
 /** the ranks behind the doors */
 function ranks(tag, anim = 'idle', n = 5, seed = 2) { const out = []; (W.A[tag + '.hide'] || []).forEach((h, i) => { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw); for (let k = 0; k < n; k++) out.push({ x: h.x - nx * (1.5 + (k % 3) * 1.3) + nz * ((k / 3 | 0) * 1.4 - 0.7 + (i % 2) * 0.4), z: h.z - nz * (1.5 + (k % 3) * 1.3) - nx * ((k / 3 | 0) * 1.4 - 0.7), yaw: h.yaw + (R() - 0.5) * 0.5 }); }); return men(out, anim, { seed }); }
 function riders(tag, seed) { try { return G.crowd.add({ kind: 'horseman', positions: (W.A[tag + '.hide'] || []).flatMap((h, i) => [0, 1].map(k => ({ x: h.x - Math.sin(h.yaw) * (6 + k * 3.4) + Math.cos(h.yaw) * (k ? 1.2 : -1.2), z: h.z - Math.cos(h.yaw) * (6 + k * 3.4) - Math.sin(h.yaw) * (k ? 1.2 : -1.2), yaw: h.yaw }))), ground: () => F, seed }); } catch (e) { console.warn(e.message); return null; } }
@@ -134,10 +151,11 @@ export const REST = [
     async run(L) {
       const p = G.player, Z = L.state.z, loose = () => this.loose(L);
       // THE GUN, and the choir with it. Seen once: a retry takes up where he breaks for the litter.
-      if (L.state.gun) { loose(); kyrie('christe'); G.ui.fade(false, 0.8); } else await play_gun(L, { hall: Z.st.tag, land: Z.at, sq: Z.lit, onEnd() { L.state.gun = true; loose(); } });
+      if (L.state.down) { Z.crowd.rewind(34); Z.crowd.fallen(); loose(); G.ui.fade(false, 0.8); } else if (L.state.gun) { loose(); kyrie('christe'); G.ui.fade(false, 0.8); } else await play_gun(L, { hall: Z.st.tag, land: Z.at, sq: Z.lit, onEnd() { L.state.gun = true; loose(); } });
       const lit = Z.lit, ata = lit.ata, a = W.A;
       // the voice has the square to itself at first; then the men about him
-      let bt = 11, bi = 0, du = 0; tick(L, dt => { bt -= dt; du -= dt; if (bt < 0 && G.mode === 'play' && !Z.quiet) { bt = 8 + R() * 5; bark(Z.foot[bi % 4], S.barks.storm[bi % 2], 2.2); bi++; G.audio.sfx(bi % 2 ? 'horse_gallop' : 'crowd_panic', { vol: 0.35 }); } if (du < 0 && !Z.quiet) { du = 0.5; try { G.fx.burst('dust', { x: p.pos.x + (R() - 0.5) * 30, y: F, z: p.pos.z + (R() - 0.5) * 30 }, { n: 5, size: 2.4 }); } catch (e) { /* */ } } });
+      let bt = 11, bi = 0, du = 0; tick(L, dt => { bt -= dt; du -= dt; if (bt < 0 && G.mode === 'play' && !Z.quiet && !Z.over) { bt = 8 + R() * 5; bark(Z.foot[bi % 4], S.barks.storm[bi % 2], 2.2); bi++; G.audio.sfx(bi % 2 ? 'horse_gallop' : 'crowd_panic', { vol: 0.35 }); } if (du < 0 && !Z.quiet) { du = 0.5; try { G.fx.burst('dust', { x: p.pos.x + (R() - 0.5) * 30, y: F, z: p.pos.z + (R() - 0.5) * 30 }, { n: 5, size: 2.4 }); } catch (e) { /* */ } } });
+      if (!L.state.down) {
       const pole = { x: -3.6, y: F, z: 1.6 }; goal(L, 'To the litter', pole);
       await L.reach(pole.x, pole.z, 5.5);
       // he sits above it perfectly still. When the player reaches the pole and looks up, he is looking down at him.
@@ -153,7 +171,8 @@ export const REST = [
       }
       // over it goes, and the Kyrie comes back with it
       G.ui.setObjective(''); G.ui.marker(null);
-      Z.over = true; await play_fall(L, { sq: Z.lit, hide: [...Z.foot, Z.ens, Z.men], land: { x: -2.4, z: 6.7, yaw: PI, y: F }, onEnd() { G.pipeline.duotone?.({ keep: KEEP, amount: 1, dur: 0 }); Z.open = true; ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit', { seat: 0.1 }); const c = G.world.addBox({ x: 1, y: F, z: 0.4, w: 5.4, h: 4.6, d: 6 }); later(() => G.world.remove(c)); } });   // the wreck of it: nobody walks through it, lens included
+      Z.over = true; await play_fall(L, { sq: Z.lit, hide: [...Z.foot, Z.ens, Z.men], land: { x: -2.4, z: 6.7, yaw: PI, y: F }, onEnd() { G.pipeline.duotone?.({ keep: KEEP, amount: 1, dur: 0 }); Z.open = true; ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit', { seat: 0.1 }); } }); L.state.down = true; } else { Z.over = Z.open = true; Z.crowd.clear(-1.8, 5.2, 7); ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit', { seat: 0.1 }); }
+      { const c = G.world.addBox({ x: 1, y: F, z: 0.4, w: 5.4, h: 4.6, d: 6 }); later(() => G.world.remove(c)); }   // the wreck of it: nobody walks through it, lens included
       // and then a soldier's blade, from the side: your own men
       const blades = [[-9, 10, 'rodelero'], [5.5, 11.5, 'rodelero'], [-9.5, 2.5, 'piquero']].map(([x, z, c], i) => npc(L, 'blade' + i, c, x, z, 0, { weapon: 'sword' }));
       let saved = 0, hand = false; onEv(L, 'protect-calmed', () => saved++); onEv(L, 'hand-wound', () => { hand = true; });
@@ -162,6 +181,8 @@ export const REST = [
       let T = 0; tick(L, dt => { T += dt; }); await L.until(() => saved >= 2 || (hand && T > 7) || T > (auto() ? 6 : 45));
       G.combat.setRules({}); G.cajGuard = false; for (const b of blades) { b.brain = null; b.stop(); b.face(p); } Z.quiet = true;
       if (!hand) { p.play?.('hit'); G.audio.sfx('hit_flesh', { vol: 0.9 }); L.cam.shake(0.35); } G.timeScale = 0.55; kyrie('end');
+      // they have stopped. They stand where they stopped, off the lens, and look at it
+      blades.forEach((b, i) => { const q = [[-7.2, 1.6], [-9.4, 5.4], [4.6, 11.4]][i]; b.place(q[0], q[1], Math.atan2(-2.2 - q[0], 5.6 - q[1]), F); }); [...Z.foot, Z.ens].forEach((m, i) => { const q = [[-10.8, 8.6], [-7.4, 12.6], [6.4, 9.2], [8.2, 12.4], [-11.6, 2.2]][i]; m.follow?.(null); m.stop?.(); m.place(q[0], q[1], Math.atan2(-2.2 - q[0], 5.6 - q[1]), F); });
       await scene(L, async () => { p.stop?.(); p.place(-2.4, 6.9, -0.7, F); shot(L, { from: [-4.1, 1.5, 9.3], to: [-3.9, 1.52, 9.0], look: [-2.3, 1.5, 6.9], fov: 30, dur: 9 }); await L.wait(0.7); await say(L, S.hand); G.timeScale = 1;
         // the two men on the ground, faces a hand apart, noise gone
         ata.place(-1.8, 5.2, 0, F); p.stop?.(); p.place(-2.62, 5.84, 2.233, F); p.anim?.stop?.(0.1); p.anim?.setStance?.('kneel'); ata.face(p); p.face?.(ata); p.anim?.lookAt?.(ata); ata.anim?.lookAt?.(p); ata.anim?.setStance?.('kneel');
@@ -190,9 +211,7 @@ export const REST = [
       const Z = L.state.z = { camp: camp(L, { lit: false }) }; G.pipeline.duotone?.(null);
       // what is left on the ground is cloth, feathers and gold. The rest the player does not need to be shown.
       let lit; try { lit = I.litter({ grand: true }); shade(lit); L.addDyn(lit, 1, F + 0.68, 0); lit.rotation.set(0, -PI / 2, -0.98, 'YXZ'); later(() => lit.parent?.remove(lit)); } catch (e) { /* */ }
-      const r = CW.W.rngDusk = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-      for (let i = 0; i < N(26); i++) { const x = -60 + r() * 150, z = (r() - 0.5) * 80; const o = i % 3 === 0 ? P.pot_aribalo({ h: 0.5 + r() * 0.5 }) : P.rug({ w: 1.2 + r() * 1.6, d: 0.9 + r() }); if (i % 3 === 0) o.rotation.z = 1.5; dyn(L, o, x, z, r() * 6.3, F + (i % 3 === 0 ? 0.22 : 0.02)); }
-      try { for (let i = 0; i < N(9); i++) dyn(L, P.goldware(['cup', 'plate', 'disc'][i % 3], {}), -20 + r() * 60, (r() - 0.5) * 30, r() * 6, F + 0.03); G.fx.ambient?.('ash', { amount: 0.5 }); G.fx.ambient?.('feathers', { amount: 0.35 }); } catch (e) { /* */ }
+      later(aftermath()); try { G.fx.ambient?.('ash', { amount: 0.3 }); G.fx.ambient?.('feathers', { amount: 0.2 }); } catch (e) { /* */ }
       { const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -8.6, 5.3, 0.7, F + 0.09); }
       // torches moving slowly
       try { Z.tor = [0, 1, 2].map(i => { const g = G.crowd.add({ kind: 'spaniard', positions: [0, 1, 2].map(k => ({ x: 20 + i * 20, z: -20 + k })), ground: () => F, torches: 1, weapon: 'torch', seed: 40 + i, anim: 'march' }); g.flow([[30 + i * 22, -34 + i * 9], [70 - i * 30, 30 - i * 8], [-30 + i * 26, 40 - i * 30], [30 + i * 22, -34 + i * 9]], 0.7, { width: 3, gap: 2.2, start: 6 + i * 9, onEnd: 'loop' }); return g; }); } catch (e) { console.warn(e.message); }

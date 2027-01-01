@@ -5,6 +5,8 @@ import { createWorld } from './core/world.js';
 import { createDirector } from './core/director.js';
 import { RUN } from './core/level.js';
 import { separate } from './core/actor.js';
+import { MATERIALS } from './core/preload_list.js';
+import { materialsIdle } from './world/matlib.js';
 import { createPipeline } from './render/pipeline.js';
 import { createSky } from './render/sky.js';
 import { createFx } from './render/fx.js';
@@ -28,7 +30,8 @@ async function start() {
   G.sky = createSky(); G.pipeline = createPipeline(); G.fx = createFx(); await step(45, 'Shoeing the horses…');
   G.flora = createFlora(); G.crowd = createCrowd(); G.combat = createCombat(); G.party = createParty(); await step(65, 'Hearing Mass…');
   // scanned materials and sculpted people, when those modules provide a preloader
-  for (const [mod, fn, a, b] of [['./world/matlib.js', 'preloadMaterials', 66, 76], ['./chars/human.js', 'preloadHumans', 76, 88]]) { try { const m = await import(mod); if (m[fn]) await m[fn](undefined, k => { bar.style.width = a + (b - a) * k + '%'; }); } catch (e) { console.warn('preload', mod, e.message); } }
+  const first = q.has('level') || q.has('demo') ? [] : MATERIALS.title || []; // each level brings its own (core/level.js)
+  for (const [mod, fn, a, b] of [['./world/matlib.js', 'preloadMaterials', 66, 76], ['./chars/human.js', 'preloadHumans', 76, 88]]) { try { const m = await import(mod); if (m[fn]) await m[fn](a === 66 ? first : undefined, k => { bar.style.width = a + (b - a) * k + '%'; }); } catch (e) { console.warn('preload', mod, e.message); } }
   G.audio = createAudio(); G.ui = createUI(document.getElementById('ui')); await step(90); resize(); addEventListener('resize', resize); await document.fonts?.ready; step(100); boot.classList.add('done'); setTimeout(() => boot.remove(), 900);
   if (q.has('demo')) { const m = await import(`./${q.get('demo')}.js`); G.mode = 'play'; await m.demo(G, q); G.demoReady = true; }
   else if (q.has('level')) { const { LEVELS } = await import('./levels/index.js'); const i = LEVELS.findIndex(l => l.id === q.get('level')); await RUN.load(i, /^\d+$/.test(q.get('stage') || '0') ? +(q.get('stage') || 0) : q.get('stage')); }
@@ -48,5 +51,5 @@ export function tick(raw) {
   G.ui.update(raw); G.audio.update(raw);
 }
 // Headless harness: await __t.run(seconds) steps game time deterministically without rendering.
-window.__G = G; window.__t = { tick, async run(s, step = 1 / 30) { const n = Math.ceil(s / step); for (let i = 0; i < n; i++) { tick(step); for (let k = 0; k < 6; k++) await Promise.resolve(); } }, async settle() { for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0)); }, render() { G.pipeline.render(1 / 60); } };
+window.__G = G; window.__t = { tick, async run(s, step = 1 / 30) { await materialsIdle(); const n = Math.ceil(s / step); for (let i = 0; i < n; i++) { tick(step); for (let k = 0; k < 6; k++) await Promise.resolve(); } await materialsIdle(); }, async settle() { for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0)); }, render() { G.pipeline.render(1 / 60); } };
 start().catch(e => { console.error('BOOT', e); G.lastError = String(e.stack || e); document.getElementById('boot-msg').textContent = 'The voyage failed: ' + e.message; });

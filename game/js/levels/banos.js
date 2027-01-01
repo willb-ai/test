@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import { G, emit, clamp, lerp, smooth } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
+import { mat } from '../render/materials.js';
 import { createPlayer, createMount } from '../game/player.js';
 import { INTERLUDES, reply } from '../data/script/index.js';
 import { banosTerrain, buildBanos, BANOS_SKY, toWorld } from '../world/hero_banos.js';
 import { play_causeway, play_ranks, play_veil, play_fires } from '../cinema/banos.js';
+import { AIR } from '../world/hero_banos_air.js';
 import { S, createHandling, pillion, unpillion, beat, bark, muzzle } from './banos_ride.js';
 const V3 = THREE.Vector3, PI = Math.PI, WEST = -PI / 2, EAST = PI / 2;
 const W = (x, z, y = 0) => { const w = toWorld(x, z, y); return [w.x, w.y, w.z]; }, local = p => ({ x: -90 - p.z, z: p.x - 20 }); // court-local <-> world
@@ -21,8 +23,8 @@ function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart 
   if (fresh) {
     X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); if (night) G.sky.set(NIGHT); B.veil(0); B.populate({ night, army, guards: true, n: army ? [6000, 9500, 20000][G.quality | 0] ?? 9500 : undefined }); if (army) lane(L, night);
     G.combat?.setRules?.({ noAttack: true, invincible: true }); thin(L, at.x > 150 || !army, night);
-    const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = .55; p.canAim = false; p.canLock = false; if (!night) p.dismount = () => {}; // an ambassador does not get down if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
-    L.tick(dt => { B.update(dt); if (X) X.t += dt; lods(); }); X.H = createHandling(L); discoveries(L); G.audio?.ambience?.(amb);
+    const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = night ? 0 : .55; p.canAim = false; p.canLock = false; if (!night) p.dismount = () => {}; // an ambassador does not get down if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
+    L.tick(dt => { B.update(dt); if (night) AIR.fire.value.multiplyScalar(.16); if (X) X.t += dt; lods(); if (!night && B.parts?.blade) B.parts.blade.visible = Math.abs(local(G.camera.position).x) < 3.4; }); X.H = createHandling(L); X.H.puffs.tint(night ? '#4a3626' : '#ffffff'); discoveries(L); G.audio?.ambience?.(amb);
     for (let i = 0; i < riders; i++) { const r = i >> 1, s = i % 2 ? 1 : -1, x = at.x - Math.sin(yaw) * (9 + r * 3.4) + Math.cos(yaw) * s * 1.3, z = at.z - Math.cos(yaw) * (9 + r * 3.4) - Math.sin(yaw) * s * 1.3; const a = L.ensure('jin' + i, { cast: 'jinete', faction: 'spain', x, z, yaw }); a.nonCombat = true; createMount({ id: 'jh' + i, x, z, yaw, coat: ['bay', 'chestnut', 'grey', 'dun', 'black', 'bay'][i % 6], rider: a, rideable: false }); a.follow(p, { dist: 9 + r * 3.4, side: s * 1.3, speed: 9 }); X.riders.push(a); }
     G.banos = { X, B, L }; // for tests
   }
@@ -196,16 +198,16 @@ const court = {
     // ---- nothing. Steam. A bird. Keep him standing.
     H.zone({ still: true, cap: 0, settle: 0, stress: () => .17, T: .2 }); L.objective('Keep him still', null); await L.wait(7); L.toast(S.barks.court[1]); await L.wait(6.5);
     if (H.creep > 1.2) bark('horse', p);
-    L.cutscene(true); L.objective('', null); cam(L, { from: W(7.5, -9, 2.6), to: W(7, -8.4, 2.6), look: () => [C.noble.pos.x, C.noble.pos.y + 1.5, C.noble.pos.z], fov: 30, dur: 6 }); await beat(L, 'veil_silence'); L.cutscene(false);
+    L.cutscene(true); L.objective('', null); cam(L, { from: W(4.6, -6.5, 2.65), to: W(4.6, -6.9, 2.65), look: () => [C.noble.pos.x, C.noble.pos.y + 1.5, C.noble.pos.z], fov: 26, dur: 6 }); await beat(L, 'veil_silence'); L.cutscene(false);
     // ---- hooves: the brother
     H.zone({ still: true, cap: 0, settle: 0, stress: () => .1 }); G.audio?.sfx?.('horse_gallop', { vol: .8 }); const arr = hernandoIn(L, false); H.T = Math.min(.9, H.T + .3);
     { let inn = false; arr.then(() => { inn = true; }, () => { }); let t = 0; await L.until(dt => { t += G.dt || .03; return inn || t > 24; }); } const hern = L.actor('hernando'); if (Math.hypot(hern.pos.x - an.parley2.x, hern.pos.z - an.parley2.z) > 3) hern.horse.place(an.parley2.x, an.parley2.z, WEST);
-    L.cutscene(true); p.place(an.parley.x, an.parley.z, WEST); cam(L, { from: W(3.4, 9.6, 1.9), to: W(2.6, 9.2, 1.9), look: () => [hern.pos.x, hern.pos.y + 1.0, hern.pos.z], fov: 36, dur: 6 }); await beat(L, 'hernando_arrives');
+    L.cutscene(true); p.place(an.parley.x, an.parley.z, WEST); cam(L, { from: W(-4.9, .4, 2.35), to: W(-4.5, .9, 2.35), look: () => [hern.pos.x, hern.pos.y + .95, hern.pos.z], fov: 30, dur: 6 }); await beat(L, 'hernando_arrives');
     // ---- the veil comes down (cinema/banos.js): a hand, the fringe, the ground; then he looks up
     L.cutscene(false); await play_veil(L, { land: { x: an.parley.x, z: an.parley.z, yaw: WEST }, onEnd() { B.veil(1); hern.horse?.place(an.parley2.x, an.parley2.z, WEST); } }); L.cutscene(true); L.unlock('regalia');
     const head = new V3(), hp = () => { ata.human?.headPos?.(head) || head.set(ata.pos.x, ata.pos.y + 1.25, ata.pos.z); return [head.x, head.y, head.z]; }; hp();
     cam(L, { from: [head.x + 2.3, head.y - .05, head.z + .1], to: [head.x + 1.9, head.y - .02, head.z + .1], look: hp, fov: 24, dur: 9 });
-    await beat(L, 'he_speaks', { each: i => { if (i === 1) cam(L, { from: W(3.4, 9.6, 1.9), to: W(3, 9.2, 1.9), look: () => [hern.pos.x, hern.pos.y + 1, hern.pos.z], fov: 34, dur: 5 }); if (i === 3) cam(L, { from: [head.x + 1.7, head.y, head.z + .2], to: [head.x + 1.5, head.y, head.z + .15], look: hp, fov: 22, dur: 5 }); } });
+    await beat(L, 'he_speaks', { each: i => { if (i === 1) cam(L, { from: W(-4.9, .4, 2.35), to: W(-4.5, .9, 2.35), look: () => [hern.pos.x, hern.pos.y + .95, hern.pos.z], fov: 30, dur: 5 }); if (i === 3) cam(L, { from: [head.x + 1.7, head.y, head.z + .2], to: [head.x + 1.5, head.y, head.z + .15], look: hp, fov: 22, dur: 5 }); } });
     // ---- the account
     cam(L, { from: W(6, 14, 2.2), to: W(5, 12.5, 2.2), look: W(0, -13, 3), fov: 38, dur: 10 }); await beat(L, 'he_counts', { each: i => { if (i === 3) cam(L, { from: W(-3, 7.4, 2), to: W(-2.8, 7, 2), look: () => [p.pos.x, p.pos.y + 2.1, p.pos.z], fov: 32, dur: 5 }); } });
     const pick = await L.choice(S.choices.banos_mats); await beat(L, 'banos_mats__' + pick); L.cutscene(false);
@@ -247,8 +249,8 @@ const cups = {
     if (pick === 'after') { opt(() => ata.play('drink')); cam(L, { from: [head.x + 1.9, head.y, head.z + .4], to: [head.x + 1.7, head.y, head.z + .3], look: [head.x, head.y, head.z], fov: 24, dur: 6 }); }
     await beat(L, 'banos_cup__' + pick); if (pick !== 'drink') { await L.wait(.6); opt(() => p.play('drink')); } L.unlock('chicha');
     // the test nobody on a horse knows is a test
-    cam(L, { from: W(8, -8, 2.6), to: W(7.4, -8.6, 2.6), look: () => [C.noble.pos.x, C.noble.pos.y + 1.5, C.noble.pos.z], fov: 30, dur: 6 }); await Promise.all(cw.map((w, i) => walk(w, home[i].x, home[i].z, 1.8).catch(() => { }))); await beat(L, 'cup_returned');
-    cam(L, { from: W(3.4, 9.8, 1.9), to: W(3, 9.2, 1.9), look: () => [hern.pos.x, hern.pos.y + 1, hern.pos.z], fov: 36, dur: 8 }); await beat(L, 'cup_silver', { each: i => { if (i === 1) cam(L, { from: [head.x + 1.8, head.y, head.z + .3], to: [head.x + 1.6, head.y, head.z + .25], look: [head.x, head.y, head.z], fov: 22, dur: 6 }); } });
+    cam(L, { from: W(4.6, -6.5, 2.65), to: W(4.6, -6.9, 2.65), look: () => [C.noble.pos.x, C.noble.pos.y + 1.5, C.noble.pos.z], fov: 26, dur: 6 }); await Promise.all(cw.map((w, i) => walk(w, home[i].x, home[i].z, 1.8).catch(() => { }))); await beat(L, 'cup_returned');
+    cam(L, { from: W(-4.9, .4, 2.35), to: W(-4.5, .9, 2.35), look: () => [hern.pos.x, hern.pos.y + .95, hern.pos.z], fov: 30, dur: 8 }); await beat(L, 'cup_silver', { each: i => { if (i === 1) cam(L, { from: [head.x + 1.8, head.y, head.z + .3], to: [head.x + 1.6, head.y, head.z + .25], look: [head.x, head.y, head.z], fov: 22, dur: 6 }); } });
     // he has not stopped looking at the horse
     const mz = muzzle(p.horse); cam(L, { from: [head.x + .5, head.y + .15, head.z - .9], to: [head.x + .7, head.y + .15, head.z - 1.0], look: [mz.x, mz.y, mz.z], fov: 30, dur: 10 }); await beat(L, 'horse_question', { each: i => { if (i === 2) cam(L, { from: W(-2.4, 2.2, 2.4), to: W(-2.2, 2.6, 2.4), look: () => [p.pos.x, p.pos.y + 2.05, p.pos.z], fov: 30, dur: 5 }); if (i === 3) cam(L, { from: [head.x + 1.8, head.y, head.z + .3], to: [head.x + 1.5, head.y, head.z + .25], look: [head.x, head.y, head.z], fov: 22, dur: 6 }); } });
     L.cutscene(false);
@@ -288,6 +290,11 @@ const charge = {
 // ------------------------------------------------------------------ VII. THE RETURN. Night, no moon yet, and every fire in the valley lighting.
 const MARSH = [[-95, 172], [-92, 185], [-118, 192], [-140, 186], [-137, 172]];
 const segD = (x, z) => { let b = 1e9; for (let i = 0; i < MARSH.length - 1; i++) { const [ax, az] = MARSH[i], [bx, bz] = MARSH[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < b) b = d; } return b; };
+function stones(L) {
+  const g = new THREE.DodecahedronGeometry(.5, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + .16 * Math.sin(P.getX(i) * 9 + P.getZ(i) * 7); P.setXYZ(i, P.getX(i) * k, P.getY(i) * .42 * k, P.getZ(i) * k); } g.computeVertexNormals();
+  const list = []; for (let i = 0; i < MARSH.length - 1; i++) { const [ax, az] = MARSH[i], [bx, bz] = MARSH[i + 1], n = Math.round(Math.hypot(bx - ax, bz - az) / 1.9); for (let j = 0; j < n; j++) for (const s of [-1, 1]) { const r = L.rng(), u = (j + r) / n, w = s * (1.5 + L.rng() * 1.1), l = Math.hypot(bx - ax, bz - az); list.push([ax + (bx - ax) * u + (bz - az) / l * w, az + (bz - az) * u - (bx - ax) / l * w, .5 + L.rng() * .9]); } }
+  const m = new THREE.InstancedMesh(g, mat({ color: '#b9b0a0', rough: .8, surf: 'stone', detail: .8 }), list.length), o = new THREE.Object3D(); list.forEach(([x, z, k], i) => { o.position.set(x, Math.max(G.world.terrainAt(x, z), .0) + .02, z); o.rotation.set(L.rng() * .4, L.rng() * 6.28, L.rng() * .4); o.scale.set(k * 1.3, k, k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.name = 'thrown'; L.addDyn(m);
+}
 const ret = {
   id: 'return',
   async enter(L, { fresh }) {
@@ -295,6 +302,9 @@ const ret = {
     if (!fresh) { G.ui.fade(true, 0); for (const a of [...G.actors]) if (a !== G.player && a !== G.player?.horse) a.remove(); G.player?.remove?.(); G.player = null; for (const a of [...G.actors]) a.remove(); G.crowd?.clear?.(); L.ticks.clear(); L.subs.forEach(f => f()); L.subs.length = 0; }
     const p = prep(L, true, { at: { x: 183, z: 30 }, yaw: 0, night: true, riders: 6, amb: 'night_camp' }); p.resetCamera?.(0, .1);
     const g = an.townGate, piz = L.ensure('piz', { cast: 'pizarro', faction: 'spain', x: g.x + 6, z: g.z - 1.5, yaw: EAST, weapon: null }); piz.nonCombat = true; [0, 1, 2].forEach(i => { const a = L.ensure('watch' + i, { cast: ['rodelero', 'ballestero', 'piquero'][i], faction: 'spain', x: g.x + 3 + i * 1.4, z: g.z + 2.5 + (i % 2), yaw: EAST }); a.nonCombat = true; opt(() => a.human.equip?.('L', 'torch')); });
+    // Hernando rides back with them, and has less to say. The stones pulled out of the causeway lie where the ground was firm enough to hold them: that is the way round
+    const h = L.ensure('hernando', { cast: 'hernando', faction: 'spain', x: p.pos.x - 1.3, z: p.pos.z - 6, yaw: 0 }); h.nonCombat = true; if (!h.horse) createMount({ id: 'hh', x: p.pos.x - 1.3, z: p.pos.z - 6, yaw: 0, coat: 'grey', rider: h, rideable: false }); h.follow(p, { dist: 5.6, side: 1.35, speed: 9 });
+    stones(L);
     X.fires = [[g.x + 7, g.z + 3.4], [g.x + 7, g.z - 3.4], [g.x + 1, g.z + 4]].map(([x, z]) => opt(() => G.fx.fire(new V3(x, G.world.groundY(x, z) + (x > g.x + 5 ? 1.7 : .1), z), { size: x > g.x + 5 ? .5 : .9, light: x < g.x + 5 })));
     if (!fresh) G.ui.fade(false, 1.5);
   },
@@ -302,14 +312,14 @@ const ret = {
     const B = L.B, an = B.anchors, p = G.player, H = X.H, mart = L.actor('martinillo');
     torchOn(L, mart); music('ride_night'); H.zone({ cap: 7.4, T: .1, settle: .08, stress: () => 0 });
     // the fires take, outward from the baths, like a sky being switched on
-    opt(() => { for (const f of B.people?.fires || []) { f.douse?.(); f.ignite?.({ from: { x: 180, z: 20 }, speed: 11, spread: 3 }); } });
+    opt(() => { for (const f of B.people?.fires || []) { f.douse?.(); f.ignite?.({ from: { x: 180, z: 20 }, speed: 17, spread: 3 }); } });
     L.objective('Ride back to Cajamarca', an.causewayGap); p.setCameraMode?.('vista', { yaw: .35, pitch: .22, dist: 17, fov: 70, pace: null }); await L.wait(9); p.setCameraMode?.('follow');
     await L.until(() => p.pos.x < 40 && p.pos.z > 150); await beat(L, 'return_dark', { walk: true });
     // somebody has been busy behind them (Xerez): the causeway is taken up. The horse will not step where it is soft; let him find it.
     const onWay = (x, z) => Math.abs(z - 172) < 3.2, inBox = (x, z) => x > -150 && x < -84 && z > 160 && z < 206;
     X.balk = (x, z) => (onWay(x, z) && x > -134 && x < -97) || (inBox(x, z) && !onWay(x, z) && segD(x, z) > 3.4);
     await L.until(() => p.pos.x < -78); music(null); G.audio?.sfx?.('horse_snort', { pos: p.pos });
-    L.objective('The causeway is broken. Feel a way round through the marsh', { x: -137, y: 1, z: 172 }, 'He will not step where it is soft. Trust him'); G.ui.hint('Where he refuses, the ground is bad. Try beside it.', 7);
+    L.objective('The causeway is broken. Feel a way round through the marsh', { x: -137, y: 1, z: 172 }, 'He will not step where it is soft. Trust him');
     L.tick(() => { const q = p.pos, bad = !p.horse && inBox(q.x, q.z) && !onWay(q.x, q.z) && segD(q.x, q.z) > 3.4; p.moveScale = bad ? .42 : 1; if (bad && Math.random() < .03) G.audio?.sfx?.('splash', { pos: q, vol: .5 }); });
     L.on('mount-refuse', e => { if (e.mount === p.horse && Math.random() < .5) bark('horse', p); });
     await L.until(() => p.pos.x < -139 && Math.abs(p.pos.z - 172) < 4); X.balk = null; p.moveScale = 1;
@@ -327,10 +337,13 @@ export default {
   sky: BANOS_SKY.day, terrain: banosTerrain(),
   async build(L) {
     const B = L.B = buildBanos(L, {}), an = B.anchors, g = an.townGate;
-    // the back wall let slivers of sun through where it meets floor and roof: something solid behind it, seen only by the shadow
-    { const sh = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2, 14, 36), sh); m.position.set(...W(s * 22.6, -24.6, 5.5)); m.castShadow = true; m.name = 'sunstop'; L.group.add(m); } }
-    // the burnished columns threw the low sun back as white bars wherever a bevel caught it: a little less polish
-    B.court?.traverse?.(o => { if (o.isMesh && /bronze$/.test(o.name) && !o.material.userData.dull) { const m = o.material, f = m.onBeforeCompile, k = m.customProgramCacheKey?.bind(m); m.userData.dull = 1; m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/b \* \.12, \.12, \.7\)/, 'b * .12, .34, .8)'); }; m.customProgramCacheKey = () => (k?.() || '') + 'dull'; } });
+    // two faces nobody was meant to see and everybody did: a dado line of no height (hero_banos_court.js:34) and the undersides of the columns where they stand on their plinths (:38). Their normals break the lighting and they burn like lamps
+    B.court?.traverse?.(o => {
+      const pl = /plaster$/.test(o.name), cl = /bronze$/.test(o.name); if (!o.isMesh || !(pl || cl)) return; const P = o.geometry.attributes.position, I = o.geometry.index, N = I ? I.count : P.count, at = i => I ? I.getX(i) : i;
+      const bad = pl ? i => Math.abs(P.getY(i) - 1.2) < .03 && Math.abs(P.getZ(i) + 21.18) < .25 : i => Math.abs(P.getY(i) - 2.7) < .16 && P.getZ(i) > -11 && P.getZ(i) < -6; let n = 0;
+      for (let i = 0; i < N; i += 3) if (bad(at(i)) && bad(at(i + 1)) && bad(at(i + 2))) { if (I) for (const k of [1, 2]) I.setX(i + k, I.getX(i)); else for (const k of [0, 1, 2]) P.setXYZ(i + k, 0, -2, 0); n++; }
+      if (n) (I || P).needsUpdate = true;
+    });
     // the town end: the last wall of Cajamarca, a gate, a cross and a banner. Small, patched, human.
     await opt(async () => { const I = await import('../world/inca.js'), P = await import('../world/props.js'); I.put(L, I.wall({ len: 34, h: 4.2, style: 'fieldstone', doors: [{ at: 0, w: 4.6, h: 3.6 }] }), g.x + 2, g.z, EAST); P.put(L, P.cross({ h: 3.4 }), g.x + 6, g.z - 6, EAST); P.put(L, P.banner({ kind: 'castile', h: 5 }), g.x + 6, g.z + 6, EAST); P.put(L, P.hitching_post({}), g.x + 10, g.z + 7, 0); P.put(L, P.campfire({}), g.x + 1, g.z + 4, 0); });
     // beside the lane, set down and left: a royal litter. By the gate of the baths: a house of women's work.

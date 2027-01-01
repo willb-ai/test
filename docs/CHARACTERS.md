@@ -202,6 +202,25 @@ Source models `game/assets/people/hero/*_src.glb` (Higgsfield: Meshy 7 / Tripo H
 
 **Building one** (`tools/blender`, python with bpy, numpy, scipy): `hero_rig.py <name>` fits the skeleton and binds weights, `hero_face.py <name>` repairs the picture (seams, blemishes, lamp light) and fits the living head, `hero_build.py <name>` joins them, makes the LODs and packs. All per-person numbers are in `hero_chars.py`, colour and region tests in `hero_masks.py`. Run one at a time: each needs 2-4 GB.
 
+Then `hero_kit.py <name>` (needs the two files above) writes `<name>_kit.hmz`: the rest of the template's head fitted behind the face (skull, ears, neck), coloured from his own skin.
+
+### One face, several men: head kits
+
+`js/chars/hero/kit.js` puts a generated face, skull and hands on the sewn wardrobe of the sculpted people: same bones, same animator, same `createHuman` door. Listed in `roster.js`:
+
+| list | who |
+|---|---|
+| `KITS` | named people who would share a face with somebody in their own scenes: `hernando juan gonzalo` (Pizarro's brothers), `alcantara rada chileno_captain friar`, and `pizarro_1541` (`own: 1`: his own scanned hair and beard, 65 years old, in the gown) |
+| `MATES` | half of every company that plays the `soldier` model, picked by seed: caps, kettle hats, bare heads, five reshaped faces |
+
+An entry: `{ m: model of the face, k: share of the PEOPLE face, shape: {morph: weight}, age: -1..1, nose: reddened tip, skinT, cloak: [colour, share], set: {hair, beard, hat, outfit, height}, drop: [garments] }`. `shape` takes every face morph of this document (`noseVol`, `headFat`, `jawBone` ...): the whole head follows, skull, ears, eyes, hair and hat. `age` below 0 fills the furrows of the scan, above 0 whitens hair and adds them. Rule for casting: nobody named may share a scan with a scene partner unless `shape`, hair and beard all differ.
+
+- **Crowds**: `hero/heads.js` bakes six heads per army model (face shapes plus headgear: helmet, bare head, cap); the seed picks one, or `add({ head: 0..5 })`. Still one draw call per level of detail.
+- **The guard's chessboard** is drawn in the shader from body position (`HERO_CHECK` in `hero/material.js`), so it is straight at every distance and behind.
+- **Hero light**: `HERO_LIGHT` in `hero/material.js`, a rim from sky and sun plus a soft fill from the camera's left, scaled by the scene's own light. `h.light = 0..1`; the player gets 1 by himself, named people .8, companies .5.
+- **Jaw**: MakeHuman's groups `oris05/06` are the UPPER lip. `mhlib.jaw_split` is the one place that says what the jaw carries; the lips meet at half weight in the corners.
+- **Soft shadows on people**: `fine` in `patchCinematic` (more taps, slope-scaled bias) is for heroes only.
+
 ### Judging the cast, crowds up close, light on people
 
 - **See anyone through the real door**: `?demo=chars/door_demo&ids=pizarro,inca_guard&light=key|portrait|dusk&seeds=3&back=ashlar&wallz=5&floor=flagstone&dof=.6` (same options as the body demo, but it calls `createHuman`, so heroes, Atahualpa and sculpted people all come out as the game shows them).

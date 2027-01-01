@@ -102,7 +102,6 @@ export function dress(L) {
   put(P.corpse_cover({ c: '#5b4a3a', cross: false }), S.dead[0], S.dead[1], 0.3); put(P.corpse_cover({ c: '#6d5b47', cross: false }), S.dead[0] + 1.5, S.dead[1] + 0.2, 0.42);
   for (let i = 0; i < 9; i++) { const x = -78 - (i % 5) * 2.1 + (i > 4 ? 1 : 0), d = 21 + (i > 4 ? 2.4 : 0); put(P.cross({ h: 1.25 + (i % 3) * 0.12, cairn: i % 2 === 0 }), x, d, 0.1 * (i % 3) - 0.1); }
   // Ruiz's seat, the drip, the lookout's roof and the cross somebody put up there in better weather
-  G.flora.place('log', S.ruiz[0] + 0.5, Z(S.ruiz[0], S.ruiz[1]) + 0.32, { scale: 1.0, ry: 0.06, collide: false });
   pl(P.palm_shelter(), TOP.x - 7, TOP.z - 4.5, 0.6); pl(P.cross({ h: 4.2, cairn: true }), TOP.x + 2.5, TOP.z - 3.2, -0.9);
   // the islanders left rather than share it: one house in the trees, its fire cold, a pot, a canoe hauled up and never fetched
   const [hx, hz] = S.hut; pl(P.hut_coastal(), hx, hz, 2.2); pl(P.pot_aribalo({ h: 0.55, c: '#8a4a2c' }), hx + 2.6, hz - 1.2, 0); pl(P.campfire({ lit: false }), hx + 2.2, hz - 3, 0); pl(P.basket({ fill: 'chili' }), hx + 3.3, hz - 2.2, 0);

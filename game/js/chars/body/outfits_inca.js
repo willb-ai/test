@@ -24,7 +24,7 @@ addOutfit('mallki', o => ({ outfit: [unku('unku_sapa', o.c || '#4a1420', '#96701
 // ---- lords and captains
 addOutfit('inca_orejon', o => {
   const n = o.n || 0, bearer = n === 3 && o.c === o.c2, met = [GOLD, SILVER, GOLD, SILVER][n];
-  return { outfit: [unku('unku', bearer ? T(o.c, 'lines') : o.c || '#48224f', bearer ? '#14264e' : n === 1 ? o.c3 || '#5e1820' : K, bearer ? P('key') : TOC), ...(bearer ? [['disc', m(SILVER)]] : [mantle('yacolla', o.c2 || CREAM, n % 2 ? o.c3 || OCHRE : o.c2 || CREAM)]), ['earspools', { gold: met }], ...(n === 0 || n === 2 ? [['wristlets', m(met)]] : []), fringe(bearer ? CREAM : o.c3 || CRIM), 'sandals'], hat: ['llautu_noble', bearer ? { cord: '#1f3f7c', cord2: CREAM, gold: SILVER } : { cord: o.c3 || '#6e1c28' }] };
+  return { outfit: [unku('unku', bearer ? T(o.c, 'lines') : o.c || '#48224f', bearer ? '#111a31' : n === 1 ? o.c3 || '#5e1820' : K, bearer ? P('key') : TOC), ...(bearer ? [['disc', m(SILVER)]] : [mantle('yacolla', o.c2 || CREAM, n % 2 ? o.c3 || OCHRE : o.c2 || CREAM)]), ['earspools', { gold: met }], ...(n === 0 || n === 2 ? [['wristlets', m(met)]] : []), fringe(bearer ? '#8f8264' : o.c3 || CRIM), 'sandals'], hat: ['llautu_noble', bearer ? { cord: '#1b2a49', cord2: '#8f8264', gold: SILVER } : { cord: o.c3 || '#6e1c28' }] };
 });
 addOutfit('khipu_keeper', o => ({ outfit: [unku('unku', o.c || '#5d4a33', '#3a2c26', P('key')), 'khipu', ['earspools', { gold: '#8a6a44' }], 'sandals'], hat: ['llautu', { cord: o.c3 || '#8e2f22' }] }));
 addOutfit('inca_general', o => {
