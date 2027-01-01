@@ -126,3 +126,10 @@ Borrow Muad'Dib's PRESENCE, not his costume: absolute stillness, unblinking star
 - Owner of his look: files *atahualpa*; outfit ids prefixed `sapa_`. Everyone else uses it and does not override it.
 - User, on his look: "dont make it look like a cheap party city costume it should be epic". Applies to ALL dress: no flat primaries, plastic gold, printed-looking cloth or costume symmetry; aged, heavy, hand-made, expensive; pattern in restrained bands; restraint reads as power.
 - User decision: the man in the generated reference picture IS the in-game Atahualpa: "literally get that guy in the game stop lowering his quality". Use the generated mesh and textures at full quality; never replace him with a simplified version on the shared body.
+
+## MUSIC (user decision)
+"Use Mozart's Mass in C minor as the soundtrack for much of the game, and use the Kyrie at the peak / climax of the game for the most dramatic part."
+- Recording: St Matthew's Choir and West London Sinfonia, live, 11 June 2011, CC0 (archive.org/details/MozartCMinorMass-2011). Never use the Fricsay or other commercial recordings.
+- The KYRIE belongs to ONE place only: the climax at Cajamarca. Strings begin in the held silence after the book falls; the choir enters with the guns; "Christe eleison" (soprano) as he fights toward the litter; the returning Kyrie as the litter falls; then silence. It is never heard, quoted or hinted anywhere else, menus included.
+- The other movements score the Spanish / sacred side through the game. The Andean side keeps its own instruments, and the meeting of the two is itself drama. Silence stays a weapon: interludes, the held stillness, aftermaths.
+- Mozart never finished this Mass: it has no Agnus Dei, no "dona nobis pacem". The game may use that: the last minutes of Lima end in silence.
