@@ -103,6 +103,8 @@ const stages = [
       post('song', Z.bal, S.post_song.slice(sung ? 0 : 0));
       // optional: Juan at the gate, looking at the slope; Soto by the southern doors
       const juan = L.actor('juan'); juan.moveTo(Z.juanPost.x, Z.juanPost.z, { speed: 1.5, face: PI / 2 }); inter(L, juan, 'Stand with him', async () => { await say(L, S.post_juan, { walk: true }); }, { r: 2.6 });
+      // the secretary by the northern fire, off everybody's way
+      const xz = npc(L, 'xerez', 'xerez', 20.4, -50.4, 1.97, { name: 'Xerez', hold: 'book_open' }); inter(L, xz, 'Stand with him', async () => { await say(L, S.post_xerez, { walk: true }); }, { r: 2.6 });
       const soto = L.actor('soto'); soto.moveTo(60, 38, { speed: 1.5, face: 0 }); if (echo(S, 'banos_cup', C).length) inter(L, soto, 'Stand with him', async () => { await say(L, echo(S, 'banos_cup', C), { walk: true }); }, { r: 2.6 });
       L.actor('hernando').moveTo(-90, -30, { speed: 1.6 });
       next(); await L.until(() => !left().length);
@@ -162,7 +164,7 @@ const stages = [
       installBot();
       const p = begin(L, fresh, { sky: { ...NIGHT, time: 5.1, moonEl: 8, stars: 0.5, cloud: 0.25 }, x: -119, z: -80, yaw: 0.5, y: F, music: null, amb: 'church', inside: 'predawn' });
       const Z = L.state.z = { camp: camp(L, { lit: true }) };
-      dyn(L, P.altar({ field: true, lit: true }), -127, -46.4, PI); light({ x: -127, y: F + 1.6, z: -47.8 }, { color: '#ffc070', intensity: 3, range: 14, flicker: 0.2 }); dyn(L, P.banner({ kind: 'burgundy', h: 4.4 }), -131.5, -45.6, PI);
+      dyn(L, P.altar({ field: true, lit: true }), -127, -46.4, PI); light({ x: -127, y: F + 1.6, z: -47.8 }, { color: '#ffc070', intensity: 3, range: 14, flicker: 0.2 }); dyn(L, P.banner({ kind: 'maria', h: 4.4 }), -131.5, -45.6, PI);
       Z.val = npc(L, 'valverde', 'valverde', -127, -48.6, 0);
       Z.rows = men(grid(-134, -90, -120.5, -57, 7, 13, 0, R, 0.35).filter(q => Math.hypot(q.x - CW.BRZ.x, q.z - CW.BRZ.z) > 3.4 && Math.hypot(q.x + 129.5, q.z + 66.8) > 2.2 && !(Math.abs(q.x + 127) < 1.5 && q.z > -66)), 'kneel', { seed: 21, drill: 0.3 });
       Z.cap = [npc(L, 'hernando', 'hernando', -124.6, -54.4, 0, { stance: 'kneel' }), npc(L, 'juan', 'juan', -129.4, -54.4, 0, { stance: 'kneel' }), npc(L, 'soto', 'soto', -131.6, -54.8, 0, { stance: 'kneel' }), npc(L, 'candia', 'candia', -122.6, -55, 0, { stance: 'kneel' })];

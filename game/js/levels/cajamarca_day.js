@@ -8,6 +8,7 @@ import * as I from '../world/inca.js';
 import { play_procession, play_silence, play_gun, play_fall, play_table, kyrie, KEEP } from '../cinema/cajamarca.js';
 import * as CW from './cajamarca_world.js';
 import { W, F } from './cajamarca_world.js';
+import { carry } from '../world/standards.js';
 import { makeSquare, shade } from './cajamarca_crowd.js';
 import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, unlock, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
 
@@ -18,6 +19,8 @@ const fadeIn = fresh => { if (!fresh) G.ui.fade(false, 1.2); };
 const stand = () => { const hall = G.progress.choices?.caja_stand === 'hall', d = hall ? door('N', 1) : door('P', 0), nx = Math.sin(d.yaw), nz = Math.cos(d.yaw); return { hall, d, nx, nz, in: { x: d.x - nx * 2.6, z: d.z - nz * 2.6 }, out: { x: d.x + nx * 3, z: d.z + nz * 3 }, yaw: d.yaw, tag: hall ? 'N' : 'P' }; };
 /** keep him behind the doors: he asked them to stay out of sight */
 function hidden(L, tag) { tick(L, () => { const p = G.player, ds = W.A[tag + '.door']; let b = ds[0], bd = 1e9; for (const d of ds) { const dd = Math.hypot(p.pos.x - d.x, p.pos.z - d.z); if (dd < bd) { bd = dd; b = d; } } const nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), dep = (p.pos.x - b.x) * nx + (p.pos.z - b.z) * nz; if (dep > -0.9 && bd < 30) { p.pos.x -= nx * (dep + 0.9); p.pos.z -= nz * (dep + 0.9); } }); }
+/** the king's standard, and the man who will not put it down. One in the level */
+function ensign(L, x, z, yaw) { const m = npc(L, 'ensign', 'rodelero', x, z, yaw, { weapon: null, offhand: null }); try { carry(m.human, 'R', { kind: 'plusultra' }); } catch (e) { console.warn('ensign', e.message); } return m; }
 /** the ranks behind the doors */
 function ranks(tag, anim = 'idle', n = 5, seed = 2) { const out = []; (W.A[tag + '.hide'] || []).forEach((h, i) => { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw); for (let k = 0; k < n; k++) out.push({ x: h.x - nx * (1.5 + (k % 3) * 1.3) + nz * ((k / 3 | 0) * 1.4 - 0.7 + (i % 2) * 0.4), z: h.z - nz * (1.5 + (k % 3) * 1.3) - nx * ((k / 3 | 0) * 1.4 - 0.7), yaw: h.yaw + (R() - 0.5) * 0.5 }); }); return men(out, anim, { seed }); }
 function riders(tag, seed) { try { return G.crowd.add({ kind: 'horseman', positions: (W.A[tag + '.hide'] || []).flatMap((h, i) => [0, 1].map(k => ({ x: h.x - Math.sin(h.yaw) * (6 + k * 3.4) + Math.cos(h.yaw) * (k ? 1.2 : -1.2), z: h.z - Math.cos(h.yaw) * (6 + k * 3.4) - Math.sin(h.yaw) * (k ? 1.2 : -1.2), yaw: h.yaw }))), ground: () => F, seed }); } catch (e) { console.warn(e.message); return null; } }
@@ -35,7 +38,7 @@ export const REST = [
       const Z = L.state.z = { camp: camp(L, { lit: false }) };
       ranks('P', 'idle', 5, 2); ranks('N', 'idle', 3, 3); riders('N', 4); riders('S', 5); G.fx.ambient?.('motes', { amount: 0.6 });
       Z.rod = npc(L, 'rodelero', 'rodelero', -116.6, -45.6, 1.2); Z.her = npc(L, 'hernando', 'hernando', -124.5, -57, 0.6); Z.val = npc(L, 'valverde', 'valverde', -124, -60.9, 1.9); npc(L, 'juan', 'juan', -122.8, -70, 1.9);
-      Z.boy = npc(L, 'page', 'page', -134.2, -77.5, -PI / 2); try { G.fx.decal('spill', { x: -133.9, y: F + 0.02, z: -77.4 }, { size: 0.9, color: '#3a2a20', life: 1e6, alpha: 0.55 }); } catch (e) { /* */ }
+      ensign(L, -130.6, -52.4, 1.5); Z.boy = npc(L, 'page', 'page', -134.2, -77.5, -PI / 2); try { G.fx.decal('spill', { x: -133.9, y: F + 0.02, z: -77.4 }, { size: 0.9, color: '#3a2a20', life: 1e6, alpha: 0.55 }); } catch (e) { /* */ }
       Z.dog = animal(L, 'dog', 'dog', 70, -52, -2); fadeIn(fresh);
     },
     async run(L) {
@@ -125,6 +128,7 @@ export const REST = [
       tick(L, () => { if (G.player !== p) return false; const f = Z.crowd.sim.flowAt(p.pos.x, p.pos.z), busy = G.mode === 'play' && !Z.open; p.speedCap = busy ? 1.7 + 5.2 * f.slow : null; if (busy && f.density > .4) { const k = Math.min(1, f.density * .25) * G.dt * 1.6; p.vel.x += f.vx * k; p.vel.z += f.vz * k; } }); later(() => { p.speedCap = null; });
       // twenty foot at his back
       Z.foot = [0, 1, 2, 3].map(i => { const m = npc(L, 'foot' + i, i % 2 ? 'rodelero' : 'ballestero', at.x - st.nx * (1 + i) + st.nz * (i % 2 ? 1.4 : -1.4), at.z - st.nz * (1 + i) - st.nx * (i % 2 ? 1.4 : -1.4), at.yaw); m.follow(p, { dist: 2.4 + i * 1.1, side: (i % 2 ? 1 : -1) * (1.3 + i * 0.4), speed: 6.4 }); return m; });
+      Z.ens = ensign(L, at.x - st.nx * 1.5 + st.nz * 3.2, at.z - st.nz * 1.5 - st.nx * 3.2, at.yaw); Z.ens.follow(p, { dist: 1.2, side: 3.4, speed: 6.6 });
       Z.men = men(grid(0, 0, 1, 1, 4, 4, 0), 'march', { seed: 31, weapon: 'sword' }); Z.men?.flow([[at.x, at.z], [-40, -6], [-8, -3]], 6, { width: 13, start: 17, gap: 2.6, onEnd: 'stop' });
     },
     async run(L) {
@@ -149,7 +153,7 @@ export const REST = [
       }
       // over it goes, and the Kyrie comes back with it
       G.ui.setObjective(''); G.ui.marker(null);
-      Z.over = true; await play_fall(L, { sq: Z.lit, hide: [...Z.foot, Z.men], land: { x: -2.4, z: 6.7, yaw: PI, y: F }, onEnd() { G.pipeline.duotone?.({ keep: KEEP, amount: 1, dur: 0 }); Z.open = true; ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit', { seat: 0.1 }); const c = G.world.addBox({ x: 1, y: F, z: 0.4, w: 5.4, h: 4.6, d: 6 }); later(() => G.world.remove(c)); } });   // the wreck of it: nobody walks through it, lens included
+      Z.over = true; await play_fall(L, { sq: Z.lit, hide: [...Z.foot, Z.ens, Z.men], land: { x: -2.4, z: 6.7, yaw: PI, y: F }, onEnd() { G.pipeline.duotone?.({ keep: KEEP, amount: 1, dur: 0 }); Z.open = true; ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit', { seat: 0.1 }); const c = G.world.addBox({ x: 1, y: F, z: 0.4, w: 5.4, h: 4.6, d: 6 }); later(() => G.world.remove(c)); } });   // the wreck of it: nobody walks through it, lens included
       // and then a soldier's blade, from the side: your own men
       const blades = [[-9, 10, 'rodelero'], [5.5, 11.5, 'rodelero'], [-9.5, 2.5, 'piquero']].map(([x, z, c], i) => npc(L, 'blade' + i, c, x, z, 0, { weapon: 'sword' }));
       let saved = 0, hand = false; onEv(L, 'protect-calmed', () => saved++); onEv(L, 'hand-wound', () => { hand = true; });
