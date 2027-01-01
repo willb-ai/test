@@ -38,12 +38,14 @@ export const mummies = {
 // ------------------------------------------------------------------ 10. HUAYNA. Twelve down the sides; at the end, higher, the father of everyone in this story.
 /** the place kept empty beside him: a low stool, a folded mantle */
 function emptyPlace(L) { const g = new THREE.Group(), box = (w, h, d, y, m, x = 0, z = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y + h / 2, z); q.castShadow = q.receiveShadow = true; g.add(q); }; box(2.6, .34, 2.4, 0, mat({ color: '#3a3634', surf: 'stone', rough: .6 })); box(1, .3, .8, .34, mat({ color: '#e0a830', metal: 'gold' })); const c = mat({ color: '#a01634', surf: 'cloth', rough: .9 }), e = mat({ color: '#e8d9b4', surf: 'cloth', rough: .9 }); box(.72, .06, .5, .64, c); box(.7, .06, .48, .70, e); box(.68, .07, .46, .76, c); L.addDyn(g, 104.6, .02, 8.3, -2.2); return { x: 104.6, y: 1, z: 8.3 }; }
+/** noon at the open door, too bright to look into */
+function daylight(L) { const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffdca0').multiplyScalar(2.2), fog: false })); m.position.set(66.9, 5, 0); m.rotation.y = Math.PI / 2; L.dyn.add(m); glow(L, 69.5, 3.6, 0, { i: 15, d: 13, color: '#ffe0b0' }); }
 export const huayna = {
   id: 'huayna',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'noon', skyX: inside, x: 70.4, z: 0, y: .05, yaw: Math.PI / 2, phase: 'day', amb: 'court' }); L.state.hush = true; L.state.empty = emptyPlace(L);
+    await begin(L, fresh, { sky: 'noon', skyX: inside, shut: 'hall of the dead', x: 73, z: 0, y: .05, yaw: Math.PI / 2, phase: 'day', amb: 'court' }); L.state.hush = true; L.state.empty = emptyPlace(L);
     npc(L, 'keeper', 'priest_sun', 105.9, 2.5, -Math.PI / 2, { name: KEEP, y: .05 }); const k = L.actor('keeper'); k.human?.equip?.('R', 'kero'); k.human?.equip?.('L', 'kero');
-    npc(L, 'page', 'page', 69.2, -2.2, Math.PI / 2, { y: .05 }); npc(L, 'lady', 'mamacona', 106.2, -2.9, -Math.PI / 2, { y: .05 }); glow(L, 103, 5.5, 0, { i: 16, d: 20, color: '#ffc070' });
+    npc(L, 'page', 'page', 71, -2.2, Math.PI / 2, { y: .05 }); npc(L, 'lady', 'mamacona', 106.2, -2.9, -Math.PI / 2, { y: .05 }); glow(L, 103, 5.5, 0, { i: 26, d: 24, color: '#ffc070' }); for (const x of [78, 92]) glow(L, x, 4.6, 0, { i: 15, d: 20, color: '#ffae60' }); daylight(L);
   },
   async run(L) {
     const sc = L.state.sc, keeper = L.actor('keeper'), king = L.state.C.anchors.kings?.huayna || { x: 111, y: 1, z: 0 }, foot = { x: 103.6, y: .1, z: 0 }; L.objective('Walk up to him', foot);
@@ -96,7 +98,7 @@ function shade(L) { const g = new THREE.Group(), w = mat({ color: '#6a4428', sur
 export const casana = {
   id: 'casana',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'night', skyX: { ...inside, ambI: .5 }, x: -32, z: -59.6, y: .05, yaw: Math.PI, phase: 'night', amb: 'night_camp' }); L.state.hush = true; G.player.human?.setHat?.(null);
+    await begin(L, fresh, { sky: 'night', skyX: { ...inside, ambI: .5 }, shut: 'casana', x: -32, z: -62.5, y: .05, yaw: Math.PI, phase: 'night', amb: 'night_camp' }); L.state.hush = true; G.player.human?.setHat?.(null);
     glow(L, -46, 1.5, -76, { i: 9, d: 15, color: '#ffb25c' }); void NIGHT;
   },
   async run(L) {

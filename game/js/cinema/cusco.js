@@ -64,13 +64,13 @@ export const play_hall = scene({
     // 1. From among them. A door opens in the far wall and a small live thing comes in.
     C.go(() => C.walk(h, 90, 0, { speed: 0.95, timeout: 60 })); await C.take({ from: [101.5, 1.35, zs * (Math.abs(a.z) + 0.6)], to: [99.5, 1.4, zs * (Math.abs(a.z) + 0.5)], look: [66, 2.3, -zs * 0.5], lens: 42, dur: 10, free: true, tag: 'from among them' });
     // 2. What is laid in their laps. Cloth nobody living may wear; nothing moves in it.
-    await C.take({ from: [a.x - 4.5, 1.15, a.z - zs * 2.6], to: [a.x + 7.5, 1.2, a.z - zs * 2.6], look: [a.x - 2.5, 1.0, a.z], lookTo: [a.x + 9.5, 1.1, a.z], lens: 42, dur: 12, free: true, tag: 'laps' });
+    await C.take({ from: [a.x - 4, a.y + 1.35, a.z - zs * 3.4], to: [a.x + 7.5, a.y + 1.45, a.z - zs * 3.4], look: [a.x - 3.2, a.y + 1.15, a.z], lookTo: [a.x + 8.3, a.y + 1.2, a.z], lens: 42, dur: 12, free: true, tag: 'laps' });
     // 3. He walks as one walks in a sickroom.
     C.look(h, V(a.x, 1.6, a.z)); await C.take({ from: { of: h, off: [-1.0, 1.55, 2.4] }, to: { of: h, off: [-0.8, 1.55, 2.0] }, look: h, lens: 65, dur: 6, lag: 0.12, dof: h, frame: [0.26, 0.08], free: true, tag: 'sickroom' });
     // 4. The axis. At the end of it, higher than the rest, the father of everyone in this story.
     C.look(h, V(k.x, k.y + 1, k.z)); await C.take({ from: [76, 1.0, 0.02], to: [86, 1.5, 0.02], look: [k.x, 3.2, 0], lens: 32, dur: 11, ease: 'heavy', free: true, tag: 'the axis' });
     // 5. He has been waiting, politely, for five years.
-    await C.take({ from: [k.x - 5.4, k.y + 0.35, 1.0], to: [k.x - 4.2, k.y + 0.5, 0.75], look: [k.x, k.y + 1.25, k.z], lens: 58, dur: 9, ease: 'settle', free: true, dof: [k.x, k.y + 1.2, k.z], tag: 'huayna capac' });
+    C.light({ x: k.x - 1.9, y: k.y + 2.3, z: k.z + 1.5 }, { color: '#ffcf90', intensity: 3.2, range: 4.5, flicker: 0.15 }); await C.take({ from: [k.x - 5.2, k.y + 0.9, 1.0], to: [k.x - 3.5, k.y + 1.1, 0.7], look: [k.x, k.y + 1.55, k.z], lens: 62, dur: 9, ease: 'settle', free: true, dof: [k.x, k.y + 1.2, k.z], tag: 'huayna capac' });
   },
   end(C) { C.a.onEnd?.(C); },
 });

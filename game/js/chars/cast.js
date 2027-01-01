@@ -111,3 +111,5 @@ export const CAST = {
   huanca_warrior: who('Huanca warrior', 'Man of Jauja', 'spain', 'hondero', 100, 'spear_inca', null, andean([['unku', { pattern: 'stripes', c: '#6a8a2c', c2: '#f0e6ce', len: .28 }], ['yacolla', { c: '#8a3a1c', border: '#f0e6ce', len: .6 }], ['sandals', { c: '#c99a5a' }], ['legfringe', { c: '#f0e6ce' }]], 'huanca_wreath', {})),
   chachapoya_warrior: who('Chachapoya warrior', 'Of the cloud forest', 'spain', 'lancero', 105, 'champi', 'shield_inca', andean([['unku', { pattern: 'diamond', c: '#f4ead2', c2: '#3a8a5a', len: .28 }], ['pelt', { c: '#c8923f' }], ['sandals', { c: '#a8763f' }], ['legfringe', { c: '#3a8a5a' }]], 'chacha_turban', { skin: CHACHA, height: 1.7, eyes: '#5a4020', hair: { style: 'andean', color: '#2a1a14' } })),
 };
+// What a person looks like in the flesh is told in chars/body/cast_*.js under the same id; the description above is what the codex illustrator draws from (ui/hud_portrait.js).
+for (const id in CAST) { const c = CAST[id]; c.ink = c.human; c.human = { person: id, hero: !!c.ink.hero, height: c.ink.height }; }

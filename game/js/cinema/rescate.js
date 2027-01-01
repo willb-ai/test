@@ -69,10 +69,11 @@ export const play_eclipse = scene({
     // 1. She is whole. Then there is a tooth-mark.
     C.dark(20); await C.take({ from: [x + 34, FL + 1.2, z - 9], to: [x + 31, FL + 1.25, z - 8], look: sky(300, 318), lens: 45, dur: 10, free: true, tag: 'her' });
     // 2. Everyone who can shout is shouting, so that she will be let go.
+    C.sky({ ambI: 2.6, exposure: 1.5 }); for (const [dx, dz] of [[30, -4], [38, 8], [46, -9], [26, 9]]) C.light({ x: x + dx, y: FL + 2.6, z: z + dz }, { color: '#ff9440', intensity: 16, range: 15, flicker: 0.4 });
     C.sfx('crowd_roar', { vol: 0.35, rate: 1.2 }); C.sfx('drum', { vol: 0.5 }); await C.take({ from: [x + 19, FL + 2.6, z - 12], to: [x + 21, FL + 3.0, z - 8], look: [x + 50, FL + 1.1, z + 2], lens: 42, dur: 8, tag: 'everyone' });
-    await C.take({ from: at(C.w, 0.9, 1.25, 1.2), to: at(C.w, 0.8, 1.1, 1.25), look: C.w, lens: 70, dur: 5, dof: C.w, frame: [-0.2, 0.06], fillColor: '#ff9a60', tag: 'a woman' });
+    await C.take({ from: at(C.w, 0.9, 1.25, 1.2), to: at(C.w, 0.8, 1.1, 1.25), look: C.w, lens: 70, dur: 5, dof: C.w, frame: [-0.2, 0.06], fill: 1.7, fillColor: '#ffab74', tag: 'a woman' });
     // 3. And there is an emptiness in the crowd, and he is standing in it, and the moon is over him, and he is looking at the ground.
-    C.amb(null); await C.take({ from: at(a, -2.6, -9.5, 0.45), to: at(a, -1.6, -7.2, 0.5), look: [x - 2, FL + 4.9, z + 1], lens: 27, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
+    C.amb(null); C.sky({ ambI: 1.5, exposure: 1.2 }); C.light({ x: x - 1.6, y: FL + 2.9, z: z - 0.5 }, { color: '#d8502a', intensity: 7, range: 6 }); await C.take({ from: [x + 5.4, FL + 0.28, z + 1.1], to: [x + 3.9, FL + 0.3, z + 0.7], look: [x - 40, FL + 30.5, z - 3], lens: 24, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
     // 4. He knows what it means. He does not say so until he is asked.
     C.look(a, V(x - 4, FL + 0.6, z + 2)); C.shot({ from: at(a, 0.55, 1.5, 1.25), to: at(a, 0.45, 1.2, 1.32), look: a, lens: 78, dur: 12, ease: 'settle', free: true, dof: a, frame: [0.18, 0.08], fill: 0.8, fillColor: '#ff8a5a', tag: 'he knows' }); await C.wait(6.5); C.look(a, V(x - 300, 320, z)); await C.wait(5);
   },

@@ -26,7 +26,7 @@ export function buildNorth(L) {
   // far fires down the slope towards the city
   for (let i = 0; i < 9; i++) { const x = -150 + R() * 130, z = -350 + R() * 90; for (let k = 0; k < 7; k++) { const a = x + (R() - .5) * 7, b = z + (R() - .5) * 5; fl.push([a, groundH(a, b) + .1, b, .8 + R() * 1.5]); } }
   const f = make(flameMesh, fl); if (f) { f.visible = false; L.group.add(f); N.flames = f; }
-  try { G.flora.scatter('maize', { count: 520, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
+  try { G.flora.scatter('maize', { count: 400, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
   N.fires = fl; return N;
 }
 

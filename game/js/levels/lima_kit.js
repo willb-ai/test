@@ -9,6 +9,7 @@ import { mat } from '../render/materials.js';
 import { noise2 } from '../core/noise.js';
 import { inside, W, LINE, F1, F2 } from './lima_world.js';
 import { createBoard, fromFEN, GAMES } from './rescate_chess.js';
+import { play_house } from '../cinema/lima.js';
 
 export const S = SCRIPT.lima, PI = Math.PI, V3 = THREE.Vector3;
 export const st = () => G.L.state;
@@ -23,30 +24,37 @@ export const SKY = {
   mass: { time: 10, sunAz: 120, sunEl: 40, cloud: .5 },
   noon: { time: 12.1, sunAz: 179, sunEl: 31, cloud: .5, sunI: 1.2 },
 };
-const IN = { ambSky: new THREE.Color('#f0eae2'), ambGround: new THREE.Color('#dcc8ac') }, OUT = { ambSky: new THREE.Color('#98bcd4'), ambGround: new THREE.Color('#d8c0a0') }, c1 = new THREE.Color(), c2 = new THREE.Color();
+const IN = { ambSky: new THREE.Color('#dfe6ec'), ambGround: new THREE.Color('#e2d6c2') }, OUT = { ambSky: new THREE.Color('#98bcd4'), ambGround: new THREE.Color('#d8c0a0') }, c1 = new THREE.Color(), c2 = new THREE.Color();
 let env = null;
 export function setSky(name, o = {}) {
   const b = { ...SKY[name], ...o }; G.sky.set({ reset: true, preset: 'lima', ...b }); const a = new THREE.Color(b.ambSky || OUT.ambSky), g = new THREE.Color(b.ambGround || OUT.ambGround); env = { k: -1, deep: b.deep ?? .5, a, g, ex: b.exposure ?? 1, off: null };
   const roof = () => { const c = G.camera.position; return inside(c.x, c.y, c.z) ? 1 : 0; }, put = k => { env.k = k; G.sky.set({ indoor: k * env.deep, sunIn: 1, exposure: lerp(env.ex, env.ex * 1.12, k), ambSky: '#' + c1.copy(a).lerp(IN.ambSky, k).getHexString(), ambGround: '#' + c2.copy(g).lerp(IN.ambGround, k).getHexString() }); };
-  let k = -1; const e = env; tick(dt => { if (env !== e) return false; const w = roof(); if (k < 0) k = w; else k = damp(k, w, 2.6, dt); if (Math.abs(k - e.k) > .015) put(k); });
+  lean(); let k = -1; const e = env; tick(dt => { if (env !== e) return false; const w = roof(); if (k < 0) k = w; else k = damp(k, w, 2.6, dt); if (Math.abs(k - e.k) > .015) put(k); });
 }
-export const deepen = v => { if (env) { env.deep = v; env.k = -9; } };
+export const deepen = v => { if (env) { env.deep = v ?? env.deep; env.k = -9; } };
 
+/** the two nearest faces get everything; the rest of the room is drawn as the eye has it */
+function lean() {
+  let t = 0; const A = []; tick(dt => {
+    if ((t -= dt) > 0) return; t = .25; A.length = 0; const c = G.camera, f = Math.tan(c.fov * PI / 360) / .52; for (const a of G.actors) if (a !== G.player && a.human && !String(a.id).startsWith('cine:')) { a._d = a.pos.distanceTo(c.position) * f; A.push(a); }
+    A.sort((p, q) => p._d - q._d); const play = G.mode === 'play' && !G.director.active; A.forEach((a, i) => { a.human.forceLod = (i < 2 && a._d < 5.5 && !play) || a._d < 2.2 ? null : a._d < 12 ? 1 : 2; }); const h = G.player?.human; if (h) h.forceLod = play && G.player.canLock ? 1 : null;
+  });
+}
 // ---------------------------------------------------------------- stage wrapper
 let FX = [], OFF = [];
 export const keep = h => { if (h) FX.push(h); return h; };
 export const tick = fn => { const off = G.L.tick(fn); OFF.push(off); return off; };
 function wipe(L) {
-  for (const a of [...G.actors]) if (a !== G.player) a.remove(); disposeTree(L.dyn); L.dyn.clear(); G.crowd?.clear(); G.combat.reset(); for (const f of FX) { try { (f.remove || f.stop || f.dispose)?.call(f, true); } catch (e) { } } FX = []; for (const o of OFF) o(); OFF = []; L.interacts.length = 0; G.ui.setObjective('', ''); G.ui.marker(null); G.director.release(); white(0, 0);
+  for (const a of [...G.actors]) if (a !== G.player) a.remove(); disposeTree(L.dyn); L.dyn.clear(); G.crowd?.clear(); G.combat.reset(); for (const f of FX) { try { (f.remove || f.stop || f.dispose)?.call(f, true); } catch (e) { } } FX = []; for (const o of OFF) o(); OFF = []; L.interacts.length = 0; noGoal(); G.director.release(); white(0, 0);
 }
 export const DRESS = {   // what he has on
   shirt: { outfit: [['sayo', { c: '#efe8da', len: .62 }], ['shirt', { c: '#f4efe4' }]], hat: null },
   bare: { outfit: [['shirt', { c: '#f4efe4' }], ['sayo', { c: '#1b1920', len: .74, waist: 'high' }], ['hose', { c: '#1b1920' }], ['belt', { c: '#2c1b12', high: 1 }], ['towel', { c: '#f3eee2' }]], hat: null },
   house: { hat: null },
-  armed: { outfit: [['shirt', { c: '#f4efe4' }], ['plate', { tassets: 0, pauldrons: 0, trim: 0, c: '#8a8f98' }], ['breeches', { c: '#1b1920' }], ['hose', { c: '#1b1920' }], ['shoes', { c: '#f4efe4' }], ['belt', { c: '#2c1b12', buckle: 1, scabbard: 1 }]], hat: null },
+  armed: { outfit: [['doublet', { c: '#1b1920', c2: '#121016', sleeves: 'fitted', skirt: .18 }], ['plate', { tassets: 0, pauldrons: 0, trim: 0, c: '#8a8f98' }], ['breeches', { c: '#1b1920' }], ['hose', { c: '#1b1920' }], ['shoes', { c: '#f4efe4' }], ['belt', { c: '#2c1b12', buckle: 1, scabbard: 1 }]], hat: null },
 };
 export function hero(at, dress, armed) {
-  const [x, y, z, yaw] = at, p = createPlayer({ cast: 'pizarro_1541', x, z, yaw, y, human: DRESS[dress] || {}, ...(armed ? {} : { weapon: '', offhand: '' }) });
+  const [x, y, z, yaw] = at, p = createPlayer({ cast: 'pizarro_1541', x, z, yaw, y, human: { noHero: true, ...(DRESS[dress] || {}) }, ...(armed ? {} : { weapon: '', offhand: '' }) });
   p.canClimb = false; p.canLock = !!armed; p.canAim = false; p.autoSheathe = !armed; if (!armed) { p.canSprint = false; p.speedCap = 3.1; } return p;
 }
 /** o: {at:[x,y,z,yaw], dress, armed, sky, skyO, music, amb, intro, date, fadeIn, out:'fade'|'cut', setup(L), run(L)} */
@@ -59,12 +67,13 @@ export function stage(id, o) {
       await o.setup?.(L); p.resetCamera(o.look ?? o.at[3], .12);
     },
     async run(L) {
-      if (o.intro && !st().intro) { st().intro = true; G.mode = 'cutscene'; G.ui.fade(true, 0); await L.guard(G.ui.interlude(INTERLUDES.lima)); await L.guard(G.ui.chapter(G.level.meta)); G.mode = 'play'; }
-      if (o.fadeIn !== 0) G.ui.fade(false, o.fadeIn ?? 1.6); if (o.date) caption(o.date); await o.run(L); G.ui.setObjective('', ''); G.ui.marker(null); if (o.out !== 'cut') await L.fade(true, 1.4);
+      if (o.intro && !st().intro) { st().intro = true; G.mode = 'cutscene'; G.ui.fade(true, 0); await L.guard(G.ui.interlude(INTERLUDES.lima)); await L.guard(G.ui.chapter(G.level.meta)); G.mode = 'play'; await play_house(L, { land: { x: o.at[0], y: o.at[1], z: o.at[2], yaw: o.at[3] }, hide: G.actors.filter(a => a !== G.player) }); deepen(); }
+      if (o.fadeIn !== 0) G.ui.fade(false, o.fadeIn ?? 1.6); if (o.date) caption(o.date); await o.run(L); noGoal(); if (o.out !== 'cut') await L.fade(true, 1.4);
     },
   };
 }
 // ---------------------------------------------------------------- small verbs
+export const noGoal = () => { if (G.L) G.L.goal = null; G.ui.setObjective('', ''); G.ui.marker(null); };
 export const caption = t => G.ui.toast(t, { dur: 6.5, kind: 'date' });
 export const N = (L, id, cast, at, o = {}) => L.ensure(id, { cast, x: at[0], y: at[1], z: at[2], yaw: at[3] || 0, ...o });
 export const face = (a, ...b) => b.forEach(q => q.face(a));
@@ -72,8 +81,8 @@ export const anim = (a, clip, o) => { try { return a.play?.(clip, o); } catch (e
 export const sfx = (id, o) => G.audio.sfx(id, o);
 export const near = (a, b, r) => Math.hypot(a.pos.x - (b.pos || b).x, a.pos.z - (b.pos || b).z) < r;
 /** objective + the player's own act */
-export async function use(L, text, target, label, r = 2.3) { L.objective(text, target); await L.useOnce(target, label, { r }); G.ui.setObjective('', ''); G.ui.marker(null); }
-export async function go(L, text, a, r = 2.2) { L.objective(text, { x: a.x, y: a.y + 1, z: a.z }); await L.until(() => Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z) < r && Math.abs(G.player.pos.y - a.y) < 1.6); G.ui.setObjective('', ''); G.ui.marker(null); }
+export async function use(L, text, target, label, r = 2.3) { L.objective(text, target); await L.useOnce(target, label, { r }); noGoal(); }
+export async function go(L, text, a, r = 2.2) { L.objective(text, { x: a.x, y: a.y + 1, z: a.z }); await L.until(() => Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z) < r && Math.abs(G.player.pos.y - a.y) < 1.6); noGoal(); }
 export function optional(L, target, label, fn, r = 2.2) { return L.interact(target, label, async () => { if (G.L.state.busy) return; await fn(); }, { r, once: true }); }
 export async function scene(L, shot, fn) { L.cutscene(true); try { shot?.(); await fn(); } finally { L.cutscene(false); } }
 export const shot = (from, look, fov = 40, o = {}) => G.director.shot({ from, look, fov, dur: 9, ...o });

@@ -37,10 +37,20 @@ export async function begin(L, fresh, o) {
   const p = createPlayer({ cast: o.cast || 'pizarro', x: o.x, z: o.z, yaw: o.yaw || 0 }); if (o.y != null) p.place(o.x, o.z, o.yaw || 0, o.y);
   if (o.phase) C.populate(o.phase, o.pop); sc.tick(dt => { C.update(dt); });
   L.state.T?.hide(!!o.veil); L.state.ring?.hide(!!o.veil); if (L.state.life) L.state.life.visible = !o.veil; C.ignite(o.gold ?? (o.sky === 'dawn' || o.sky === 'burning' ? 0 : o.sky === 'night' ? .08 : 1));
+  for (const m of L.state.ground || []) m.visible = m.castShadow = !!o.valley; // the valley's own shadow matters on the pass, not on the sand
+  shut(L, o.shut);
   if (o.party) G.party.deploy(L, { ids: o.party, x: o.x, z: o.z, yaw: o.yaw || 0 });
   G.audio.music(o.music || null, { fade: 3 }); G.audio.ambience(o.amb || null); G.mode = 'play';
   if (!fresh) { p.resetCamera?.(o.yaw || 0); L.fade(false, 1).catch(() => { }); }
   return { p, sc, C };
+}
+/** inside one of the great halls nothing else of the city is drawn; the open door is a white glare. in: name of the hall, or nothing to open the world again */
+function shut(L, name) {
+  const C = L.state.C, was = L.state.shut; if (was) { for (const [o, v] of was) o.visible = v; L.state.shut = null; } if (!name) return; const list = L.state.shut = [], off = o => { list.push([o, o.visible]); o.visible = false; };
+  for (const o of C.group.children) { if (o.name !== name && o.visible && !o.getObjectByName(name)) off(o); } const ct = C.group.getObjectByName('cusco'); if (ct?.getObjectByName(name)) for (const o of ct.children) if (o.name !== name && o.visible) off(o);
+  for (const o of L.group.children) if (o !== C.group && o.visible && !o.getObjectByName(name) && !o.isLight) off(o);
+  // a black shell behind the stones, so that no joint lets the sky in
+  const box = new THREE.Box3().setFromObject(C.group.getObjectByName(name)), c = box.getCenter(new V3()), w = box.getSize(new V3()), q = new THREE.Mesh(new THREE.BoxGeometry(w.x - .8, 34, w.z - .8), new THREE.MeshBasicMaterial({ color: '#060406', fog: false, side: THREE.BackSide })); q.position.set(c.x, 16.6, c.z); L.dyn.add(q);
 }
 /** a person of the stage (neutral unless told). y given for anyone under a roof or a beam */
 export function npc(L, id, cast, x, z, yaw = 0, o = {}) { const a = L.ensure(id, { cast, x, z, yaw, faction: 'neutral', ...o, y: o.y ?? gy(x, z) }); a.nonCombat = true; return a; }

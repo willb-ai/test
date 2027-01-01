@@ -24,11 +24,11 @@ const spearHead = (y, L, w, t) => blade([[y, w * .35, t], [y + L * .18, w * .8, 
 
 const W = {
   // ---------------------------------------------------------------- Spanish steel
-  sword(k) { // espada of the 1520s-30s: straight, two edges, cross hilt with side and finger rings; gilt for a captain
+  sword(k) { // espada of the 1520s-30s: straight, two edges, cross hilt with side and finger rings; blued steel worn bright, wire-bound leather grip
     k.add(blade(bladeSecs(.085, .9, .0245, .0042, .15, .7), { fuller: .55 }), 'steel', '#eef4fb'); k.box(.012, .03, .03, 0, .072, 0, C.steel, 'steel');
-    k.tube([[0, .088, .118], [0, .074, .1], [0, .07, .05], [0, .07, 0], [0, .07, -.05], [0, .066, -.1], [0, .052, -.118]], t => .0068 + .0026 * Math.abs(t - .5) * 2, C.gold, 'gold', { seg: 7, n: 18 }); k.ball(.012, 0, .09, .121, C.gold, 'gold', { seg: 8 }); k.ball(.012, 0, .05, -.121, C.gold, 'gold', { seg: 8 });
-    for (const s of [-1, 1]) k.tube([[0, .076, s * .05], [0, .112, s * .042], [0, .124, s * .02]], .0048, C.gold, 'gold', { seg: 6, n: 8 }); k.tube([[.004, .074, .05], [.034, .08, .03], [.044, .082, 0], [.034, .08, -.03], [.004, .074, -.05]], .005, C.gold, 'gold', { seg: 6, n: 14 });
-    grip(k, -.042, .06, .0165, '#6b1024'); k.add(lathe([[.006, -.1], [.02, -.094], [.027, -.078], [.024, -.06], [.011, -.046], [.011, -.042]], 14), 'gold', C.gold); k.ball(.007, 0, -.103, 0, C.red, 'glaze', { seg: 8 });
+    k.tube([[0, .088, .118], [0, .074, .1], [0, .07, .05], [0, .07, 0], [0, .07, -.05], [0, .066, -.1], [0, .052, -.118]], t => .0068 + .0026 * Math.abs(t - .5) * 2, '#8d8a86', 'steel', { seg: 7, n: 18 }); k.ball(.012, 0, .09, .121, '#8d8a86', 'steel', { seg: 8 }); k.ball(.012, 0, .05, -.121, '#8d8a86', 'steel', { seg: 8 });
+    for (const s of [-1, 1]) k.tube([[0, .076, s * .05], [0, .112, s * .042], [0, .124, s * .02]], .0048, '#8d8a86', 'steel', { seg: 6, n: 8 }); k.tube([[.004, .074, .05], [.034, .08, .03], [.044, .082, 0], [.034, .08, -.03], [.004, .074, -.05]], .005, '#8d8a86', 'steel', { seg: 6, n: 14 });
+    grip(k, -.042, .06, .0165, '#3a2219', '#8d8a86'); k.add(lathe([[.006, -.1], [.02, -.094], [.027, -.078], [.024, -.06], [.011, -.046], [.011, -.042]], 14), 'steel', '#8d8a86'); k.ball(.007, 0, -.103, 0, '#8d8a86', 'steel', { seg: 8 });
     return { length: .985 };
   },
   rapier(k) { // espada ropera, early: narrow, side rings and a knuckle bow, never a cup
@@ -36,7 +36,7 @@ const W = {
     for (const y of [.07, .1]) k.tube([[.003, y, .046], [.036, y + .006, .024], [.04, y + .006, -.024], [.003, y, -.046]], .0042, C.steel, 'steel', { n: 12 }); for (const s of [-1, 1]) k.tube([[0, .066, s * .046], [0, .102, s * .04], [0, .112, s * .014]], .0042, C.steel, 'steel', { n: 6 });
     grip(k, -.04, .06, .0145, '#26202e', C.silver); k.add(lathe([[0, -.098], [.014, -.094], [.021, -.074], [.014, -.05], [.009, -.042]], 12), 'steel', C.steel); return { length: 1.08 };
   },
-  dagger(k) { k.add(blade(bladeSecs(.05, .29, .0155, .0042, .1, .72), { fuller: .4 }), 'steel', '#eef4fb'); k.tube([[0, .062, .058], [0, .046, .03], [0, .044, 0], [0, .046, -.03], [0, .062, -.058]], .006, C.gold, 'gold', { n: 12 }); grip(k, -.05, .038, .014, '#26202e'); k.ball(.0165, 0, -.062, 0, C.gold, 'gold', { sy: .8 }); return { length: .34 }; },
+  dagger(k) { k.add(blade(bladeSecs(.05, .29, .0155, .0042, .1, .72), { fuller: .4 }), 'steel', '#eef4fb'); k.tube([[0, .062, .058], [0, .046, .03], [0, .044, 0], [0, .046, -.03], [0, .062, -.058]], .006, '#8d8a86', 'steel', { n: 12 }); grip(k, -.05, .038, .014, '#26202e'); k.ball(.0165, 0, -.062, 0, '#8d8a86', 'steel', { sy: .8 }); return { length: .34 }; },
   lance(k) { // jineta horse lance: slim ash, 3.3 m, leaf head. Held at the balance, a third from the butt
     shaft(k, -1.15, 1.93, .0155, C.pine, .012); k.add(spearHead(1.94, .24, .026, .006), 'steel', C.steel); k.add(lathe([[.0135, 1.84], [.016, 1.86], [.012, 1.96], [.006, 1.99]], 10), 'steel', C.steel); k.add(lathe([[0, -1.22], [.008, -1.21], [.018, -1.16], [.017, -1.08]], 10), 'steel', C.iron); k.add(lathe([[.017, -.1], [.0195, -.09], [.0195, .09], [.017, .1]], 10), 'paint', C.redD);
     k.add(patch((u, v) => { const l = u * .46, w = .15 * (1 - u * .15); const split = Math.abs(v - .5) * u * u * .3; return [Math.sin(u * 7) * .028 * u, 1.8 - v * w - (v > .5 ? split : -split) * .2, .014 + l * (1 - .28 * (1 - Math.abs(v - .5) * 2) * (u > .99 ? 1 : 0)), u * .6]; }, 8, 2), 'flag:pennant', C.white); return { length: 2.18, two: false };

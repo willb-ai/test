@@ -41,7 +41,7 @@ export const play_rivers = scene({
     // 1. Two riders come up against what looks like the sky.
     await C.take({ from: rel(0.8, -12, 0.9), to: rel(1.0, -9.5, 1.1), look: [RING.x + 20, RING.y + 52, RING.z + 90], lens: 32, dur: 9, tag: 'the sky' });
     // 2. Neither of them says what it is.
-    await C.take({ from: at(C.p.man, -1.1, 2.1, 2.1), to: at(C.p.man, -0.95, 1.85, 2.15), look: C.p.man, lens: 72, dur: 6, dof: C.p.man, frame: [0.26, 0.08], free: true, fillColor: '#ffb070', tag: 'neither' });
+    await C.take({ from: at(C.p.man, -1.1, 2.1, 0.62), to: at(C.p.man, -0.95, 1.85, 0.66), look: C.p.man, lens: 72, dur: 6, dof: C.p.man, frame: [0.26, 0.08], free: true, fillColor: '#ffb070', tag: 'neither' });
     // 3. It is moving. It comes down off the mountain in three rivers.
     C.music('ride_night', 5); await C.take({ from: [RING.x - 120, RING.y + 26, RING.z + 20], to: [RING.x - 96, RING.y + 30, RING.z + 6], look: [RING.x - 30, RING.y + 46, RING.z + 170], lens: 46, dur: 10, free: true, tag: 'rivers' });
     // 4. Between the torches. Feet, wool, bronze. They are not hurrying either.
@@ -61,9 +61,9 @@ export const play_answer = scene({
   async run(C) {
     const t = C.tr.man, s = C.soto;
     // 1. He blows into a grey wall.
-    C.shot({ from: at(t, 1.5, 2.2, 2.0), to: at(t, 1.3, 1.9, 2.05), look: t, lens: 62, dur: 6.5, dof: t, free: true, frame: [-0.15, 0.06], tag: 'he blows' }); await C.wait(1.2); t.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.9 }); await C.wait(5.3);
+    C.shot({ from: at(t, 1.5, 2.2, 0.55), to: at(t, 1.3, 1.9, 0.6), look: t, lens: 62, dur: 6.5, dof: t, free: true, frame: [-0.15, 0.06], tag: 'he blows' }); await C.wait(1.2); t.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.9 }); await C.wait(5.3);
     // 2. Nothing. A good deal of it.
-    C.amb(null); await C.take({ from: at(C.p.man, 0.4, -5.6, 2.6), to: at(C.p.man, 0.3, -5.1, 2.6), look: at(C.p.man, 0, 30, 3), lens: 38, dur: 6, free: true, tag: 'nothing' });
+    C.amb(null); await C.take({ from: at(C.p.man, 0.4, -5.6, 0.9), to: at(C.p.man, 0.3, -5.1, 0.9), look: at(C.p.man, 0, 30, 1.6), lens: 38, dur: 6, free: true, tag: 'nothing' });
     // 3. On the far side of it: a man whose mouth is cut, who never could hold the top one.
     C.shot({ from: [RING.x + 3.2, g(RING.x + 3, RING.z - 5) + 0.9, RING.z - 5.6], to: [RING.x + 2.9, g(RING.x + 3, RING.z - 5) + 0.95, RING.z - 5.0], look: C.man, lens: 55, dur: 7.5, dof: C.man, free: true, fillColor: '#ffae6a', tag: 'the answer' }); await C.wait(1.8); C.man.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.75, rate: 0.84 }); await C.wait(0.55); C.sfx('trumpet', { vol: 0.6, rate: 0.79 }); await C.wait(5.1);
     // 4. Soto lifts his head.

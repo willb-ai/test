@@ -4,8 +4,8 @@
 import { addOutfit as add } from './outfits.js';
 import { Color, SRGBColorSpace as S } from 'three';
 import './patterns_inca.js';
-// plant and cochineal dyes never reach a printed primary: cap the saturation and hold the lightest and brightest back
-const dye = c => { if (typeof c !== 'string') return c; const k = new Color(c), h = k.getHSL({}, S); return '#' + k.setHSL(h.h, Math.min(h.s * .97, .76), h.l > .6 ? .6 + (h.l - .6) * .72 : h.l * .94, S).getHexString(); };
+// the cloth shader calms loud dyes, so they go in a little stronger; the whites are held back, undyed cotton and alpaca being cream
+const dye = c => { if (typeof c !== 'string') return c; const k = new Color(c), h = k.getHSL({}, S); return '#' + k.setHSL(h.h, Math.min(1, h.s * 1.22), h.l > .6 ? .6 + (h.l - .6) * .78 : h.l, S).getHexString(); };
 const addOutfit = (id, v) => add(id, o => v({ ...o, c: dye(o.c), c2: dye(o.c2), c3: dye(o.c3) }));
 const GOLD = '#dcab48', SILVER = '#c4c6c8', BRONZE = '#96683a', CREAM = '#d8ccb2', K = '#1a1513', CRIM = '#741420', OCHRE = '#b98724';
 const P = p => ({ pattern: p }), T = (c, pattern) => ({ c, pattern, tint: 1 }), HEM = P('hem_zig'), TOC = P('tocapu_sheet');

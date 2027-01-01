@@ -167,13 +167,13 @@ def smooth_line(p, k=4):
     return p
 def cloak_drape(rmax, half=1.75, arc=3.3, r0=.17, nu=97, nv=57, infl=(.032, .034, .012), ring_=(4, 42, 40), ease=.03, steps=330, seed=2, key=None, sweepback=0., tilt=0.):
     """a part-circle of cloth hung from the neck over the shoulders. half: where its front edges start, radians from the spine; arc: angle of the cut circle (pi = half circle); rmax - r0: length"""
-    a = np.linspace(-1, 1, nu); top = smooth_line(yoke(ring_[0], ring_[1], ring_[2], ease, nu, a=a * half)); c = top.mean(0); c[2] = -.02
+    a = np.linspace(-1, 1, nu); top = smooth_line(yoke(ring_[0], ring_[1], ring_[2], ease, nu, a=a * half)); k_ = ss(.72, 1., np.abs(a))[:, None]; top = top + k_ * np.array([0, -.026, 0]) + k_ * .012 * unit((top - [0, 0, .01]) * [1, 0, 1]); c = top.mean(0); c[2] = -.02
     r = np.random.default_rng(seed); dr = np.stack([np.sin(a * half), 0 * a, -np.cos(a * half)], 1); w = sum(np.sin(n * a * 2.4 + r.random() * 6.28) * k for n, k in ((5, 1.), (8, .8), (13, .5))) / 2; t = np.linspace(0, 1, nv); ln = rmax - r0; rows = [top]
     for v in t[1:]: s_ = ln * v; rows.append(top + dr * (min(s_, .16) * .9 + max(s_ - .16, 0) * .28 + .02 * w * min(1, v * 5))[:, None] + np.outer(np.full(nu, -(min(s_, .16) * .25 + max(s_ - .16, 0) * .955)), [0, 1, 0]))
     P = np.array(rows); rr = r0 + ln * t; L_ = np.linalg.norm(np.diff(top, axis=0), axis=1); lu = np.zeros((nv, nu)); lu[:, :-1] = np.outer(rr, np.full(nu - 1, arc / (nu - 1))); lu[:, -1] = lu[:, -2]; k0 = L_.sum() / arc / r0; lu *= np.where(t < .15, 1 + (k0 - 1) * (1 - t / .15), 1)[:, None]; lv = np.full((nv, nu), ln / (nv - 1)); E, L0, S1 = grid_links(nv, nu, False, lu, lv, .80, .86, .3); pin = np.zeros(nv * nu, bool); pin[:nu] = True
     Wh = B.W; col = sdf('H', infl); an = np.tile(np.arange(nu), nv); ml = np.repeat(t * ln * 1.01, nu); back = (lambda p, s: np.array([0, 0, -1.4 * (1 - ss(.45, .7, s))])) if sweepback else None
     return drape(P.reshape(-1, 3), E, L0, S1, pin, col, .006, steps, mu=.5, tether=(an, ml), wind=back, g=3.4, damp=.98).reshape(nv, nu, 3)
-def mantle_w(lift=.55):
+def mantle_w(lift=.72):
     """cloak bones down the back; what lies on the upper arm also rides with it"""
     def f(P, Wb): W = cloak_w(P, Wb); a = lift * ss(.17, .235, np.abs(P[:, 0])) * ss(1.44, 1.36, P[:, 1]) * ss(1.0, 1.2, P[:, 1]); W *= (1 - a)[:, None]; W[:, BI['upSwL']] += a * (P[:, 0] > 0); W[:, BI['upSwR']] += a * (P[:, 0] <= 0); return W
     return f
@@ -209,7 +209,7 @@ def fold_collar(L, slot_=0, e=.046, w=.05, fab=None):
     nu = [64, 28, 12][L]; a = np.linspace(-2.05, 2.05, nu); R = [smooth_line(yoke(*[f0 + (f1 - f0) * v for f0, f1 in zip((14, 56, 52), (-4, 33, 24))], e + .010 * np.sin(v * PI) + .004 * v, nu, a=a)) for v in np.linspace(0, 1, [7, 4, 2][L])]; m = loft(np.array(R), closed=False); m.slot = slot_; m.wfn = mantle_w(); return [m.rim(.005)]
 @garment(layer=7, slots=[slot('cloth', 'wool', '#e6dfcf', True, pattern=None), slot('cord', 'plait', '#b8a36a'), slot('lining', 'linen', '#d8ceb8')], hide=0)
 def mantle_santiago(L):   # the white mantle of a knight of Santiago, red sword-cross on the left shoulder (pattern 'santiago')
-    H = once('santiago', lambda: cloak_drape(1.33, half=2.35, arc=3.9, seed=6, nu=129, nv=77, infl=(.032, .038, .014), steps=380)); m = cloak_mesh(L, H, mantle_w(), st=LONG_); c = cloak_cord(L, m, r=.005, sag=.06); return [m.rim(.005)] + c + fold_collar(L)
+    H = once('santiago', lambda: cloak_drape(1.33, half=2.35, arc=3.9, seed=6, nu=129, nv=77, infl=(.050, .060, .026), steps=380)); m = cloak_mesh(L, H, mantle_w(), st=LONG_); c = cloak_cord(L, m, r=.005, sag=.06); return [m.rim(.005)] + c + fold_collar(L)
 # ================================================================== hose, breeches, shirts
 def legs(L, key, off, taut, top, lo, ease=1.08, infl=0., thick=.005, fold=None, steps=120, soft=.8, g=3.):
     """leg wear from the waist to field `lo`>0 (limb(LEG, ...)); arms always cut away"""

@@ -105,10 +105,16 @@ function cullHalls(p) {
 /** what a lens can see of the town, the rafters and the small shadows. Runs a few times a second. */
 let lodT = 0; const _d = new THREE.Vector3();
 export function lod(dt = 1) { if ((lodT -= dt) > 0) return; lodT = 0.15; const c = G.camera.position; G.camera.getWorldDirection(_d);
-  for (const k of ['near', 'mid', 'far']) { const m = G.scene.getObjectByName('crowd:tent:' + k); if (m) m.castShadow = false; }
+  G.scene.getObjectByName('crowd')?.traverse(m => { if (/^crowd:tent/.test(m.name)) { m.castShadow = false; m.layers.mask = c.x > -140 ? 1 : 0; } });   // tents a kilometre off, and behind the gate until he is through it
   if (W.town) { W.town.visible = c.x < -150 || _d.x < 0.25; const near = c.x < -150; if (W.town.userData.near !== near) { W.town.userData.near = near; W.town.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; o.castShadow = near && o.userData.cs; } }); } }
-  for (const a of G.actors) { const r = a.human?.root || a.visual?.root; if (!r) continue; const on = Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 24; if (a.cajSh === on) continue; a.cajSh = on; r.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; let w = false; for (let q = o.parent; q && q !== r; q = q.parent) if (/^weapon:/.test(q.name)) { w = true; break; } o.castShadow = on && o.userData.cs && !(w && /gold|paint|glaze/.test(o.material.name || '')); } }); }
+  people(c);
+  for (const a of G.actors) { const r = a.human?.root || a.visual?.root; if (!r) continue; const on = Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 24 && (a.cajRank ?? 0) < 5; if (a.cajSh === on && a.cajN === r.children.length) continue; a.cajN = r.children.length; a.cajSh = on; r.traverse(o => { if (o.isMesh) { o.userData.cs ??= o.castShadow; let w = false; for (let q = o.parent; q && q !== r; q = q.parent) if (/^weapon:/.test(q.name)) { w = true; break; } o.castShadow = on && o.userData.cs && !(w && /gold|paint|glaze/.test(o.material.name || '')); } }); }
   for (const h of W.halls || []) { const nx = Math.sin(h.yaw), nz = Math.cos(h.yaw), dx = c.x - h.x, dz = c.z - h.z, on = Math.abs(dx * nx + dz * nz) < 26 && Math.abs(dx * nz - dz * nx) < 75; for (const m of h.far) m.visible = on; } }
+/** full faces for the two nearest the lens, plain bodies further down the line: a hall of captains is not ten portraits at once */
+const _r = []; function people(c) {
+  _r.length = 0; for (const a of G.actors) { const h = a.human; if (!h?.bones || a.root.visible === false) continue; a.cajD = Math.hypot(a.pos.x - c.x, a.pos.y + 1.2 - c.y, a.pos.z - c.z) * Math.tan((G.camera.fov || 50) * Math.PI / 360) / 0.52; _r.push(a); }
+  _r.sort((a, b) => a.cajD - b.cajD); _r.forEach((a, i) => { a.cajRank = i; const d = a.cajD; a.human.forceLod = i < 2 && d < (G.mode === 'play' ? 3 : 7) ? 0 : i < 5 && d < 16 ? 1 : d < 32 ? 2 : 3; });
+}
 function slimShadows(root) { root.traverse(o => { if (o.isMesh && /rope|paint|flat|glow/.test(o.material?.name || '')) o.castShadow = false; }); }
 /** put many still things into a few meshes: same material, one draw */
 export function fuse(L, group) {

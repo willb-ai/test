@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
-import { buildCusco, CUSCO_TERRAIN, CUSCO_SKY } from '../world/hero_cusco.js';
+import { mat } from '../render/materials.js';
+import { axisY, buildCusco, CUSCO_TERRAIN, CUSCO_SKY } from '../world/hero_cusco.js';
 import { S, installBot } from './cusco_kit.js';
 import { buildNorth, buildCamp, buildLife, buildStore, buildPost } from './cusco_set.js';
-import { thrift, weldStatic, halls } from './cusco_opt.js';
+import { thrift, weldStatic, halls, thin } from './cusco_opt.js';
 import { buildRing, withoutFill, cleared } from './cusco_ring.js';
 import { mist, terraces, sunrise, entry } from './cusco_a.js';
 import * as B from './cusco_b.js';
@@ -14,15 +15,19 @@ import * as C from './cusco_c.js';
 import * as D from './cusco_d.js';
 const more = [B.city, B.coricancha, C.roofs, C.priests, C.garden, D.mummies, D.huayna, D.founding, D.casana].filter(Boolean);
 export default {
-  sky: { ...PRESETS.cusco, ...CUSCO_SKY.dawn }, terrain: { ...CUSCO_TERRAIN, grass: { ...CUSCO_TERRAIN.grass, density: .34 }, far: [CUSCO_TERRAIN.far[0], { kind: 'andes', height: .42, snow: .25, seed: 21, heroes: 3 }] },
+  sky: { ...PRESETS.cusco, ...CUSCO_SKY.dawn }, terrain: { ...CUSCO_TERRAIN, grass: { ...CUSCO_TERRAIN.grass, density: .24 }, far: [CUSCO_TERRAIN.far[0], { kind: 'andes', height: .42, snow: .25, seed: 21, heroes: 3 }] },
   async build(L) {
     const city = L.state.C = await withoutFill(() => buildCusco(L, { burned: false })); G.cusco = city; halls(city);
     const N = buildNorth(L); L.state.north = N.group; L.state.flames = N.flames; L.state.camp = buildCamp(L); L.state.life = buildLife(L); L.state.store = buildStore(L); L.state.post = buildPost(L);
     { const d = city.anchors.sunRoom?.door; if (d) G.world.addBox({ x: d.x + 1.5, y: d.y - 1, z: d.z, w: .5, h: 6, d: 8, climb: false, cam: false, tag: 'sill' }); } // nobody goes in to the Sun
     // budget: weld the town, the camp and the market; then one eye decides what is cut stone and what is a plain wall
     const ring = L.state.ring = buildRing(L), T = L.state.T = thrift(city, { drop: cleared, shade: ring.casters }), old = city.update, flags = new THREE.Group(); flags.name = 'banners'; for (const o of [...city.group.children]) if (o.name === 'bannerColossal') flags.add(o); city.group.add(flags); for (const g of [flags, N.group, L.state.camp, L.state.life, L.state.storeGroup, L.state.post]) if (g) weldStatic(g, { cell: g === N.group ? 120 : g === L.state.life ? 110 : 1e9 });
-    T.near(L.state.life, 105); T.near(L.state.storeGroup, 70); T.near(L.state.camp, 170); T.near(N.group, 190); T.near(flags, 260);
+    for (const [g, c, n] of [[L.state.life, .022, 15000], [L.state.storeGroup, .022, 15000], [L.state.camp, .02, 6000]]) try { if (g) thin(g, c, n); } catch (e) { console.warn("thin", e.message, e.stack); }
+    for (const [z, w] of [[-26, 9], [0, 14], [26, 9], [118, 4]]) { const y = axisY(z), slab = new THREE.Mesh(new THREE.BoxGeometry(2.3, .3, w), mat({ color: '#57504a', surf: 'stone', rough: .8 })); for (const [x, t] of [[-64.3, .085], [-73.8, -.08]]) { const q = slab.clone(); q.position.set(x, y + t - .15, z); q.receiveShadow = true; L.group.add(q); G.world.addBox({ x, y: y + t - .3, z, w: 2.3, h: .3, d: w, tag: 'bridgehead', cam: false }); } } // the bridges over the Saphy, carried to both banks
+    T.near(L.state.life, 105); T.near(L.state.storeGroup, 70); T.near(L.state.camp, 170); T.near(N.group, 190); T.near(flags, 260); { const g = city.group.getObjectByName('golden garden'); if (g) T.near(g, 62); }
     city.update = dt => { old(dt); T.update(G.camera.position); ring.update(G.camera.position); }; T.update(G.camera.position);
+    { const m = new THREE.Mesh(new THREE.CircleGeometry(4.55, 28).rotateX(-Math.PI / 2), mat({ color: '#6e5636', surf: 'none', rough: 1, rim: 0 })); m.position.set(-40, 21.26, 33); m.name = 'rushes'; L.group.add(m); } // rushes on the tower floor: bare polished stone up there flashed like a mirror across the valley
+    L.state.ground = []; G.scene.traverse(o => { if (o.name === 'caster' && o.castShadow) L.state.ground.push(o); });
     installBot();
     try { const { mapRoad, mapMark } = await import('../ui/map.js'); mapRoad(city.path.descent); mapRoad(city.path.street); for (const [k, label] of [['plaza', 'Haukaypata'], ['kusipata', 'Kusipata'], ['coricanchaGate', 'Coricancha'], ['summit', 'Sunturwasi'], ['fortress', 'Sacsayhuaman']]) { const a = city.anchors[k]; a && mapMark({ x: a.x, z: a.z, label, kind: 'place' }); } } catch { }
   },

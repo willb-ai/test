@@ -1,11 +1,12 @@
 // LIMA, the floor. He is down; the voice he has been confessing to comes in from the door and sits lower than he ever sat; and then one stroke. Owner: level lima.
 // Order, words and silences are the script's. Nothing is explained by the picture that the lines leave open: nobody in the room looks at him.
 import * as THREE from 'three';
-import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, bark, bg, anim, sfx, tick, keep, chess, clamp, damp, lerp, smooth, stroke, top, white, still, pulling, hang, reply, shot, bounce, bare } from './lima_kit.js';
+import { noGoal, G, S, W, F1, F2, LINE, PI, V3, st, stage, N, bark, bg, anim, sfx, tick, keep, chess, clamp, damp, lerp, smooth, stroke, top, white, still, pulling, hang, reply, shot, bounce, bare } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { cook, beam } from './lima_noon.js';
 import { mat } from '../render/materials.js';
+import { play_visitor, play_open } from '../cinema/lima.js';
 const Z0 = LINE.z, v = new V3();
 const bone = (a, n) => { const b = a.human.bones?.[n]; if (!b) return a.pos.clone().setY(a.pos.y + .3); b.updateWorldMatrix(true, false); return b.getWorldPosition(new V3()); };
 /** the small load: a square of cloth with its corners drawn up over whatever it is */
@@ -17,7 +18,7 @@ export const floor = [
   stage('floor', {
     at: [.25, F2, Z0 - 3.7, 0], dress: 'armed', sky: 'noon', skyO: { deep: .55, exposure: 1, sunI: 1.05 }, music: null, amb: 'silence', fadeIn: .01,
     async setup(L) {
-      const p = G.player; p.freeze(true); p.ghost = true; st().line = stroke(L, { x: -LINE.half, z: Z0 }, { x: LINE.half, z: Z0 }, F2, { w: .035 }); st().line.set(1); st().board = await chess(L, A.board.x, F1 + .775, A.board.z); st().beam = beam(1.15); bounce(.5, .3); keep(G.fx.ambient('motes', { amount: 1 }));
+      const p = G.player; p.freeze(true); p.ghost = true; st().line = stroke(L, { x: -LINE.half, z: Z0 }, { x: LINE.half, z: Z0 }, F2, { w: .035 }); st().line.set(1); st().board = await chess(L, A.board.x, F1 + .775, A.board.z); st().beam = beam(.7); bounce(.5, .28); keep(G.fx.ambient('motes', { amount: 1 }));
       // where his hand falls when he reaches: measured on whatever body he has today
       p.playRaw('die_cross', { hold: true }); const read = t => { for (let i = 0; i < 40; i++) { if (p.anim.clip !== 'die_cross') p.playRaw('die_cross', { hold: true }); p.anim.seek(t); p.human.update(.03); } p.root.updateMatrixWorld(true); const h = bone(p, 'handR'); return { x: h.x - p.pos.x, z: h.z - p.pos.z }; }; const a = read(5), b = read(6.1); st().hand = { a, b }; p.anim.stop?.(0);
       const put = (id, c, x, y, z, yaw, o = {}) => { const q = N(L, id, c, [x, y, z, yaw], { ...o }); q.nonCombat = true; q.anim.setStance('combat'); return q; };
@@ -60,7 +61,9 @@ export const floor = [
       bg(async () => { await L.until(() => wait > 7 || touch); if (!touch) { told = true; G.ui.hint('Pull down', 6); } await L.until(() => wait > 20 || d >= 1); if (d <= 0 && !asked) { asked = true; await L.say(...S.morning.map(l => [l[0] === 'atahualpa_captive' ? 'voice' : l[0], l[1], { ...l[2], walk: true }])); } });
       await L.until(() => d >= 1); void told; far(); const ps = p.pos.clone(); let q = 0; p.control = dt => { q += dt; p.vel.set(0, 0, 0); p.pos.copy(ps); p.yaw = 0; if (p.anim.clip !== 'die_cross') p.playRaw('die_cross', { hold: true }); const s = q < 1.1 ? 6.1 : lerp(7.7, 9.9, smooth(0, 3.4, q - 1.1)); p.anim.seek(s); };
       // he lowers his face to it
-      await L.wait(8.2); await L.fade(true, .05); G.audio.music(null, { fade: 0 }); await L.wait(3); await L.say(...S.last_word); await L.wait(3.5); p.control = null; bare(false); L.unlock('lima'); L.unlock('measure'); L.unlock('struck2'); L.unlock('world_turned'); st().done = true;
+      await L.wait(8.2); G.audio.music(null, { fade: 0 }); bare(false);
+      // and the picture gets up and goes out by every door nobody shut
+      await play_open(L, { black: true }); G.mode = 'cutscene'; G.ui.fade(true, 0); await L.wait(3); await L.say(...S.last_word); await L.wait(3.5); p.control = null; bare(false); L.unlock('lima'); L.unlock('measure'); L.unlock('struck2'); L.unlock('world_turned'); st().done = true;
     }, out: 'cut',
   }),
 ];

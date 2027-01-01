@@ -90,21 +90,21 @@ def neckline(X):
     return X
 def unku_mesh(L, c, width, drop_, design=None, sheet=()):
     """design(ix, iy, nx, ny) -> slot per cell. sheet: slots whose pattern is the sheet of 9 x 9 squares of two cells; the others take the whole face of the cloth"""
-    X0 = c.X; c.X = span(neckline(X0)); m = c.mesh(STR[L]); c.X = X0; X, Y = face_uv(m, width); nx, ny = int(round(width / CELL)), int(round(drop_ / CELL)); ix, iy = X.mean(1) / width * nx, Y.mean(1) / drop_ * ny; s = np.zeros(len(m.T), int) if design is None else design(ix, iy, nx, ny); m.PU = np.stack([X / width, 1 - Y / drop_], -1)
+    X0 = c.X; c.X = span(neckline(X0)); m = c.mesh(STR[L], lift=(0, .003, .009)[L]); c.X = X0; X, Y = face_uv(m, width); nx, ny = int(round(width / CELL)), int(round(drop_ / CELL)); ix, iy = mid(m, X) / width * nx, mid(m, Y) / drop_ * ny; s = np.zeros(len(m.T), int) if design is None else design(ix, iy, nx, ny); m.PU = np.stack([X / width, 1 - Y / drop_], -1)
     t = np.isin(s, sheet); w = 18.; gx, gy = X / width * nx / w, Y / drop_ * ny / w; bx, by = np.floor(gx.mean(1, keepdims=True)), np.floor(gy.mean(1, keepdims=True)); fx, fy = gx - bx, gy - by; fx = np.where(by % 2 == 1, 1 - fx, fx); m.PU[t] = np.stack([fx, 1 - fy], -1)[t]; m.rim(.0045); n = len(s); e = len(m.T) - n; s = np.r_[s, np.tile(s[m._bi % n], e // len(m._bi))]
     if L == 0: q = m.P[m.P[:, 1] < m.P[:, 1].min() + .12]; a = np.arctan2(q[:, 0], q[:, 2]) // .4; print('  hem from %.3f to %.3f' % (min(q[a == k, 1].min() for k in np.unique(a)), max(q[a == k, 1].min() for k in np.unique(a))))
     o = []   # one mesh per slot, sharing positions so normals still weld
     for k in np.unique(s): q = m.copy(); q.T, q.UV, q.PU = m.T[s == k], m.UV[s == k], m.PU[s == k]; q.slot = int(k); u, inv = np.unique(q.T, return_inverse=True); q.P, q.ids, q.bw, q.T = q.P[u], q.ids[u], q.bw[u], inv.reshape(-1, 3); o.append(q)
     return o
 def vee(ix, iy, nx, h): return iy < h - np.floor(np.abs(ix - nx / 2) / 2) * 2   # a yoke stepped two cells at a time
-def lord(ix, iy, nx, ny): s = np.zeros(len(ix), int); s[vee(ix, iy, nx, 16)] = 1; s[(iy > 21.9) & (iy < 26.1)] = 2; s[iy > ny - 2] = 3; return s
+def lord(ix, iy, nx, ny): s = np.zeros(len(ix), int); s[vee(ix, iy, nx, 16)] = 1; s[(iy > 21.9) & (iy < 26.1)] = 2; s[iy > ny - 2.05] = 3; return s
 LEGS_IN = lambda lo: (y > lo) & (y < 1.02) & (ARMS < .25)   # legs inside a skirt: always removed. The ray test fails there, because the legs of the A-pose stand wider than the draped cloth
-TUN = lambda hem: dict(layer=3, hide=.26, erode=1, hide_sel=(y > hem + .04) & (y < 1.40) & (ARMS < .25) & (HEADW < .3), force=LEGS_IN(hem + .04)); TUNIC = TUN(.56)   # everything a tunic covers is removed, so a striding thigh can never come through the cloth
+TUN = lambda hem: dict(layer=3, hide=.26, erode=1, hide_sel=(y > hem + .01) & (y < 1.40) & (ARMS < .25) & (HEADW < .3), force=LEGS_IN(hem + .01)); TUNIC = TUN(.56)   # everything a tunic covers is removed, so a striding thigh can never come through the cloth
 def wool(c, yoke, belt='tocapu_sheet', hem='hem_zig'): return cols(cloth=(c, 'cumbi'), yoke=(yoke, 'cumbi'), belt=('#ffffff', 'cumbi', belt), hem=('#ffffff', 'cumbi', hem))
 LORD = (36 * CELL, 44 * CELL)
 @garment(slots=wool('#a3231f', '#1b1514'), **TUNIC)
 def unku(L): return unku_mesh(L, unku_cloth(*LORD), *LORD, lord, (2,))                                     # a lord's tunic of qompi, to the knee
-def sapa(ix, iy, nx, ny): s = np.zeros(len(ix), int); s[vee(ix, iy, nx, 18)] = 1; s[vee(ix, iy, nx, 14)] = 0; s[(iy >= 19) & (iy < 20)] = 1; s[(iy >= 20) & (iy < 28)] = 2; s[(iy >= 28) & (iy < 29)] = 1; s[iy > ny - 2] = 3; return s
+def sapa(ix, iy, nx, ny): s = np.zeros(len(ix), int); s[vee(ix, iy, nx, 18)] = 1; s[vee(ix, iy, nx, 14)] = 0; s[(iy >= 19) & (iy < 20)] = 1; s[(iy >= 20) & (iy < 28)] = 2; s[(iy >= 28) & (iy < 29)] = 1; s[iy > ny - 2.05] = 3; return s
 @garment(slots=wool('#a3182a', '#e0a82c'), **TUNIC)
 def unku_sapa(L): return unku_mesh(L, unku_cloth(*LORD), *LORD, sapa, (2,))                               # the Inca's own: a broad belt of four rows of squares, the stepped yoke drawn in outline
 def checker(ix, iy, nx, ny): s = ((np.floor(ix / 4) + np.floor(iy / 4)) % 2).astype(int) * 4; s[vee(ix, iy, nx, 16)] = 1; return s
@@ -127,7 +127,7 @@ def mantle_cloth(key, under, bend=.05, **k): return once(('mantle', key, str(k))
 def mantle_mesh(L, c, cloak=.9, rim=.005, edge=2, cell=.024):
     X = c.X; k = ss(1.36, 1.12, X[:, 1]) * cloak * (.45 + .55 * ss(.06, -.06, X[:, 2])); ua = B.W[:, [BI[b] for b in BONES if b[:-1] in ('upperArm', 'upSw', 'foreArm')]].sum(1) > .6; d = cKDTree(posed(B.X, B.W, STAND)[ua & B.skin]).query(X)[0]; k *= 1 - .6 * np.exp(-(d / .09) ** 2) * ss(.80, 1.0, X[:, 1]); c.weights(cloak=k, sm=25)
     if not hasattr(c, 'eased'): t = cKDTree(posed(B.X, B.W, STAND)[ua & B.skin]); e = ss(1.30, 1.18, X[:, 1]) * np.exp(-(d / .10) ** 2) * ss(.86, .98, X[:, 1]); q = posed(B.X, B.W, STAND)[ua & B.skin][t.query(X, k=12)[1]].mean(1); c.X = X + unit((X - q) * [1, 0, 1]) * (.030 * e)[:, None]; c.eased = 1   # room for the elbow
-    m = c.mesh(STR[L]); u, v = c.uv[:, 0], c.uv[:, 1]; U, V = m.UV[..., 0].mean(1), m.UV[..., 1].mean(1); w = edge * cell; b = (np.abs(U) > u.max() - w) | (V < v.min() + w) | (V > v.max() - w * .5); m.pattern(u.min(), u.max(), v.min(), v.max()); m.rim(rim); n = len(b); b = np.r_[b, np.tile(b[m._bi % n], (len(m.T) - n) // len(m._bi))]; o = []
+    m = c.mesh(STR[L], lift=(0, .005, .016)[L]); u, v = c.uv[:, 0], c.uv[:, 1]; U, V = mid(m, m.UV[..., 0]), mid(m, m.UV[..., 1]); w = max(edge, STR[L]) * cell; b = (np.abs(U) > u.max() - w) | (V < v.min() + w) | (V > v.max() - w * .5); m.pattern(u.min(), u.max(), v.min(), v.max()); m.rim(rim); n = len(b); b = np.r_[b, np.tile(b[m._bi % n], (len(m.T) - n) // len(m._bi))]; o = []
     for s, k_ in ((0, ~b), (1, b)): q = m.copy(); q.T, q.UV, q.PU = m.T[k_], m.UV[k_], m.PU[k_]; q.slot = s; uu, inv = np.unique(q.T, return_inverse=True); q.P, q.ids, q.bw, q.T = q.P[uu], q.ids[uu], q.bw[uu], inv.reshape(-1, 3); o.append(q)
     return o
 def knot(c, slot=0, r=.016):   # the two corners tied: a small turban of cloth on the breast
@@ -140,9 +140,9 @@ def yacolla(L): c = mantle_cloth('lord', U_LORD, **YAC); return mantle_mesh(L, c
 def cloak_bat(L): c = mantle_cloth('lord', U_LORD, bend=.03, **BAT); return mantle_mesh(L, c, cell=.0255) + knot(c, r=.014)   # the Inca's cloak of vampire bat hair, softer than silk
 # ================================================================== women
 def acsu_cloth(): return once('acsu', lambda: gown().sim(200, fold=.005, bend=.05).smooth(3).weights(skirt=(1.0, .74)))
-@garment(layer=3, slots=cols(cloth=('#7a2f3a', 'cumbi'), hem=('#7a2f3a', 'cumbi')), hide=.26, erode=1, hide_sel=(y > .22) & (y < 1.36) & (ARMS < .25) & (HEADW < .3), force=LEGS_IN(.22))
+@garment(layer=3, slots=cols(cloth=('#7a2f3a', 'cumbi'), hem=('#7a2f3a', 'cumbi')), hide=.26, erode=1, hide_sel=(y > .17) & (y < 1.36) & (ARMS < .25) & (HEADW < .3), force=LEGS_IN(.17))
 def acsu(L):
-    c = acsu_cloth(); X0 = c.X; c.X = span(X0, half=.10); m = c.mesh(STR[L]); c.X = X0; m.pattern(-c.per / 2, c.per / 2, .10, 1.5); vt = m.UV[..., 1].max(1); rows = np.unique(np.round(vt, 4)); h = vt < rows[np.argmin(np.abs(rows - .21))] + 1e-3; m.rim(.0045); n = len(h); h = np.r_[h, np.tile(h[m._bi % n], (len(m.T) - n) // len(m._bi))]; o = []
+    c = acsu_cloth(); X0 = c.X; c.X = span(X0, half=.10); m = c.mesh(STR[L], lift=(0, .003, .009)[L]); c.X = X0; m.pattern(-c.per / 2, c.per / 2, .10, 1.5); vt = m.UV[..., 1].max(1); rows = np.unique(np.round(vt, 4)); h = vt < rows[np.argmin(np.abs(rows - .21))] + 1e-3; m.rim(.0045); n = len(h); h = np.r_[h, np.tile(h[m._bi % n], (len(m.T) - n) // len(m._bi))]; o = []
     for s, k_ in ((0, ~h), (1, h)): q = m.copy(); q.T, q.UV, q.PU = m.T[k_], m.UV[k_], m.PU[k_]; q.slot = s; uu, inv = np.unique(q.T, return_inverse=True); q.P, q.ids, q.bw, q.T = q.P[uu], q.ids[uu], q.bw[uu], inv.reshape(-1, 3); o.append(q)
     return o
 @garment(layer=7, slots=cols(cloth=('#b5232e', 'cumbi'), border=('#b5232e', 'cumbi')), hide=0)
@@ -195,14 +195,19 @@ def earspools(L):
             up_ = tube([q + u * .016, q + u * .027 + [-sg * .003, 0, 0], q + u * .040 + [-sg * .010, 0, 0]], [.0048, .0060, .007], 6, flat=1.3); up_.slot = 1; o.append(up_)
         rivet(o[k0:], c + [0, .040, -.002], HEADW > .5)
     return rigid(o, ('head', 1))
+class _Spanned:   # the tunic as it is shipped: neck opened, skirt bridged
+    def __init__(s, c): s.c = c; s.X = span(neckline(c.X))
+    def solid(s): return s.c.solid()
 COLL = lambda L: [22, 14, 8][L]
-def collar(L, rows, key='lord', cl=U_LORD, y0=1.47, slab=None):
+def collar(L, rows, key='lord_s', cl=lambda: [_Spanned(c) for c in U_LORD()], y0=1.47, slab=None):
     """ornaments strung in rows round the neck and lying on the breast. rows: (radius x, radius z front, count, builder(c, n, up, L) -> [(Mesh, slot)])"""
     o = []
     for rx_, rz_, n, sag, build in rows:
         n = max(6, int(n * [1, .7, .45][L])); a = (np.arange(n) + .5) / n * 2 * PI; P = np.stack([np.sin(a) * rx_, np.full(n, 1.62), -.012 + np.where(-np.cos(a) > 0, -np.cos(a) * rz_, -np.cos(a) * rx_ * .82)], 1); q, N = onto(key, cl(), P, [0, -1, 0], .0); front = P[:, 2] > .085
         if front.any(): P2 = np.stack([P[front, 0], 1.462 - (P[front, 2] - .06) * sag, np.full(front.sum(), .6)], 1); q2, N2 = onto(key, cl(), P2, [0, 0, -1], .0); q[front], N[front] = q2, N2
-        for i in range(n): up = np.array([0, 1.6, .0]) - q[i] * [1, 1, 1]; o += [(m, s) for m, s in build(q[i], unit(N[i] + .25 * unit(q[i] - [0, 1.3, 0])), up, L)]
+        for i in range(n):
+            if q[i, 1] > 1.50: continue   # nothing under the thread there
+            up = np.array([0, 1.6, .0]) - q[i] * [1, 1, 1]; o += [(m, s) for m, s in build(q[i], unit(N[i] + .25 * unit(q[i] - [0, 1.3, 0])), up, L)]
     for m, s in o: m.slot = s
     return rigid([rivet([m], m.P.mean(0))[0] for m, _ in o], ('chest', .92), ('neck', .08))
 def emerald(w):
@@ -210,14 +215,14 @@ def emerald(w):
     return f
 def bead(r, slot=0): return lambda c, n, up, L: [(boss(c + n * r * .6, n, up, [(0, r), (r * .7, r * .7), (r, 0), (r * .8, -r * .6)], [8, 5, 3][L]), slot)]
 @garment(layer=6, slots=cols(gold=('#e2b64e', 'gold'), stone=('#0c7a48', 'gem')), hide=0)
-def collar_emerald(L): return collar(L, [(.088, .100, 30, .2, bead(.0052)), (.108, .128, 20, .55, emerald(.0095)), (.128, .156, 38, .8, bead(.0048))])
-def disc_(L, R, rays=0, yc=1.255, slab=None, key='lord', cl=U_LORD):
-    c, n = onto(key, cl(), [[0, yc, .6]], [0, 0, -1], .006); c = c[0]; n = np.array([0, .10, 1.]); nu = [36, 18, 9][L]; pr = [(0, .012), (R * .16, .0115), (R * .2, .008), (R * .55, .0075), (R * .6, .0105), (R * .72, .0105), (R * .77, .007), (R * .93, .005), (R * .97, .0075), (R, .005), (R, .001)]; pr = pr if L == 0 else [pr[i] for i in (0, 3, 5, 7, 10)]; o = [boss(c, n, [0, 1, 0], pr, nu)]
+def collar_emerald(L): return collar(L, [(.084, .104, 44, .35, bead(.0052)), (.104, .132, 26, .62, emerald(.0098)), (.124, .160, 60, .85, bead(.0050)), (.132, .170, 64, .92, bead(.0042))])
+def disc_(L, R, rays=0, yc=1.255, slab=None, key='lord_s', cl=U_LORD):
+    g_ = np.linspace(-.9, .9, 7) * R; c, n = onto(key, [_Spanned(k_) for k_ in cl()], [[a_, yc + b_, .6] for a_ in g_ for b_ in g_], [0, 0, -1], .004); c = np.array([0, yc, np.percentile(c[:, 2], 90)]); n = np.array([0, .10, 1.]); nu = [36, 18, 9][L]; pr = [(0, .012), (R * .16, .0115), (R * .2, .008), (R * .55, .0075), (R * .6, .0105), (R * .72, .0105), (R * .77, .007), (R * .93, .005), (R * .97, .0075), (R, .005), (R, .001)]; pr = pr if L == 0 else [pr[i] for i in (0, 3, 5, 7, 10)]; o = [boss(c, n, [0, 1, 0], pr, nu)]
     if L == 0:
         for a in np.arange(20) / 20 * 2 * PI: p = c + np.array([np.cos(a), np.sin(a), -.10 * np.sin(a)]) * R * .85; o.append(boss(p + unit(n) * .005, n, [0, 1, 0], [(0, .0035), (.0024, .0025), (.0034, 0)], 6))
     for i in range(rays if L < 2 else rays // 2): a = i / (rays if L < 2 else rays // 2) * 2 * PI; d = np.array([np.cos(a), np.sin(a), -.10 * np.sin(a)]); s_ = np.array([-np.sin(a), np.cos(a), 0]); l = R * (.42 if i % 2 else .26); wv = np.array([0, .25, 0]) if i % 2 else 0; o.append(loft(np.array([[c + d * R * .97 - s_ * .006, c + d * R * .97 + [0, 0, .005], c + d * R * .97 + s_ * .006], [c + d * (R + l * .55) - s_ * .0045, c + d * (R + l * .55) + [0, 0, .004], c + d * (R + l * .55) + s_ * .0045], [c + d * (R + l), c + d * (R + l) + [0, 0, .001], c + d * (R + l)]]), closed=False))
     rivet(o, [0, yc, .15]); top = c + np.array([0, R * .9, 0]); a = np.linspace(0, 1, [9, 6, 4][L])
-    for s in (-1, 1): P = np.stack([s * (.02 + .07 * a), np.full(len(a), 0.), np.zeros(len(a))], 1); P[:, 1] = top[1] + (1.44 - top[1]) * a; q, _ = onto(key, cl(), P * [1, 1, 0] + [0, 0, .6], [0, 0, -1], .006); t = tube(q, .0035, [5, 4, 3][L]); t.slot = 1; o.append(t)
+    for s in (-1, 1): P = np.stack([s * (.02 + .07 * a), np.full(len(a), 0.), np.zeros(len(a))], 1); P[:, 1] = top[1] + (1.44 - top[1]) * a; q, _ = onto(key, cl(), P * [1, 1, 0] + [0, 0, .6], [0, 0, -1], .009); t = tube(q, .0035, [5, 4, 3][L]); t.slot = 1; o.append(t)
     return rigid(o, ('chest', 1))
 @garment(layer=6, slots=cols(metal=('#dcae48', 'gold'), cord=('#8e1626', 'plait')), hide=0)
 def disc(L): return disc_(L, .060)        # a warrior's reward, given by the Inca: gold, silver or bronze
@@ -232,7 +237,6 @@ def leg_fringe(L, s_, n, len_, out=.010, slots=(0, 1), ax=('shin', 'foot')):
     return o
 @garment(layer=4, slots=cols(band=('#d9a32a', 'plait'), fringe=('#b5162a', 'fringe')), hide=0)
 def kneefringe(L): return leg_fringe(L, .10, 52, .058)
-def knuckles(M): return M
 @garment(layer=2, slots=cols(strap=('#7a5a3a', 'plait'), sole=('#5a4030', 'leather'), plate=('#e0b04a', 'gold')), hide=0)
 def sandals(L): return usuta(L, False)
 @garment(layer=2, slots=cols(strap=('#c8a050', 'plait'), sole=('#d8a848', 'gold'), plate=('#e0b04a', 'gold')), hide=0)
@@ -405,7 +409,7 @@ def chasqui_plume(L):   # the runner's white tuft, seen from far along the road
     return rigid(o, ('head', 1))
 @garment(layer=6, slots=cols(shell=('#b5543c', 'gem'), white=('#e6dccb', 'gem'), gold=('#dcae48', 'gold')), hide=0)
 def shell_collar(L):   # spondylus and mother of pearl, in rows
-    plate = lambda w, sl: (lambda c, n, up, L_: [(boss(c + n * .003, n, up, [(0, .0045), (w * .7, .0040), (w, .0012), (w, -.003)], [6, 4, 3][L_], squash=1.25), sl)]); return collar(L, [(.086, .096, 34, .1, plate(.0075, 1)), (.102, .118, 36, .5, plate(.0085, 0)), (.119, .141, 40, .7, plate(.0085, 1)), (.136, .164, 42, .9, plate(.009, 0)), (.150, .183, 44, 1., bead(.0042, 2))])
+    plate = lambda w, sl: (lambda c, n, up, L_: [(boss(c + n * .003, n, up, [(0, .0045), (w * .7, .0040), (w, .0012), (w, -.003)], [6, 4, 3][L_], squash=1.25), sl)]); return collar(L, [(.084, .104, 40, .35, plate(.0078, 1)), (.098, .123, 44, .58, plate(.0088, 0)), (.113, .143, 48, .76, plate(.0088, 1)), (.128, .163, 54, .9, plate(.0092, 0)), (.139, .178, 74, 1., bead(.0042, 2))])
 def pelt_cloth(): return once('pelt', lambda: mantle(width=.90, length=.80, knot=.35).sim(190, arm=(ARM0, ARM0), over=U_SHORT(), bend=.15, fold=.006, gap=.009, fric=.3).smooth(3))
 @garment(layer=7, slots=cols(cloth=('#c8a068', 'fur', 'ocelot'), border=('#c8a068', 'fur', 'ocelot')), hide=0)
 def pelt(L): return mantle_mesh(L, pelt_cloth(), cloak=.7, rim=.010)   # the skin of a forest cat over the shoulders
@@ -413,12 +417,12 @@ def pelt(L): return mantle_mesh(L, pelt_cloth(), cloak=.7, rim=.010)   # the ski
 def yacolla_short(L): c = once('ysh', lambda: mantle(width=1.02, length=.78, knot=.37).sim(200, arm=(ARM0, ARM0), over=[unku_cloth(*PLAIN, bend=.10)], bend=.09, fold=.006, gap=.011, fric=.15).smooth(3)); return mantle_mesh(L, c) + knot(c)   # a commoner's or soldier's mantle
 @garment(layer=7, slots=cols(cloth=('#4a1620', 'cumbi'), border=('#4a1620', 'cumbi')), hide=0)
 def yacolla_war(L):   # a general's mantle, over the quilted armour
-    def f(): c = mantle(width=1.14, length=1.0, knot=.42, nape=(1.478, -.115), tie=(1.335, .205)); return c.sim(210, arm=(ARM0, ARM0), over=[Solid(*quilted(0)[:2])], bend=.05, fold=.006, gap=.012, fric=.12).smooth(3)
+    def f(): c = mantle(width=1.18, length=1.04, knot=.48, nape=(1.478, -.115), tie=(1.262, .215)); return c.sim(210, arm=(ARM0, ARM0), over=[Solid(*quilted(0)[:2])], bend=.05, fold=.006, gap=.012, fric=.12).smooth(3)
     c = once('ywar', f); return mantle_mesh(L, c) + knot(c)
 @garment(layer=6, slots=cols(cord=('#a08a62', 'plait')), hide=0)
 def ropes(L):   # a captive's cords over arms and breast
     o = []; pts = posed(B.X, B.W, STAND)[B.skin & (HEADW < .3)]; pts = pts[(pts[:, 1] > 1.0)]; pts = np.vstack([pts, unku_cloth(*LORD).X])
-    for yy, t in ((1.315, .12), (1.290, -.08), (1.262, .05)): m = hoop(outline(pts, [0, yy, .02], [t, -1, 0], [0, 0, -1], NU[L], .008, .012), .0075, [7, 5, 3][L]); o.append(m)
+    for yy, t in ((1.315, .12), (1.290, -.08), (1.262, .05)): m = hoop(outline(pts, [0, yy, .02], [t, -1, 0], [0, 0, -1], NU[L], .001, .004), .0075, [7, 5, 3][L]); o.append(m)
     return rigid(o, ('chest', 1))
 KH = lambda L: [30, 16, 7][L]
 @garment(layer=9, slots=cols(cord=('#b8a47c', 'plait'), cord2=('#7c3a26', 'plait'), cord3=('#2c3e5c', 'plait'), cord4=('#4a3626', 'plait')), hide=0)
@@ -438,11 +442,6 @@ def mask_gold(L):   # a dead king in state: the face covered with beaten gold
 import glib; HID = glib.hidden
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a and a[0] == 'pv':   # quick look at raw cloth
-        sys.path.insert(0, '/tmp/claude-0/s/379605983975/scratchpad/inca'); from pv import pv; rm = np.cumsum(B.skin) - 1; pb = posed(B.X, B.W, STAND)[B.skin]; cs = {'unku': lambda: [unku_cloth(*LORD)], 'short': lambda: [unku_cloth(*SHORT, bend=.09, cinch=CINCH)], 'yacolla': lambda: [unku_cloth(*LORD), mantle_cloth('lord', U_LORD, **YAC)], 'cloak_bat': lambda: [unku_cloth(*LORD), mantle_cloth('lord', U_LORD, bend=.03, **BAT)], 'acsu': lambda: [acsu_cloth()]}[a[2]]()
-        it = [(pb, rm[B.T], (.7, .5, .4))]
-        for c, k in zip(cs, ((.8, .2, .15), (.5, .35, .7))): u, F = c.solid(); F = np.array(F); it.append((c.X[u], np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]), k))
-        pv(it, a[1], views=(0, 35, 90, 180)); sys.exit()
     for n in a or list(G):
         f, kw = G[n]; kw = dict(kw); hat = kw.pop('hat', False); sel = kw.pop('hide_sel', None); force = kw.pop('force', None); glib.hidden = HID if force is None else (lambda *a, _f=force: HID(*a) | _f); print(n)
         if not hat: sel = (HEADW < .5) if sel is None else sel & (HEADW < .5)

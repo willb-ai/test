@@ -1,5 +1,5 @@
 """Cloth that was really dropped on the body: flat woven panels, simulated with Blender's cloth solver on the template standing with its arms down, then taken back to the A-pose every
-garment is stored in. At run time a figure at rest therefore shows exactly the simulated folds. Used by garments_inca.py; see docs/CHARACTERS.md "Draped cloth".
+garment is stored in. At run time a figure at rest therefore shows exactly the simulated folds. Used by garments_inca.py.
   C = Cloth(P, grid, ...)   a sheet or a closed sack of woven cells; C.uv is the flat cloth in metres, so weave and pattern are always true
   C.sim(frames, arms=(from, to), over=[other Cloth, ...])
   C.mesh(stride, ...)       -> glib.Mesh in the A-pose, every `stride`-th thread (LODs)"""
@@ -114,22 +114,29 @@ class Cloth:
     def mesh(s, stride=1, lift=0., keep=None, tile=None):
         """LOD mesh in the A-pose, bound to the nearest skin. tile: pattern window (u0,u1,v0,v1) on the flat cloth"""
         ev = lambda n: np.unique(np.r_[np.arange(0, n - 1, stride), n - 1]); r, c = ev(s.nv), ev(s.nu)
-        if s.slit: a, b = s.slit; c = np.r_[np.arange(0, a + 1, stride), np.arange(b, s.nu, stride)]   # the slit column and its twin must survive
+        if s.slit:   # the slit column and its twin must survive; the other lines stay on multiples of the stride counted from the edge and from the shoulder, so a coarse quad never straddles two squares of a design
+            a, b = s.slit; k = np.unique(np.r_[np.arange(0, s.nu - b + a, stride), a, s.nu - 1 - b + a]); c = np.r_[k[k <= a], k[k >= a] - a + b]; h = (s.nv - 1) // 2; n_ = np.arange(0, h + 1, stride); r = np.unique(np.r_[h - n_, h + n_, 0, s.nv - 1])
         g = s.i[np.ix_(r, c)]; a, b, cc, d = g[:-1, :-1], g[:-1, 1:], g[1:, 1:], g[1:, :-1]; q = np.stack([a, b, cc, d], -1).reshape(-1, 4)
         if getattr(s, 'gaps', None) is not None: q = q[~s.gaps(q)]
-        X = s.X; diag = np.linalg.norm(X[q[:, 0]] - X[q[:, 2]], axis=1) <= np.linalg.norm(X[q[:, 1]] - X[q[:, 3]], axis=1); T = np.concatenate([np.where(diag[:, None], q[:, [0, 1, 2]], q[:, [0, 1, 3]]), np.where(diag[:, None], q[:, [0, 2, 3]], q[:, [1, 2, 3]])]); UV = s.uv[T]; T = s.map[T]; fine = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, UV = T[fine], UV[fine]
-        V = unposed(X, s.W, STAND); uu, inv = np.unique(T, return_inverse=True); m = Mesh(V[uu], inv.reshape(-1, 3)); m.UV = UV.copy()
+        X = s.X; diag = np.linalg.norm(X[q[:, 0]] - X[q[:, 2]], axis=1) <= np.linalg.norm(X[q[:, 1]] - X[q[:, 3]], axis=1); T = np.concatenate([np.where(diag[:, None], q[:, [0, 1, 2]], q[:, [0, 1, 3]]), np.where(diag[:, None], q[:, [0, 2, 3]], q[:, [1, 2, 3]])]); UV = s.uv[T]; T = s.map[T]; quad = np.tile(np.arange(len(q)), 2); fine = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, UV, quad = T[fine], UV[fine], quad[fine]
+        V = unposed(X, s.W, STAND); uu, inv = np.unique(T, return_inverse=True); m = Mesh(V[uu], inv.reshape(-1, 3)); m.UV = UV.copy(); m.quad = quad
         if s.out(m, X[uu]): m.T = m.T[:, [0, 2, 1]]; m.UV = m.UV[:, [0, 2, 1]]
         pb = posed(B.X, B.W, STAND); m.ids, m.bw, _ = closest_bary(X[uu], pb, B.T); tree = cKDTree(m.P); W = s.W[uu]; m.wfn = lambda P, Wb: W[tree.query(P)[1]]; m.stand = X[uu]
         if tile: m.pattern(*tile)
+        if lift: m.P = m.P + normals(m.P, m.T) * lift
         return m
     def out(s, m, X): N = normals(X, m.T); c = X.mean(0); return ((X - c) * N)[:, [0, 2]].sum() < 0
 
-def bell_w(top=1.0, lo=.74, leg=.72):
+def mid(m, a):
+    """centre of each triangle's quad on the flat cloth, so both halves of a quad take the same colour"""
+    n = m.quad.max() + 1; lo, hi = np.full(n, 1e9), np.full(n, -1e9)
+    for k in range(3): np.minimum.at(lo, m.quad, a[:, k]); np.maximum.at(hi, m.quad, a[:, k])
+    return ((lo + hi) / 2)[m.quad]
+def bell_w(top=1.0, lo=.74, leg=.85):
     """a loose hem swings as one bell: front and back bones carry it, the thighs only push its sides, so it never divides between the legs"""
     LG = [BI[b] for b in BONES if b[:-1] in ('thigh', 'shin', 'foot', 'hip', 'thSw', 'kne')]
     def f(P, Wb):
-        x, y, z = P.T; t = ss(top, lo, y); s = ss(.02, .15, np.abs(x)) * leg; fr = ss(-.10, .12, z); sn = ss(.62, .30, y) * .85; W = dense(len(P), ('skirtF', t * (1 - s) * fr), ('skirtB', t * (1 - s) * (1 - fr)), ('thighL', t * s * (x > 0) * (1 - sn)), ('thighR', t * s * (x <= 0) * (1 - sn)), ('shinL', t * s * (x > 0) * sn), ('shinR', t * s * (x <= 0) * sn)); up = Wb.copy(); l = up[:, LG].sum(1); up[:, LG] = 0; up[:, BI['hips']] += l; return W + up * (1 - t)[:, None]
+        x, y, z = P.T; t = ss(top, lo, y); s = ss(.04, .17, np.abs(x)) * leg; fr = ss(-.10, .12, z); sn = ss(.62, .30, y) * .85; W = dense(len(P), ('skirtF', t * (1 - s) * fr), ('skirtB', t * (1 - s) * (1 - fr)), ('thighL', t * s * (x > 0) * (1 - sn)), ('thighR', t * s * (x <= 0) * (1 - sn)), ('shinL', t * s * (x > 0) * sn), ('shinR', t * s * (x <= 0) * sn)); up = Wb.copy(); l = up[:, LG].sum(1); up[:, LG] = 0; up[:, BI['hips']] += l; return W + up * (1 - t)[:, None]
     return f
 class Solid:
     """a finished mesh (stiff armour, helmet) other cloth may fall on"""

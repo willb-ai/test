@@ -48,7 +48,7 @@ addPerson('pizarro', {
   dust: .3, rust: .35, vary: seed => ({...overrides}) })      // vary: one entry for a whole company; keep the number of distinct results small (they are cached)
 ```
 Skin sheets: `eu_young eu_mid eu_old an_young an_mid an_old f_eu f_an f_old` (all balanced to one face colour; `tone` sets the real colour). Relief: `young mid old`.
-Outfit entry options: `{c: main colour, <slot name>: '#colour' | {c, fabric, pattern, tint, uv}}`. Fabrics: `cloth.js FABRIC`. Patterns: `patterns.js register(name, draw)`; `'name:arg,arg'`; at most 24 pattern layers alive.
+Outfit entry options: `{c: main colour, <slot name>: '#colour' | {c, fabric, pattern, tint, uv}}`. Fabrics: `cloth.js FABRIC`. Patterns: `patterns.js register(name, draw)`; `'name:arg,arg'`; at most 36 pattern layers alive (patterns.js MAX).
 
 ## Making a garment (`tools/blender/garments_*.py`, library `glib.py`)
 

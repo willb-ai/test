@@ -64,6 +64,7 @@ export const play_veil = scene({
   async setup(C) {
     keep(C); off(C); const b = B(C), an = b.anchors, T = an.throne; C.silence(0.3); C.amb('court'); b.veil(0); C.made.push(() => b.veil(C.a.lands ?? 1));
     C.hide(G.actors.filter(a => /^(ata|vw\d|w\d|noble|hernando|hh)$/.test(a.id || ''))); C.ata = await C.sapa('ata', 'atahualpa', T.x, T.z, T.yaw, { y: T.y, stance: 'sit' }); C.ata.noGravity = true; C.ata.play('sit_throne', { loop: true, fade: 0 }); { const sh = []; C.ata.root.traverse(o => { if (o.isMesh && o.castShadow) { sh.push(o); o.castShadow = false; } }); C.shade = () => { for (const o of sh) o.castShadow = true; sh.length = 0; }; }   /* one shape on the gauze, not two */ C.look(C.ata, new THREE.Vector3(...W(0, -9.6, 0.4)));
+    G.scene.traverse(o => { const u = o.userData.u?.uSit; if (u?.value?.isVector3) { const v = u.value.clone(); u.value.y -= 60; C.made.push(() => u.value.copy(v)); } });   // the cloth paints its own sitter; we have brought the man
     C.women = (an.veilWoman || []).slice(0, 2).map((a, i) => { const k = C.cast('veil' + i, 'mamacona', a.x, a.z, a.yaw, { y: a.y, mood: 'closed', hold: null, off: null }); k.noGravity = true; return k; });
     C.riders = [[an.parley, 'soto', 'black'], [an.parley2, 'hernando', 'grey']].map(([a, c, k]) => { const r = C.rider(c, c, a.x, a.z, WEST, k, { off: null, hold: null }); return r; });
     // the lords: barefoot, a token load on each back, foreheads toward the ground

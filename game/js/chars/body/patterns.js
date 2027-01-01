@@ -1,6 +1,6 @@
 // Woven, painted and embroidered designs as layers of one texture array. register(name, draw(ctx, w, h)) adds one; garments refer to it by name. Alpha < .5 marks metal thread.
 import * as THREE from 'three';
-const S = 512, MAX = 24, defs = new Map(), layers = new Map(); let tex = null;
+const S = 512, MAX = 36, defs = new Map(), layers = new Map(); let tex = null;
 export const register = (name, draw) => defs.set(name, draw);
 export function patternTex() { if (!tex) { tex = new THREE.DataArrayTexture(new Uint8Array(S * S * 4 * MAX).fill(255), S, S, MAX); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; } return tex; }
 /** layer index of a pattern, drawing it on first use. 'name' or 'name:arg,arg' */

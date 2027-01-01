@@ -54,7 +54,7 @@ export function thrift(city, { drop, shade = [] } = {}) {
   ct.parent.add(root); ct.parent.remove(ct);
   // small fixed things outside the chunks: banners, flames
   const road = city.group.parent?.children.find(o => o.name.startsWith('road:')) || city.group.children.find(o => o.name.startsWith('road:')), minor = [];
-  if (road) { const add = road.add; road.add = function (...m) { for (const o of m) o.traverse(q => { q.castShadow = false; }); return add.apply(this, m); }; road.traverse(m => { m.castShadow = false; }); } // paving throws nothing worth a second drawing
+  if (road) { const add = road.add; road.add = function (...m) { for (const o of m) o.traverse(q => { q.castShadow = false; const n = q.geometry?.index?.count; if (n > 42000) { const g = coarse(q.geometry, .09); q.geometry.dispose(); q.geometry = g; } }); return add.apply(this, m); }; road.traverse(m => { m.castShadow = false; }); } // paving throws nothing worth a second drawing
   const D = [34, 46, 70][G.quality ?? 1], api = { root, cells, casters, far, hidden: false,
     /** welded props of a group are only drawn within `far` metres of the eye */
     near(group, far) { group.updateMatrixWorld(true); for (const m of group.children) { const b = new THREE.Box3().setFromObject(m), q = { m, b, far }; if (!b.isEmpty()) minor.push(q); } },
@@ -78,5 +78,11 @@ export function halls(city) {
     for (let i = 0; i < P.count; i++) { let r = q[i * s] / top, a = q[i * s + 1] / top, b = q[i * s + 2] / top; const y = P.getY(i);
       if (cane && y > 12) { if (N.getY(i) > 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); const f = warm * (1.25 - (y - 12) / 22) * (.75 + .5 * ((i * 7919) % 97) / 97); r = Math.max(r * k, f * 1.5); a = Math.max(a * k, f * .86); b = Math.max(b * k, f * .5); }
       else if (gold) { const l = Math.max(r, a, b) * k; r = l * 1.05; a = Math.max(a * k, l * .8); b = Math.max(b * k, l * .42); } else { r *= k; a *= k; b *= k * 1.06; }
-      q[i * s] = cl(r); q[i * s + 1] = cl(a); q[i * s + 2] = cl(b); } C.needsUpdate = true; N.needsUpdate = true; }); }
+      q[i * s] = cl(r); q[i * s + 1] = cl(a); q[i * s + 2] = cl(b); } C.needsUpdate = true; N.needsUpdate = true;
+    if (cane) { const I = g.index.array, p = P.array, w = P.itemSize; for (let t = 0; t < g.index.count; t += 3) { const a = I[t] * w, b = I[t + 1] * w, c = I[t + 2] * w; if (p[a + 1] < 12 || p[b + 1] < 12 || p[c + 1] < 12) continue; if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) > 0) { const q = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = q; } } g.index.needsUpdate = true; } }); }
+}
+
+/** a welded heap of small wares: finer detail than any eye at three metres needs is folded away, and its shadow comes from a rough copy */
+export function thin(root, c = .022, over = 15000) {
+  const cm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const m of [...root.children]) { if (!m.isMesh || !m.geometry.index || m.geometry.index.count / 3 < over) continue; const n0 = m.geometry.index.count / 3; m.updateMatrixWorld(); m.geometry = coarse(m.geometry, c); if (m.castShadow) { m.castShadow = false; const sh = coarse(m.geometry, .11, true), n = sh.index.count, q = new THREE.Mesh(sh, cm); q.castShadow = true; q.matrix.copy(m.matrix); q.matrixAutoUpdate = false; q.onBeforeShadow = () => sh.setDrawRange(0, n); q.onBeforeRender = () => sh.setDrawRange(0, 0); q.name = 'wares shadow'; root.add(q); } m.name += ' thin ' + n0; }
 }

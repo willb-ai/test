@@ -135,13 +135,13 @@ vec3 crowdMain(vec3 p, vec3 n){
   vCb = unpackC(B0.y); vCc = unpackC(B0.z); vMi = vec4(aG.z, B2.z, A3.z, mt);
   vCa = m == 1 ? unpackC(B0.x) : (m == 0 || m == 12) ? unpackC(B0.w) : m == 2 ? unpackC(B1.x) : m == 3 ? unpackC(B1.y) : m == 4 ? (B1.y == B0.w ? unpackC(B0.w) * .82 : vec3(.09, .05, .03)) : m == 5 ? unpackC(B3.w) : m == 6 ? unpackC(B1.z) : m == 7 ? vCc : m == 8 ? unpackC(B1.w) : m == 9 ? metal : m == 10 ? vec3(.17, .075, .035) : m == 11 ? unpackC(B0.x) : m == 13 ? vec3(.62, .44, .24) : m == 21 ? vec3(.72, .36, .13) : m == 22 ? vec3(.44, .47, .52) : m == 23 ? vec3(1., .56, .07) : m == 15 ? vCc : m == 20 ? vCb : m == 16 ? unpackC(B0.x) : m == 17 ? unpackC(B0.y) : m == 18 ? unpackC(B0.x) : vec3(.05, .04, .05);
   if (m == 12) vCb = unpackC(B3.w);
-  vQ = vec4(aH.yz, position.x, position.z); vH = y0; vFire = B4.xyz; vSeam = m == 12 ? position.y - 1.575 : aH.z;
+  vQ = vec4(aH.yz, position.x, position.z); vH = y0; vFire = B4.xyz; vSeam = aH.z; vAo = 1. - fract(aG.y + .001) / .45; if (m == 12) vQ.z = aH.y;
 #endif
   cwN = n; return root + p;
 }
 `;
 const ATTR = 'attribute float aId; attribute vec4 aG; attribute vec3 aH; uniform float uPx;\n';
-export const VARY = 'flat varying vec3 vCa, vCb, vCc, vFire; flat varying vec4 vMi; varying vec4 vQ; varying float vH, vSeam;\n';
+export const VARY = 'flat varying vec3 vCa, vCb, vCc, vFire; flat varying vec4 vMi; varying vec4 vQ; varying float vH, vSeam, vAo;\n';
 const defs = (sp, tiny) => (sp === 'person' ? '#define CROWD_PEOPLE\n' : '') + (tiny ? '#define CROWD_TINY\n' : '');
 export const vertexPars = (sp, tiny, vary) => defs(sp, tiny) + (vary ? '#define CROWD_VARY\n' + VARY : '') + ATTR + (vary ? '' : 'uniform vec2 uWind;\n') + DATA_GLSL + (sp === 'person' ? POSE + PERSON : POSE.slice(POSE.indexOf('mat3 RX'), POSE.indexOf('// hip: offset')) + (sp === 'horse' ? HORSE : STATIC)) + MAIN;
 /** cloth folds and the planes of a face as a height field: tilts the shading normal, costs nothing far away */
@@ -192,15 +192,17 @@ export const COLOR = `
       float mo = (1. - smoothstep(.0035, .007, abs(y + .060))) * (1. - smoothstep(.018, .027, x)); c = mix(c, c * vec3(.45, .28, .28), mo * fd); c = mix(c, c * vec3(1.06, .88, .84), smoothstep(.03, .05, x) * (1. - smoothstep(-.005, .02, y)) * step(-.05, y) * .6); }
   } else if (m == 8) { c *= .9 + .12 * sin(vQ.x * 31.); float e = max(abs(vQ.x - .5) * 2., vQ.y); c = mix(c, vCc, cwBox(.86, .95, e)); }
   else if (m == 11) { vec2 q = vQ.xy; float b = max(abs(q.x - .5), abs(q.y - .5)); c = vCb; vec2 s = vec2(abs(q.x - .5) * 6., q.y * 3.); float st = cwStep(.5, fract(s.y + floor(s.x) * .34)); c = mix(vCa, vCb, st); c = mix(vCc, c, 1. - cwStep(.43, b)); }
+  else if (m == 5) { float a = atan(vQ.z, vQ.w - .01) * 9. + vSeam * 3.; c *= .55 + .5 * abs(sin(a * 2.3 + sin(a * .7) * 2.)) + .35 * cw1(vec2(floor(a * 6.), 1.)); }
   else if (m == 15) { c = mix(vCc, vec3(.95, .80, .34), cwStep(.62, vQ.y)); c *= .8 + .3 * abs(sin(vQ.x * 28.)); }
   else if (m == 13) { float s = fract(vQ.y * 9.); c = mix(vCa, mix(vCb, vCa, .3), cwBox(.30, .62, s)); }
   else if (m == 20) { vec2 q = abs(vQ.xy - .5); float b = max(q.x, q.y); c = mix(vCb, vCc, cwStep(.2, max(q.x, q.y))); c = mix(c, vec3(.85, .76, .5), cwBox(.33, .40, b)); c = mix(c, vCa * .0 + vec3(.9, .62, .1), 1. - cwStep(.13, q.x + q.y)); }
   else if (m == 18) { float y = vQ.y; c *= .93 + .07 * sin(vQ.x * 46.); c = mix(c, vCc, cwBox(.80, .87, y) * .85); c *= mix(1., .80, smoothstep(.5, 1., y)); }
   else if (m == 7 && vMi.y > -1.) c *= .85 + .3 * fract(vQ.x * 20.) * .6;
+  c *= mix(.30, 1., clamp(vAo, 0., 1.));
   // the lower body of a rank stands in its neighbours' shade
   if (m < 14 && m != 12) c *= mix(.72, 1., smoothstep(.0, 1.05, vH));
   diffuseColor.rgb = c;
-  bool sk = m == 0 || m == 12 || ((m == 2 || m == 3) && vMi.w < 2.5 && c.r > c.b * 1.5); tSkinW = sk ? 1. : 0.; tRough = sk ? .47 : m == 5 ? .36 : m == 16 ? .5 : m == 10 ? .6 : m == 15 ? .55 : .88; tSheenW = (m == 1 || m == 8 || m == 7 || m == 11 || m == 16) ? uSheen : 0.; tDetK = m == 9 || m == 21 || m == 22 || m == 23 ? 0. : sk || m == 5 || m == 15 ? .12 : m == 18 ? .5 : m == 4 || m == 10 ? .7 : .38;
+  bool sk = m == 0 || m == 12 || ((m == 2 || m == 3) && vMi.w < 2.5 && c.r > c.b * 1.5); tSkinW = sk ? 1. : 0.; tRough = sk ? .47 : m == 5 ? .62 : m == 16 ? .5 : m == 10 ? .6 : m == 15 ? .55 : .88; tSheenW = (m == 1 || m == 8 || m == 7 || m == 11 || m == 16) ? uSheen : 0.; tDetK = m == 9 || m == 21 || m == 22 || m == 23 ? 0. : sk || m == 5 || m == 15 ? .12 : m == 18 ? .5 : m == 4 || m == 10 ? .7 : .38;
 }
 `;
 export const LIGHT = `

@@ -128,9 +128,16 @@ def loose(key, offset, taut, region, ease=1.06, pin=None, infl=0., thick=.004, s
         if len(n) == 4: D_ = unit(Q_[n] - Q_[i]); m = D_ @ D_.T; j = m[0].argmin(); bn.append([n[0], n[j]]); o = [k for k in range(1, 4) if k != j]; bn.append([n[o[0]], n[o[1]]])
     bn = np.array(bn); E = np.vstack([e, dg, bn]); ez = ease(B)[u] if callable(ease) else np.broadcast_to(ease, (len(u),)); L0 = np.linalg.norm(Q_[E[:, 0]] - Q_[E[:, 1]], axis=1) * (ez[E[:, 0]] + ez[E[:, 1]]) / 2; S_ = np.r_[np.zeros(len(e)), np.full(len(dg), .5), np.full(len(bn), soft)]
     pn = np.zeros(len(u), bool) if pin is None else pin[u].copy(); r = np.random.default_rng(3); Q1 = Q_ + B.Ns[u] * (vnoise(Q_, 30, 2) * .003 * ~pn)[:, None]; out = P.copy(); out[u] = drape(Q1, E, L0, S_, pn, sdf('A', infl), thick, steps, g=g, floor=None, mu=.3); _SH[key] = out; return out
+_shell = shell
+def shell(L, *a, **k):
+    """glib shell with the skin's texture seams welded, so that no hem is folded along them"""
+    M = _shell(L, *a, **k); X = (B.X[M.ids] * M.bw[..., None]).sum(1) if getattr(M, 'ids', None) is not None else M.P; _, f, w = np.unique(np.round(X * 2e4).astype(np.int64), axis=0, return_index=True, return_inverse=True); M.T = f[w.ravel()][M.T]; return M
 def cut(L, P, fine=False):
     """per-base-vertex positions -> Mesh at detail L, to be clipped like a shell"""
-    ids, bw, T = B.lod[L + (0 if fine and L == 0 else 1)]; return Mesh((P[ids] * bw[..., None]).sum(1), T.copy(), ids.copy(), bw.copy())
+    ids, bw, T = B.lod[L + (0 if fine and L == 0 else 1)]
+    _, f, w = np.unique(np.round((B.X[ids] * bw[..., None]).sum(1) * 2e4).astype(np.int64), axis=0, return_index=True, return_inverse=True)   # the skin's texture seams are not edges of the cloth
+    P = P + B.Ns * [0, .002, .006][L]   # fewer, larger triangles cut corners: stay clear of the skin
+    return Mesh((P[ids] * bw[..., None]).sum(1), f[w.ravel()][T], ids.copy(), bw.copy())
 # ------------------------------------------------------------------ trim
 def loops(M, tol=1e-5):
     """boundary edges of a mesh chained into ordered point loops [(points, closed)]"""
@@ -200,7 +207,7 @@ def dent(P, N, seed, n=7, depth=.004, r=.035):
     return o
 # ------------------------------------------------------------------ neck and shoulders
 NZ = .015
-def neckline(r0=.066, yf=1.435, yb=1.487): return np.minimum(np.maximum(np.hypot(x, z - NZ) - r0, yf + (yb - yf) * ss(.06, -.02, z) - y), (.35 - HEADW) * .2)   # field: keep what lies outside the neck opening. yf, yb: height of the opening at the throat and the nape
+def neckline(r0=.066, yf=1.435, yb=1.487): return np.minimum(np.maximum(np.hypot(x, z - NZ) - r0, yf + (yb - yf) * ss(.06, -.02, z) - y), np.minimum((.35 - HEADW) * .2, 1.507 - y))   # field: keep what lies outside the neck opening. yf, yb: height of the opening at the throat and the nape
 _tb = bvh(B.X, B.T[((HEADW < .45) & B.skin)[B.T].all(1)])
 def yoke(front, side, back, e, nu, a=None, smooth=3, c=(0, 1.42, .01)):
     """a ring lying on neck and shoulders, given by its elevation in degrees (seen from the middle of the chest top) at front, side and back. Neckline is about (10, 50, 48); edge of a gorget (-28, 26, -12). e: height above skin"""
@@ -216,9 +223,17 @@ CASE = {}
 def once(key, f):
     if key not in CASE: CASE[key] = f()
     return CASE[key]
+import glib as _gl
+_hidden = _gl.hidden; FORCE = [None]
+def _hidden2(tree, *a, **k): h = _hidden(tree, *a, **k); return h if FORCE[0] is None else h | (FORCE[0] & B.skin)
+_gl.hidden = _hidden2
+def _sole(n):
+    """skin that footwear always covers: the sole and the heel, and for boots the whole foot and ankle"""
+    if n not in ('boots', 'boots_tall', 'shoes', 'alpargatas'): return None
+    f = LEGS > .5; return f & (y < .28) if 'boots' in n else f & ((y < .05) & (B.Ns[:, 1] < -.2) | (y < .042) & (z < B.P['footL'][2] - .01))
 def run(G_, names):
     for n in names:
-        f, kw = G_[n]; kw = dict(kw); ha = kw.pop('hide_above', None); hat = kw.pop('hat', False); hs = kw.pop('hsel', None); print(n, flush=True); SEAMS.clear(); sel = (y > ha) if ha else None
+        f, kw = G_[n]; kw = dict(kw); ha = kw.pop('hide_above', None); hat = kw.pop('hat', False); hs = kw.pop('hsel', None); print(n, flush=True); SEAMS.clear(); FORCE[0] = _sole(n); sel = (y > ha) if ha else None
         if hs is not None: sel = hs if sel is None else sel & hs
         if not hat: sel = (HEADW < .5) if sel is None else sel & (HEADW < .5)
         try: save_garment(n, f, hide_sel=sel, extra={'hat': True} if hat else None, **kw)

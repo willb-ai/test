@@ -14,13 +14,17 @@ import { PEOPLE, person } from './people.js';
 const C = c => new THREE.Color(c), looks = new Map(), LOD = [0, 1, 2], nameOf = e => Array.isArray(e) ? e[0] : e, optsOf = e => Array.isArray(e) ? e[1] || {} : {};
 // ------------------------------------------------------------------ assets
 const assetsOf = s => ({ hmz: ['human', ...(s.outfit || []).map(e => 'g_' + nameOf(e)), ...(s.hat ? ['g_' + nameOf(s.hat)] : []), ...(s.hair?.style ? ['h_' + s.hair.style] : []), ...(s.beard?.style ? ['h_' + s.beard.style] : [])], sheet: s.skin.sheet, relief: s.skin.relief });
+const BUILD = 2500;
 /** loads what these people need. ids: names in PEOPLE or specs. onStep(0..1). Resolves when createHuman can be called for them */
 export async function preloadHumans(ids, lods = [1, 0], onStep) {
   if (typeof lods === 'function') { onStep = lods; lods = [1, 0]; } ids ||= Object.keys(PEOPLE).filter(i => PEOPLE[i].preload !== false);
   const specs = ids.flatMap(i => { const id = typeof i === 'string' ? i : i.person, n = PEOPLE[id]?.vary ? PEOPLE[id].variants || 6 : 1; return Array.from({ length: n }, (_, k) => person(i, k + 1)); }).filter(Boolean), hm = new Set(['human', 'g_unku_plain']), sheets = new Set(), rel = new Set(); for (const s of specs) { const a = assetsOf(s); a.hmz.forEach(n => hm.add(n)); sheets.add(a.sheet); rel.add(a.relief); }
   let n = 0; const jobs = [loadFabrics(), loadTex('brows.webp'), loadTex('mask.webp'), loadHmz('light'), loadTex('skinp.webp', false, { aniso: 8, repeat: true }), loadTex('hair.webp', false, { aniso: 8 }), ...[...sheets].flatMap(s => [loadTex('skin_' + s + '.webp', true, { aniso: 8 }), loadImage('skin_' + s + '.webp')]), ...[...rel].map(s => loadTex('skinn_' + s + '.webp', false, { aniso: 8 })), ...[...hm].map(loadHmz)], total = jobs.length + specs.length * lods.length;
-  await Promise.all(jobs.map(j => j.then(() => onStep?.(++n / total), () => onStep?.(++n / total)))); for (const s of specs) for (const q of lods) { geoOf(lookOf(s), q); onStep?.(++n / total); await new Promise(r => setTimeout(r, 0)); }
+  await Promise.all(jobs.map(j => j.then(() => onStep?.(++n / total), () => onStep?.(++n / total)))); const t0 = performance.now(); let tick = t0; // geometry ahead of time, but never more than BUILD ms of it: the rest is made when its owner first shows up (a few ms each)
+  for (const q of lods) for (const s of specs) { if (performance.now() - t0 < BUILD) geoOf(lookOf(s), q); onStep?.(++n / total); if (performance.now() - tick > 40) { await new Promise(r => setTimeout(r, 0)); tick = performance.now(); } }
 }
+/** is everything this spec needs in memory? */
+const have = s => { const a = assetsOf(s); return get('human') && get('hair.webp') && get('skinp.webp') && get('brows.webp') && get('mask.webp') && get('fabrics') && a.hmz.every(get) && get('skin_' + a.sheet + '.webp') && get('skinn_' + a.relief + '.webp'); };
 // ------------------------------------------------------------------ geometry, shared by everyone with the same spec
 function lookOf(s) { const k = JSON.stringify(s); let L = looks.get(k); if (!L) looks.set(k, L = { s, S: shapeOf(s), lod: [], lids: null }); return L; }
 /** an outfit that is missing or still being sewn never leaves anyone undressed: unless something is worn over both breast and loins they get the plain tunic */
@@ -78,18 +82,28 @@ function geoOf(L, q) {
 function lidsOf(L) { // where the lid edges cross the middle of the eye, in eyeball radii
   if (L.lids) return L.lids; const S = L.S, r = S.eyeR; let up = 0, lo = 0; for (const s of 'LR') { const c = S.joints['eye' + s]; let a = 1e9, b = -1e9; const own = new Set(human().a['eye' + s]); for (let i = 0; i < S.V.length / 3; i++) { if (own.has(i)) continue; const x = S.V[i * 3] - c[0], y = S.V[i * 3 + 1] - c[1], z = S.V[i * 3 + 2] - c[2]; if (Math.abs(x) > .35 * r || z < .55 * r || Math.hypot(x, y, z) > 1.28 * r) continue; if (y > 0) a = Math.min(a, y); else b = Math.max(b, y); } up += (a < 1 ? a : r * .45) / r / 2; lo += (b > -1 ? b : -r * .45) / r / 2; } return L.lids = [up, lo];
 }
+// ------------------------------------------------------------------ shadows: one small mesh (the far detail level, drawn in by a centimetre) casts for everybody; only in a close-up do the real clothes and hair cast their own
+let proxyMat = null; const proxies = new WeakMap(), hush = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+export function shadowProxy(src) {
+  let g = proxies.get(src); if (!g) { g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); g.setDrawRange(0, 0); proxies.set(src, g); }
+  if (!proxyMat) { proxyMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); proxyMat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position - normal * .011;'); }; }
+  const m = new THREE.SkinnedMesh(g, hush), all = src.index.count; m.name = 'shadow'; m.castShadow = true; m.customDepthMaterial = proxyMat; m.onBeforeShadow = () => g.setDrawRange(0, all); m.onAfterShadow = () => g.setDrawRange(0, 0); return m;
+}
 // ------------------------------------------------------------------ instances
+// if this machine cannot compile the cloth shader nobody is shown at all: better an empty place than an undressed person
+let bare = false, watching = false; function watchCloth() { const R = G.renderer; if (watching || !R) return; watching = true; const was = R.debug.onShaderError; R.debug.onShaderError = (gl, prog, vs, fs) => { if (/uFab/.test(gl.getShaderSource(fs) || '')) bare = true; if (was) was(gl, prog, vs, fs); else console.error('shader', gl.getProgramInfoLog(prog), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)); }; }
 let auto = 1, live = 0; const BIX = {}, BEND = [...'LR'].flatMap(S => [['elb' + S, 'foreArm' + S, .9], ['foreSw' + S, 'foreArm' + S, .35], ['upperArm' + S, 'foreArm' + S, .45], ['kne' + S, 'shin' + S, 1.0], ['shin' + S, 'shin' + S, .25], ['thigh' + S, 'shin' + S, .3], ['hip' + S, 'thigh' + S, .9], ['shl' + S, 'upperArm' + S, .55], ['upSw' + S, 'upperArm' + S, .3], ['foreArm' + S, 'hand' + S, .2]]).concat([['spine', 'spine', 2.2], ['chest', 'chest', .8]]); const FJ = [-.6, .3, .9, -.2, .5, -.9, .1, .7]; const V3 = new THREE.Vector3(), STRAP = { rodela: 1, rodela_wood: 1, adarga: 1, shield_inca: 1, shield: 1 };
 export function createHuman(spec = {}) {
-  const seed = spec.seed ?? auto++; let L = lookOf(person(spec, seed)); const s0 = L.s, height = s0.height || 1.7, body = createBody(human().H, L.S.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(human().expr, seed, s0.rest), lids = lidsOf(L); if (s0.child) B.head.scale.setScalar(1 + .26 * s0.child); face.calm = !!s0.calm;
-  let lod = -1, vis = true, flashT = 0, hat = s0.hat ?? null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
+  watchCloth();   const seed = spec.seed ?? auto++; let L = lookOf(person(spec, seed)); const s0 = L.s, height = s0.height || 1.7, body = createBody(human().H, L.S.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(human().expr, seed, s0.rest), lids = lidsOf(L); let pend = !have(s0), wantQ = 0; if (s0.child) B.head.scale.setScalar(1 + .26 * s0.child); face.calm = !!s0.calm;
+  let lod = -1, vis = true, near = null, flashT = 0, hat = s0.hat ?? null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
   const matOf = kind => mats[kind] ||= kind === 'skin' ? skinMaterial({ ...s0.skin, hairColor: s0.hair?.color, beardColor: s0.beard?.color }) : kind === 'eyes' ? eyeMaterial(s0.eyes) : kind === 'cloth' ? clothMaterial({ dust: s0.dust, rust: s0.rust }) : kind === 'hair' ? hairMaterial({ gloss: s0.hair?.gloss }) : kind === 'soft' ? hairMaterial({ soft: true, gloss: s0.hair?.gloss }) : hairMaterial({ soft: true, map: get('brows.webp'), all: true, gloss: .5 });
   function setLod(q) {
-    if (q === lod) return; lod = q; for (const S of 'LR') if (h.held[S]) weaponShadow(h.held[S], q); for (const m of meshes) root.remove(m); meshes.length = 0;
+    if (pend) { wantQ = q; return; } if (q === lod) return; lod = q; for (const S of 'LR') if (h.held[S]) weaponShadow(h.held[S], q); for (const m of meshes) root.remove(m); meshes.length = 0;
     for (const e of geoOf(L, q).list) {
-      const m = new THREE.SkinnedMesh(e.geo, matOf(e.kind)); m.name = e.kind; if (e.morph) m.morphTargetInfluences = face.weights; m.receiveShadow = true; m.castShadow = q === 0 ? e.kind === 'skin' || e.kind === 'cloth' || e.kind === 'hair' : e.kind === 'cloth' || q === 1; if (e.kind === 'hair') m.customDepthMaterial = hairDepth(); m.renderOrder = e.kind === 'brows' ? 1 : e.kind === 'soft' ? 2 : 0;
+      const m = new THREE.SkinnedMesh(e.geo, matOf(e.kind)); m.name = e.kind; if (e.morph) m.morphTargetInfluences = face.weights; m.receiveShadow = true; m.castShadow = q > 1; m.userData.caster = e.kind === 'skin' || e.kind === 'cloth' || e.kind === 'hair'; if (e.kind === 'hair') m.customDepthMaterial = hairDepth(); m.renderOrder = e.kind === 'brows' ? 1 : e.kind === 'soft' ? 2 : 0;
       m.bind(body.skeleton, body.bindMatrix); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95 * k, 0), 1.5 * k); m.computeBoundingSphere = () => {}; root.add(m); meshes.push(m);
     }
+    if (q < 2) { const far = geoOf(L, 2).list[0]; if (far) { const m = shadowProxy(far.geo); m.bind(body.skeleton, body.bindMatrix); m.boundingSphere = meshes[0].boundingSphere; m.computeBoundingSphere = () => {}; root.add(m); meshes.push(m); near = null; } }
   }
   const mounts = {}; for (const [S, sg] of [['L', 1], ['R', -1]]) { const o = new THREE.Object3D(); o.name = 'mount' + S; o.position.set(-sg * .024 * k, -.083 * k, .004 * k); B['hand' + S].add(o); mounts[S] = o; }
   const setFlash = (c, a) => { for (const n in mats) mats[n].userData.u.uFlash.value.set(c).multiplyScalar(a); };
@@ -102,9 +116,10 @@ export function createHuman(spec = {}) {
     flash(c = '#ffffff', dur = .12) { flashT = dur; setFlash(c, .8); }, setVisible(v) { vis = v; root.visible = v; },
     headPos(out = new THREE.Vector3()) { B.head.updateWorldMatrix(true, false); return out.set(0, .085 * k, .03 * k).applyMatrix4(B.head.matrixWorld); },
     update(dt) {
-      h.anim.update(dt); if (flashT > 0 && (flashT -= dt) <= 0) setFlash('#000', 0);
-      root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, near = s0.hero ? 1.5 : live > 24 ? .6 : live > 12 ? .8 : 1, mid = (!s0.hero && G.actors?.length > 14 ? 11 : 17) * near, q = h.forceLod ?? (G.quality === 0 ? (d < 4 * near ? 0 : d < 11 * near ? 1 : 2) : d < 6 * near ? 0 : d < mid ? 1 : 2);
-      if (q !== lod && (lod < 0 || Math.abs(q - lod) > 1 || q < lod || h.forceLod != null || d > [6.6 * near, mid * 1.1, 1e9][lod])) setLod(q);
+      if (bare) root.visible = false; h.anim.update(dt); if (flashT > 0 && (flashT -= dt) <= 0) setFlash('#000', 0);
+      root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, reach = s0.hero ? 1.5 : live > 24 ? .6 : live > 12 ? .8 : 1, mid = (!s0.hero && G.actors?.length > 14 ? 11 : 17) * reach, q = h.forceLod ?? (G.quality === 0 ? (d < 4 * reach ? 0 : d < 11 * reach ? 1 : 2) : d < 5 * reach ? 0 : d < mid ? 1 : 2);
+      if (q !== lod && (lod < 0 || Math.abs(q - lod) > 1 || q < lod || h.forceLod != null || d > [5.6 * reach, mid * 1.1, 1e9][lod])) setLod(q);
+      if (lod < 2) { const c = lod === 0 && d < 2.6; if (c !== near) { near = c; for (const m of meshes) m.castShadow = m.name === 'shadow' ? !c : c && m.userData.caster; } }
       body.solve(); if (lod > 1) return;
       if (mats.cloth) { const u = mats.cloth.userData.u.uBend.value, A = b => 2 * Math.acos(Math.min(1, Math.abs(B[b].quaternion.w))); for (const [n, a, k] of BEND) { const i = BIX[n] ??= human().H.bones.indexOf(n), v = Math.min(1, Math.max(0, A(a) - .12) * k); if (i >= 0) u[i] = v; } } { const g = h.anim.idle; face.lead = g || null; } const o = face.update(dt), K = 1 - Math.exp(-14 * dt); B.jaw.rotation.x = o.jaw; B.jaw.position.z = B.jaw.userData.rest.z + o.jaw * .006 * k;
       for (const S of 'LR') {
@@ -116,6 +131,8 @@ export function createHuman(spec = {}) {
     },
     dispose() { if (!h.gone) { h.gone = true; live--; } for (const m of meshes) root.remove(m); meshes.length = 0; for (const n in mats) mats[n].dispose(); body.skeleton.dispose(); }, _meshes: meshes, _look: () => L, setLod,
   };
-  live++; h.anim = createAnimator(h); setLod(G.camera && !s0.hero && G.actors?.length > 6 ? 1 : 0); return h;
+  live++; h.anim = createAnimator(h); setLod(G.camera && !s0.hero && G.actors?.length > 6 ? 1 : 0);
+  if (pend) preloadHumans([{ ...s0 }], []).then(() => { pend = false; if (!h.gone) setLod(wantQ); }, () => {}); // nobody announced him: he steps in as soon as his clothes are here, never before
+  return h;
 }
-export { PEOPLE, person };
+export { PEOPLE, person, hairOf };

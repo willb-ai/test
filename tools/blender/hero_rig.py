@@ -28,7 +28,7 @@ def pack_w(W):
     i = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, i, 1); w /= w.sum(1, keepdims=True); q = np.floor(w * 255).astype(int); q[:, 0] += 255 - q.sum(1); return i.astype(np.uint8), q.astype(np.uint8)
 
 def normalise(g, C):
-    V, N = g['V'], g['N']; a = np.radians(C['yaw']); c, s = np.cos(a), np.sin(a); M = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) if C['yaw'] else np.eye(3); V = V @ M.T; N = N @ M.T; V = V - [0, V[:, 1].min(), 0]; k = 1.7 / V[:, 1].max(); V = V * k; V[:, 0] -= C.get('cx', 0); return V, N, M, k
+    V, N = g['V'], g['N']; a = np.radians(C['yaw']); c, s = np.cos(a), np.sin(a); M = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) if C['yaw'] else np.eye(3); V = V @ M.T; N = N @ M.T; V = V - [0, V[:, 1].min(), 0]; k = C.get('top', 1.7) / V[:, 1].max(); V = V * k; V[:, 0] -= C.get('cx', 0); return V, N, M, k
 class Body:
     """our fitted MakeHuman body, as shipped"""
     def __init__(s):
@@ -128,6 +128,20 @@ def dress(name, C, P, N, F, W, g, first, S_, X):
         s = np.where(h, ss(.25, .7, s), 0); t_ = ss(top, lo, y); l = ss(-.09, .09, x); fr = ss(-.09, .09, z + .02); sk, th = t_ * .42, t_ * .58; Wk = np.zeros_like(W)
         for b, v in (('skirtF', sk * fr), ('skirtB', sk * (1 - fr)), ('thighL', th * l), ('thighR', th * (1 - l))): Wk[:, BI[b]] = v
         up = W.copy(); up[:, BI['hips']] += up[:, cols(LEG)].sum(1); up[:, cols(LEG)] = 0; Wk += up * (1 - t_)[:, None]; W = W * (1 - s[:, None]) + Wk * s[:, None]; print('skirt verts', int((s > .5).sum()))
+    if 'robe' in C: # a habit to the ankles: thighs and shins push it, the cloth bones swing it
+        k = C['robe']; top, lo, hem = k['top'], k['lo'], k['hem']; h = (y < top) & (y > hem - .02) & (arm < .5) & k['is'](P); s = h.astype(float)
+        for _ in range(3): s = .5 * s + .5 * (S_ @ s)
+        s = np.where(y > hem - .03, s, 0); t_ = ss(top, lo, y); l = ss(-.13, .13, x); fr = ss(-.10, .10, z + .03); sn = ss(.50, .18, y) * .7; sk, th = t_ * (.42 + .1 * sn), t_ * (.58 - .1 * sn); Wk = np.zeros_like(W)
+        for b, v in (('skirtF', sk * fr), ('skirtB', sk * (1 - fr)), ('thighL', th * l * (1 - sn)), ('thighR', th * (1 - l) * (1 - sn)), ('shinL', th * l * sn), ('shinR', th * (1 - l) * sn)): Wk[:, BI[b]] = v
+        up = W.copy(); up[:, BI['hips']] += up[:, cols(LEG)].sum(1); up[:, cols(LEG)] = 0; Wk += up * (1 - t_)[:, None]; W = W * (1 - s[:, None]) + Wk * s[:, None]; print('robe verts', int((s > .5).sum()))
+    if 'cloak' in C: # hangs from the shoulders on its own chain, touched by neither arm nor leg
+        uv = g['UV'][first]; c = bil(g['col'], uv[:, 0] * g['col'].shape[1], uv[:, 1] * g['col'].shape[0]); m = C['cloak'](P, c).astype(float)
+        for _ in range(8): m = .5 * m + .5 * (S_ @ m)
+        m = ss(.35, .65, m); a = ss(1.36, 1.22, y); b = ss(1.10, .84, y); c_ = ss(.74, .46, y); sh = ss(.06, .22, np.abs(x)) * ss(1.10, 1.30, y); L = x > 0; Wk = np.zeros_like(W)
+        for n_, v in (('chest', (1 - a) * (1 - .55 * sh)), ('clavL', (1 - a) * sh * .25 * L), ('clavR', (1 - a) * sh * .25 * ~L), ('shlL', (1 - a) * sh * .30 * L), ('shlR', (1 - a) * sh * .30 * ~L), ('cloak1', a * (1 - b) * (1 - .45 * sh)), ('upperArmL', a * (1 - b) * .45 * sh * L), ('upperArmR', a * (1 - b) * .45 * sh * ~L), ('cloak2', b * (1 - c_)), ('cloak3', c_)): Wk[:, BI[n_]] = v
+        W = W * (1 - m[:, None]) + Wk * m[:, None]; print('cloak verts', int((m > .5).sum()))
+        for _ in range(3): W = .5 * W + .5 * (S_ @ W)
+    if 'helmet' in C: m = C['helmet'](P).astype(float)[:, None]; Wk = np.zeros_like(W); Wk[:, BI['head']] = 1; W = W * (1 - m) + Wk * m
     if 'plate' in C: # a breastplate does not bend: chest carries it, the lower lames follow the spine
         a, b = C['plate']; uv = g['UV'][first]; m = bil(g['mr'], uv[:, 0] * g['mr'].shape[1], uv[:, 1] * g['mr'].shape[0])[:, 2] > .45; m = m.astype(float)
         for _ in range(4): m = .5 * m + .5 * (S_ @ m)

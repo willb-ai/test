@@ -6,6 +6,7 @@ import { G, on, emit, clamp, lerp } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { reply, echo, INTERLUDES } from '../data/script/index.js';
 import * as P from '../world/props.js';
+import { play_arrival } from '../cinema/cajamarca.js';
 import * as CW from './cajamarca_world.js';
 import { W, F } from './cajamarca_world.js';
 import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, horse, animal, say, scene, shot, goal, bark, hold, vista, follow, camp, men, grid, installBot } from './cajamarca_kit.js';
@@ -39,12 +40,11 @@ const stages = [
       const p = G.player, Z = L.state.z, a = A();
       if (!L.state.card) { L.state.card = true; await L.guard(G.ui.chapter(L.def.meta)); }
       G.audio.sfx('thunder', { vol: 0.5 }); goal(L, 'Enter the square', { x: -104, y: F, z: 0 });
-      await L.reach(-113, 0, 10);
-      // AWE: nobody in it. The lens goes to the ground; nobody talks.
-      G.ui.setObjective(''); G.ui.marker(null); G.audio.stinger('vista'); vista({ look: { x: 119, y: 16, z: 8 }, fov: 64, pitch: -0.12 }); G.sky.tween({ weather: 'clear', cloud: 0.5 }, auto() ? 0.2 : 18);
-      await L.wait(6);
+      await L.reach(-118, 0, 10);
+      // AWE: nobody in it. Under the gate, then how large it is, then he is standing in the middle of it and has to walk on alone.
+      await play_arrival(L, { hide: [Z.col, Z.hor, Z.juan, L.actor('hernando'), L.actor('page'), L.actor('llama')], land: { x: -26, z: -1.4, yaw: PI / 2, y: F }, onEnd() { L.actor('hernando')?.place(-37, -6, PI / 2, F); Z.juan.place(-32, 2.6, PI / 2, F); L.actor('page')?.place(-40, 1, PI / 2, F); } });
+      G.sky.tween({ weather: 'clear', cloud: 0.5 }, auto() ? 0.2 : 18);
       goal(L, 'Climb the little fort', { x: a.usnuTop.x, y: a.usnuTop.y, z: a.usnuTop.z }, [[a.usnuFoot.x - 4, a.usnuFoot.z], [a.usnuFoot.x + 2, a.usnuFoot.z]]);
-      let back = false; tick(L, () => { if (!back && p.pos.x > -62) { back = true; follow(); return false; } });
       inter(L, { x: 1, y: F, z: 0 }, 'Look at the ground', () => { unlock(L, 'plaza'); bark(Z.juan, 'Swept. This morning.'); }, { r: 7 });
       inter(L, L.actor('llama'), 'Let it be', () => { unlock(L, 'llama'); G.audio.sfx('llama'); });
       await L.until(() => p.pos.y > a.usnuTop.y - 1.2 && Math.hypot(p.pos.x - a.usnuTop.x, p.pos.z - a.usnuTop.z) < 8);
@@ -135,7 +135,7 @@ const stages = [
       goal(L, 'The plan', { x: -129.5, y: F, z: -66.8 });
       await L.useOnce({ x: -129.5, y: F, z: -66.8 }, 'Look at the plan', { r: 3 });
       await scene(L, async () => { shot(L, { from: [-129.1, 3.1, -64.9], to: [-129.3, 2.5, -65.5], look: [-129.5, 0.9, -66.8], fov: 40, dur: 9 }); await L.wait(5); });
-      Z.cap.forEach((c, i) => c.follow(p, { dist: 2.6 + (i >> 1) * 1.6, side: (i % 2 ? 1 : -1) * (1.5 + i * 0.3), speed: 5 }));
+      Z.cap.forEach((c, i) => c.follow(p, { dist: 3.4 + (i >> 1) * 2, side: (i % 2 ? 1 : -1) * (3.2 + i * 0.4), speed: 5 }));
       // 1. the horse: the long hall
       const d1 = door('N', 1), d2p = door('P', 2); goal(L, 'Walk the ground with them', { x: d1.x + 1.5, y: F, z: d1.z + 4 });
       await L.reach(d1.x + 1.5, d1.z + 4, 5); her.face(p);

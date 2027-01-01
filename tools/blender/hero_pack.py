@@ -13,7 +13,7 @@ def pack(name, parts, frames, joints, meta=None, scale=2.2 / 32767):
     """parts: [dict(name, map, V, N, UV, T, wi, ww, mat(n,4 u8), morphs{})]"""
     AR, P_ = {}, []
     for p in parts:
-        o, T = vcache(p['T'], len(p['V'])); q = p['name'] + '_'; V = np.round(p['V'][o] / scale).astype(np.int32); dv = np.diff(V, axis=0, prepend=np.zeros((1, 3), int)).T; AR[q + 'pos'] = planes(dv); AR[q + 'nrm'] = octn(p['N'][o]).T; AR[q + 'uv'] = planes(np.diff(np.round(p['UV'][o].clip(0, 1) * 65535).astype(np.int64), axis=0, prepend=np.zeros((1, 2), int)).T); AR[q + 'si'] = p['wi'][o].T; AR[q + 'sw'] = p['ww'][o].T; AR[q + 'mat'] = p['mat'][o].T; AR[q + 'idx'] = delta(T); e = dict(name=p['name'], map=p['map'], n=len(o), t=len(T), lod=p.get('lod', 0), morphs=[])
+        o, T = vcache(p['T'], len(p['V'])); q = p['name'] + '_'; V = np.round(p['V'][o] / scale).astype(np.int32); dv = np.diff(V, axis=0, prepend=np.zeros((1, 3), int)).T; AR[q + 'pos'] = planes(dv); AR[q + 'nrm'] = octn(p['N'][o]).T; AR[q + 'uv'] = planes(np.diff(np.round(p['UV'][o].clip(0, 1) * 65535).astype(np.int64), axis=0, prepend=np.zeros((1, 2), int)).T); AR[q + 'si'] = p['wi'][o].T; AR[q + 'sw'] = p['ww'][o].T; AR[q + 'mat'] = p['mat'][o].T; AR[q + 'idx'] = delta(T); e = dict(name=p['name'], map=p['map'], n=len(o), t=len(T), lod=p.get('lod', 0), morphs=[], **({'opt': p['opt']} if 'opt' in p else {}))
         for k, d in p.get('morphs', {}).items():
             d = d[o]; h = np.nonzero(np.abs(d).max(1) > 4e-5)[0]
             if len(h): ms = max(np.abs(d).max(), 1e-5) / 127; AR[q + 'm_' + k + '_i'] = np.diff(h, prepend=0).astype(np.uint16); AR[q + 'm_' + k + '_d'] = np.round(d[h] / ms).astype(np.int8).T; e['morphs'].append([k, float(ms)])

@@ -59,7 +59,7 @@ export const RUN = {
     RUN.busy = true; await G.ui.fade(true, G.test ? 0 : 0.6); RUN.unload(); const meta = LEVELS[i]; RUN.index = i; G.mode = 'cutscene'; G.ui.loading(meta, 0.05);
     const def = (await meta.load()).default; RUN.def = G.level = def; def.meta = meta; G.sky.set(def.sky || {}); G.terrain = null;
     const L = G.L = new LevelCtx(def); await frame(); if (def.terrain) { const { createTerrain } = await import('../world/terrain.js'); G.terrain = createTerrain(def.terrain); L.group.add(G.terrain.group); } G.ui.loading(meta, 0.5); await frame();
-    await def.build(L); G.ui.loading(meta, 0.9); await frame(); G.ui.loading(null); L.score.start = G.time; emit('level-loaded', meta); RUN.startStage(typeof stage === 'string' ? def.stages.findIndex(s => s.id === stage) : stage); RUN.busy = false;
+    { const { preloadLevel } = await import('../chars/human.js'); await preloadLevel(meta.id, k => G.ui.loading(meta, 0.5 + 0.3 * k)); } await def.build(L); G.ui.loading(meta, 0.9); await frame(); G.ui.loading(null); L.score.start = G.time; emit('level-loaded', meta); RUN.startStage(typeof stage === 'string' ? def.stages.findIndex(s => s.id === stage) : stage); RUN.busy = false;
   },
   async startStage(s) {
     const L = G.L, def = RUN.def; L.teardownStage(); await Promise.resolve(); const tk = L.token; let fresh = true; G.input.clear();

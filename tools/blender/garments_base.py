@@ -56,48 +56,7 @@ def cord(L, m, slot):
 
 # ================================================================== Tawantinsuyu
 UNKU = dict(a=[0, .5, .03], b=[0, 1.45, .03], R=.19)
-@garment(layer=3, slots=[{'name': 'cloth', 'fabric': 'cumbi', 'color': '#a3231f', 'main': True}], hide=.05, erode=3, hide_above=.93)
-def unku(L, hem=.52, cut=.30):   # sleeveless tunic woven in one piece: shoulder to knee, no waist seam, a slit for the head. Pattern uv: one turn round the body, hem 0 .. shoulder 1
-    nu = NU[L]; cap = np.where(ARMS > .3, ss(.5, .3, np.maximum(UA['L'] * (ARM['L'] > .3), UA['R'] * (ARM['R'] > .3))), 1.)
-    M = shell(L, lambda B_: .014 + .035 * B.Ns[:, 0] ** 2 * ss(1.36, 1.24, y) * (ARMS < .3), taut=34, mask=cap * (HEADW < .3) * (y > .9), fold=lambda B_, P: .006 * vnoise(P * [1, .35, 1], 22, 5) * ss(1.35, 1.15, P[:, 1])); M.clip(field(M, neck(1.432, .42))); M.clip(field(M, limb(ARM, UA, cut))); M.clip(field(M, y - .965)); M.wfn = skirt_w(.99, .74)
-    sk = skirt(loop_ring(M, .965, nu), hem, [11, 6, 3][L], flare=.13, folds=.02, seed=6, stiff=.75); sk.wfn = skirt_w(.99, .74); sk.rim(.004)
-    for m in (M, sk): m.uv_tube(**UNKU); m.pattern(-PI * .19, PI * .19, 0, .95)
-    return [M.rim(.004), sk]
-@garment(layer=3, slots=[{'name': 'cloth', 'fabric': 'wool', 'color': '#8a6a4a', 'main': True}], hide=.05, erode=3, hide_above=.93)
-def unku_plain(L): return unku(L, hem=.55, cut=.24)          # the common man's awasqa tunic, a little shorter and narrower on the shoulder
-@garment(layer=7, slots=[{'name': 'cloth', 'fabric': 'cumbi', 'color': '#6b2a5e', 'main': True}, {'name': 'knot', 'fabric': 'cumbi', 'color': '#6b2a5e'}], hide=0)
-def yacolla(L):   # the mantle: over both shoulders, corners knotted on the breast
-    m = cape_sheet(L, .60, A=1.95, folds=.02, taper=.10, seed=8); out = [m] + cord(L, m, 1); out[1].slot = 1; return out
-@garment(layer=8, slots=[{'name': 'cord', 'fabric': 'plait', 'color': '#b3262b', 'main': True}, {'name': 'fringe', 'fabric': 'fringe', 'color': '#c21d25'}, {'name': 'gold', 'fabric': 'gold', 'color': '#e0b54c'}, {'name': 'feather', 'fabric': 'feather', 'color': '#ece7da'}], hide=.03, erode=1, hat=True)
-def llautu_royal(L): return llautu_(L, True)
-@garment(layer=8, slots=[{'name': 'cord', 'fabric': 'plait', 'color': '#3b2f2a', 'main': True}], hide=.03, erode=1, hat=True)
-def llautu(L): return llautu_(L, False)
-def llautu_(L, royal):   # cords wound several times round the head; the Sapa Inca's carries the red fringe on the brow, a gold plate and two feathers
-    band = .018 - np.abs(y - (1.657 + .10 * z)); M = shell(L, .0075, taut=8, mask=HEADW > .5, fold=lambda B_, P: .0022 * np.sin((P[:, 1] - .10 * P[:, 2]) * 2 * PI / .0085)); M.clip(field(M, band)); M.uv_tube([0, 1.6, .02], [0, 1.75, .02], R=.095); M.pattern(-PI * .095, PI * .095, .03, .08); out = [M.rim(.004)]
-    if royal:
-        nx = [7, 5, 3][L]; xs = np.linspace(-.027, .027, nx); top = drop(np.stack([xs, np.full(nx, 1.650), np.full(nx, .4)], 1), lift=.011); rows = [top, drop(np.stack([xs, np.full(nx, 1.636), np.full(nx, .4)], 1), lift=.008), drop(np.stack([xs * 1.06, np.full(nx, 1.622), np.full(nx, .4)], 1), lift=.006)]; fr = loft(np.array(rows), closed=False); fr.slot = 1; fr.UV *= 1.; out.append(fr)
-        c = drop([[0, 1.672, .4]], lift=.013)[0]; pl = loft(np.array([np.array([c + [sx * w, sy * h, dz] for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) for w, h, dz in ((.001, .001, .004), (.015, .012, .003), (.017, .014, -.004))]), flip=True); pl.slot = 2; out.append(pl)
-        for sx in (-1, 1):
-            t = np.linspace(0, 1, [5, 3, 2][L]); mid = c[None] + np.stack([sx * (.008 + .022 * t ** 1.5), .012 + .085 * t, -.02 * t ** 2], 1); w = .011 * np.sin(np.clip(t * 1.1 + .12, 0, 1) * PI) + .002; fe = loft(np.stack([mid - np.outer(w, [1, 0, 0]), mid + [0, 0, .003], mid + np.outer(w, [1, 0, 0])], 1), closed=False); fe.slot = 3; out.append(fe)
-        for m in out[1:]: m.wfn = rigid_w(('head', 1))
-    return out
-@garment(layer=4, slots=[{'name': 'gold', 'fabric': 'gold', 'color': '#e2b64e', 'main': True}], hide=0)
-def earspools(L):   # paku: the great gold ear discs of the nobility ("orejones")
-    m_, a_ = read_hmz(f'{OUT}/human.hmz'); ears = a_['mask'][:, 2] > 128; out = []; n = [16, 10, 6][L]
-    for S in 'LR':
-        e = ears & (x * SG[S] > 0) & (y < 1.548); c = X[e].mean(0) + [SG[S] * .004, -.006, .002]; ang = np.arange(n) / n * 2 * PI; R = [np.stack([np.full(n, c[0] + SG[S] * dx), c[1] + np.cos(ang) * r, c[2] + np.sin(ang) * r * SG[S]], 1) for r, dx in ((.0005, .0135), (.012, .0125), (.025, .010), (.027, .006), (.024, .0), (.008, -.004))]; d = loft(np.array(R)); d.wfn = rigid_w(('head', 1)); out.append(d)
-    return out
-@garment(layer=4, slots=[{'name': 'gold', 'fabric': 'gold', 'color': '#e2b64e', 'main': True}], hide=0)
-def wristlets(L):   # chipana: broad gold cuffs
-    M = shell(L, .0045, taut=6, mask=ARMS > .3); M.clip(field(M, limb(ARM, FA, .94))); M.clip(field(M, limb(ARM, FA, .66, False))); M.clip(field(M, ARMS - .5)); M.uv_by(limb_axes(M, ['arm'])); return [M.rim(.004)]
-@garment(layer=2, slots=[{'name': 'strap', 'fabric': 'plait', 'color': '#7a5a3a', 'main': True}, {'name': 'sole', 'fabric': 'leather', 'color': '#4a3424'}], hide=0)
-def sandals(L):   # usuta: a llama-hide sole held by cords over the toes and round the heel
-    out = []; nu = [24, 14, 8][L]
-    for S in 'LR':
-        a = B.P['foot' + S]; f = (LEG[S] > .5) & (y < .105); z0, z1 = X[f, 2].min(), X[f, 2].max(); zr = z - z0; L_ = z1 - z0
-        band = np.maximum(np.maximum(.009 - np.abs(zr - .66 * L_), .008 - np.abs(zr - .40 * L_ + (y - .03) * .0)), np.where(zr < .36 * L_, .008 - np.abs(y - .072 - .10 * (zr - .1 * L_)), -1)); band = np.where(f | ((LEG[S] > .5) & (y < .14)), band, -1); st = shell(L, .0045, taut=10, mask=f); st.clip(field(st, band)); st.clip(field(st, y - .012)); st.uv_tube([a[0], .04, z0], [a[0], .04, z1], ref=(0, 1, 0)); out.append(st)
-        q = hull_radial(X[f][:, [0, 2]], nu, .004); so = loft(np.array([np.stack([q[:, 0] * k + a[0] * (1 - k), np.full(nu, h), q[:, 1]], 1) for h, k in ((.0005, .0), (.001, 1.), (.011, 1.), (.0115, .0))])); so.slot = 1; out.append(so)
-    return out
+# Andean garments (unku, yacolla, llautu, earspools, wristlets, sandals ...) live in garments_inca.py
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(G)

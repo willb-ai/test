@@ -1,7 +1,7 @@
 // LIMA, the quiet half: Thursday's oranges; Sunday before light; the garden; Mass at home. Owner: level lima.
 import * as THREE from 'three';
 import * as P from '../world/props.js';
-import { G, S, W, F1, PI, V3, st, stage, N, use, go, optional, scene, shot, two, close, walk, path, bark, bg, echoes, anim, sfx, near, tick, keep, hang, chess, caption, hero, bare, setSky, deepen, clamp, damp, reply, pickOf } from './lima_kit.js';
+import { noGoal, G, S, W, F1, PI, V3, st, stage, N, use, go, optional, scene, shot, two, close, walk, path, bark, bg, echoes, anim, sfx, near, tick, keep, hang, chess, caption, hero, bare, setSky, deepen, clamp, damp, reply, pickOf } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { mat } from '../render/materials.js';
 import { createWeapon } from '../chars/weapons.js';
@@ -14,11 +14,11 @@ function orange(leaf = true) { const g = new THREE.Group(), o = new THREE.Mesh(n
 async function pick(L, pts, label, text, basket, i0 = 0) {
   const inB = (o, i) => { const a = i * 2.4; o.position.set(Math.cos(a) * .09, .17 + .05 * (i > 3), Math.sin(a) * .09); basket.add(o); };
   for (let i = 0; i < pts.length; i++) { const [x, y, z, r] = pts[i], o = orange(); o.scale.setScalar(1.25); L.addDyn(o, x, y, z, i * 2); L.objective(text, { x, y, z }); await L.useOnce({ x, y: G.player.pos.y, z }, label, { r: r || 1.7 }); const p = G.player; p.face({ x, z }); anim(p, 'beckon', { upper: true }); await L.wait(.45); sfx('climb', { vol: .3, rate: 1.5 }); const a = o.position.clone(), b = new V3(); let t = 0; await L.until(() => { t += G.dt * 2.2; b.copy(basket.getWorldPosition(b)).setY(b.y + .2); o.position.lerpVectors(a, b, clamp(t)); return t >= 1; }); inB(o, i + i0); }
-  G.ui.setObjective('', ''); G.ui.marker(null);
+  noGoal();
 }
 function basketOn(a) { const b = P.basket({}); b.scale.setScalar(.8); b.traverse(m => m.castShadow = true); b.position.set(-.3, a.height * .5, .22); a.root.add(b); return b; }
 const francisca = (L, at) => N(L, 'francisca', 'child', at, { name: 'Francisca', human: { outfit: [['anacu', { c: '#8a1f2c', c2: '#e8c060' }], ['lliclla', { c: '#f0e6d2', c2: '#c0392b' }]], hair: { style: 'long', color: '#1a1210' }, hat: null, seed: 4 } });
-const alcantara = (L, at, o) => N(L, 'alcantara', 'soto', at, { name: 'Martín de Alcántara', weapon: '', offhand: '', human: { hat: null, outfit: [['shirt', { c: '#efe6d2' }], ['doublet', { c: '#4a4f3e', c2: '#2e3228', sleeves: 'fitted', skirt: .22 }], ['hose', { c: '#3a3a34' }], ['boots', { c: '#3a2618', h: 'knee' }], ['belt', { c: '#2a1a10', buckle: 1, scabbard: 1 }]], hair: { style: 'swept', color: '#5a5048' }, beard: { style: 'full', color: '#6a6058' } }, ...o });
+const alcantara = (L, at, o) => N(L, 'alcantara', 'soto', at, { name: 'Martín de Alcántara', weapon: '', offhand: '', human: { hat: null, outfit: [['doublet', { c: '#4a4f3e', c2: '#2e3228', sleeves: 'fitted', skirt: .22 }], ['hose', { c: '#3a3a34' }], ['boots', { c: '#3a2618', h: 'knee' }], ['belt', { c: '#2a1a10', buckle: 1, scabbard: 1 }]], hair: { style: 'swept', color: '#5a5048' }, beard: { style: 'full', color: '#6a6058' } }, ...o });
 export { alcantara, francisca, steps, orange, basketOn };
 
 // ---------------------------------------------------------------- bowls: three balls, a jack, a wall. No score
@@ -42,7 +42,7 @@ export const morning = [
       const r = N(L, 'rada', 'rada', [17, 0, 21, E], { weapon: '', offhand: '' }); r.nonCombat = true; N(L, 'page', 'page', [26.9, 0, -5.4, 0]).face(0); L.state.basket = basketOn(p);
     },
     async run(L) {
-      const p = G.player, r = L.actor('rada'); await L.wait(1.2); bg(() => bark(L.actor('page'), S.barks.house[2], 4)); sfx('step_stone', { pos: r.pos }); L.objective('Someone is at the garden gate', r); await path(L, r, [[22.6, 21], [27.6, 18.6], [29.9, 15.4]], { speed: 1.5 }); r.face(p); p.face(r); G.ui.setObjective('', ''); G.ui.marker(null);
+      const p = G.player, r = L.actor('rada'); await L.wait(1.2); bg(() => bark(L.actor('page'), S.barks.house[2], 4)); sfx('step_stone', { pos: r.pos }); L.objective('Someone is at the garden gate', r); await path(L, r, [[22.6, 21], [27.6, 18.6], [29.9, 15.4]], { speed: 1.5 }); r.face(p); p.face(r); noGoal();
       await scene(L, () => shot([27.2, 1.55, 17.4], [31.2, 1.75, 13.7], 42, { to: [27.6, 1.6, 16.9], dur: 16 }), async () => { await L.say(...S.oranges.slice(0, 2)); close(r, { dist: 1.9, side: -.5 }); await L.say(...S.oranges.slice(2)); });
       const pick_ = await L.choice(S.choices.lima_orange); if (pick_ === 'ask') await scene(L, () => two(p, r), () => L.say(...reply(S, 'lima_orange', 'ask')));
       // down off the steps, and round the tree
@@ -90,7 +90,7 @@ export const morning = [
       // Francisca with the king in her fist
       await use(L, 'Find Francisca', f, 'Francisca', 2.4); f.face(p); p.face(f); const k = P.chess_piece({ type: 'king', white: true }); k.scale.setScalar(1.3); hang(f, 'handR', k, 0, 0, .05);
       await scene(L, () => shot(() => [f.pos.x + 1.7, .95, f.pos.z + 1.5], () => [(f.pos.x * 2 + p.pos.x) / 3, .98, (f.pos.z * 2 + p.pos.z) / 3], 36, { dur: 14 }), () => L.say(...S.francisca_king)); k.removeFromParent(); hang(p, 'handL', k, 0, 0, .05); st().king = k;
-      const b = basketOn(f); b.scale.setScalar(.62); b.position.set(0, f.height * .5, .26); f.follow(p, { dist: 1.1, side: .8, speed: 3.2 }); let talked = false; const talk = async () => { if (talked) return; talked = true; await L.say(...S.francisca_walk); await L.wait(5); await L.say(...echoes('e', 'cusco_maize')); };
+      const b = basketOn(f); b.scale.setScalar(.62); b.position.set(0, f.height * .5, .26); f.ghost = false; f.follow(p, { dist: 1.1, side: .8, speed: 3.2 }); tick(() => { f.ghost = f.pos.y > .3 || p.pos.y > .3; }); let talked = false; const talk = async () => { if (talked) return; talked = true; await L.say(...S.francisca_walk); await L.wait(5); await L.say(...echoes('e', 'cusco_maize')); };
       bg(async () => { await L.wait(2.5); await talk(); }); await pick(L, [[26.9, 1.85, 8.2, 2], [32.6, 1.9, 9.4, 2]], 'Pick', 'Fill the basket', b); await pick(L, [[A.fig.x - .9, 1.75, A.fig.z + 1.6, 2.4]], 'Pick a fig', 'The first figs, at the far end', b, 3);
       await L.until(() => talked); sfx('church_bell', { vol: .35 }); await L.wait(1); f.follow(null); f.follow(p, { dist: 1.3, speed: 3.4 });
       await go(L, 'Hear Mass at home. They have asked you not to go out', { x: 13.4, y: F1, z: -1.2 }, 2.6);

@@ -12,15 +12,15 @@ const CROWD = /^(crowd|children|voice|\(.*\)|)$/i;
 /** Resolve a speaker (Actor | cast id | display name) -> {name,title,human,key,faction} ; human null = no face shown */
 export function whois(w) {
   if (!w) return { name: '', human: null, key: '' };
-  if (typeof w === 'object') { const id = w.spec?.cast, c = CAST[id], h = c ? { ...c.human, ...(w.spec.human || {}) } : w.spec?.human; return { name: w.name || c?.name || '', title: c && (!w.name || w.name === c.name) ? c.title : '', human: h || null, key: id || w.id || w.name || '', faction: w.faction || c?.faction }; }
+  if (typeof w === 'object') { const id = w.spec?.cast, c = CAST[id], h = c ? { ...c.ink, ...(w.spec.human || {}) } : w.spec?.human; return { name: w.name || c?.name || '', title: c && (!w.name || w.name === c.name) ? c.title : '', human: h || null, key: id || w.id || w.name || '', faction: w.faction || c?.faction }; }
   if (w === 'voice') return { name: '', human: null, key: 'voice', voice: true };
   if (w === 'pizarro' && /^pizarro/.test(G.player?.spec?.cast || '')) w = G.player.spec.cast;
-  if (CAST[w]) return { name: CAST[w].name, title: CAST[w].title, human: CAST[w].human, key: w, faction: CAST[w].faction };
-  const act = G.actors?.find(a => a.name === w && a.spec?.cast && CAST[a.spec.cast]); if (LIKE[w]) { const [b, o] = LIKE[w], C = CAST[b]; return { name: w, title: '', human: { ...C.human, ...o, face: o.face || C.human.face }, key: 'n:' + w, faction: C.faction }; }
+  if (CAST[w]) return { name: CAST[w].name, title: CAST[w].title, human: CAST[w].ink, key: w, faction: CAST[w].faction };
+  const act = G.actors?.find(a => a.name === w && a.spec?.cast && CAST[a.spec.cast]); if (LIKE[w]) { const [b, o] = LIKE[w], C = CAST[b]; return { name: w, title: '', human: { ...C.ink, ...o, face: o.face || C.ink.face }, key: 'n:' + w, faction: C.faction }; }
   if (act) return whois(act); if (CROWD.test(w)) return { name: w, human: null, key: w };
-  for (const k in CAST) if (CAST[k].name === w) return { name: w, title: CAST[k].title, human: CAST[k].human, key: k, faction: CAST[k].faction };
+  for (const k in CAST) if (CAST[k].name === w) return { name: w, title: CAST[k].title, human: CAST[k].ink, key: k, faction: CAST[k].faction };
   const r = rng(hashStr(w)), base = CAST[['rodelero', 'sailor', 'settler', 'ballestero'][Math.floor(r() * 4)]]; if (!base) return { name: w, human: null, key: w };
-  const HC = ['#3d2619', '#5d3820', '#26232e', '#7a4a24', '#8d8a88']; return { name: w, title: '', key: 'n:' + w, faction: 'spain', human: { ...base.human, hat: r() < .5 ? base.human.hat : null, hair: { style: ['bob', 'short', 'curly', 'swept'][Math.floor(r() * 4)], color: HC[Math.floor(r() * 5)] }, beard: { style: ['full', 'short', 'goatee', 'stubble', 'scruff'][Math.floor(r() * 5)], color: HC[Math.floor(r() * 5)] }, face: { jaw: r() - .4, chin: r() - .4, cheek: r() * .7, hollow: r() * .8, noseL: r() - .3, hook: r() * .5, lip: r() - .5, age: r() * .8, browA: r() - .4 } } };
+  const HC = ['#3d2619', '#5d3820', '#26232e', '#7a4a24', '#8d8a88']; return { name: w, title: '', key: 'n:' + w, faction: 'spain', human: { ...base.ink, hat: r() < .5 ? base.ink.hat : null, hair: { style: ['bob', 'short', 'curly', 'swept'][Math.floor(r() * 4)], color: HC[Math.floor(r() * 5)] }, beard: { style: ['full', 'short', 'goatee', 'stubble', 'scruff'][Math.floor(r() * 5)], color: HC[Math.floor(r() * 5)] }, face: { jaw: r() - .4, chin: r() - .4, cheek: r() * .7, hollow: r() * .8, noseL: r() - .3, hook: r() * .5, lip: r() - .5, age: r() * .8, browA: r() - .4 } } };
 }
 export function portrait(human, { mood = 'neutral', seed = '', scale = 2, ground = null, frame = true } = {}) {
   const k = seed + '|' + mood + '|' + scale + '|' + frame; if (cache.has(k)) return cache.get(k);

@@ -67,7 +67,7 @@ Page keys: `scene`, `t` (start there), `stage` (or `none`), `prove=1`. Then `--e
 
 ## THE KYRIE (Cajamarca only)
 
-`import { play_silence, play_gun, play_fall, kyrie } from '../cinema/cajamarca.js'`. `kyrie(beat)` calls `G.audio.kyrie[beat]()` and is silent if the audio has none. No other scene or level may call it.
+`import { play_silence, play_gun, play_fall, kyrie } from '../cinema/cajamarca.js'`. `kyrie(beat)` calls `G.audio.kyrie[beat]()` (docs/api_music.md) and does nothing if the audio has none. The gun in `play_gun` goes 2.0 s after the cut, on `ready(2)`. No other scene or level may call it.
 
 | moment | who | beat |
 |---|---|---|

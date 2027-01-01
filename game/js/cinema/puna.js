@@ -43,16 +43,16 @@ export const play_sails = scene({
   async run(C) {
     const F = C.F, q = (i, l, f, u) => ({ of: F.pos(i), off: [l, u, f] }), sun = [Math.sin(232 / 57.3), Math.cos(232 / 57.3)];
     // 1. Water. A sail comes into it with a face on, and the real one shining through.
-    await C.take({ from: q(0, -sun[0] * 0 + 15, 15, 0.55), to: q(0, 12, 10, 0.7), look: q(0, 0, 0.5, 4.6), lens: 34, dur: 9, lag: 0.3, hand: 3, free: true, tag: 'a face' });
+    await C.take({ from: q(0, 6.5, -17, 0.55), to: q(0, 4.2, -12, 0.75), look: q(0, 0, 1, 4.9), lens: 34, dur: 9, lag: 0.3, hand: 3, free: true, tag: 'a face' });
     // 2. He is not looking at the sails.
     await C.take({ from: q(0, 3.6, 5.5, 2.2), to: q(0, 3.3, 5.2, 2.25), look: C.h, lens: 70, dur: 6, lag: 0.12, hand: 1.6, dof: C.h, frame: [0.28, 0.08], free: true, tag: 'him' });
     // 3. The man at the oar, who made this, and his father before him.
-    await C.take({ from: q(1, -2.6, -7.4, 1.5), to: q(1, -2.3, -7.6, 1.6), look: q(1, 0.6, 2, 3.4), lens: 32, dur: 7, lag: 0.12, hand: 1.6, free: true, tag: 'the oar' });
+    await C.take({ from: q(1, 3.6, -8.2, 2.1), to: q(1, 3.3, -8.4, 2.15), look: q(1, 0.7, 0, 2.7), lens: 34, dur: 7, lag: 0.12, hand: 1.6, free: true, tag: 'the oar' });
     // 4. Fourteen suns, sailing into the other one.
     C.skyTo({ sunEl: 3, sunI: 1.1 }, 18); C.sting('vista'); const b = F.R[0], X = F.x, Z = F.z, px = (d, s, h) => [X + sun[0] * d + sun[1] * s, h, Z + sun[1] * d - sun[0] * s]; void b;
     C.shot({ path: [px(-34, 18, 1.1), px(-52, 12, 7), px(-84, 2, 20), px(-118, -8, 31)], look: [px(40, 0, 5), px(60, 0, 2), px(90, 0, 0)], lens: 36, dur: 19, ease: 'heavy', free: true, hand: 1, tag: 'fourteen' }); await C.wait(19);
     // 5. How thin it is.
-    await C.take({ from: [F.x + 4, 62, F.z + 4], to: [F.x + 2, 54, F.z - 6], look: [F.x, 0, F.z + 0.5], lookTo: [F.x - 4, 0, F.z - 12], lens: 42, dur: 8, free: true, roll: 20, rollTo: 26, tag: 'how thin' });
+    await C.take({ from: q(0, 4, 24, 112), to: q(0, 1, 31, 94), look: q(0, 0, 25, 0), lookTo: q(0, 0, 32, 0), lens: 42, dur: 8, free: true, roll: 20, rollTo: 26, tag: 'how thin' });
   },
   end(C) { C.a.onEnd?.(C); },
 });

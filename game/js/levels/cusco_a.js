@@ -64,7 +64,7 @@ export const terraces = {
 export const sunrise = {
   id: 'sunrise',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'dawn', x: -66.5, z: -403, yaw: .12, north: true, flames: true, camp: false, smoke: .75, phase: 'sunrise', amb: 'puna_wind' }); L.state.hush = true;
+    await begin(L, fresh, { sky: 'dawn', x: -66.5, z: -403, yaw: .12, north: true, valley: true, flames: true, camp: false, smoke: .75, phase: 'sunrise', amb: 'puna_wind' }); L.state.hush = true;
     const p = G.player; npc(L, 'manco', 'manco', -64.4, -404.6, .12).follow(p, { dist: 2, side: 1.4, speed: 4.4 }); npc(L, 'martinillo', 'martinillo', -63.6, -406.4, .12).follow(p, { dist: 3.2, side: 2.2, speed: 4.6 });
     npc(L, 'juan', 'juan', -68.6, -405, .12).follow(p, { dist: 2.4, side: -1.5, speed: 4.6 }); npc(L, 'soto', 'soto', -70.4, -407, .12).follow(p, { dist: 4, side: -2.4, speed: 4.6 }); npc(L, 'candia', 'candia', -66, -408, .12).follow(p, { dist: 5.4, side: .4, speed: 4.6 });
     fire(-96, -390, 1.6, false, 2); fire(-46, -386, 1.4, false, 2);

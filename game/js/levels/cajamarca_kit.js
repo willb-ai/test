@@ -14,6 +14,7 @@ export const later = fn => (OFF.push(fn), fn);
 export function begin(L, fresh, { sky, x, z, yaw = 0, y, music, amb, keep = false, inside = 'night', breach = false }) {
   for (const f of OFF.splice(0)) try { f(); } catch (e) { /* already gone */ }
   if (!fresh) { for (const a of [...G.actors]) if (a !== G.player) a.remove(); G.crowd?.clear(); G.fx?.reset?.(); L.cam.release(); G.mode = 'play'; }
+  if (G.mode === 'menu') G.mode = 'play';   // a retry comes back from the game-over page
   G.pipeline?.duotone?.(null); G.pipeline?.desat?.(0); G.timeScale = 1; G.ui.letterbox?.(false); G.ui.counter?.('caj', null); G.cajVia = []; document.body.classList.remove('caj-own');
   G.sky.set({ reset: true, ...sky }); G.combat.setRules({}); interior(inside); setBreach(breach); G.cajGuard = false;
   if (fresh || !G.player) createPlayer({ cast: 'pizarro', x, z, yaw });
@@ -46,7 +47,7 @@ export async function say(L, lines, { walk, own = false } = {}) {
 export async function scene(L, fn) { L.cutscene(true); try { await fn(); } finally { L.cutscene(false); G.ui.letterbox?.(false); } }
 export const shot = (L, o) => { L.cam.shot({ dur: 6, ...o }); };
 /** objective, plus the way there for the test driver */
-export function hallOf(q) { for (const t of ['N', 'S', 'P', 'V']) { const ds = W.A[t + '.door']; if (!ds) continue; let b = null, bd = 1e9; for (const d of ds) { const dd = Math.hypot(q.x - d.x, q.z - d.z); if (dd < bd) { bd = dd; b = d; } } const nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), dep = (q.x - b.x) * nx + (q.z - b.z) * nz; if (dep < -1.2 && dep > -21 && bd < 24) return { tag: t, d: b, nx, nz }; } return null; }
+export function hallOf(q) { for (const t of ['N', 'S', 'P', 'V']) { const ds = W.A[t + '.door']; if (!ds) continue; let b = null, bd = 1e9; for (const d of ds) { const dd = Math.hypot(q.x - d.x, q.z - d.z); if (dd < bd) { bd = dd; b = d; } } const nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), dep = (q.x - b.x) * nx + (q.z - b.z) * nz; if (dep < -1.2 && dep > -21 && Math.abs((q.x - b.x) * nz - (q.z - b.z) * nx) < 11) return { tag: t, d: b, nx, nz }; } return null; }
 export function goal(L, text, target = null, via = [], sub = '') {
   L.objective(text, target, sub); const p = G.player, tp = target && (target.pos || target.position || target), h = p && hallOf(p.pos), ht = tp && hallOf(tp), thru = (q, s) => [[q.d.x - q.nx * 3 * s, q.d.z - q.nz * 3 * s], [q.d.x + q.nx * 3 * s, q.d.z + q.nz * 3 * s]];
   if (h?.tag !== ht?.tag) via = [...(h ? thru(h, 1) : []), ...via, ...(ht ? thru(ht, -1) : [])];

@@ -146,3 +146,11 @@ Paintings, textiles and polychrome sculpture are photographs released by The Met
 | Ecce Homo (647704) | Pedro de Mena, c. 1674-85 | CC0 1.0 | https://www.metmuseum.org/art/collection/search/647704 | `saints2.webp` s_ecce |
 | Angel (206288) | Christian Jorhan the Elder, mid-18th c. | CC0 1.0 | https://www.metmuseum.org/art/collection/search/206288 | `saints2.webp` s_putto |
 | Beige Wall 002 (`beige_wall_002`) and a Poly Haven floor-tile scan (`brown_floor_tiles`) | Poly Haven | CC0 1.0 | https://polyhaven.com/a/beige_wall_002 , https://polyhaven.com/a/brown_floor_tiles | `floor_c.webp`, `floor_n.webp` (strip derived from them; exact recipe of the first pass was not kept in tools/, see docs/research/14-churches.md) |
+
+## Music (`game/assets/music/*.mp3`, mastered and cut by `tools/music/master.py` + `tools/music/cut.py`)
+
+| Asset | Performers | Licence | URL | Used for |
+|---|---|---|---|---|
+| W. A. Mozart, Mass in C minor K. 427, live recording, 11 June 2011 (12 tracks) | St Matthew's Choir, West London Sinfonia; uploaded by David Benny (smce), www.smceorg.uk | CC0 1.0 | https://archive.org/details/MozartCMinorMass-2011 | the score of the game (Gloria, Laudamus te, Gratias, Domine Deus, Qui tollis, Quoniam, Cum Sancto Spiritu, Credo, Et incarnatus est, Sanctus, Osanna, Benedictus), and the Kyrie at Cajamarca only |
+
+Changes made: trimmed, light noise reduction, equalised, slow level riding, a little added hall, excerpts cut and joined into loops. The composition is in the public domain. The Andean music, the stingers and all sound effects are synthesised by the game itself.

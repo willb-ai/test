@@ -27,7 +27,7 @@ export function dayLife(L, { camp = true, market = true } = {}) {
 export const city = {
   id: 'city',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'morning', x: -16, z: 8.5, yaw: .2, phase: 'day', music: 'cusco_glory', amb: 'plaza' }); dayLife(L);
+    if (L.goal == null && Object.keys(L.state.cityDone || {}).length > 2) L.state.cityDone = {}; await begin(L, fresh, { sky: 'morning', x: -16, z: 8.5, yaw: .2, phase: 'day', music: 'cusco_glory', amb: 'plaza' }); dayLife(L);
     sit(npc(L, 'keeper', 'commoner_m', -120.4, 7.4, 1.1, { name: 'Khipu keeper', y: -.34 }));
     npc(L, 'felipillo', 'felipillo', -60.6, -103, .4, { y: .04 }); npc(L, 'almagro', 'almagro', -64.6, -108.5, .2, { y: .04 }); npc(L, 'martinillo', 'martinillo', -58.8, -92, 3.3, { y: .04 });
     crowd({ kind: 'spaniard', count: 10, positions: grid(-64.4, -113, 2, 5, 2.4, -1.8, 0, .04, .2), anim: 'idle' }); for (const [x, z] of [[-60.6, -109.6], [-60.8, -113.4]]) try { L.addDyn(props.llama_pack(), x, .04, z, .1); } catch { }
@@ -37,7 +37,7 @@ export const city = {
   async run(L) {
     const sc = L.state.sc, A = L.state.C.anchors, keeper = L.actor('keeper'), fel = L.actor('felipillo'), top = A.summit, foot = { x: -40, y: .1, z: 26.6 };
     const todo = [{ id: 'cord', label: 'the cord-keeper on Kusipata', t: keeper }, { id: 'gate', label: 'Felipillo at the north gate', t: fel }, { id: 'tower', label: 'the tower', t: foot }];
-    const show = () => { const left = todo.filter(q => !q.done); if (!left.length) return L.objective('Go down the street of the Sun', { x: 20, y: TY, z: 186 }); const near = left.slice().sort((a, b) => dist(a.t.pos || a.t, P()) - dist(b.t.pos || b.t, P()))[0]; L.objective('Walk the city', near.t, left.map(q => q.label).join(' · ')); }, done = id => { todo.find(q => q.id === id).done = true; show(); };
+    const show = () => { const left = todo.filter(q => !q.done); if (!left.length) return L.objective('Go down the street of the Sun', { x: 20, y: TY, z: 186 }); const near = left.slice().sort((a, b) => dist(a.t.pos || a.t, P()) - dist(b.t.pos || b.t, P()))[0]; L.objective('Walk the city', near.t, left.map(q => q.label).join(' · ')); }, kept = L.state.cityDone ||= {}, done = id => { kept[id] = todo.find(q => q.id === id).done = true; show(); }; for (const q of todo) q.done = !!kept[q.id]; // a fall does not undo the morning
     show(); let tShow = 0; sc.tick(dt => { if ((tShow += dt) > 4 && G.mode === 'play' && !G.ui.busy) { tShow = 0; const left = todo.filter(q => !q.done); if (left.length > 1) { const near = left.slice().sort((a, b) => dist(a.t.pos || a.t, P()) - dist(b.t.pos || b.t, P()))[0]; if (L.goal !== near.t) { L.goal = near.t; G.ui.marker(near.t); } } } });
     barks(L, sc, [...S.barks.soldiers, S.barks.streets[1], S.barks.plaza[1]], ['sold1', 'sold2', 'sold3', 'juan'].map(i => L.actor(i)), { first: 9, every: [18, 30], r: 11 });
     barks(L, sc, S.barks.locals, ['local1', 'local2'].map(i => L.actor(i)), { first: 5, every: [14, 22], r: 10 });
@@ -47,7 +47,7 @@ export const city = {
     // Felipillo, in new boots
     sc.find(fel, 'Felipillo', async () => { await scene(L, () => L.cam.twoShot(G.player, fel, { dist: 3.2, side: 1, dur: 12 }), S.felipillo_goes); fel.moveTo(-62.5, -150, { speed: 1.5 }).then(() => fel.remove()).catch(() => { }); L.actor('almagro')?.moveTo(-63.5, -152, { speed: 1.4 }).catch(() => { }); done('gate'); }, { r: 2.8 });
     // Sunturwasi: up the flying steps to the lantern
-    let up = false; sc.tick(() => { if (up || G.mode !== 'play' || P().y < top.y - 1.2 || dist(P(), top) > 6) return; up = true; (async () => { L.objective('', null); L.state.hush = true; const give = vista({ orbit: .12, pitch: .22, dist: 9, fov: 66, pace: 1.5 }); G.audio.music(null, { fade: 2 }); await L.wait(9); L.unlock('citua'); G.audio.music('cusco_glory', { fade: 5 }); give(); await L.fade(true, .6); G.player.place(foot.x, foot.z - 1.2, Math.PI, .05); G.player.resetCamera?.(Math.PI); await L.fade(false, .8); L.state.hush = false; done('tower'); })().catch(() => { }); });
+    let up = !!kept.tower; sc.tick(() => { if (up || G.mode !== 'play' || P().y < top.y - 2.7 || dist(P(), top) > 6.5) return; up = true; (async () => { await L.fade(true, .35); G.player.place(top.x, top.z, .9, top.y + .05); G.player.resetCamera?.(.9); await L.fade(false, .5); L.objective('', null); L.state.hush = true; const give = vista({ orbit: .12, pitch: .22, dist: 9, fov: 66, pace: 1.5 }); G.audio.music(null, { fade: 2 }); await L.wait(9); L.unlock('citua'); G.audio.music('cusco_glory', { fade: 5 }); give(); await L.fade(true, .6); G.player.place(foot.x, foot.z - 1.2, Math.PI, .05); G.player.resetCamera?.(Math.PI); await L.fade(false, .8); L.state.hush = false; done('tower'); })().catch(() => { }); });
     // things worth walking over to
     sc.find({ x: -36.4, y: .1, z: 53.6 }, 'Look at the cloth', async () => { const g = vista({ yaw: 0, pitch: -.32, dist: 4.5, fov: 46 }); await L.wait(5); L.unlock('tocapu'); g(); }, { r: 3 });
     sc.find({ x: -65.2, y: .1, z: 0 }, 'Watch the water', async () => { const g = vista({ yaw: Math.PI, pitch: .3, dist: 5, fov: 58 }); G.ui.bark(G.player, S.barks.streets[0]); await L.wait(5); g(); }, { r: 3.4 });

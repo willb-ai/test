@@ -58,23 +58,26 @@ export const play_fires = scene({
   id: 'fires', level: 'sierra', len: 62, demo: { stage: 'pass' }, defaults: { x: P.sum3.x, z: P.sum3.z },
   setup(C) {
     C.sky(S0('sierra_dusk', { cloud: 0.35, weather: 'clear' })); C.silence(2); C.amb('puna_wind'); away(C); const { x, z } = C.a, V = P.valley, yaw = Math.atan2(V.x - x, V.z - z); C.yaw = yaw; C.h = C.hero(x, z, yaw);
-    C.men = [['hernando', 2.2, -1.0], ['soto', -2.4, -0.7], ['juan', -3.8, -1.7], ['martinillo', 3.6, -1.9], ['valverde', 0.9, -2.8], ['candia', -1.3, -3.1]].map(([c, a, b], i) => C.cast(c, c, x + Math.cos(yaw) * a + Math.sin(yaw) * b, z - Math.sin(yaw) * a + Math.cos(yaw) * b, yaw + (i % 3 - 1) * 0.1, { hold: null, off: null })); [C.h, ...C.men].forEach(a => C.look(a, new THREE.Vector3(V.x, 150, V.z)));
+    // the top of the pass is a road's width of ground with air on both sides: everyone stands on the road
+    const R = WD(C)?.roads?.pass, q = {}; let s0 = 0; if (R?.at) { let b = 1e9; for (let d = 0; d <= R.length; d += 1) { R.at(d, q); const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; s0 = d; } } }
+    C.on = (ds, lat = 0, u = 0) => { if (!R?.at) return [x + Math.cos(yaw) * lat + Math.sin(yaw) * ds, gy(x, z) + u, z - Math.sin(yaw) * lat + Math.cos(yaw) * ds]; const a = { ...R.at(clamp(s0 + ds, 0, R.length), {}) }, b = R.at(clamp(s0 + ds + 1, 0, R.length), {}), w = Math.atan2(b.x - a.x, b.z - a.z), X = a.x + Math.cos(w) * lat, Zz = a.z - Math.sin(w) * lat; return [X, gy(X, Zz) + u, Zz]; };
+    { const o = C.on(0, 0); C.mark(C.h, o[0], o[2], yaw); } C.men = [['hernando', -0.8, 1.9], ['soto', 1.7, -1.5], ['juan', 3.3, 1.2], ['martinillo', -2.6, -1.3], ['valverde', -3.6, 1.0], ['candia', 4.6, -0.9]].map(([c, ds, lat], i) => { const o = C.on(ds, lat); return C.cast(c, c, o[0], o[2], yaw + (i % 3 - 1) * 0.1, { hold: null, off: null }); }); [C.h, ...C.men].forEach(a => C.look(a, new THREE.Vector3(V.x, 150, V.z)));
     C.f = C.a.fires || WD(C)?.fires || C.fires({ area: { x0: -400, z0: -492, x1: -236, z1: -392 }, count: 620, lit: false, size: 1.5, glow: true }); C.f?.douse?.();
   },
   async run(C) {
     const { x, z, } = C.a, y = gy(x, z), V = P.valley, s = Math.sin(C.yaw), c = Math.cos(C.yaw), rel = (l, f, u) => [x + c * l + s * f, y + u, z - s * l + c * f];
     // 1. The last of the light leaves a valley full of something white.
-    C.skyTo({ ...PRESETS.puna_night, time: 19.3, stars: 0.9 }, 26); await C.take({ from: rel(0.6, -9.5, 1.5), to: rel(0.4, -8, 1.7), look: [V.x, 158, V.z], lens: 34, dur: 11, tag: 'white' });
+    C.skyTo({ ...PRESETS.puna_night, time: 19.3, stars: 0.9 }, 26); await C.take({ from: C.on(-11, 0.3, 4.4), to: C.on(-9, 0.3, 4.0), look: [V.x, 158, V.z], lens: 32, dur: 11, free: true, tag: 'white' });
     // 2. He counts. It is a habit.
     await C.take({ from: at(C.h, -0.9, 1.7, 1.58), to: at(C.h, -0.75, 1.45, 1.58), look: C.h, lens: 75, dur: 8, dof: C.h, frame: [0.28, 0.08], tag: 'counting' });
     // 3. One.
-    { const o = { x: V.x + 6, z: V.z + 18 }; C.f?.ignite?.({ from: o, speed: 5.5, spread: 5 }); await C.take({ from: rel(0, 3, 2.2), to: rel(0, 4, 2.2), look: [o.x, 152, o.z], lens: 110, dur: 9, free: true, tag: 'one' }); }
+    { const o = { x: V.x + 6, z: V.z + 18 }; C.go(async () => { await C.wait(2); C.f?.ignite?.({ from: o, speed: 4.2, spread: 6 }); }); await C.take({ from: rel(0, 3, 2.2), to: rel(0, 4, 2.2), look: [o.x, 152, o.z], lens: 110, dur: 9, free: true, tag: 'one' }); }
     // 4. And then the rest, outward, and up the other side, and round behind, until there is a sky below as well as above.
     C.sting('vista'); C.shot({ path: [rel(-1, 2, 2.4), rel(-3, 16, 6), rel(-8, 50, 14), rel(-14, 92, 20)], look: [[V.x, 152, V.z + 20], [V.x, 150, V.z], [V.x, 148, V.z - 10], [V.x + 8, 156, V.z - 60]], lens: 27, dur: 20, ease: 'heavy', free: true, tag: 'the rest' }); await C.wait(20);
     // 5. Six men who have stopped doing anything.
-    await C.take({ from: rel(3.6, 5.2, 1.3), to: rel(2.2, 5.4, 1.35), look: rel(-0.6, -1, 1.45), lens: 45, dur: 7, dof: C.h, range: 4, tag: 'six men' });
+    await C.take({ from: C.on(8.5, 0.5, 1.7), to: C.on(7.6, 0.2, 1.7), look: C.on(0.5, 0, 1.5), lens: 45, dur: 7, free: true, dof: C.h, range: 4, tag: 'six men' });
     // 6. Their backs, and it.
-    await C.take({ from: rel(0.3, -6.5, 2.0), to: rel(0.3, -7.6, 2.5), look: [V.x, 160, V.z], lens: 40, dur: 8, tag: 'and it' });
+    await C.take({ from: C.on(-8, 0.2, 3.8), to: C.on(-12, 0.2, 6.4), look: [V.x, 160, V.z], lens: 36, dur: 8, free: true, tag: 'and it' });
   },
   end(C) { const f = C.a.fires || WD(C)?.fires; f?.ignite?.({ from: { x: C.a.x, z: C.a.z }, speed: 1e5, spread: 0 }); G.sky.set({ reset: true, ...PRESETS.puna_night, time: 19.3, stars: 0.9 }); C.a.onEnd?.(C); },
 });

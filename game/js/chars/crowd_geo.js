@@ -1,6 +1,7 @@
 // Geometry for the crowd: one figure built from lofted tubes, every vertex tagged with body part, optional-item id, material slot and joint weights.
 // The pose itself lives in crowd_glsl.js. Bind pose matches chars/rig.js: standing, arms hanging, faces +Z, left = +X, 1.70 m tall.
 import * as THREE from 'three';
+import { get, loadHmz } from './body/load.js';
 const PI = Math.PI;
 /** body parts understood by the vertex shader */
 export const PART = { TORSO: 0, HEAD: 1, ARML: 2, ARMR: 3, LEGL: 4, LEGR: 5, ITEMR: 6, ITEML: 7, MANTLE: 8, HBODY: 10, HNECK: 11, HFL: 12, HFR: 13, HBL: 14, HBR: 15, HTAIL: 16, STATIC: 20 };
@@ -20,7 +21,17 @@ export const WARDROBE = [
   { cls: 'spaniard', opts: [O.TUNIC, O.LEGS, O.HAIR, O.MANTLE, O.STEELHAT, O.SPEAR, O.SWORD, O.RODELA, O.TORCH], test: h => !h(O.LANCE) },
   { cls: 'spaniard', opts: [O.TUNIC, O.LEGS, O.HAIR, O.MANTLE, O.STEELHAT, O.LANCE, O.RODELA], test: () => true },
 ];
+/** the sculpted people, cut into parts and decimated (tools/blender/crowd_bake.py). Loaded at boot; without it the plain lofts below stand in */
+export const loadCrowdPeople = () => loadHmz('crowd').catch(() => null);
+const FIGS = { soldier: () => ['man'], civil: o => [o.includes(OPT.TUNIC) && 'man', o.includes(OPT.LONG) && 'woman'].filter(Boolean), spaniard: () => ['spain'] };
 class Builder {
+  /** q 0 near 1 mid 2 far. aG.y carries the contact shade in its fraction */
+  people(cls, q, only) {
+    const a = get('crowd').a, figs = FIGS[cls](only), two = figs.length > 1; for (const f of figs) { const k = f + q + '_', p = a[k + 'p'], g = a[k + 'g'], n = p.length / 3, o = this.p.length / 3, N = a[k + 'n'], w = a[k + 'w'], u = a[k + 'u'], t = a[k + 't'];
+      for (let i = 0; i < n; i++) { this.p.push(p[i * 3] / 1e4, p[i * 3 + 1] / 1e4, p[i * 3 + 2] / 1e4); const x = N[i * 3], y = N[i * 3 + 1], z = N[i * 3 + 2], l = Math.hypot(x, y, z) || 1; this.n.push(x / l, y / l, z / l); this.g.push(g[i * 3], g[i * 3 + 1] + (255 - a[k + 'a'][i]) / 255 * .45, g[i * 3 + 2], w[i * 2] / 255); this.h.push(w[i * 2 + 1] / 255, u[i * 2] / 1e3, u[i * 2 + 1] / 1e3); }
+      for (let i = 0; i < t.length; i += 3) if (!(two && f === 'woman' && g[t[i] * 3 + 1] === OPT.MANTLE)) this.i.push(o + t[i], o + t[i + 1], o + t[i + 2]); }
+    return this;
+  }
   constructor() { this.p = []; this.n = []; this.g = []; this.h = []; this.i = []; }
   vert(p, n, part, opt, mat, w1, w2, u, v) { const k = this.p.length / 3; this.p.push(...p); const l = Math.hypot(...n) || 1; this.n.push(n[0] / l, n[1] / l, n[2] / l); this.g.push(part, opt, mat, w1); this.h.push(w2, u, v); return k; }
   /** lofted tube. rings: {c:[x,y,z], rx, rz, w1, w2, v, m(at)} bottom or top first; o:{seg, part, opt, mat, a0,a1 (open arc), sq (superellipse), flip, capA, capB, uN} */
@@ -45,7 +56,7 @@ class Builder {
   }
   /** only: array of option ids to keep (0 always kept) */
   done(only) {
-    if (only) { const keep = new Set([0, ...only]), map = new Map(), q = { p: [], n: [], g: [], h: [], i: [] }; for (let t = 0; t < this.i.length; t += 3) { if (!keep.has(this.g[this.i[t] * 4 + 1])) continue; for (let k = 0; k < 3; k++) { const v = this.i[t + k]; let w = map.get(v); if (w == null) { w = q.p.length / 3; map.set(v, w); for (let a = 0; a < 3; a++) { q.p.push(this.p[v * 3 + a]); q.n.push(this.n[v * 3 + a]); q.h.push(this.h[v * 3 + a]); } for (let a = 0; a < 4; a++) q.g.push(this.g[v * 4 + a]); } q.i.push(w); } } Object.assign(this, q); }
+    if (only) { const keep = new Set([0, ...only]), map = new Map(), q = { p: [], n: [], g: [], h: [], i: [] }; for (let t = 0; t < this.i.length; t += 3) { if (!keep.has(Math.floor(this.g[this.i[t] * 4 + 1] + 1e-3))) continue; for (let k = 0; k < 3; k++) { const v = this.i[t + k]; let w = map.get(v); if (w == null) { w = q.p.length / 3; map.set(v, w); for (let a = 0; a < 3; a++) { q.p.push(this.p[v * 3 + a]); q.n.push(this.n[v * 3 + a]); q.h.push(this.h[v * 3 + a]); } for (let a = 0; a < 4; a++) q.g.push(this.g[v * 4 + a]); } q.i.push(w); } } Object.assign(this, q); }
     const g = new THREE.InstancedBufferGeometry(), F = THREE.Float32BufferAttribute; g.setAttribute('position', new F(this.p, 3)); g.setAttribute('normal', new F(this.n, 3)); g.setAttribute('aG', new F(this.g, 4)); g.setAttribute('aH', new F(this.h, 3)); g.setIndex(this.i); g.userData.shared = true; g.userData.tris = this.i.length / 3; return g;
   }
 }
@@ -57,6 +68,8 @@ const HR = [-.23, .85, .01], HL = [.23, .85, .01];
 /** lod 0 near (~900 visible tris), 1 mid (~250). cls: soldier | civil | spaniard decides which optional pieces exist */
 export function personGeo(cls, lod, only) {
   const b = new Builder(), N = lod === 0, S = n => N ? n : Math.max(4, Math.round(n * .58)), pick = (a, c) => N ? a : c, sol = cls === 'soldier', civ = cls === 'civil', spa = cls === 'spaniard';
+  const real = !!get('crowd'); if (real) b.people(cls, lod, only);
+  if (!real) {
   // tunic: a stiff woven rectangle, wide at the shoulder, falling straight to the knee
   const T = (y, rx, rz, z = 0) => R(0, y, z, rx, rz, Math.min(1, Math.max(0, (.93 - y) / .36)), 0, { v: y });
   b.loft(pick([T(.495, .222, .172), T(.515, .225, .175), T(.64, .212, .162), T(.80, .192, .144), T(.95, .172, .124), T(1.10, .180, .126), T(1.25, .204, .134), T(1.345, .208, .120), T(1.405, .165, .096), T(1.445, .088, .072), T(1.455, .05, .05)], [T(.5, .224, .174), T(.78, .198, .15), T(1.0, .182, .131), T(1.27, .208, .134), T(1.39, .175, .1), T(1.45, .07, .065)]), { seg: N ? 12 : 7, part: P.TORSO, opt: O.TUNIC, mat: M.TUNIC, uN: 16, sq: .9 });
@@ -73,22 +86,23 @@ export function personGeo(cls, lod, only) {
     if (sol && N) b.loft([L(.435, .07, .074, .002, .85, M.TRIM), L(.395, .078, .084, 0, .95, M.TRIM), L(.36, .074, .08, -.004, 1, M.TRIM)], { seg: 7, part: lp, opt: O.FRINGE, mat: M.TRIM });
     if (civ) b.loft([L(.10, .04, .05, 0, 1, M.FOOT, 1), L(.045, .045, .1, .05, 1, M.FOOT, 1), L(0, .045, .11, .055, 1, M.FOOT, 1)], { seg: 5, part: lp, opt: O.LONG, mat: M.FOOT });
   }
+  }
   // neck + head: strong jaw, high cheekbones, straight profile (face is painted in the shader from head-local coordinates)
-  const hy = 1.575, H = (y, rx, rz, z = 0, bump) => R(0, hy + y, z, rx, rz, 0, 0, { v: y, bump }), nose = k => a => { const c = Math.cos(a); return c > .96 ? k : 0; };
-  b.loft(pick([R(0, 1.40, -.005, .062, .06, 0, 0, { v: -.18, m: M.SKIN }), R(0, 1.47, 0, .051, .055, 0, 0, { v: -.11, m: M.SKIN }), H(-.108, .03, .034, .034), H(-.092, .049, .056, .024), H(-.058, .065, .078, .012), H(-.024, .073, .087, .006, nose(.02)), H(.008, .075, .091, .003, nose(.008)), H(.045, .076, .094, 0), H(.082, .066, .082, -.004), H(.11, .04, .05, -.006), H(.12, .002, .002, -.006)], [R(0, 1.42, 0, .047, .05, 0, 0, { v: -.15, m: M.SKIN }), H(-.1, .038, .044, .03), H(-.035, .072, .084, .01), H(.045, .076, .094, 0), H(.1, .05, .06, -.005), H(.12, .002, .002, -.006)]), { seg: N ? 12 : 6, part: P.HEAD, mat: M.FACE });
+  const hy = real ? 1.603 : 1.575, H = (y, rx, rz, z = 0, bump) => R(0, hy + y, z, rx, rz, 0, 0, { v: y, bump }), nose = k => a => { const c = Math.cos(a); return c > .96 ? k : 0; };
+  if (!real) b.loft(pick([R(0, 1.40, -.005, .062, .06, 0, 0, { v: -.18, m: M.SKIN }), R(0, 1.47, 0, .051, .055, 0, 0, { v: -.11, m: M.SKIN }), H(-.108, .03, .034, .034), H(-.092, .049, .056, .024), H(-.058, .065, .078, .012), H(-.024, .073, .087, .006, nose(.02)), H(.008, .075, .091, .003, nose(.008)), H(.045, .076, .094, 0), H(.082, .066, .082, -.004), H(.11, .04, .05, -.006), H(.12, .002, .002, -.006)], [R(0, 1.42, 0, .047, .05, 0, 0, { v: -.15, m: M.SKIN }), H(-.1, .038, .044, .03), H(-.035, .072, .084, .01), H(.045, .076, .094, 0), H(.1, .05, .06, -.005), H(.12, .002, .002, -.006)]), { seg: N ? 12 : 6, part: P.HEAD, mat: M.FACE });
   // hair: straight bob behind the ears, blunt fringe
   const HA = (y, r, rz, z = -.008) => R(0, hy + y, z, r, rz, 0, 0, { v: y });
-  b.loft(pick([HA(-.085, .084, .096, -.018), HA(-.03, .089, .104, -.014), HA(.035, .087, .104, -.01), HA(.085, .073, .09), HA(.115, .044, .055), HA(.127, .002, .002)], [HA(-.085, .085, .1, -.016), HA(.04, .087, .104, -.01), HA(.1, .06, .075), HA(.127, .002, .002)]), { seg: N ? 10 : 6, part: P.HEAD, opt: O.HAIR, mat: M.HAIR, a0: PI * .30, a1: PI * 1.70 });
-  b.sheet((u, v) => { const a = (u - .5) * PI * .66, r = .083 - v * .012; return [Math.sin(a) * r, hy + .05 + v * .066, Math.cos(a) * (r + .018) - .006]; }, pick(5, 2), 1, { part: P.HEAD, opt: O.HAIR, mat: M.HAIR }, false);
+  if (!real) b.loft(pick([HA(-.085, .084, .096, -.018), HA(-.03, .089, .104, -.014), HA(.035, .087, .104, -.01), HA(.085, .073, .09), HA(.115, .044, .055), HA(.127, .002, .002)], [HA(-.085, .085, .1, -.016), HA(.04, .087, .104, -.01), HA(.1, .06, .075), HA(.127, .002, .002)]), { seg: N ? 10 : 6, part: P.HEAD, opt: O.HAIR, mat: M.HAIR, a0: PI * .30, a1: PI * 1.70 });
+  if (!real) b.sheet((u, v) => { const a = (u - .5) * PI * .66, r = .083 - v * .012; return [Math.sin(a) * r, hy + .05 + v * .066, Math.cos(a) * (r + .018) - .006]; }, pick(5, 2), 1, { part: P.HEAD, opt: O.HAIR, mat: M.HAIR }, false);
   const band = (y0, y1, r, rz, o, seg = S(12)) => b.loft([R(0, hy + y0, -.004, r - .004, rz - .004, 0, 0, { v: 0 }), R(0, hy + y0 + .004, -.004, r, rz, 0, 0, { v: 0 }), R(0, hy + y1 - .004, -.004, r, rz, 0, 0, { v: 1 }), R(0, hy + y1, -.004, r - .006, rz - .006, 0, 0, { v: 1 })].slice(N ? 0 : 1, N ? 4 : 3), { seg, part: P.HEAD, ...o });
   if (sol || civ) {
-    band(.045, .078, .091, .108, { opt: O.LLAUTU, mat: M.TRIM }); // llautu: the braided headband, and one short feather
+    if (!real) band(.045, .078, .091, .108, { opt: O.LLAUTU, mat: M.TRIM }); // llautu: the braided headband, and one short feather
     b.sheet((u, v) => [(u - .5) * .032 * (1.3 - v), hy + .07 + v * .1, .098 - v * v * .03], 1, pick(2, 1), { part: P.HEAD, opt: O.LLAUTU, mat: M.FEATHER });
   }
   if (sol) {
     // cane and quilted-cotton helmet, pulled down to the eyes, with neck guard
-    b.loft(pick([R(0, hy + .022, -.006, .094, .112), R(0, hy + .034, -.006, .102, .12), R(0, hy + .05, -.006, .097, .114), R(0, hy + .088, -.006, .088, .104), R(0, hy + .125, -.006, .06, .072), R(0, hy + .145, -.006, .026, .03), R(0, hy + .15, -.006, .001)], [R(0, hy + .024, -.006, .1, .118), R(0, hy + .09, -.006, .087, .103), R(0, hy + .14, -.006, .035, .04), R(0, hy + .15, -.006, .001)]), { seg: S(12), part: P.HEAD, opt: O.HELMET, mat: M.HAT });
-    b.loft([R(0, hy - .075, -.03, .094, .1), R(0, hy + .03, -.012, .097, .112)], { seg: pick(6, 3), part: P.HEAD, opt: O.HELMET, mat: M.HAT, a0: PI * .5, a1: PI * 1.5 });
+    if (!real) b.loft(pick([R(0, hy + .022, -.006, .094, .112), R(0, hy + .034, -.006, .102, .12), R(0, hy + .05, -.006, .097, .114), R(0, hy + .088, -.006, .088, .104), R(0, hy + .125, -.006, .06, .072), R(0, hy + .145, -.006, .026, .03), R(0, hy + .15, -.006, .001)], [R(0, hy + .024, -.006, .1, .118), R(0, hy + .09, -.006, .087, .103), R(0, hy + .14, -.006, .035, .04), R(0, hy + .15, -.006, .001)]), { seg: S(12), part: P.HEAD, opt: O.HELMET, mat: M.HAT });
+    if (!real) b.loft([R(0, hy - .075, -.03, .094, .1), R(0, hy + .03, -.012, .097, .112)], { seg: pick(6, 3), part: P.HEAD, opt: O.HELMET, mat: M.HAT, a0: PI * .5, a1: PI * 1.5 });
     b.sheet((u, v) => { const a = PI * (.03 + u * .94), r = .115 + v * (.075 + .03 * Math.sin(a)); return [0, hy + .03 + Math.sin(a) * r, -.006 + Math.cos(a) * r * .95]; }, pick(9, 4), 1, { part: P.HEAD, opt: O.CREST, mat: M.FEATHER }); // transverse-seen feather crest, front to back
   }
   if (civ) {
@@ -99,8 +113,8 @@ export function personGeo(cls, lod, only) {
   }
   if (!spa) for (const s of [1, -1]) b.loft([R(s * .083, hy - .052, .004, .001), R(s * .088, hy - .046, .004, .018, .026), R(s * .088, hy - .012, .004, .018, .026), R(s * .083, hy - .006, .004, .001)], { seg: pick(5, 4), part: P.HEAD, opt: O.SPOOLS, mat: M.METAL });
   // square mantle knotted on the shoulder
-  b.sheet((u, v) => { const a = (u - .5) * (1.9 - v * .25), r = .15 + v * .105; return [Math.sin(a) * (r + .075), 1.415 - v * (.80 + .05 * Math.cos(a * 2)) - (1 - Math.cos(a)) * .05 * (1 - v), -Math.cos(a) * r - .012 - .01 * Math.cos(u * 25) * v]; }, pick(6, 3), pick(4, 2), { part: P.MANTLE, opt: O.MANTLE, mat: M.MANTLE, w1: (u, v) => v * v });
-  if (N && !spa) b.loft([R(.05, 1.372, .125, .001), R(.05, 1.39, .135, .03, .022), R(.05, 1.415, .12, .02), R(.05, 1.43, .11, .001)], { seg: 6, part: P.TORSO, opt: O.MANTLE, mat: M.MANTLE });
+  if (!real) b.sheet((u, v) => { const a = (u - .5) * (1.9 - v * .25), r = .15 + v * .105; return [Math.sin(a) * (r + .075), 1.415 - v * (.80 + .05 * Math.cos(a * 2)) - (1 - Math.cos(a)) * .05 * (1 - v), -Math.cos(a) * r - .012 - .01 * Math.cos(u * 25) * v]; }, pick(6, 3), pick(4, 2), { part: P.MANTLE, opt: O.MANTLE, mat: M.MANTLE, w1: (u, v) => v * v });
+  if (N && !spa && !real) b.loft([R(.05, 1.372, .125, .001), R(.05, 1.39, .135, .03, .022), R(.05, 1.415, .12, .02), R(.05, 1.43, .11, .001)], { seg: 6, part: P.TORSO, opt: O.MANTLE, mat: M.MANTLE });
   if (!spa) b.sheet((u, v) => { const a = u * PI * 2, r = (.02 + v * .98) * .078; return [Math.sin(a) * r, 1.225 + Math.cos(a) * r, .156 - v * v * .03]; }, pick(12, 6), pick(2, 1), { part: P.TORSO, opt: O.DISC, mat: M.METAL }, false);
   // ---- things in hands
   const I = (opt, mat) => ({ part: P.ITEMR, opt, mat }), at = (y, r, rz) => R(HR[0], HR[1] + y, HR[2], r, rz);
@@ -111,8 +125,8 @@ export function personGeo(cls, lod, only) {
     stick(b, HR[1] - .45, HR[1] + .62, .016, I(O.AXE, M.WOOD), HR[0], HR[2]); b.sheet((u, v) => { const k = .045 + v * .06; return [HR[0], HR[1] + .5 + (u - .5) * 2 * k, HR[2] + .01 + v * .15 - (u - .5) ** 2 * .05]; }, pick(4, 1), pick(2, 1), I(O.AXE, M.BRONZE)); b.loft([at(.44, .024), at(.5, .034), at(.57, .03), at(.64, .001)], { seg: 5, ...I(O.AXE, M.BRONZE) });
     if (N) b.sheet((u, v) => { const y = -v * .62; return [HR[0] + (u - .5) * (.008 + .035 * Math.exp(-((v - .9) ** 2) * 60)), HR[1] + y, HR[2] + .03 + Math.sin(v * 3) * .03]; }, 1, 5, I(O.SLING, M.TRIM));
     // square shield on a small frame with a hanging cloth apron
-    const hw = .25, sh = { part: P.ITEML, opt: O.SHIELD, mat: M.SHIELD, uv: (u, v) => [u, v] }; b.sheet((u, v) => [HL[0] - .06 + (u - .5) * hw * 2, HL[1] + .27 - v * .54, HL[2] + .085 - (u - .5) ** 2 * .12], pick(3, 2), pick(2, 1), sh);
-    b.sheet((u, v) => [HL[0] - .06 + (u - .5) * hw * 1.9, HL[1] - .27 - v * .32, HL[2] + .07 + Math.sin(u * 19) * .008 * v], pick(6, 1), 1, { ...sh, mat: M.TRIM, w1: (u, v) => v });
+    const hw = .25, sh = { part: P.ITEML, opt: O.SHIELD, mat: M.SHIELD, uv: (u, v) => [u, v] }; b.sheet((u, v) => [HL[0] - .06 + (u - .5) * hw * 2, HL[1] + .27 - v * .54, HL[2] + .135 - (u - .5) ** 2 * .12], pick(3, 2), pick(2, 1), sh);
+    b.sheet((u, v) => [HL[0] - .06 + (u - .5) * hw * 1.9, HL[1] - .27 - v * .32, HL[2] + .12 + Math.sin(u * 19) * .008 * v], pick(6, 1), 1, { ...sh, mat: M.TRIM, w1: (u, v) => v });
     b.loft([R(HR[0], HR[1] + 1.55, HR[2], .004), R(HR[0], HR[1] + 1.56, HR[2], .012), R(HR[0], HR[1] + 1.59, HR[2], .004)], { seg: 4, ...I(O.BANNER, M.METAL) }); stick(b, HR[1] - .9, HR[1] + 1.55, .016, I(O.BANNER, M.WOOD), HR[0], HR[2]); // stiff painted square standard
     b.sheet((u, v) => [HR[0] + .03 + u * .52, HR[1] + 1.52 - v * .52, HR[2] + .01 + Math.sin(u * 3) * .02], pick(4, 1), pick(3, 1), { ...I(O.BANNER, M.BANNER), uv: (u, v) => [u, v], w1: (u) => u });
   }
@@ -126,16 +140,27 @@ export function personGeo(cls, lod, only) {
     b.loft(pick([Bk(.92, .03, .03, -.25), Bk(.97, .08, .08, -.26), Bk(1.1, .15, .15, -.28), Bk(1.24, .165, .165, -.285), Bk(1.36, .11, .11, -.28), Bk(1.41, .055, .055, -.28), Bk(1.52, .05, .05, -.28), Bk(1.57, .085, .085, -.28), Bk(1.575, .02, .02, -.28)], [Bk(.92, .04, .04, -.25), Bk(1.18, .165, .165, -.28), Bk(1.41, .055, .055, -.28), Bk(1.56, .08, .08, -.28), Bk(1.57, .01, .01, -.28)]), { seg: S(10), part: P.TORSO, opt: O.GOLDJAR, mat: M.GOLD }); // a great gold aribalo carried on the back
   }
   if (spa) {
-    b.loft(pick([R(0, hy + .03, -.002, .098, .118), R(0, hy + .036, -.002, .14, .175), R(0, hy + .05, -.002, .1, .12), R(0, hy + .1, -.004, .088, .106), R(0, hy + .14, -.004, .05, .062), R(0, hy + .157, -.004, .001)], [R(0, hy + .036, -.002, .138, .17), R(0, hy + .052, -.002, .098, .118), R(0, hy + .12, -.004, .07, .085), R(0, hy + .157, -.004, .001)]), { seg: S(12), part: P.HEAD, opt: O.STEELHAT, mat: M.STEEL }); // plain broad-brimmed war hat
-    b.sheet((u, v) => { const a = (u - .5) * 2.3; return [Math.sin(a) * (.07 - v * .02), hy - .045 - v * .09, Math.cos(a) * (.088 - v * .012) + .012]; }, pick(5, 2), pick(2, 1), { part: P.HEAD, mat: M.HAIR }, false); // beard
+    if (!real) b.loft(pick([R(0, hy + .03, -.002, .098, .118), R(0, hy + .036, -.002, .14, .175), R(0, hy + .05, -.002, .1, .12), R(0, hy + .1, -.004, .088, .106), R(0, hy + .14, -.004, .05, .062), R(0, hy + .157, -.004, .001)], [R(0, hy + .036, -.002, .138, .17), R(0, hy + .052, -.002, .098, .118), R(0, hy + .12, -.004, .07, .085), R(0, hy + .157, -.004, .001)]), { seg: S(12), part: P.HEAD, opt: O.STEELHAT, mat: M.STEEL }); // plain broad-brimmed war hat
+    if (!real) b.sheet((u, v) => { const a = (u - .5) * 2.3; return [Math.sin(a) * (.07 - v * .02), hy - .045 - v * .09, Math.cos(a) * (.088 - v * .012) + .012]; }, pick(5, 2), pick(2, 1), { part: P.HEAD, mat: M.HAIR }, false); // beard
     b.loft([at(-.16, .012), at(-.13, .024), at(-.11, .012), at(.06, .014), at(.07, .014)], { seg: 5, ...I(O.SWORD, M.METAL) }); b.sheet((u, v) => [HR[0], HR[1] + .07 + v * .86, HR[2] + (u - .5) * .042 * (1 - v * .6)], 1, 1, I(O.SWORD, M.STEEL)); b.sheet((u, v) => [HR[0] + (v - .5) * .02, HR[1] + .065 + (v - .5) * .02, HR[2] + (u - .5) * .2], 1, 1, I(O.SWORD, M.STEEL));
-    b.sheet((u, v) => { const a = u * PI * 2, r = (.02 + v * .98) * .29; return [HL[0] - .05 + Math.sin(a) * r, HL[1] + Math.cos(a) * r, HL[2] + .12 - v * v * .09]; }, pick(14, 7), pick(2, 1), { part: P.ITEML, opt: O.RODELA, mat: M.STEEL });
+    b.sheet((u, v) => { const a = u * PI * 2, r = (.02 + v * .98) * .29; return [HL[0] - .05 + Math.sin(a) * r, HL[1] + Math.cos(a) * r, HL[2] + .165 - v * v * .09]; }, pick(14, 7), pick(2, 1), { part: P.ITEML, opt: O.RODELA, mat: M.STEEL });
     b.loft([at(-1.1, .012), at(-.3, .02), at(1.9, .012)], { seg: pick(5, 3), ...I(O.LANCE, M.WOOD) }); b.loft([at(1.88, .016), at(1.96, .03, .01), at(2.12, .001)], { seg: 4, ...I(O.LANCE, M.STEEL) }); b.sheet((u, v) => [HR[0] + (u - .5) * .002, HR[1] + 1.84 - v * .16 * (1 - u * .35), HR[2] - u * .42], pick(4, 1), 1, { ...I(O.LANCE, M.TRIM), w1: u => u });
   }
   return b.done(only);
 }
+/** baked far figure (~200 triangles) with the silhouette of what it carries */
+function farPeople(only, cls) {
+  const b = new Builder().people(cls, 2, only), I = (opt, mat) => ({ part: P.ITEMR, opt, mat, seg: 3 }), at = (y, r, rz) => R(HR[0], HR[1] + y, HR[2], r, rz);
+  for (const [opt, y0, y1, mat, tip] of [[O.SPEAR, -.95, 1.3, M.WOOD, cls === 'soldier' ? M.BRONZE : M.STEEL], [O.LANCE, -1, 2, M.WOOD, M.STEEL], [O.BANNER, -.85, 1.55, M.WOOD, 0], [O.MACE, -.3, .45, M.WOOD, M.BRONZE], [O.AXE, -.45, .6, M.WOOD, M.BRONZE], [O.BROOM, -.9, .5, M.WOOD, 0], [O.TORCH, -.25, .45, M.WOOD, M.FLAME]]) if (only.includes(opt)) { b.loft([at(y0, .016), at(y1, .014)], I(opt, mat)); if (tip) b.loft([at(y1 - .02, .03), at(y1 + .1, .003)], I(opt, tip)); }
+  if (only.includes(O.BANNER)) b.sheet((u, v) => [HR[0] + .03 + u * .52, HR[1] + 1.52 - v * .52, HR[2] + .01], 1, 1, { part: P.ITEMR, opt: O.BANNER, mat: M.BANNER, uv: (u, v) => [u, v] }); if (only.includes(O.SHIELD)) b.sheet((u, v) => [HL[0] - .06 + (u - .5) * .5, HL[1] + .27 - v * .8, HL[2] + .08], 1, 1, { part: P.ITEML, opt: O.SHIELD, mat: M.SHIELD, uv: (u, v) => [u, v] });
+  if (only.includes(O.RODELA)) b.sheet((u, v) => { const a = u * PI * 2, r = .01 + v * .28; return [HL[0] - .05 + Math.sin(a) * r, HL[1] + Math.cos(a) * r, HL[2] + .1 - v * .06]; }, 6, 1, { part: P.ITEML, opt: O.RODELA, mat: M.STEEL }); if (only.includes(O.CREST)) b.sheet((u, v) => { const a = PI * (.05 + u * .9), r = .115 + v * .09; return [0, 1.633 + Math.sin(a) * r, Math.cos(a) * r]; }, 4, 1, { part: P.HEAD, opt: O.CREST, mat: M.FEATHER });
+  if (only.includes(O.CROWN)) b.sheet((u, v) => [(u - .5) * (.1 + v * .2), 1.68 + v * .15 - Math.abs(u - .5) * .08, .08 - v * .03], 2, 1, { part: P.HEAD, opt: O.CROWN, mat: M.FEATHER }); if (only.includes(O.NANACA)) b.sheet((u, v) => [(u - .5) * .18, 1.735 - v * .33, -.05 - Math.sin(v * 2.2) * .08], 1, 2, { part: P.HEAD, opt: O.NANACA, mat: M.MANTLE });
+  for (const [o, m, r] of [[O.BUNDLE, M.BUNDLE, .2], [O.GOLDJAR, M.GOLD, .16]]) if (only.includes(o)) b.loft([R(0, .9, -.22, .05, .04), R(0, 1.12, -.27, r, r * .75), R(0, 1.36, -.26, r * .8, r * .7), R(0, 1.52, -.22, .02, .02)], { seg: 5, part: P.TORSO, opt: o, mat: m });
+  return b.done(only);
+}
 /** ~70 triangles, still walks, kneels and raises its arms */
-export function personFar(only) {
+export function personFar(only, cls) {
+  if (get('crowd') && cls) return farPeople(only, cls);
   const b = new Builder(), T = (y, rx, rz, m, extra) => R(0, y, 0, rx, rz, Math.min(1, Math.max(0, (.93 - y) / .36)), 0, { v: y, m, ...extra }), hy = 1.575;
   b.loft([T(.5, .225, .175), T(.98, .185, .135), T(1.34, .24, .14), T(1.45, .06, .06)], { seg: 5, part: P.TORSO, opt: O.TUNIC, mat: M.TUNIC, uN: 16 });
   b.loft([T(.06, .255, .22), T(.98, .165, .125), T(1.34, .215, .14), T(1.45, .06, .06)].map(r => ({ ...r, w1: r.w1 * .5, v: lv(r.c[1]) })), { seg: 5, part: P.TORSO, opt: O.LONG, mat: M.TUNIC, uN: 16 });

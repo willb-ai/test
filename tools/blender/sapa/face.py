@@ -1,7 +1,7 @@
 # The face: own map baked from the model's albedo and normals plus the detail of the reference picture, real eyelids round real eyeballs, parting lips, pores. -> face.npz, sapa_face_*.webp
 from faceuv import *; from mhlib import BONES, BI; from scipy.ndimage import gaussian_filter as GF, gaussian_filter1d
 P0, N0, UV, T, j, b, off = glb(); al, nr, mr = images(j, b, off); z = np.load(TMP + 'rig.npz'); V, F, N, L, own, W = [z[k] for k in ('V', 'F', 'N', 'L', 'own', 'W')]; RP = z['P']
-c = np.median(al[(UV[T].mean(1)[:, 1] * 2048).astype(int).clip(0, 2047), (UV[T].mean(1)[:, 0] * 2048).astype(int).clip(0, 2047)][:, None], 1); sel = select(V, F, L, own) & ~((c[:, 0] > c[:, 1] * 2.1) & (V[F].mean(1)[:, 1] > 1.5)) & (L != 5)
+c = np.median(al[(UV[T].mean(1)[:, 1] * 2048).astype(int).clip(0, 2047), (UV[T].mean(1)[:, 0] * 2048).astype(int).clip(0, 2047)][:, None], 1); sel = select(V, F, L, own) & ~((c[:, 0] > c[:, 1] * 2.1) & (V[F].mean(1)[:, 1] > 1.600)) & (L != 5)
 cc = V[F].mean(1); sel &= ~((c.max(1) < .2) & (cc[:, 1] > 1.56) & (np.abs(cc[:, 0]) > .055))   # hair stays with the body
 EYE = {'L': (.0343, 1.6010), 'R': (-.0352, 1.6010)}; HU, HL, HW = .0044, .0036, .0138; RE = .0118
 yl = lambda x: 1.5273 - .0083 * (x / .037) ** 2
@@ -40,7 +40,7 @@ for S, (ex, ey) in EYE.items():
     dx, dy2 = xs - ex, ys - ey; r = np.hypot(dx / .0165, dy2 / .0068); hole = ss(1.05, .80, r)[..., None]; lid = np.array([104, 62, 44]) / 255; C = C * (1 - hole) + lid * hole
     rx = np.clip(1 - np.abs(dx / HW) ** 2.3, 0, 1); yu, yd = HU * rx, -HL * rx; rim = np.exp(-((dy2 - yu) / .0009) ** 2) + np.exp(-((dy2 - yd) / .0009) ** 2); rim *= ss(1.12, 1.0, np.abs(dx / HW)); C = C * (1 - .75 * np.clip(rim, 0, 1)[..., None]) + np.array([92, 42, 34]) / 255 * .75 * np.clip(rim, 0, 1)[..., None]
     lash = np.exp(-((dy2 - yu - .0008) / .0007) ** 2) * ss(1.1, 1.0, np.abs(dx / HW)); C *= 1 - .8 * lash[..., None]; und = np.exp(-((dy2 + .0095) / .0040) ** 2 - (dx / .014) ** 2); C *= 1 - und[..., None] * np.array([.10, .17, .15])
-C = C.clip(.01, 1); rough = .60 + .05 * noise3(Pm, 60, 5) - .07 * nose - .04 * fore - .08 * lip + .10 * cav + .06 * ss(1.47, 1.44, ys); hairy = (1 - skin) * ss(.35, .5, front); rough = rough * (1 - hairy) + .55 * hairy
+C = C.clip(.01, 1); rough = .66 + .10 * np.exp(-(xs / .03) ** 2 - ((ys - 1.541) / .010) ** 2) + .05 * noise3(Pm, 60, 5) - .07 * nose - .04 * fore - .08 * lip + .10 * cav + .06 * ss(1.47, 1.44, ys); hairy = (1 - skin) * ss(.35, .5, front); rough = rough * (1 - hairy) + .55 * hairy
 gx = np.gradient(H, axis=1); gy = -np.gradient(H, axis=0); tn = tn - np.stack([gx, gy], -1) * .42; nzz = 1 / np.sqrt(1 + (tn ** 2).sum(-1)); nt = np.stack([tn[..., 0] * nzz, tn[..., 1] * nzz, nzz], -1)
 SW = {'mouth': (.006, .985, (46, 14, 13)), 'teeth': (.020, .985, (176, 158, 132)), 'lash': (.034, .985, (14, 9, 8)), 'wet': (.048, .985, (128, 62, 54))}   # flat swatches in the unused corner
 for u0, v0, rgb in SW.values(): s = np.s_[int((v0 - .012) * TH):, int((u0 - .006) * TW):int((u0 + .008) * TW)]; C[s] = np.array(rgb) / 255; nt[s] = (0, 0, 1); rough[s] = .42
@@ -55,7 +55,7 @@ def subdiv(V, F, N):
     return np.vstack([V, m]), np.concatenate([np.stack([F[:, 0], i0, i2], 1), np.stack([i0, F[:, 1], i1], 1), np.stack([i2, i1, F[:, 2]], 1), np.stack([i0, i1, i2], 1)]), np.vstack([N, N[a] + N[b]]), a, b
 ids, f0 = np.unique(Fs, return_inverse=True); f0 = f0.reshape(-1, 3); v, f, nn, a, b = subdiv(V[ids], f0, N[ids]); nn /= np.linalg.norm(nn, axis=1, keepdims=True); w = W[ids]; w = np.vstack([w, (w[a] + w[b]) / 2])
 inE = lambda p, k: np.any([np.hypot((p[:, 0] - ex) / (.0215 * k), (p[:, 1] - ey) / (.0140 * k)) < 1 for ex, ey in EYE.values()], 0) & (p[:, 2] > .05); inM = lambda p, k: (np.hypot(p[:, 0] / (.050 * k), (p[:, 1] - 1.522) / (.024 * k)) < 1) & (p[:, 2] > .05)
-hole = inE(v, .93) | inM(v, .95); f = f[~hole[f].all(1)]; PV, PN, PF, PW, PU, n0 = [v], [nn], [f], [w], [fuv(v)], len(v); head = np.zeros(len(BONES)); head[BI['head']] = 1; extra = []; M = {k: [] for k in ('blinkL', 'blinkR', 'squint', 'wide')}; JT = {}
+hole = inE(v, .93) | inM(v, .95); cf_ = v[f].mean(1); f = f[~(hole[f].all(1) | inM(cf_, .80) | (inM(v, 1.0)[f].all(1) & inM(cf_, .93)) | ((np.abs(cf_[:, 1] - yl(np.clip(cf_[:, 0], -.03, .03))) < .009) & (np.abs(cf_[:, 0]) < .03) & (cf_[:, 2] > .1)))]; PV, PN, PF, PW, PU, n0 = [v], [nn], [f], [w], [fuv(v)], len(v); head = np.zeros(len(BONES)); head[BI['head']] = 1; extra = []; M = {k: [] for k in ('blinkL', 'blinkR', 'squint', 'wide')}; JT = {}
 def put(p, tri, uv=None, kind='skin', tag=None, morph=None, wt=None):
     global n0
     PV.append(p); PF.append(tri + n0); PU.append(fuv(p) if uv is None else uv); PW.append(np.tile(head, (len(p), 1)) if wt is None else wt); PN.append(None); extra.append((n0, len(p), kind, tag, morph)); n0 += len(p)
@@ -88,7 +88,8 @@ for half in (1, -1):
     p = np.vstack(rows); uv = fuv(p); uv[n + K:] = SW['mouth'][:2]; w = np.tile(head, (len(p), 1)); 
     if half < 0: jk = jawk(p, np.r_[ss(0, 1, np.ones(n + 3 * K))]); jk = np.minimum(jk, 1); w[:, BI['head']] = 1 - jk; w[:, BI['jaw']] = jk
     put(p, grid(Rn + 3, K, flip=half > 0)[:, ::-1] if half > 0 else grid(Rn + 3, K)[:, ::-1], uv, 'mouth', half, None, w)
-xt = np.linspace(-.026, .026, 25); zt = Zs(xt * 0, np.full(25, 1.527)) - .0095 - 9 * xt ** 2; p = np.concatenate([np.stack([xt, np.full(25, 1.5335), zt], 1), np.stack([xt, 1.5258 + .0006 * np.abs(np.sin(xt * 380)), zt + .0004], 1)]); put(p, grid(2, 25), sw(50, 'teeth'), 'teeth')
+xt = np.linspace(-.026, .026, 25); zt = Zs(xt * 0, np.full(25, 1.527)) - .0095 - 9 * xt ** 2; p = np.concatenate([np.stack([xt, np.full(25, 1.5335), zt], 1), np.stack([xt, 1.5232 + .0006 * np.abs(np.sin(xt * 380)), zt + .0004], 1)]); put(p, grid(2, 25), sw(50, 'teeth'), 'teeth')
+xb = np.linspace(-.044, .044, 25); rows = [np.stack([xb * k, np.full(25, y), np.full(25, zb) - 6 * xb ** 2], 1) for y, zb, k in ((1.548, .088, .9), (1.525, .082, 1), (1.500, .080, 1), (1.478, .078, .8))]; put(np.vstack(rows), grid(4, 25), sw(100, 'mouth'), 'teeth')   # the dark behind them: nobody looks into his skull
 V2, F2, U2, W2 = np.vstack(PV), np.vstack(PF), np.vstack(PU), np.vstack(PW)
 # jaw on the old skin
 k = np.zeros(len(V2)); k[:len(v)] = jawk(v); hw = W2[:, BI['head']] + W2[:, BI['neck']]; m = np.arange(len(V2)) < len(v); j_ = np.minimum(k, hw); fz = np.where(m, 1 - j_ / np.maximum(hw, 1e-6), 1); W2[:, BI['head']] *= fz; W2[:, BI['neck']] *= fz; W2[m, BI['jaw']] += j_[m]

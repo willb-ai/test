@@ -96,7 +96,7 @@ export const SFX = {
   hammer: O(2, i => mono(1, [[modal(0.9, S, [[vary(i, 1500, 1800), 0.16, 1], [3900, 0.09, 0.6], [5600, 0.05, 0.4]], { seed: i })], [thump(150, 0.03, 0.7)]], 0.35)),
   owl: O(1, () => { const x = t0 => { const b = buf(0.42, S); let ph = 0; for (let j = 0; j < b.length; j++) { const u = j / b.length; ph += (395 + 25 * Math.sin(Math.PI * u)) / S; b[j] = Math.sin(TAU * ph) * Math.pow(Math.sin(Math.PI * u), 1.3); } return b; }; return mono(1.5, [[x(), 0, 0.7], [x(), 0.55, 1], [x(), 0.98, 0.5]], 0.3); }),
   drip: O(3, i => done([bubbles(0.1, 1, vary(i, 700, 900), vary(i, 1000, 1500), i + 2, () => 0)], S, 0.3)),
-  far_chant: O(2, i => choir(parseChant(i ? 'Ky:D3.F3.G3*2 ri:A3*2 e:G3.F3.G3.A3*3 , e:F3.E3 lei:D3.E3.F3 son:D3*6' : 'A:A3*2 ve:A3.C4*2 Ma:C4.B3*2 ri:A3.G3 a:A3*5 , gra:G3.A3 ti:F3*2 a:E3.F3.G3 ple:F3.E3 na:D3*6', 0.42).phrases[0], { n: 6, effort: 0.3, seed: i + 30 })),
+  far_chant: O(2, i => choir(parseChant(i ? 'Mi:D3.F3.G3*2 se:A3*2 re:G3.F3.G3.A3*3 , re:F3.E3 me:D3.E3.F3 i:D3*6' : 'A:A3*2 ve:A3.C4*2 Ma:C4.B3*2 ri:A3.G3 a:A3*5 , gra:G3.A3 ti:F3*2 a:E3.F3.G3 ple:F3.E3 na:D3*6', 0.42).phrases[0], { n: 6, effort: 0.3, seed: i + 30 })),
 };
 
 // ---------- ambience beds: seamless stereo loops

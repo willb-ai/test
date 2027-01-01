@@ -119,7 +119,7 @@ export const MUSIC = {
   },
   // The vigil: men who cannot sleep, singing under their breath.
   cajamarca_eve() {
-    const p = new Piece({ bpm: 50, bars: 26, room: 'cathedral', i0: 0.45 }), K = 'Ky:D3*2.F3.G3 ri:A3*3 e:A3.G3.F3*2 , e:F3.G3.A3.Bb3 le:A3*2.G3 i:F3.E3 son:D3*7', C = 'Chri:A3*2.C4.D4 ste:D4*3 e:C4.B3.A3*2 , e:A3.C4.B3.A3 le:G3*2.F3 i:G3.E3 son:D3*7';
+    const p = new Piece({ bpm: 50, bars: 26, room: 'cathedral', i0: 0.45 }), K = 'Mi:D3*2.F3.G3 se:A3*3 re:A3.G3.F3*2 , re:F3.G3.A3.Bb3 me:A3*2.G3 i:F3.E3 De:D3*7', C = 'Par:A3*2.C4.D4 ce:D4*3 mi:C4.B3.A3*2 , hi:A3.C4.B3.A3 Do:G3*2.F3 mi:G3.E3 ne:D3*7';
     p.drone('base', 0, 'D1+D2', 26, { g: 0.24, grit: 0.25 }).chant('base', 2, K, { g: 0.34, n: 6, type: 'bass', effort: 0.2, breath: 0.1, width: 0.6, send: 0.7 }).chant('base', 8, C, { g: 0.34, n: 8, effort: 0.25, breath: 0.1, width: 0.7, send: 0.8 }).chant('base', 14, K, { g: 0.38, n: 12, effort: 0.3, below: 0.4, send: 0.8, seed: 4 });
     p.pad('viol', 'low', 8, 'D2+A2+F3:4 | A1+E2+C3:4 | G1+D2+B2:1.5 C2+G2+E3:1 D2+A2+F3:5.5', { g: 0.18, soft: 1 }).pad('viol', 'low', 14, 'D2+A2+F3:4 | F2+C3+A3:5.5 C2+G2+E3:1 D2+A2+F3:5.5', { g: 0.2, soft: 1, seed: 8 });
     p.pluck('base', 6.5, 'D3:1 A3:1 D4:3', { g: 0.2, send: 0.7 }).pluck('base', 12.5, 'F3:1 C4:1 A3:3', { g: 0.2, send: 0.7 }).bell('base', [0, 20], 'D4', { g: 0.1, send: 1.4, pan: 0.5 }).line('quena', 'base', 21, 'r:1 D4:3 E4:1 D4:1 A4:8', { g: 0.13, send: 1.5, pan: -0.5 }).beat('mid', 0, ONE, 'x.......|........', { rep: 13, g: 0.3 }).line('viol', 'high', 14, 'A3:4 | C4:4 | C4:1.5 B3:1 A3:5.5', { g: 0.26, p: 3 }); return p;

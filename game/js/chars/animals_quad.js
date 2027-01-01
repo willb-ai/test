@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { G, clamp, lerp, smooth, damp, dampAngle, wrapPi, rng } from '../core/ctx.js';
 import { mat } from '../render/materials.js';
+import { horseMaterial } from './animals_mat.js';
+import { shadowProxy } from './body/human.js';
 import { makeRig } from './animals_sculpt.js';
 const PI2 = Math.PI * 2, frac = x => x - Math.floor(x), sin = Math.sin, cos = Math.cos, bell = (t, a, b, c, d) => smooth(a, b, t) * (1 - smooth(c, d, t));
 // order: LF RF LH RH. ph = when each hoof lands within the stride
@@ -59,7 +61,8 @@ export class Quad {
   constructor(def, spec = {}) {
     this.def = def; this.spec = spec; this.kind = def.kind; const R = makeRig(def.B); this.root = R.root; this.bones = R.bones; this.scale = (spec.scale || 1) * (def.size || 1); this.S = this.scale; if (this.scale !== 1) { this.inner = new THREE.Group(); this.inner.scale.setScalar(this.scale); for (const c of [...this.root.children]) this.inner.add(c); this.root.add(this.inner); this.root.updateMatrixWorld(true); R.skeleton.calculateInverses(); }
     const host = this.inner || this.root, mk = (g, m, shadow = true) => { const s = new THREE.SkinnedMesh(g, m); s.bind(R.skeleton, s.matrixWorld.copy(host.matrixWorld)); s.castShadow = shadow; s.receiveShadow = true; s.frustumCulled = true; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, def.height * .5, 0), def.length * .95); s.computeBoundingSphere = () => { }; host.add(s); return s; };
-    this.mesh = mk(def.geo[0], this.mat = mat({ vertexColors: true, skinned: true, rim: def.rim ?? .55, rough: def.rough ?? 1 })); this.metals = []; if (def.gold) this.metals.push(mk(def.gold, mat({ color: '#ffc93c', metal: 'gold', skinned: true, vertexColors: false }), false)); if (def.steel) this.metals.push(mk(def.steel, mat({ color: '#dfe8f2', metal: 'steel', skinned: true, vertexColors: false }), false));
+    this.mesh = mk(def.geo[0], this.mat = def.mat ? def.mat() : horseMaterial(def.height / 1.62)); this.metals = []; if (def.gold) this.metals.push(mk(def.gold, mat({ color: '#c0923f', metal: 'gold', skinned: true, vertexColors: false }), false)); if (def.steel) this.metals.push(mk(def.steel, mat({ color: '#b4b6b8', metal: 'steel', skinned: true, vertexColors: false }), false));
+    if (def.geo[1] && def.geo[1] !== def.geo[0]) { const m = this.shade = shadowProxy(def.geo[1]); m.bind(R.skeleton, m.matrixWorld.copy(host.matrixWorld)); m.boundingSphere = this.mesh.boundingSphere; m.computeBoundingSphere = () => { }; host.add(m); this.mesh.castShadow = false; } // the middle mesh throws the near one's shadow
     this.height = def.height * this.S; this.length = def.length * this.S; this.u = def.u; this.lod = 0;
     const B = def.B, d = (a, b) => [B[b][2] - B[a][2], B[b][3] - B[a][3]]; this.chain = [0, 1, 2, 3].map(i => { const s = i % 2 ? 'R' : 'L', f = i < 2, n = f ? ['scap', 'arm', 'fore', 'can', 'pas', 'hof'] : [null, 'fem', 'tib', 'hca', 'hpa', 'hho'], N = n.map(x => x && x + s); return { N, bn: N.map(x => x && this.bones[x]), par: f ? 'chest' : 'pelvis', off0: f ? d('chest', N[0]) : d('pelvis', N[1]), sc: f ? d(N[0], N[1]) : null, v: [d(N[1], N[2]), d(N[2], N[3]), d(N[3], N[4])], pas: d(N[4], N[5]), hy: B[N[5]][2], hz: B[N[5]][3], toe: f ? def.toeF : def.toeH, cf: f ? def.flexF : def.flexH, s: 0 }; });
     this.lf = Math.hypot(...[0, 1].map(k => this.chain[0].v.reduce((a, v) => a + v[k], 0))); this.lh = Math.hypot(...[0, 1].map(k => this.chain[2].v.reduce((a, v) => a + v[k], 0)));
@@ -95,7 +98,7 @@ export class Quad {
   update(dt) {
     if (this.disposed) return; if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.mesh.material = this.mat;
     let dist = 0; if (G.camera) dist = G.camera.position.distanceTo(this.root.parent === G.scene || !this.root.parent ? this.root.position : this.root.getWorldPosition(V1)) / this.S; this.acc += dt; this.camDist = dist; if (dist > 70 && (this._sk2 = (this._sk2 || 0) + 1) % (dist > 160 ? 5 : 2)) return; dt = Math.min(.1, this.acc); this.acc = 0; if (dt <= 0) return; this.dt = dt; this.t += dt;
-    const l1 = G.quality === 0 ? 11 : G.quality === 1 ? 17 : 26, lod = dist > l1 * 2.6 ? 2 : dist > l1 ? 1 : 0; if (lod !== this.lod) { this.lod = lod; this.mesh.geometry = this.def.geo[lod] || this.def.geo.at(-1); for (const m of this.metals) m.visible = !lod; }
+    const l1 = G.quality === 0 ? 11 : G.quality === 1 ? 17 : 26, lod = dist > l1 * 2.6 ? 2 : dist > l1 ? 1 : 0; if (lod !== this.lod) { this.lod = lod; this.mesh.geometry = this.def.geo[lod] || this.def.geo.at(-1); for (const m of this.metals) m.visible = !lod; if (this.shade) { this.shade.visible = !lod; this.mesh.castShadow = !!lod; } }
     // ---- speed, turning, gait choice
     const D = this.def, t = this.t, yaw = this.root.rotation.y, x0 = this.root.position.x, z0 = this.root.position.z; if (this._yaw == null) { this._yaw = yaw; this._py = this.root.position.y; }
     const tr = clamp(wrapPi(yaw - this._yaw) / dt, -4, 4); this._yaw = yaw; this.turn = damp(this.turn, Math.abs(this.inTurn) > Math.abs(tr) ? clamp(this.inTurn, -3, 3) : tr, 7, dt); this.vy = damp(this.vy, clamp((this.root.position.y - this._py) / dt, -12, 12), 10, dt); this._py = this.root.position.y;

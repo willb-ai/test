@@ -82,7 +82,7 @@ export const play_ship = scene({
     C.sail(2, -150, PI - 0.2, 6.5, 0.12); await C.take({ from: { of: ship, off: [3.4, 7.2, 1] }, to: { of: ship, off: [3.0, 7.4, 0.4] }, look: [LX, 6, LZ + 10], lens: 48, dur: 8.5, hand: 2, free: true, tag: 'over the stern' });
     // 6. The long one. It starts where you could count them.
     C.sky({ sunI: 2.3, ambI: 1.3, deck: 0.55, cloudShadow: 0, sunEl: 9 }); C.sail(20, -74, PI - 0.1, 6.2, 0.15); C.men.forEach((a, i) => C.mark(a, LX - 11 + i * 2, shoreZ(LX) + 5.2 + (i * 7 % 5) * 0.5, PI)); C.mark(h, LX - 0.4, shoreZ(LX) + 3.6, PI);
-    C.shot({ path: [[LX - 1, 3.2, LZ - 15], [LX - 3, 7, LZ - 34], [LX - 10, 20, LZ - 90], [LX - 26, 46, LZ - 190], [LX - 44, 84, LZ - 330]], look: [[LX, 2.2, LZ - 4], [LX, 2, LZ - 6], [LX + 4, 0, LZ - 20], [LX + 12, 0, LZ - 60]], lens: 30, dur: 19, ease: 'in', free: true, tag: 'specks' }); await C.wait(19);
+    C.shot({ path: [[LX - 1, 3.2, LZ - 15], [LX - 3, 7, LZ - 34], [LX - 10, 20, LZ - 90], [LX - 20, 34, LZ - 150], [LX - 30, 52, LZ - 215]], look: [[LX, 2.2, LZ - 4], [LX, 2, LZ - 6], [LX + 4, 0, LZ - 20], [LX + 12, 0, LZ - 60]], lens: 30, dur: 19, ease: 'in', free: true, tag: 'specks' }); await C.wait(19);
     // 7. Their side of it. A sail the size of a tooth.
     C.men.forEach((a, i) => C.mark(a, LX - 9 + i * 1.62 + (i % 3) * 0.5, LZ + 2.2 + (i * 7 % 5) * 0.75, PI)); C.mark(h, LX - 1.6, LZ + 1.3, PI); C.sky(SKY({ sunEl: 5, exposure: 1.02, ambI: 1.15, wind: 5.5, deck: 0.9 }));
     C.wake = 0; C.silence(3); C.sail(38, -560, PI - 0.1, 5, 0.06); await C.take({ from: low(LX + 1.2, LZ + 12.5, 1.5), to: low(LX + 1, LZ + 11.6, 1.5), look: [8, 7.5, -200], lens: 34, dur: 7, tag: 'a tooth' });
