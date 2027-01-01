@@ -288,6 +288,9 @@ vec3 tRv = reflect( -tV, tN ), tRw = ( vec4( tRv, 0. ) * viewMatrix ).xyz; float
   #ifdef TOON_STD
   tF0v = mix( vec3( .04 ), tAlb, tMet ); tShadeAlb *= 1. - tMet; tAlb *= 1. - tMet;
   #endif
+  #if defined( TOON_SKIN ) || defined( TOON_BODY )
+  { float kS = .46 * tSkinW; tD = mix( tD, vec3( dot( tD, vec3( .2126, .7152, .0722 ) ) ) * vec3( 1.06, .98, .94 ), kS ); tAmb = mix( tAmb, vec3( dot( tAmb, vec3( .2126, .7152, .0722 ) ) ), kS * .6 ); } // faces are lit like a film lights faces: part of the sunset is held off the skin so it stays alive
+  #endif
   tOut = tShadeAlb * tAmb * tAO + tAlb * ( tD * mix( 1., tAO, .5 ) + tPt );
   // specular: 4 % at normal incidence, sun lobe plus the actual sky, hidden where the surface hides it
   vec3 tF = tF0v + ( 1. - tF0v ) * toonF5( tNV ) * ( 1. - .85 * tRough ); float sunG = min( toonGGX( tN, tV, tSunL, tA ), 30. ); vec3 sunS = tSunC * sunG * tShadow * ( tF0v + .5 * toonF5( clamp( dot( tV, normalize( tSunL + tV ) ), 0., 1. ) ) );
@@ -366,9 +369,10 @@ let detTex = null; const uDetail = { value: null }, detail = () => (uDetail.valu
  * opts: surf 'stone'|'cloth'|'steel'|'skin'|'wood'|'sand'|'hide'|'hammered'|'none' micro surface (guessed from metal/skin/map name/double when omitted) | detail 0..2 its strength (1)
  *       rough 0..1 (default per surf) | metal 'gold'|'steel'|'bronze' | skin | sheen 0..1 (cloth) | translucent (leaves, cloth, sails) | rim 0..1 backlit silhouette dust (.35) | wind amount
  *       paint 0..1 extra world-space variation | weather (catches snow/wetness) | noShadow | fog:false | key (extra cache key) | ink, toonSteps: accepted and ignored
- *       hooks (GLSL strings): vertexPars, vertexCode (edit `transformed`), fragPars, colorCode (edit `diffuseColor`; may also set tRough, tSkinW 0..1, tSheenW, tDetK, and with normals `normal` is free), lightCode (edit `tOut`, have tLit,tShadow,tN,tWP,tAmb,tDir,tPt,tSunC..), uniforms{}
+ *       hooks (GLSL strings): vertexPars, vertexCode (edit `transformed`), fragPars, colorCode (edit `diffuseColor`; may also set tRough, tSkinW 0..1, tSheenW, tDetK, and with normals `normal` is free), lightCode, alias light (edit `tOut`, have tLit,tShadow,tN,tWP,tAmb,tDir,tPt,tSunC..), uniforms{}
  */
 export function patchToon(m, o = {}) {
+  if (o.light && !o.lightCode && o.key !== 'mwater') o = { ...o, lightCode: o.light }; // `light` is an accepted alias; 'mwater' (monuments_kit) is an old cel-shaded pool that hides the real reflections
   if (m.isShaderMaterial || m.isMeshBasicMaterial) return patchFogOnly(m, o);
   const prev = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null, prevKey = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.call(m) : prev ? prev.toString() : '';
   const metal = METAL[o.metal] || 0, rim = o.rim == null ? 0.35 : num(o.rim), paint = num(o.paint), sway = num(o.wind), body = !!(o.skinned && o.map && !o.surf && !metal && !o.skin), leaf = !!o.translucent && sway > 0 || m.alphaTest > 0;

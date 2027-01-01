@@ -14,7 +14,7 @@ const box = (x, y, z, w, h, d, ry = 0, o = {}) => ({ type: 'box', x, y, z, w, h,
 export function topu({ h = 2.6, w = 1.5, stone: st = 'granite', seed = 3 } = {}) {
   const B = new Geo(), E = new Geo(), q = quarry(st), bat = .1;
   for (let f = 0; f < 4; f++) { const a = f * Math.PI / 2, cs = Math.cos(a), sn = Math.sin(a); cells(-w / 2, w / 2, 0, h, { gu: .46, gv: .3, jit: .35, vary: .5, seed: seed + f }, (pl, ct, R) => { const n = (ct[0] * 99 | 0) * 7 + (ct[1] * 99 | 0) + f * 999, map = (u, v, hh, p) => { const k = 1 - bat * 2 * (h - v) / h, x = -clamp(u, -w / 2, w / 2) * k, z = w / 2 * k + hh; p[0] = x * cs + z * sn; p[1] = h - v; p[2] = -x * sn + z * cs; }; stone(B, pl, ct, map, pick(q, n), { top: .03 + R(1) * .025, thick: .12, bevel: .03, dome: .012, gap: .006, seed: n, round: .12 }); }); }
-  block(E, 0, -.2, 0, w * .96, h + .18, w * .96, 0, mulc(q.soil, .5), { round: 0, jit: 0, hi: false }); block(B, 0, h - .02, 0, w * 1.12, .3, w * 1.05, .03, mulc(q.s[2], 1.05), { seed, round: .12, jit: .05 }); block(B, .04, h + .25, 0, .5, .55, .42, .2, mulc(q.s[1], 1), { seed: seed + 1, round: .3 });
+  block(E, 0, -.2, 0, w * .74, h + .18, w * .74, 0, mulc(q.soil, .5), { round: 0, jit: 0, hi: false }); block(B, 0, h - .02, 0, w * 1.12, .3, w * 1.05, .03, mulc(q.s[2], 1.05), { seed, round: .12, jit: .05 }); block(B, .04, h + .25, 0, .5, .55, .42, .2, mulc(q.s[1], 1), { seed: seed + 1, round: .3 });
   for (let i = 0; i < 9; i++) { const a = hash(i, 1, seed) * 6.28, r = w * (.62 + hash(i, 2, seed) * .2); block(B, Math.sin(a) * r, -.1, Math.cos(a) * r, .35, .22 + hash(i, 3, seed) * .15, .3, a, pick(q, i), { seed: i }); }
   return done('topu', [[B, M.stone()], [E, M.earth()]], [box(0, 0, 0, w * 1.05, h + .3, w * 1.05)]);
 }

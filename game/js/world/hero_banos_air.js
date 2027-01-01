@@ -22,8 +22,8 @@ float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583
 float hg(float c, float g){ float g2 = g * g; return (1. - g2) / pow(1. + g2 - 2. * g * c, 1.5); }
 // light scattered by vapour toward the eye. T = how much sun gets in here, up = 0 foot .. 1 crown
 vec3 vapour(vec3 rd, float T, float up){
-  float c = dot(rd, uSunDir); vec3 s = uSunColor * (.17 + .11 * hg(c, .55) + .035 * hg(c, .86)) * T;
-  vec3 a = mix(uSkyGround * .9 + uSkyMid * .10, uSkyMid * .34 + uSkyHorizon * .22, .35 + .65 * up); return s + a * (1. - .55 * uNight) + uFire * (1.15 - up); }
+  float c = dot(rd, uSunDir); vec3 s = uSunColor * vec3(1., .93, .84) * (.40 + .10 * hg(c, .55) + .03 * hg(c, .86)) * T * (1. - uNight * .6);
+  vec3 a = mix(uSkyGround * .55 + uSkyMid * .16, uSkyMid * .30 + uSkyHorizon * .12, .35 + .65 * up); return s + a * (1. - .55 * uNight) + uFire * (1.15 - up); }
 // 0 in the wake of a walker, 1 elsewhere
 float wake(vec2 p){ float k = 1.; for (int i = 0; i < 10; i++) { vec4 q = uTrail[i]; if (q.w <= 0.) continue; float r = q.w * (1. + q.z * .25), a = smoothstep(r * .45, r * 1.5, length(p - q.xy)); k *= mix(a, 1., clamp(q.z / 7., 0., 1.)); } return k; }
 `;
@@ -32,15 +32,17 @@ const STEPS = () => [7, 13, 22][G.quality | 0] || 13;
 // ------------------------------------------------------------------ rising columns
 const CONE_V = 'attribute vec4 iP, iQ; attribute vec3 iR; varying vec3 vW; flat varying vec4 vP, vQ; flat varying vec3 vR; void main(){ vP = iP; vQ = iQ; vR = iR; float y = position.y * iQ.y, r = (iP.w + (iQ.x - iP.w) * position.y) * 1.02 / .92; vec3 w = iP.xyz + vec3(position.x * r + iQ.z * y, y, position.z * r + iQ.w * y); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }';
 const CONE_F = GLSL.all + LIB + `varying vec3 vW; flat varying vec4 vP, vQ; flat varying vec3 vR;
-float dens(vec3 p, out float h){ float y = p.y, H = vQ.y; h = clamp(y / H, 0., 1.); float r = mix(vP.w, vQ.x, h); vec2 q = p.xz - vQ.zw * y; float R = dot(q, q) / (r * r); if (R > 1. || y < 0. || y > H) return 0.;
-  float S = mix(2.2, .62, smoothstep(0., .35, h)) / (vQ.x * 1.5); vec3 u = vec3(q.x, y * .62 - uTime * vR.y, q.y) * S + vR.x; float a = texture(uN3, u).r, b = texture(uN3, u * 3.1 + vec3(0., -uTime * vR.y * S * .7, 0.)).r, n = a * .7 + b * .3;
-  float body = 1. - R; float d = body * 1.25 + (n - .62) * mix(1.5, 2.7, h); return clamp(d * 2.2, 0., 1.) * smoothstep(0., .01 + .012, h) * (1. - smoothstep(.45, 1., h)) * mix(1.25, .55, h); }
+float dens(vec3 p, out float h){ float y = p.y, H = vQ.y; h = clamp(y / H, 0., 1.); if (y < 0. || y > H) return 0.; float r = mix(vP.w, vQ.x, h); vec2 q = p.xz - vQ.zw * y;
+  q += vec2(sin(y * 5.1 / H + vR.x * 9. - uTime * .03), cos(y * 6.7 / H + vR.x * 5. + uTime * .021)) * r * .17 * smoothstep(0., .25, h); float R = dot(q, q) / (r * r); if (R > 1.) return 0.;
+  float S = mix(1.5, .75, smoothstep(0., .3, h)) / (vQ.x * 1.25); vec3 u = vec3(q.x, y * .55 - uTime * vR.y, q.y) * S + vR.x; float a = texture(uN3, u).r, b = texture(uN3, u * 2.9 + vec3(0., -uTime * vR.y * S * .6, 0.)).r, n = a * .68 + b * .32;
+  float body = (1. - sqrt(R)) * mix(1.25, .92, h), er = mix(.42, .98, smoothstep(.0, .85, h)); float d = smoothstep(0., .30, body - (1. - n) * er * 1.25 + .06);
+  return d * smoothstep(0., .02, h) * (1. - smoothstep(.62, 1., h)) * mix(1.5, .5, h); }
 void main(){
   vec3 o = cameraPosition - vP.xyz, d = normalize(vW - cameraPosition); float k = (vQ.x - vP.w) / vQ.y; vec2 oq = o.xz - vQ.zw * o.y, dq = d.xz - vQ.zw * d.y; float r0 = vP.w + k * o.y, kr = k * d.y, A = dot(dq, dq) - kr * kr, B = dot(oq, dq) - r0 * kr, Cc = dot(oq, oq) - r0 * r0, D = B * B - A * Cc; if (D <= 0. || A < 1e-5) discard; D = sqrt(D); float t0 = max((-B - D) / A, 0.), t1 = (-B + D) / A;
   if (abs(d.y) > 1e-4) { float a = -o.y / d.y, b = (vQ.y - o.y) / d.y; t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b)); } if (t1 <= t0) discard;
   const int N = STEPS; float dt = (t1 - t0) / float(N), t = t0 + dt * ign(gl_FragCoord.xy), T = 1.; vec3 c = vec3(0.); float h, hh, sig = vR.z * uAmt; vec3 L = uSunDir;
-  for (int i = 0; i < N; i++) { vec3 p = o + d * t; float e = dens(p, h); if (e > .01) { float r = mix(vP.w, vQ.x, h); float s1 = dens(p + L * r * .28, hh), s2 = dens(p + L * r * .8, hh); float lt = exp(-(s1 * .9 + s2 * 1.3 + e * .3)); lt = mix(lt, 1., .10); float a = 1. - exp(-e * sig * dt); c += T * a * vapour(d, lt, h); T *= 1. - a; if (T < .02) break; } t += dt; }
-  float al = 1. - T; if (al < .004) discard; c /= al; vec3 wp = cameraPosition + d * (t0 + t1) * .5; c = mix(c, toonFog(c, wp), .85); gl_FragColor = vec4(c, al); }`;
+  for (int i = 0; i < N; i++) { vec3 p = o + d * t; float e = dens(p, h); if (e > .01) { float r = mix(vP.w, vQ.x, h); float s1 = dens(p + L * r * .28, hh), s2 = dens(p + L * r * .8, hh); float lt = exp(-(s1 * 1.3 + s2 * 1.7 + e * .25) * sig * r * .55); lt = mix(lt, 1., .07) * (.75 + .25 * smoothstep(.0, .5, e)); float a = 1. - exp(-e * sig * dt); c += T * a * vapour(d, lt, h); T *= 1. - a; if (T < .02) break; } t += dt; }
+  float al = 1. - T; if (al < .004) discard; c /= al; vec3 wp = cameraPosition + d * (t0 + t1) * .5; c = mix(c, toonFog(c, wp), .6); gl_FragColor = vec4(c, al); }`;
 /** columns of steam. list [{x,y,z,r0,r1,h,lean:[x,z] (metres of drift per metre of rise),speed,density}] -> Mesh (one draw) */
 export function steamColumns(list) {
   const g0 = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, .5, 0), cap = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2).translate(0, 1, 0), g = new THREE.InstancedBufferGeometry(), P = [...g0.attributes.position.array, ...cap.attributes.position.array], n0 = g0.attributes.position.count; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex([...g0.index.array, ...[...cap.index.array].map(i => i + n0)]);
@@ -58,6 +60,13 @@ void main(){ vec3 o = cameraPosition, d = normalize(vW - o), iv = 1. / (d + 1e-6
 export function steamBank(x0, x1, y0, y1, z0, z1, { sig = .11 } = {}) {
   const g = new THREE.BoxGeometry(1, 1, 1).translate(.5, .5, .5), m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: { STEPS: STEPS() }, uniforms: AU({ uB0: { value: new V3(x0, y0, z0) }, uB1: { value: new V3(x1, y1, z1) }, uK: { value: 1 }, uSig: { value: sig } }), vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: BANK_F }));
   m.position.set(x0, y0, z0); m.scale.set(x1 - x0, y1 - y0, z1 - z0); m.renderOrder = 5; m.name = 'steamBank'; return m;
+}
+// ------------------------------------------------------------------ the shroud: inside the bank the sky and the far ranges drown in the same vapour as the ground does (the shared dust term only reaches geometry)
+/** a shell round the lens. mesh.userData.k = 0..1 */
+export function steamShroud(R = 230) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, uniforms: AU({ uK: { value: 0 } }), vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: GLSL.all + LIB + `varying vec3 vW; uniform float uK; void main(){ vec3 d = normalize(vW - cameraPosition); float L = 2600.; float f = toonFogAmt(cameraPosition + d * L, d, L); vec3 u = d * 1.4 + vec3(uTime * .004, -uTime * .012, 0.); float n = texture(uN3, u).r * .65 + texture(uN3, u * 3.1).r * .35; f = clamp(f * (.86 + .5 * (n - .5)), 0., 1.); vec3 c = toonFogCol(d, f) * (.93 + .2 * (n - .5)); gl_FragColor = vec4(c, f * uK); }` }));
+  m.renderOrder = 3; m.frustumCulled = false; m.name = 'steamShroud'; m.visible = false; m.onBeforeRender = (r, s, c) => { m.position.copy(c.position); m.updateMatrixWorld(); }; return m;
 }
 // ------------------------------------------------------------------ ground vapour: a stack of thin shells following the ground. This is what a horse parts.
 const SHELL_V = 'attribute float iL; attribute float aM; varying vec3 vW; varying float vL, vM; uniform float uH; void main(){ vL = iL; vM = aM; vec3 p = position; p.y += .04 + iL * uH; vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }';

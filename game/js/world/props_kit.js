@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mat, patchToon, U } from '../render/materials.js';
 import { G } from '../core/ctx.js';
 import { T } from './props_tex.js';
+import { M as SCAN } from './matlib.js';
 
 // ---------------------------------------------------------------- palette
 export const C = {
@@ -12,14 +13,20 @@ export const C = {
 };
 const METAL = { steel: 'steel', silver: 'steel', gold: 'gold', bronze: 'bronze' }, mcache = new Map();
 /** material by short name. 'paint' 'paint2'(double) 'wood' 'steel' 'silver' 'gold' 'bronze' 'glow' 'tex:<name>' 'flag:<name>'(double+wind) 'sail:<name>' 'texd:<name>'(double) */
+// canvas textures replaced by photo scans (vertex colour stays the colour: norm 1). value: [matlib id, options]
+const SCANS = {
+  hull: ['planks_tarred', { scale: 0.8, bump: 1.2 }], deck: ['planks', { scale: 0.7 }], plaster: ['plaster', { dust: 0.15, bump: 0.6, scale: 1.5 }], adobe: ['adobe', { dust: 0.2, norm: 0.6 }], cobble: ['cobble', { norm: 0.3 }], rooftile: ['roof_tile', { scale: 0.55, norm: 0, tint: '#ffd9c4' }], thatch: ['thatch', { bump: 1.4, norm: 0.35 }],
+  leather: ['leather', {}], canvas: ['linen', { scale: 1.6 }], quilt: ['linen', { scale: 1.2 }], lawn: ['grass_lush', { norm: 0 }], reed: ['thatch', { scale: 0.6, bump: 1.5, norm: 0.5 }],
+};
 export function M(name) {
-  let m = mcache.get(name); if (m) return m; const [a, b] = name.split(':');
+  let m = mcache.get(name); if (m) return m; const [a, b] = name.split(':'), sc = (id, o) => SCAN(id, { vertexColors: true, norm: 1, key: 'prop', ...o });
   if (a === 'paint') m = mat({ vertexColors: true, weather: true }); else if (a === 'paint2') m = mat({ vertexColors: true, double: true });
-  else if (a === 'wood') m = mat({ vertexColors: true, map: T('grain'), weather: true });
-  else if (METAL[a]) m = mat({ vertexColors: true, metal: METAL[a] });
+  else if (a === 'wood') m = sc('wood', { bump: 1.2 });
+  else if (METAL[a]) m = sc(a === 'bronze' ? 'bronze' : a, { metal: METAL[a] });
   else if (a === 'goldscale') m = coinMaterial('gold'); else if (a === 'silverscale') m = coinMaterial('steel');
   else if (a === 'glow') m = mat({ vertexColors: true, emissive: '#ff9a3c', emissiveIntensity: 1.6 });
   else if (a === 'glaze') m = mat({ vertexColors: true, rough: 0.25 });
+  else if ((a === 'tex' || a === 'texd') && SCANS[b]) m = sc(SCANS[b][0], { ...SCANS[b][1], double: a === 'texd' });
   else if (a === 'tex') m = mat({ vertexColors: true, map: T(b), weather: true }); else if (a === 'texd') m = mat({ vertexColors: true, map: T(b), double: true });
   else if (a === 'flag') m = mat({ vertexColors: true, map: T(b), double: true, wind: 0.34, translucent: true, noShadow: true, ink: 1 }); else if (a === 'sail') m = mat({ vertexColors: true, map: T(b), double: true, wind: 0.22, translucent: true, noShadow: true, ink: 1 });
   else if (a === 'leaf') m = mat({ vertexColors: true, double: true, wind: 0.12, translucent: true });

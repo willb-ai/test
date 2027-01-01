@@ -9,5 +9,6 @@
 //   A.at('start') -> {x,y,z,yaw} world | A.anchors | A.cover [{x,y,z,r,h}] | A.crowds | A.bounds | A.W(lx,lz,ly) local->world | A.after(s, fn) | events as methods (see each file)
 export { arenaPunaNight } from './arenas_puna.js';
 export { arenaFortStair } from './arenas_fort.js';
+export { arenaCajamarcaPlaza } from './arenas_plaza.js';
 export { Arena } from './arenas_kit.js';
 export const demo = async (G, q) => (await import('./arenas_demo.js')).demo(G, q);

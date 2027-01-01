@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from '../core/ctx.js';
 import * as M from '../render/materials.js';
+import { M as S } from './matlib.js';
 
 const hash = (i, j, s = 0) => { let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(s | 0, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const mod = (a, n) => ((a % n) + n) % n;
@@ -101,17 +102,20 @@ const tocapuTex = () => canvasTex(1024, 256, (g, W, H) => {
 const friezeTex = () => canvasTex(256, 256, (g, s) => { g.fillStyle = '#f7f1e2'; g.fillRect(0, 0, s, s); const u = s / 8; g.fillStyle = '#c62a25'; for (let q = 0; q < 4; q++) g.fillRect(q * u, (7 - q * 2) * u - u, (8 - q * 2) * u, 2 * u); g.fillStyle = '#f2b632'; g.fillRect(0, 0, s, u * 0.55); g.fillRect(0, s - u * 0.55, s, u * 0.55); g.fillStyle = '#f7f1e2'; g.fillRect(3.3 * u, 5 * u, 1.4 * u, 1.4 * u); });
 
 const mats = new Map();
+// scanned surface behind each key: [matlib id, options]. Vertex colour stays the local stone colour (norm 1), the scan brings grain, joints and relief.
+const SCAN = {
+  ashlar: ['ashlar', { relief: 0.7, bump: 1.15 }], ashlar_big: ['ashlar_big', { scale: 1.9, relief: 0.8, bump: 1.2 }], polygonal: ['polygonal', { scale: 1.25, relief: 0.8, bump: 1.25 }], fieldstone: ['fieldstone', { relief: 0.7, bump: 1.2 }],
+  rock: ['granite', { tri: 1, bump: 1.2 }], adobe: ['adobe', { tri: 1, dust: 0.25 }], plaster: ['plaster', { tri: 1 }], thatch: ['thatch', { tri: 1, bump: 1.4, rough: 0.05 }], pave: ['flagstone', { tri: 1, dust: 0.3 }], sand: ['sand_fine', { tri: 1 }], turf: ['grass_alpine', { tri: 1 }],
+  rope: ['rope', { antitile: false }], cloth: ['linen', { tri: 1, double: true, scale: 0.6 }],
+};
 /** every mesh of this module goes through here; all use vertex colours */
 export function surf(k) {
-  if (mats.has(k)) return mats.get(k); let m; const patch = M.patchToon || (x => x);
-  const nm = (key, o = {}) => { const s = surface(key); let q = new THREE.MeshLambertMaterial({ color: '#ffffff', map: s.map, normalMap: s.normalMap, vertexColors: true, ...o }); q = patch(q) || q; q.normalScale?.set(1, 1); return q; };
-  if (k === 'gold' || k === 'silver' || k === 'sungold') { m = M.mat({ unique: true, vertexColors: true, metal: k === 'silver' ? 'steel' : 'gold', ...(k === 'sungold' ? { emissive: '#ff8a10', emissiveIntensity: 0.55 } : {}), rim: 0.6, color: '#ffffff' }); m.normalMap = surface('hammer').normalMap; m.normalScale?.set(0.55, 0.55); m.needsUpdate = true; }
-  else if (k === 'rope') { m = nm('rope'); if (m.userData.toon) m.userData.toon.uInkAmt.value = 0; }
+  if (mats.has(k)) return mats.get(k); let m;
+  if (k === 'gold' || k === 'silver' || k === 'sungold') m = S(k === 'silver' ? 'silver' : 'gold', { unique: true, vertexColors: true, norm: 1, rim: 0.6, key: k, ...(k === 'sungold' ? { emissive: '#ff8a10', emissiveIntensity: 0.55 } : {}) });
   else if (k === 'paint') m = M.mat({ vertexColors: true }); else if (k === 'paint2') m = M.mat({ vertexColors: true, double: true });
   else if (k === 'sway') m = M.mat({ vertexColors: true, double: true, wind: 0.12 }); else if (k === 'glow') m = M.mat({ vertexColors: true, emissive: '#ffb02e', emissiveIntensity: 1.6 });
   else if (k === 'water') m = M.mat({ vertexColors: true, transparent: true, opacity: 0.78, rough: 0.1 });
   else if (k === 'tocapu') m = M.mat({ map: tocapuTex(), vertexColors: true, double: true }); else if (k === 'frieze') m = M.mat({ map: friezeTex(), vertexColors: true });
-  else if (k === 'cloth') m = nm('cloth', { side: THREE.DoubleSide }); else m = nm(k);
-  if (k === 'thatch' && m.userData.toon) m.userData.toon.uInkAmt.value = 0.3;
+  else { const [id, o] = SCAN[k] || SCAN.rock, { tri, ...r } = o; m = S(id, { vertexColors: true, norm: 1, ...(tri ? {} : { triplanar: false, uvTile: tileOf(k) }), ...r }); }
   mats.set(k, m); return m;
 }

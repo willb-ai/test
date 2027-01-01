@@ -115,7 +115,7 @@ export const GRADES = {
   sierra: g(0.23, 1.20, 1, 1.18, 0.7, 0.30, 0, '#f0ecff', '#fff6e8', { ds: '#2c3c84', dm: '#c47850', dh: '#ffc898', drown: 0.2, keep: ['cyan', 'red', 'blue'], adapt: 0.45, hal: 0.6 }),
   banos: g(0.36, 1.22, 1, 1.0, 0.75, 0.26, 0, '#fff2ea', '#fffaf2', { ds: '#34505c', dm: '#dca070', dh: '#fff0d6', drown: 0.08, keep: ['red', 'cyan', 'gold'], adapt: 0.4, hal: 0.7, streak: 0.3 }),
   cajamarca_night: g(0.22, 1.16, 1, 2.05, 0.95, 0.48, 0, '#e6e6ff', '#fff4e6', { ds: '#0c0a44', dm: '#3a3cae', dh: '#ccd0ff', drown: 0.4, keep: ['orange', 'gold'], adapt: 0.12, hal: 1 }),
-  cajamarca_noon: g(0.54, 1.10, 1, 1.05, 1.0, 0.34, 0, '#ffffff', '#fffcf4', { duo: 0.95, keep: [[0.985, 0.045, 0.66], [0.115, 0.04, 0.9]], hal: 1, streak: 0.5, grain: 0.026 }),
+  cajamarca_noon: g(0.54, 1.10, 1, 1.05, 1.0, 0.34, 0, '#ffffff', '#fffcf4', { duo: 0.95, keep: [[0.985, 0.045, 0.66], [0.112, 0.05, 0.81]], hal: 1, streak: 0.5, grain: 0.026 }),
   cajamarca_dusk: g(0.32, 1.14, 1, 1.02, 1.0, 0.50, 0, '#ffeaec', '#fff0e0', { ds: '#2a0630', dm: '#c4300e', dh: '#ff9838', drown: 0.30, keep: ['red', 'gold'], adapt: 0.5, hal: 1, streak: 0.6 }),
   rescate: g(0.32, 1.20, 1, 1.55, 1.1, 0.56, 0, '#eefaf0', '#fff2d4', { ds: '#04241c', dm: '#b87414', dh: '#ffd058', drown: 0.2, keep: ['green', 'red'], adapt: 0.06, hal: 1, streak: 0.8 }),
   vilcaconga: g(0.26, 1.04, 1, 1.45, 0.95, 0.46, 0, '#e4f4f8', '#f8fffc', { ds: '#062028', dm: '#3c8494', dh: '#dcf0ec', drown: 0.42, keep: ['orange', 'red'], adapt: 0.15, hal: 0.9 }),

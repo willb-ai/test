@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { G, rng, clamp, lerp, smooth } from '../core/ctx.js';
 import { fbm, noise2, ridged } from '../core/noise.js';
 import { pathDist } from '../world/terrain.js';
-import { mat } from '../render/materials.js';
+import { mat, tex } from '../render/materials.js';
 import * as P from '../world/props.js';
 
 /** the way up, [x, z, y]: ravine, stream, log, rock step, ridge, crown */
@@ -70,3 +70,31 @@ export function plant() {
   // stacks standing off the heads: the frame of every view down the beach
   for (const [x, z, s, r] of [[-104, -62, 1.5, .4], [-118, -84, 1.1, 2], [-96, -50, 1, 3.1], [97, -58, 1.4, 1.2], [112, -84, 1.8, 2.6], [124, -66, 1.2, .3], [88, -44, .9, 4], [-132, -66, 1.3, 5]]) F.place('cliff_rock', x, z, { scale: s, ry: r, collide: true });
 }
+
+// ---------------------------------------------------------------- the camp and the things men leave: static, for the whole level
+/** beach coordinates: x along the shore, d metres up the sand from the waterline */
+export const Z = (x, d) => shoreZ(x) + d;
+export const SPOT = {
+  wake: [-16, 15], shelters: [[-36, 21.5, 3.0], [-29, 22.5, 3.2], [-22, 21.5, 3.3], [-9, 22, 3.05]], sick: [[-47, 20.5, 2.9], [-41, 21.5, 3.1]], molina: [-54, 19.5, 2.75],
+  dead: [-14, 20.5], ruiz: [1, 17.5], fire: [-66, 14], water: [21.5, 24.5], line: [-2, 9.5], boats: [[-9, -1.2, 0.25], [2, -1.6, -0.2], [12, -1.0, 0.1]], ship: [6, -92], hut: [-6, 60], shellRocks: [[45, 1.5], [49, 3.5], [53.5, 1], [57, 4], [50.5, 6.5], [60, 2]],
+};
+export function dress(L) {
+  const put = (o, x, d, ry = 0) => P.put(L, o, x, Z(x, d), ry), S = SPOT;
+  for (const [x, d, ry] of [...S.shelters, ...S.sick, [S.molina[0], S.molina[1], S.molina[2]]]) { put(P.palm_shelter(), x, d, ry); put(P.bed({ kind: 'mat' }), x - 0.5, d + 0.1, ry + 0.1); }
+  // what a company of eighty owns after a year
+  put(P.barrel({ lying: true, open: true }), -25, 19, 0.8); put(P.barrel({ open: true }), -31.5, 20.3, 0); put(P.crate({ open: true }), -19, 19.6, 0.4); put(P.rope_coil(), -26.5, 19.6, 0); put(P.basket({ fill: 'maize' }), -30.6, 20.9, 0); put(P.sack(), -33, 20.2, 1); put(P.sack(), -18, 20.8, 2);
+  put(P.weapon_rack(), -38.5, 19.2, 2.6); put(P.campfire({ lit: false }), -26, 17.5, 0); put(P.campfire({ lit: true, size: 0.7 }), S.molina[0] + 1.4, S.molina[1] - 1.8, 0);
+  put(P.campfire({ lit: true, size: 1.2 }), S.fire[0], S.fire[1], 0); for (const [dx, dd, ry] of [[-2.2, 0.6, 1.2], [1.8, 1.6, -0.5], [0.4, -2.3, 1.7]]) { const l = G.flora.place('log', S.fire[0] + dx, Z(S.fire[0] + dx, S.fire[1] + dd), { scale: 0.8, ry, collide: true }); void l; }
+  // the two from the night, and the ones before them
+  put(P.corpse_cover({ c: '#5b4a3a', cross: false }), S.dead[0], S.dead[1], 0.3); put(P.corpse_cover({ c: '#6d5b47', cross: false }), S.dead[0] + 1.5, S.dead[1] + 0.2, 0.42);
+  for (let i = 0; i < 9; i++) { const x = -78 - (i % 5) * 2.1 + (i > 4 ? 1 : 0), d = 21 + (i > 4 ? 2.4 : 0); put(P.cross({ h: 1.25 + (i % 3) * 0.12, cairn: i % 2 === 0 }), x, d, 0.1 * (i % 3) - 0.1); }
+  // Ruiz's seat, the drip, the lookout's roof and the cross somebody put up there in better weather
+  G.flora.place('log', S.ruiz[0] - 0.2, Z(S.ruiz[0], S.ruiz[1]) + 0.9, { scale: 1.1, ry: 1.45, collide: true });
+  P.put(L, P.palm_shelter(), TOP.x - 5.5, TOP.z + 3.5, 1.9); P.put(L, P.cross({ h: 4.2, cairn: true }), TOP.x + 2.5, TOP.z - 3.2, -0.9);
+  // the islanders left rather than share it: one house in the trees, its fire cold, a pot, a canoe hauled up and never fetched
+  const [hx, hz] = S.hut; P.put(L, P.hut_coastal(), hx, hz, 2.2); P.put(L, P.pot_aribalo({ h: 0.55, c: '#8a4a2c' }), hx + 2.6, hz - 1.2, 0); P.put(L, P.campfire({ lit: false }), hx + 2.2, hz - 3, 0); P.put(L, P.basket({ fill: 'chili' }), hx + 3.3, hz - 2.2, 0);
+  // the log over the stream gorge: a walkable beam
+  { const c = Math.cos(gorge.ang), s = Math.sin(gorge.ang), len = 10.5, y = Math.min(height(gorge.x - c * 5, gorge.z - s * 5), height(gorge.x + c * 5, gorge.z + s * 5)) - 0.1, geo = new THREE.CylinderGeometry(0.42, 0.52, len, 12, 8), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getY(i); p.setX(i, p.getX(i) * (1 + 0.08 * Math.sin(a * 2.1)) + 0.06 * Math.sin(a * 0.9)); } geo.computeVertexNormals(); geo.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat({ color: '#5a4a38', map: tex.get('bark'), rough: 0.9 })); m.castShadow = m.receiveShadow = true; const yaw = Math.atan2(c, s); L.add(m, gorge.x, y, gorge.z, yaw); G.world.addBox({ x: gorge.x, y: y - 0.5, z: gorge.z, w: 0.6, h: 0.98, d: len, ry: yaw, tag: 'beam' }); LOG.y = y + 0.48; LOG.yaw = yaw; }
+}
+export const LOG = { y: 0, yaw: 0 };

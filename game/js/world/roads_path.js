@@ -47,10 +47,12 @@ export function createPath(points, { straight = 0, ds = .5, corner = 5 } = {}) {
 
 /** Grade line: heights along the path, smoothed like a surveyor would, plus the plan of every step. */
 export function createProfile(path, S, heightFn, hw) {
-  const { N, step, X, Z, Y } = path, raw = new Float64Array(N + 1), o = {}; const own = Y[0] != null;
+  const { N, step, X, Z, Y } = path, raw = new Float64Array(N + 1), o = {}; const own = Y.every(v => v != null);
   for (let i = 0; i <= N; i++) { if (own) { raw[i] = Y[i]; continue; } path.at(i * step, o); const c = heightFn(X[i], Z[i]); raw[i] = S.surface === 'sand' || S.raise ? c : .5 * c + .25 * (heightFn(X[i] + o.nx * hw * .7, Z[i] + o.nz * hw * .7) + heightFn(X[i] - o.nx * hw * .7, Z[i] - o.nz * hw * .7)); }
   let y = raw; const R = Math.max(1, Math.round((own ? 2 : S.smoothing) / step / 2)); for (let pass = 0; pass < 3; pass++) { const q = new Float64Array(N + 1); let s = 0; const g = i => i < 0 ? 2 * y[0] - y[Math.min(N, -i)] : i > N ? 2 * y[N] - y[Math.max(0, 2 * N - i)] : y[i]; for (let i = -R; i <= R; i++) s += g(i); for (let i = 0; i <= N; i++) { q[i] = s / (2 * R + 1); s += g(i + R + 1) - g(i - R); } y = q; }
   if (S.raise && !own) for (let i = 0; i <= N; i++) y[i] += S.raise * smooth(0, 7, i * step) * smooth(0, 7, (N - i) * step);
+  if (!own) for (const c of path.points) if (c[2] != null) { // a single pinned height: lean the grade to it over 18 m each way
+    let b = 0, bd = 1e9; for (let i = 0; i <= N; i++) { const d = (X[i] - c[0]) ** 2 + (Z[i] - c[1]) ** 2; if (d < bd) { bd = d; b = i; } } const dy = c[2] - y[b]; for (let i = 0; i <= N; i++) y[i] += dy * (1 - smooth(0, 18, Math.abs(i - b) * step)); }
   // where it becomes a staircase
   const steep = new Uint8Array(N + 1), w = Math.max(1, Math.round(1.5 / step)); for (let i = 0; i <= N; i++) { const a = Math.max(0, i - w), b = Math.min(N, i + w); steep[i] = Math.abs(y[b] - y[a]) / ((b - a) * step) > S.stairAt ? 1 : 0; }
   const runs = []; for (let i = 0; i <= N; i++) if (steep[i]) { let j = i; while (j < N && steep[j + 1]) j++; const last = runs[runs.length - 1]; if (last && (i - last[1]) * step < 3) last[1] = j; else runs.push([i, j]); i = j; }
@@ -74,7 +76,7 @@ export function createProfile(path, S, heightFn, hw) {
 export function roadCarve(points, width, opts = {}) {
   const S = { ...STYLES[opts.style || 'highland_paved'], ...opts }, w = width || S.width, hw = w / 2, path = createPath(points, S); let prof = null; const base = opts.height || ((x, z) => G.terrain ? G.terrain.heightAt(x, z) : 0), P = () => prof ||= createProfile(path, S, base, hw);
   const R = hw + (opts.reach || 26), sh = opts.shoulder ?? .7 + (S.gutter ? .5 : 0), dep = S.depth, plateau = S.fill > 2 ? Math.max(hw * .35, hw - .9) : hw + .8;
-  const carve = (x, z, h) => { const q = path.nearest(x, z, R); if (!q) return h; const y = P().yAt(q.s), a = Math.abs(q.t), c = y - dep - (S.raise && !S.sandStair ? .2 : 0), e = S.depth > .2 ? 1 - smooth(hw, hw + 4, q.d - a) : 1; let v; if (h > c) v = Math.min(h, c + Math.max(0, a - hw - sh) * S.cut + Math.max(0, a - hw - sh - 3) * S.cut * .5); else v = Math.max(h, c - Math.max(0, a - plateau) * S.fill); return lerp(h, v, e); };
+  const carve = (x, z, h) => { const q = path.nearest(x, z, R); if (!q) return h; const y = P().yAt(q.s), a = Math.abs(q.t), c = y - (dep + (S.raise && !S.sandStair ? .2 : 0)) * (1 - smooth(.3, 1.6, q.d - a)), e = S.depth > .2 ? 1 - smooth(hw, hw + 4, q.d - a) : 1; let v; if (h > c) v = Math.min(h, c + Math.max(0, a - hw - sh) * S.cut + Math.max(0, a - hw - sh - 3) * S.cut * .5); else v = Math.max(h, c - Math.max(0, a - plateau) * S.fill); return lerp(h, v, e); };
   const ed = (x, z) => noise2(x * .55, z * .55, 3) * .35 + noise2(x * 1.7, z * 1.7, 5) * .15;
   carve.splat = (x, z, out = {}) => { const q = path.nearest(x, z, hw + 7); if (!q) return out; const a = Math.abs(q.t) + ed(x, z), k = 1 - smooth(hw - .1, hw + .9, a);
     if (S.surface === 'sand') { if (k > 0) { out.path = Math.max(out.path || 0, k * .55); out.grass = Math.min(out.grass ?? 1, 1 - k); } return out; }

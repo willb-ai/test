@@ -19,6 +19,7 @@
 //   9 lima       lima measure world_turned taulichusco one_cloak orange_garden
 // The book also has leaves that belong to nobody's list (two_suns two_books book_table khipu_page struck struck2 wordsquare). L.unlock takes those ids too.
 import { plate } from './codex_art.js';
+import { PART1 } from './folios_1.js'; import { PART2 } from './folios_2.js'; import { PART3 } from './folios_3.js';
 
 const e = (cat, name, native, rarity, text, fact, o) => ({ cat, name, native, rarity, text, fact, ...o });
 export const CODEX = {
@@ -523,6 +524,9 @@ export const CODEX = {
     'Cieza, Zárate and Gómara all tell it. The visitor was Juan de Rada, who killed him within days. That the gift was six is in Cieza alone.',
     { es: 'Las primeras naranjas que huuo en esta tierra. Dioselas todas.', inca: 'A new fruit in an old orchard. Within a generation nobody could remember the coast without it.', spain: 'Home, in a small way, and it was winter.' }),
 };
-for (const id in CODEX) { CODEX[id].id = id; CODEX[id].draw = plate(id); }
+// Every bound leaf of the manuscript (data/folios*.js) is also a CODEX id, so L.unlock / G.progress.unlock(id) and anything that looks an id up here
+// finds a name and a text. These are thin entries made from the leaf itself; `leaf: 1` marks them. (The parts are imported directly: folios.js imports this file.)
+for (const [id, f] of Object.entries({ ...PART1, ...PART2, ...PART3 })) if (!CODEX[id]) CODEX[id] = e(f.cat || 'customs', f.name || f.t || id.replace(/_/g, ' '), f.native || f.pl || '', 1, f.text || f.en || '', f.fact || f.src || '', { es: typeof f.es === 'string' ? f.es : undefined, leaf: 1 });
+for (const id in CODEX) { const d = plate(id); CODEX[id].id = id; CODEX[id].draw = CODEX[id].leaf ? (ctx, w, h) => { try { d(ctx, w, h); } catch { /* a leaf the plate painter cannot draw alone: the book (ui/codex_folio.js) draws it */ } } : d; }
 /** ids in a category, in the order the company met them */
 export const byCat = cat => Object.keys(CODEX).filter(k => CODEX[k].cat === cat);

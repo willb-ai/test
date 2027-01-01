@@ -17,7 +17,7 @@ export const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1])
 
 export const M = {
   // foot-polished tops are the pale ones: they also lose their roughness, so low sun runs along the road
-  stone: () => mat({ vertexColors: true, surf: 'stone', detail: 1.15, rough: .86, rim: .15, paint: .18, weather: true, key: 'roadstone', colorCode: '#ifdef TOON_DETAIL\n{ float rl = dot(diffuseColor.rgb, vec3(.3, .6, .1)); tRough = mix(.9, .52, smoothstep(.24, .5, rl)); }\n#endif\n' }),
+  stone: () => mat({ vertexColors: true, surf: 'stone', detail: .85, rough: .86, rim: .15, paint: .18, weather: true, key: 'roadstone', colorCode: '#ifdef TOON_DETAIL\n{ float rl = dot(diffuseColor.rgb, vec3(.3, .6, .1)); tRough = mix(.9, .52, smoothstep(.24, .5, rl)); }\n#endif\n' }),
   earth: () => mat({ vertexColors: true, surf: 'sand', detail: 1.3, rough: .95, rim: 0, paint: .3, weather: true }),
   sand: () => mat({ vertexColors: true, surf: 'sand', detail: .9, rough: .93, rim: 0, paint: .12, transparent: true, depthWrite: false, polygonOffset: 2 }),
   wood: () => mat({ vertexColors: true, surf: 'wood', detail: 1.2, rim: .2 }),
