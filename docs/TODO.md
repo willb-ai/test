@@ -7,3 +7,5 @@
 - main.js preload call vs chars/human.js preloadHumans signature ("ids is not iterable").
 - Script: verify the farrier/barber/tumbler (Morillo) detail against Diego de Trujillo before the Chronicle presents it as sourced.
 - Hold codex folio `lima` until after the ending (spoiler).
+- Roads: q2 closest paving shot 1.58M tris (budget 900k); banos hero demo 1.35M at q1: find the heavy part.
+- Cusco streets need a centre water channel (roads.js gutter is side-only).

@@ -19,7 +19,7 @@ const S = SCRIPT.gallo, { Z, SPOT, TOP, TRAIL, GULLY } = W, PI = Math.PI, V3 = T
 const gy = (x, z) => G.world.groundY(x, z), at = (x, d) => ({ x, z: Z(x, d) }), dn = p => p.z - W.shoreZ(p.x);
 const bg = f => Promise.resolve().then(f).catch(e => { if (e !== CANCEL) console.error(e); });
 const auto = () => !!G.test?.auto;
-let heardInterlude = false;
+let heardInterlude = false; const NOP = () => { };
 
 // ---------------------------------------------------------------- light and weather: one jade world, turned through a day
 const SKY = {
@@ -50,7 +50,7 @@ const lines = (L, beat) => beat.map(([w, t, o]) => [L.actor(WHO[w] || w) || w, t
 const say = (L, beat) => L.say(...lines(L, beat));
 const pose = (a, clip, o = { loop: true }) => { try { a.anim.play(clip, o); } catch { } return a; };
 /** a one-shot action by the player: plays the clip, holds him for dur seconds */
-const act = (L, clip, dur = 0.8, o) => { const p = G.player; p.anim.play(clip, o); return L.guard(new Promise(r => p.act(clip, dur, null, r))); };
+const act = (L, clip, dur = 0.8, o) => { const p = G.player; p.anim.play(clip, o); return L.guard(new Promise(r => p.act(clip, dur, NOP, r))); };
 const bark = (who, text, dur = 4) => G.ui.bark(who, text, dur);
 function prints(L, who, zMin = -1e9) { let lx = 1e9, lz = 1e9, side = 1; L.tick(() => { const ps = typeof who === 'function' ? who() : who; for (const a of ps) { if (!a || a.dead) continue; const q = a._pr || (a._pr = { x: a.pos.x, z: a.pos.z, s: 1 }); if (Math.hypot(a.pos.x - q.x, a.pos.z - q.z) > 0.62 && a.pos.z > zMin) { q.x = a.pos.x; q.z = a.pos.z; q.s = -q.s; const c = Math.cos(a.yaw), s = Math.sin(a.yaw); G.fx.decal('foot', { x: a.pos.x + c * 0.1 * q.s, y: a.pos.y, z: a.pos.z - s * 0.1 * q.s }, { yaw: a.yaw, size: 0.15, life: 900, color: '#4c4b3c' }); } } void lx; void lz; void side; }); }
 
@@ -132,13 +132,13 @@ export default {
       id: 'wake',
       enter(L, { fresh }) { begin(L, 'wake', null); const [x, d] = SPOT.wake; if (fresh) { createPlayer({ cast: 'pizarro_1527', x, z: Z(x, d), yaw: -2.4 }); life(L); } camp(L); },
       async run(L) {
-        const p = G.player, [x, d] = SPOT.wake, z = Z(x, d); p.stow?.(true); p.anim.play('sleep', { loop: true }); p.act('sleep', 1e6);
+        const p = G.player, [x, d] = SPOT.wake, z = Z(x, d); p.stow?.(true); p.anim.play('sleep', { loop: true }); p.act('sleep', 1e6, NOP);
         const crab = createAnimal('crab'); wander(crab, { x: x + 1.5, z: z - 2.2, r: 1.2 }); crab.root.position.set(x + 1.5, gy(x + 1.5, z - 2.2), z - 2.2);
         p.setCameraMode('fixed', { pos: [x + 2.6, gy(x + 2.6, z - 3.6) + 0.22, z - 3.6], look: [x - 0.4, gy(x, z) + 0.5, z + 0.6], track: 0, fov: 38, cut: true });
         if (!heardInterlude && !auto()) { heardInterlude = true; await L.guard(G.ui.interlude(INTERLUDES.gallo)); await L.guard(G.ui.chapter(L.def.meta)); }
         G.ui.hint?.('{interact}  Get up', 7);
         if (!auto()) await L.until(() => G.input.pressed('interact') || G.input.pressed('jump') || Math.hypot(G.input.move.x, G.input.move.y) > 0.4); G.ui.hint?.('', 0.01);
-        p.anim.play('wake'); p.act('wake', 2.4); p.setCameraMode('follow', { ease: 3 }); await L.wait(2.4); p.stow?.(false);
+        p.anim.play('wake'); p.act('wake', 2.4, NOP); p.setCameraMode('follow', { ease: 3 }); await L.wait(2.4); p.stow?.(false);
         const rib = L.actor('ribera'); await L.guard(Promise.race([rib.moveTo(x + 1.8, z + 1.2, { speed: 1.5 }), L.wait(9)])); rib.face(p); await say(L, S.wake);
         L.objective('Find something to eat', at(14, 4)); rib.moveTo(SPOT.dead[0] + 0.7, Z(SPOT.dead[0], SPOT.dead[1] - 1.6), { speed: 1.2 }).then(() => pose(rib, 'kneel_pray'));
         await L.until(() => dn(p.pos) < 8.5 && p.pos.x > -12);
