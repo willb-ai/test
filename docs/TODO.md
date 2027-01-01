@@ -34,3 +34,8 @@
 - Gallo: createLine (levels/gallo_bits.js:69) has no normals, burns white. Vilcaconga: CALL_FROM spawn (levels/vilcaconga.js:175) is on a boulder 15 m up.
 - Cajamarca: 'storm' enter must not fire its own blast on top of play_gun. Sierra fort: hat-like object floating in the sky. commoner_f looks European.
 - rescate: gold room overexposed; the moon is never behind Atahualpa in play_eclipse: line the two up.
+
+## From my review of all nine openings
+- The player reads as a black silhouette from behind in nearly every level: add a player rim/fill light in the render or level presets, and give Pizarro his red cloak.
+- Cajamarca square and the ransom hall floors are empty: needs wear, objects, people, light patterns.
+- Every level over ~300 calls / 900k tris (table in the switch-over report): optimisation pass. People assets 47 MB against 20 MB.
