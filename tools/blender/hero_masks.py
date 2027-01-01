@@ -23,3 +23,4 @@ def soto_studs(col, pos): x, y, z = np.moveaxis(pos, -1, 0); return golden(col, 
 # ---- Valverde
 def friar_cloak(P, c): x, y, z = P.T; return (c @ L < .17) & (y > .125) & ~((z > .0) & (np.abs(x) < .21) & (y < 1.25)) & ~((np.abs(x) < .24) & (z > -.10) & (y < 1.20)) & ((y < 1.52) & ~((y > 1.47) & (z > -.06)))
 def friar_habit(P): return np.abs(P[:, 0]) < .33
+guard_arm = lambda U: ss(-.01, .012, np.abs(U[:, 0]) - .185 - (1.40 - U[:, 1]) * .25) * ss(1.02, 1.04, U[:, 1]) * ss(1.43, 1.41, U[:, 1]) # only bare skin lives out there

@@ -6,6 +6,7 @@ import * as props from '../world/props.js';
 import { mat } from '../render/materials.js';
 import { Actor } from '../core/actor.js';
 import { weldStatic } from './cusco_opt.js';
+import { play_hall, play_one_bed } from '../cinema/cusco.js';
 import { S, V3, gy, dist, P, begin, npc, sit, kneel, scene, barks, vista, stillFor, glow, NIGHT } from './cusco_kit.js';
 const KEEP = 'Keeper of Huayna Capac', inside = { indoor: 1, dust: 0, shafts: 0 }, hands = (L, k, name, spread, from) => { for (const h of L.state.C.people?.[k] || []) try { h.setAnim?.(name, { spread, from }); } catch { } };
 const fire = (x, y, z, size, light) => { try { return G.fx.fire(new V3(x, y, z), { size, light, smoke: 1 }); } catch { return null; } };
@@ -49,7 +50,7 @@ export const huayna = {
   },
   async run(L) {
     const sc = L.state.sc, keeper = L.actor('keeper'), king = L.state.C.anchors.kings?.huayna || { x: 111, y: 1, z: 0 }, foot = { x: 103.6, y: .1, z: 0 }; L.objective('Walk up to him', foot);
-    await L.until(() => P().x > 76); const give = vista({ yaw: Math.PI / 2, pitch: -.1, dist: 7, fov: 58, height: .45, pace: 1.5 }); await L.until(() => P().x > 96); give(); await L.reach(foot.x, foot.z, 2.2);
+    await L.until(() => P().x > 76); await play_hall(L, { land: { x: 92, z: 0, yaw: Math.PI / 2, y: .05 } }); await L.reach(foot.x, foot.z, 2.2);
     G.player.place(foot.x, 0, Math.PI / 2, .05); keeper.place(105.7, 2.3, -2.3, .05); L.objective('', null);
     const face = { from: [103.9, 2.5, -1.9], to: [104.9, 2.75, -1.3], look: [king.x, king.y + 1.35, king.z], fov: 32, dur: 26 }, wide = { from: [99.4, 1.35, -3.6], to: [100.4, 1.5, -3], look: [106.5, 2.1, .6], fov: 44, dur: 20 };
     await scene(L, () => L.cam.shot(wide), async () => { await L.wait(2.4); }, S.huayna_capac.slice(0, 1), () => { L.cam.shot(face); }, S.huayna_capac.slice(1));
@@ -109,7 +110,7 @@ export const casana = {
     await scene(L, () => L.cam.shot({ from: [-50.2, 1.35, -73.2], to: [-49.6, 1.4, -73.6], look: () => [q.pos.x, 1.35, q.pos.z], fov: 42, dur: 9 }), async () => { await Promise.race([L.until(() => dist(q.pos, { x: -41.4, z: -71.6 }) < .8), L.wait(18)]); q.face(P()); L.cam.twoShot(G.player, q, { dist: 4, side: -1, dur: 14 }); }, S.casana, echo(S, 'resc_huascar', G.progress.choices), async () => { await L.wait(1); });
     try { const b = props.brazier({ h: .5 }); b.scale.setScalar(.6); L.addDyn(b, q.pos.x - .9, .03, q.pos.z - .6); warm.position.set(q.pos.x - .9, .9, q.pos.z - .6); } catch { } q.moveTo(-32.2, -56.4, { speed: 1.3 }).then(() => q.remove()).catch(() => { }); L.state.sc.end();
     // last shot: one man in a hall. Nobody speaks.
-    L.unlock('siege'); L.cutscene(true); G.audio.music('lament', { fade: 5 }); L.cam.shot({ from: [-13, 3.4, -60.6], to: [-9.4, 4.4, -58.8], look: [-46, 2.3, -76], fov: 40, dur: 13, handheld: 0 }); await L.wait(11); await L.fade(true, 2.4); L.cutscene(false); G.player.freeze?.(false);
+    L.unlock('siege'); G.audio.music('lament', { fade: 5 }); await play_one_bed(L, { black: true, land: { x: C.bed.x + .1, z: C.bed.z + .62, yaw: 0, y: .05 } }); G.player.freeze?.(false);
   },
 };
 void Actor; void kneel; void gy; void barks;

@@ -3,6 +3,7 @@ import { G } from '../core/ctx.js';
 import { INTERLUDES, reply } from '../data/script/index.js';
 import { PRESETS } from '../render/sky.js';
 import { CUSCO_SKY, groundH } from '../world/hero_cusco.js';
+import { play_manco, play_sunrise } from '../cinema/cusco.js';
 import { S, V3, gy, dist, P, begin, npc, sit, scene, barks, vista, yawTo } from './cusco_kit.js';
 /** the minute the disc stands clear: gold on the roofs, rose and violet in the valley air */
 export const SUNRISE = { dust: .24, horizon: '#ffa24a', glow: '#ffd27a', aerial: '#8a6c9c', mid: '#8a7cb8', zenith: '#1c2f86', ambSky: '#5f68d8', shafts: .8 };
@@ -24,8 +25,10 @@ export const mist = {
     if (!L.state.intro) { L.state.intro = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.cusco)); await L.guard(G.ui.chapter(L.def.meta)); G.mode = 'play'; }
     await L.wait(1.5); manco.moveTo(-46, -466, { speed: 1.15 }); lords.forEach((a, i) => a.moveTo(-48 + i * 1.6, -462.6 + (i % 2) * 1.3, { speed: 1.1 }));
     G.audio.sfx('horse_snort', { vol: .6 }); L.objective('Someone is on the road', manco);
-    await L.until(() => dist(P(), manco.pos) < 7.5);
-    manco.stop(); manco.face(P()); mar.place(P().x + Math.cos(G.player.yaw) * 1.3, P().z - Math.sin(G.player.yaw) * 1.3, G.player.yaw); G.player.face?.(manco.pos);
+    await L.until(() => dist(P(), manco.pos) < 12 || P().z > -474);
+    { const X = -46, Z = -466, yaw = Math.atan2(12, -20), at = (a, f, l) => { const x = X + Math.sin(yaw) * f + Math.cos(yaw) * l, z = Z + Math.cos(yaw) * f - Math.sin(yaw) * l; a?.stop(); a?.place(x, z, f > 1 ? yaw + Math.PI : yaw, gy(x, z)); }; const x = X + Math.sin(yaw) * 3, z = Z + Math.cos(yaw) * 3;
+      await play_manco(L, { from: [-58, -446], to: [X, Z], land: { x, z, yaw: yaw + Math.PI, y: gy(x, z) }, onEnd() { at(manco, 0, 0); lords.forEach((a, i) => at(a, -2.2 - i * .9, [-1.3, 1.4, .3][i])); at(mar, 3.4, -1.5); } }); }
+    manco.face(P()); G.player.face?.(manco.pos);
     await scene(L, () => L.cam.closeup(manco, { dist: 2.6, side: .5, dur: 9, push: .5, fov: 30 }), async () => { await L.wait(2.6); }, S.manco_meets);
     manco.follow(G.player, { dist: .2, side: 1.7, speed: 4.6 }); mar.follow(G.player, { dist: .9, side: -1.9, speed: 4.6 }); lords.forEach((a, i) => a.follow(manco, { dist: 7 + i, side: i - 1, speed: 4.2 })); L.actor('juan')?.follow(G.player, { dist: 8, side: -2.2, speed: 4.6 });
     L.objective('Walk on with him', { x: -58, y: groundH(-58, -432), z: -432 }); G.audio.music('sierra_explore', { fade: 6 });
@@ -65,14 +68,15 @@ export const sunrise = {
   id: 'sunrise',
   async enter(L, { fresh }) {
     await begin(L, fresh, { sky: 'dawn', x: -66.5, z: -403, yaw: .12, north: true, valley: true, flames: true, camp: false, smoke: .75, phase: 'sunrise', amb: 'puna_wind' }); L.state.hush = true;
-    const p = G.player; npc(L, 'manco', 'manco', -64.4, -404.6, .12).follow(p, { dist: .5, side: 2.1, speed: 4.6 }); npc(L, 'martinillo', 'martinillo', -63.6, -406.4, .12).follow(p, { dist: 7, side: 1.6, speed: 4.6 });
-    npc(L, 'juan', 'juan', -68.6, -405, .12).follow(p, { dist: .8, side: -2.3, speed: 4.6 }); npc(L, 'soto', 'soto', -70.4, -407, .12).follow(p, { dist: 7.4, side: -1.6, speed: 4.6 }); npc(L, 'candia', 'candia', -66, -408, .12).follow(p, { dist: 9, side: .4, speed: 4.6 });
+    const p = G.player; npc(L, 'manco', 'manco', -64.4, -404.6, .12).follow(p, { dist: .5, side: 2.1, speed: 4.6 }); npc(L, 'martinillo', 'martinillo', -63.6, -406.4, .12).follow(p, { dist: 10, side: 1.6, speed: 4.6 });
+    npc(L, 'juan', 'juan', -68.6, -405, .12).follow(p, { dist: .8, side: -2.3, speed: 4.6 }); npc(L, 'soto', 'soto', -70.4, -407, .12).follow(p, { dist: 10.4, side: -1.6, speed: 4.6 }); npc(L, 'candia', 'candia', -66, -408, .12).follow(p, { dist: 12, side: .4, speed: 4.6 });
     fire(-96, -390, 1.6, false, 2); fire(-46, -386, 1.4, false, 2);
   },
   async run(L) {
     const sc = L.state.sc, C = L.state.C, edge = { x: -63.5, y: groundH(-63.5, -389), z: -389 }; L.objective('Walk to the edge', edge); await L.reach(edge.x, edge.z, 4.5);
-    L.objective('', null); G.player.setCameraMode('fixed', { pos: [-68.5, groundH(-68.5, -409) + 12.5, -409], look: [-12, 2, 0], fov: 46, track: .1, pace: 1.5, ease: 4.5 }); const give = () => G.player?.setCameraMode('follow'); L.state.C.ignite(1, 12); tw({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }, 14); let k = .75; sc.tick(dt => { if (k > .42) { k -= dt * .03; C.smoke(k); } });
-    await L.wait(10.5); await L.say(...S.sunrise); await L.wait(2.5); L.unlock('ceques'); G.audio.music('cusco_glory', { fade: 8 }); give();
+    L.objective('', null); C.ignite(1, 12); tw({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }, 14); let k = .75; sc.tick(dt => { if (k > .42) { k -= dt * .03; C.smoke(k); } });
+    const seen = await play_sunrise(L, { x: edge.x, z: edge.z, land: { x: edge.x, z: edge.z, yaw: .12, y: gy(edge.x, edge.z) }, onEnd() { G.sky.set({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }); C.ignite(1, 0); } });
+    if (seen !== 'watched') { const give = vista({ yaw: .25, pitch: .1, dist: 9, fov: 52, height: 1.2, pace: 1.5 }); await L.wait(6); await L.say(...S.sunrise); give(); } L.unlock('ceques'); G.audio.music('cusco_glory', { fade: 6 });
     // the way down: people have come out onto the fields to look, and no one calls out
     const line = { x: -85, y: groundH(-85, -213), z: -213 }; sc.find(line, 'Look along the line of stones', async () => { const back = vista({ look: { x: 110, y: 170, z: 464 }, pitch: -.05, dist: 5, fov: 40, pace: 1.5 }); await L.wait(6); L.unlock('calendar'); back(); }, { r: 3.4 });
     L.objective('Go down to the city', { x: -62.4, y: .1, z: -116 }); await L.reach(-62.4, -119, 5);
@@ -84,8 +88,8 @@ export const entry = {
   id: 'entry',
   async enter(L, { fresh }) {
     await begin(L, fresh, { sky: 'morning', x: -63.4, z: -118, yaw: 0, phase: 'entry', camp: false, smoke: 1, music: 'procession', amb: 'town' }); L.state.hush = true;
-    const p = G.player; npc(L, 'manco', 'manco', -61.4, -118.6, 0).follow(p, { dist: .3, side: 1.7, speed: 4.4 }); npc(L, 'soto', 'soto', -63.8, -121, 0).follow(p, { dist: 7, side: -.6, speed: 4.4 }); npc(L, 'martinillo', 'martinillo', -61.2, -121.4, 0).follow(p, { dist: 7.6, side: 1, speed: 4.4 });
-    npc(L, 'juan', 'juan', -63.6, -124, 0).follow(p, { dist: 9, side: -.8, speed: 4.4 }); npc(L, 'valverde', 'valverde', -61.6, -125, 0).follow(p, { dist: 9.6, side: .9, speed: 4.4 });
+    const p = G.player; npc(L, 'manco', 'manco', -61.4, -118.6, 0).follow(p, { dist: .3, side: 1.7, speed: 4.4 }); npc(L, 'soto', 'soto', -63.8, -121, 0).follow(p, { dist: 11, side: -.6, speed: 4.4 }); npc(L, 'martinillo', 'martinillo', -61.2, -121.4, 0).follow(p, { dist: 12, side: 1, speed: 4.4 });
+    npc(L, 'juan', 'juan', -63.6, -124, 0).follow(p, { dist: 12.6, side: -.8, speed: 4.4 }); npc(L, 'valverde', 'valverde', -61.6, -125, 0).follow(p, { dist: 13.6, side: .9, speed: 4.4 });
     // they have come out onto the sand as well: two banks of people and a lane between them, all the way to the stone of the Sun
     try { const A = [-51, -46], B = [-25, 0], d = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / d, uz = (B[1] - A[1]) / d, banks = [[], [], []]; for (const s of [-1, 1]) for (let r = 0; r < 7; r++) for (let i = 0; i < 40; i++) { const t = i / 39 * d + Math.sin(i * 7 + r * 3) * .3, o = s * (6.6 + r * 1.15 + Math.sin(i * 3.1 + r) * .25 + (i < 6 ? (6 - i) * .8 : 0)), x = A[0] + ux * t + uz * o, z = A[1] + uz * t - ux * o; if (x < -58.5 || z < -49.5 || (i * 5 + r * 3) % 11 === 0) continue; (r === 0 && i % 6 === 0 ? banks[2] : banks[(i + r) % 2]).push({ x, z, y: .03, yaw: Math.atan2(-uz * s, ux * s) + Math.sin(i * 5 + r) * .2 }); }
       ['commoner', 'commoner_f', 'inca_noble'].forEach((kind, k) => { const h = G.crowd.add({ kind, count: banks[k].length, positions: banks[k], anim: 'idle' }); const P0 = L.state.C.people ||= {}; (P0.square ||= []).push(h); }); } catch (e) { console.warn('banks', e.message); }

@@ -17,7 +17,7 @@ const STRAP = { rodela: 1, rodela_wood: 1, adarga: 1, shield_inca: 1, shield: 1 
 let auto = 1;
 export function createHero(spec = {}) {
   const model = spec.model || spec.hero, H = heroData(model); if (!H || !heroReady(model)) return null;
-  const seed = spec.seed ?? auto++, height = spec.height || H.height * (spec.heightK || 1), body = createBody(H, H.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(EXPRS, seed, { blinkL: .1, blinkR: .1, squint: .12, ...(spec.rest || {}) }); face.calm = !!spec.calm;
+  const seed = spec.seed ?? auto++, height = spec.height || H.height * (spec.heightK || 1), body = createBody(H, H.joints, height), B = body.bones, k = body.k, root = body.root, meshes = [], mats = {}, face = createFace(EXPRS, seed, { blinkL: .1, blinkR: .1, squint: .12, press: .12, ...(spec.rest || {}) }); face.calm = !!spec.calm;
   let lod = -1, vis = true, flashT = 0, near = null, h; const grip = { L: 0, R: 0 }, gripT = { L: 0, R: 0 };
   const matOf = p => mats[p.map] ||= look(heroMaterial({ model, map: p.map, double: p.opt === 'cloak' }));
   function look(m) { const u = m.userData.u; if (spec.skinT) u.uSkinT.value.setRGB(...spec.skinT); if (spec.hairT) u.uHairT.value.set(...spec.hairT); else if (spec.hairK) u.uHairT.value.set(-1, -1, -1); if (spec.dye) u.uDye.value.set(...spec.dye); else if (spec.tint) { const c = new THREE.Color(spec.tint); u.uDye.value.set(c.r, c.g, c.b, .5); } u.uWear.value = spec.wear || 0; return m; }

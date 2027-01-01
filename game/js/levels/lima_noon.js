@@ -6,8 +6,7 @@ import { noGoal, G, S, W, F1, F2, LINE, PI, V3, st, stage, N, use, optional, sce
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { mat } from '../render/materials.js';
-import { play_crossing } from '../cinema/lima.js';
-import { skipScene } from '../game/cinema.js';
+import { play_walk } from './lima_film.js';
 const E = PI / 2, Z0 = LINE.z;
 export const cook = (L, at, o) => N(L, 'cook', 'settler', at, { name: "The cook's man", faction: 'spain', hp: 120, human: { seed: 31, hat: null, skin: '#4a2c1c', eyes: '#20120a', hair: { style: 'cropped', color: '#0c0908' }, beard: { style: 'stubble', color: '#14100e' }, outfit: [['shirt', { c: '#e9e0cc' }], ['breeches', { c: '#6a5a44' }], ['shoes', { c: '#3a2617' }], ['belt', { c: '#3a2416' }]] }, ...o });
 const beam = k => keep(G.fx.shaft({ pos: new V3(0, F2 + 7.3, -33.2), w: 1.45, h: 4.1, len: 17, k, face: new V3(0, 0, -1), dust: .8, soft: .3 }));
@@ -42,8 +41,8 @@ export const noon = [
       await L.wait(1.6);
       // ---- across three hundred paces of open ground
       sfx('shout_m', { vol: .35, rate: .9 }); await L.say(...S.square_cry); await L.wait(1.2);
-      // the film of it, up to his face. The door he still has to ask for, so the picture leaves before the door does
-      { let t = 0; const cut = tick(() => { if ((t += G.dt) > 41.4) { skipScene(); return false; } }), crowds = [p, v, ch, al, pg, ...gs]; await play_crossing(L, { lands: 1, hide: crowds, land: { x: clamp(p.pos.x, -4, 3), y: F1, z: clamp(p.pos.z, -12, -5), yaw: 0 } }); cut(); deepen(); }
+      // the film of it, up to his face. The door he still has to ask for, so the picture stops at his face
+      { await play_walk(L, { hide: [v, ch, al, pg, ...gs], land: { x: clamp(p.pos.x, -4, 3), y: F1, z: clamp(p.pos.z, -12, -5), yaw: 0 } }); deepen(); }
       const men = G.crowd.add({ kind: 'spaniard', count: 19, area: { x: 0, z: 104, w: 12, d: 11 }, yaw: PI, anim: 'march', drill: .1, variation: .9, seed: 3 }); men.moveTo({ dz: -50, dx: 0 }, G.test ? 4 : 1.9, { stagger: 1 }); G.crowd.add({ kind: 'commoner', count: 16, positions: Array.from({ length: 16 }, (_, i) => ({ x: i % 2 ? 78 - L.rng() * 3 : -68 + L.rng() * 3, z: 70 + i * 8, yaw: i % 2 ? -E : E })), anim: 'idle', gaze: 1 });
       let fs = 0; const steps = tick(dt => { if ((fs -= dt) < 0) { fs = .16 + L.rng() * .16; sfx('step_stone', { vol: .12 + .3 * clamp(1 - (men.positions[0]?.z - 50) / 60), rate: .75 + L.rng() * .3 }); } });
       bg(async () => { await L.wait(1); bark(gs[3], S.barks.crowd[2], 3.5); await L.wait(3.5); bark(gs[1], S.barks.crowd[0], 3.5); }); await L.wait(3);

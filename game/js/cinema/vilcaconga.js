@@ -52,10 +52,18 @@ export const play_rivers = scene({
   end(C) { C.a.onEnd?.(C); },
 });
 // ================================================================ the answer
+// the nearest ground with nothing standing on it and no boulder between the lens and the riders: this hillside is mostly stones
+const open = (x, z) => {
+  let best = [1e9, x, z]; for (let r = 0; r <= 60; r += 5) for (let k = 0; k < (r ? 12 : 1); k++) {
+    const X = x + Math.cos(k * 0.5236) * r, Z = z + Math.sin(k * 0.5236) * r, h = g(X, Z); let bad = r * 0.03;
+    for (let q = 0; q < 24; q++) { const d = 2 + (q % 3) * 3, u = X + Math.cos(q * 0.7854) * d, v = Z + Math.sin(q * 0.7854) * d, t = g(u, v); bad += Math.max(0, Math.abs(t - h) - 0.12 * d) + Math.min(6, Math.abs((G.world.groundY(u, v, t + 30) ?? t) - t) * 3); }
+    if (bad < best[0]) best = [bad, X, Z]; if (bad < 0.6) return [X, Z];
+  } return [best[1], best[2]];
+};
 export const play_answer = scene({
   id: 'answer', level: 'vilcaconga', len: 30, demo: { stage: 'trumpet' }, defaults: { call: true },
   setup(C) {
-    nobody(C); C.sky({ ...SKY.fog, fogFar: 210 }); C.silence(0.3); C.amb('puna_wind'); const P = G.player?.pos || { x: 40, z: 160 }, x = P.x, z = P.z, yaw = Math.atan2(RING.x - x, RING.z - z); C.q = { x, z, yaw }; C.tr = C.rider('tr', 'jinete', x, z, yaw, 'chestnut', { hold: 'trumpet', off: null }); C.p = C.rider('piz', G.player?.spec?.cast || 'pizarro', x - 3 * Math.cos(yaw), z + 3 * Math.sin(yaw), yaw, 'bay', { hold: null, off: null }); C.light({ x: x + Math.cos(yaw) * 2, y: g(x, z) + 3.2, z: z - Math.sin(yaw) * 2 }, { color: '#ff9a40', intensity: 18, range: 13, flicker: 0.4 });
+    nobody(C); C.sky({ ...SKY.fog, fogFar: 210 }); C.silence(0.3); C.amb('puna_wind'); const P = G.player?.pos || { x: 40, z: 160 }, [x, z] = open(P.x, P.z), yaw = Math.atan2(RING.x - x, RING.z - z); C.q = { x, z, yaw }; C.tr = C.rider('tr', 'jinete', x, z, yaw, 'chestnut', { hold: 'trumpet', off: null }); C.p = C.rider('piz', G.player?.spec?.cast || 'pizarro', x - 3 * Math.cos(yaw), z + 3 * Math.sin(yaw), yaw, 'bay', { hold: null, off: null }); C.light({ x: x + Math.cos(yaw) * 2, y: g(x, z) + 3.2, z: z - Math.sin(yaw) * 2 }, { color: '#ff9a40', intensity: 18, range: 13, flicker: 0.4 });
     ring(C); C.man = C.cast('hurt', 'rodelero', RING.x + 2.2, RING.z - 2.6, PI + 0.4, { hold: 'trumpet', off: null, human: { hat: null, seed: 8 }, mood: 'pain', stance: 'kneel' }); C.soto = C.cast('soto', 'soto', RING.x + 0.6, RING.z - 3.4, PI, { hold: null, off: null, mood: 'pain' });
   },
   async run(C) {

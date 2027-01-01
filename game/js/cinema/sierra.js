@@ -27,9 +27,9 @@ export const play_mountain = scene({
     // 2. Hooves, and the road somebody else built.
     C.flow(250); await C.take({ from: h(202, 426.4, 0.5), to: h(199, 426.6, 0.55), look: h(214, 430.5, 1.5), lens: 38, dur: 6, tag: 'somebody else\'s road' });
     // 3. Lift the eyes.
-    C.flow(262); C.music('sierra_explore', 5); await C.take({ from: [232, 7, 458], to: [238, 30, 470], look: [205, 5, 430], lookTo: [214, 96, 120], lens: 30, dur: 15, ease: 'heavy', free: true, tag: 'the wall' });
+    C.flow(262); C.music('sierra_explore', 5); await C.take({ from: [232, 7, 458], to: [238, 30, 470], look: [205, 5, 430], lookTo: [96, 132, 130], lens: 30, dur: 15, ease: 'heavy', free: true, tag: 'the wall' });
     // 4. What they came from, seen from what they are going to.
-    C.flow(300); await C.take({ from: h(246, 168, 9), to: h(240, 172, 8), look: [176, 4, 428], lens: 62, dur: 9, tag: 'from above' });
+    C.flow(300); await C.take({ from: h(104, 196, 15), to: h(108, 202, 14), look: [176, 4, 428], lens: 50, dur: 9, tag: 'from above' });
   },
   end(C) { C.a.onEnd?.(C); },
 });

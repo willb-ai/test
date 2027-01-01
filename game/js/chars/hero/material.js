@@ -27,7 +27,10 @@ hCl = clamp(1. - hSk - hHr - hMe, 0., 1.);
   if (we > 0.) { float n = hN(vHP * 9.) * .6 + hN(vHP * 31.) * .4, d = smoothstep(.62 - we * .35, .95, n + smoothstep(.75, .05, vHP.y) * .45 * we); w = mix(w, mix(w * .8, vec3(.19, .15, .105), .45), d * we * (1. - hSk * .6)); }
   diffuseColor.rgb = w * (1. - .9 * vMat.a);
 }
-tSkinW = hSk; tSheenW = .45 * hCl + .25 * hHr; tDetK = hCl * .38;
+tSkinW = hSk; tSheenW = .45 * hCl + .25 * hHr; tDetK = 0.;
+#ifdef HERO_BODY
+tDetK = hCl * .38;
+#endif
 `;
 const GRAIN = `
 { float dz = length(vViewPosition), k = 1. - smoothstep(1.2, 4.5, dz);
@@ -42,5 +45,5 @@ export function heroMaterial(o) {
   const t = k => heroTex(mapName(o.model, o.map, k)), m = new THREE.MeshStandardMaterial({ map: t('col'), normalMap: t('nrm'), roughnessMap: t('orm'), metalnessMap: t('orm'), roughness: 1, metalness: 1, side: o.double ? THREE.DoubleSide : THREE.FrontSide }); if (o.map !== 'f') m.defines = { ...m.defines, HERO_BODY: '' };
   const u = m.userData.u = { uFlash: V(new THREE.Color(0, 0, 0)), uSkinT: V(new THREE.Color(1, 1, 1)), uHairT: V(new THREE.Vector3(-1, -1, -1)), uDye: V(new THREE.Vector4(1, 1, 1, 0)), uWear: V(0) };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GRAIN); }; m.customProgramCacheKey = () => 'heroGrain1';
-  return patchCinematic(m, { skinned: !o.still, surf: 'cloth', sheen: .4, rough: .6, paint: 0, rim: .22, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'hero2' + (o.map === 'f' ? 'f' : ''), colorCode: COLOR, lightCode: 'tOut += uFlash;\n' });
+  return patchCinematic(m, { skinned: !o.still, surf: 'cloth', sheen: .4, rough: .6, paint: 0, rim: .22, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'hero3' + (o.map === 'f' ? 'f' : ''), colorCode: COLOR, lightCode: 'tOut *= 1. - .85 * smoothstep(.45, .9, vMat.a); tOut += uFlash;\n' });
 }

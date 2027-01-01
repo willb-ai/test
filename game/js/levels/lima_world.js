@@ -32,7 +32,7 @@ export const inside = (x, y, z) => y > 4 && ((Math.abs(x) < 9.2 && z < -2.4 && z
 export const PLAZA = { x0: -72, x1: 82, z0: 44, z1: 214 };
 const box = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
 function height(x, z) { const d = Math.max(0, box(x, z, -90, 100, -62, 232)); const h = smooth(40, 190, d) * (18 * fbm(x / 120 + 2, z / 120, 4) + 6) + smooth(120, 420, d) * 46 * ridged(x / 210 + 4, z / 210 - 1, 4); const sc = Math.hypot(x - 150, z + 250); return h + 150 * Math.pow(Math.max(0, 1 - sc / 210), 1.25) * (1 + .18 * noise2(x / 26, z / 26)); }   // the cone of San Cristobal across the river
-export const terrain = { size: 1100, segments: 96, height, palette: 'sand', dry: 1, splat: (x, z, h, s, n) => { const d = box(x, z, -74, 84, 42, 216); return d < 0 ? { sand: .55, dirt: .5 } : { sand: 1, rock: s > .5 ? .8 : 0, dirt: clamp(.5 + n) * (d < 40 ? 1 : .3) }; }, grass: null, far: [{ kind: 'hills' }] };
+export const terrain = { size: 1100, segments: 96, height, palette: 'sand', dry: 1, splat: (x, z, h, s, n) => { const d = box(x, z, -74, 84, 42, 216); return d < 0 ? { sand: 1, dirt: .12 } : { sand: 1, rock: s > .5 ? .8 : 0, dirt: clamp(.5 + n) * (d < 40 ? 1 : .3) }; }, grass: null, far: [{ kind: 'hills' }] };
 
 // ---------------------------------------------------------------- building
 const LIME = C('#f3ede1'), WOOD = C('#5b3a26'), DARK = C('#2b1c14');
@@ -140,9 +140,9 @@ export async function plant(L) {
   const sh = limaPalaceShell({ z0: -52, h: 15.5, arcade: false }); repaint(sh, null, true); skin(sh, MAP); P.put(L, sh, 0, 0, 0, 0); W.shell = sh;
   // K has no surface names of ours: borrow four of its buckets, then dress them
   const h = house(); skin(h, MAP); P.put(L, h, 0, 0, 0, 0); W.house = h; for (const t of town()) { skin(t, MAP); P.put(L, t, 0, 0, 0, 0); t.traverse(o => { o.castShadow = false; }); }
-  const cob = new THREE.Mesh(new THREE.PlaneGeometry(44.6, 24).rotateX(-E), M('cobble', { tint: '#d8c9ae', norm: .8, dust: .5 })); cob.receiveShadow = true; L.add(cob, -2.2, .02, 14.3);
+  const cob = new THREE.Mesh(new THREE.PlaneGeometry(44.6, 24).rotateX(-E), M('cobble', { tint: '#d8c9ae', norm: .8, dust: .5 })); cob.receiveShadow = true; const sq = new THREE.Mesh(new THREE.PlaneGeometry(PLAZA.x1 - PLAZA.x0 + 20, PLAZA.z1 - PLAZA.z0 + 16).rotateX(-E), M('sand_fine', { tint: '#f3eadb', norm: .85, bump: .6, scale: .5 })); sq.receiveShadow = true; sq.name = 'square'; L.add(sq, (PLAZA.x0 + PLAZA.x1) / 2, .06, (PLAZA.z0 + PLAZA.z1) / 2 + 2); L.add(cob, -2.2, .02, 14.3);
   garden(L);
-  { const g = new THREE.Group(), f = { add(o, x, y, z, ry) { o.position.set(x, y ?? 0, z); o.rotation.y = ry || 0; g.add(o); return o; } }; P.put(f, limaFirstChurch1541(), 84, 94, -E, 0); bake(L, g, 'church'); } W.gib = P.gibbet({ ropes: 3 }); P.put(L, W.gib, 0, 128, 0, 0);
+  { const g = new THREE.Group(), f = { add(o, x, y, z, ry) { o.position.set(x, y ?? 0, z); o.rotation.y = ry || 0; g.add(o); return o; } }; P.put(f, limaFirstChurch1541(), 84, 94, -E, 0); bake(L, g, 'church'); } W.gib = P.gibbet({ ropes: 3 }); P.put(L, W.gib, 0, 140, 0, 0);
   // the inner door is the only one anybody could have shut
   door(L, 'salaL', { x: -1.38, y: F1, z: -2.5, w: 1.36, h: 5.2, dir: 1, open: 1 }); door(L, 'salaR', { x: 1.38, y: F1, z: -2.5, w: 1.36, h: 5.2, ry: PI, dir: -1, open: 1 });
   furnish(L);

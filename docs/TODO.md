@@ -23,3 +23,8 @@
 - Play the Banos veil scene and the Cajamarca procession with him; he sits about 20 cm lower at Banos, adjust cameras.
 - Banos: red tunic shows through the mantle from behind; face too dark against low sun, add a fill light in close-ups.
 - Blink/closed lids only half shut: check before any death shot. Firelight and 100 m not seen. Mantle reads satin: give it a visible soft nap.
+
+## Cajamarca plaza simulation (docs/api_plaza.md)
+- Not hooked up: needs the one-line swap in levels/cajamarca_crowd.js once the level author is done, then play the whole climax with cinema + Kyrie.
+- 2,000+ people exceed the triangle budget (1.0-1.4M): lower crowd.js near/mid caps or the plaza's 437k. Measure real cost at q0/q1/q2.
+- crowd.js should get an official handle.write(k, state). No shoulder-carry pose. Aftermath image weak (sandals, feathers invisible). Entry takes 5-7 min real time: cut with `from`.

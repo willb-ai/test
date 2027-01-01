@@ -110,13 +110,13 @@ export const REST = [
         face(L, lit.ata, 2.3, 0.75, -0.12, 30, 12); lit.ata.play?.('read'); await L.wait(6);
         shot(L, { from: [-9.4, 1.5, 1.2], to: [-9.0, 1.55, 1.6], look: [1, 3.1, 0.2], fov: 34, dur: 30 }); await say(L, S.book_3, { own: true });
         // thrown, not in rage: as one returns a thing. Open, face down, five paces off.
-        lit.ata.play?.('throw_book'); await L.wait(0.7); lit.ata.human?.equip?.('R', null); G.audio.sfx('page', { vol: 1, rate: 0.7 }); const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -8.6, 5.3, 0.7, F + 0.09); Z.book = true; unlock(L, 'book');
+        lit.ata.play?.('throw_book'); await L.wait(0.7); lit.ata.human?.equip?.('R', null); G.audio.sfx('page', { vol: 1, rate: 0.7 }); const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -8.6, 5.3, 0.7, F + 0.09); Z.book = true;
         shot(L, { from: [-10.3, 0.42, 6.3], to: [-10.2, 0.5, 6.2], look: [-5.6, 1.1, 3.7], fov: 34, dur: 6 }); await L.wait(3.5);
         face(L, lit.ata, 1.9, -0.55, -0.02, 27, 14); await say(L, S.book_4, { own: true });
         V.moveTo(st.out.x, st.out.z, { speed: 5.6 }); M.moveTo(st.out.x + 2, st.out.z + 2, { speed: 5.2 });
         shot(L, { from: [st.in.x, 1.7, st.in.z], look: () => [V.pos.x, 1.5, V.pos.z], fov: 30, dur: 30 }); await L.wait(2.5); await say(L, S.salid);
       });
-      lane.close?.();
+      lane.close?.(); unlock(L, 'book');
       // the held silence, and the strings under it. ONE BREATH. Then he says it, not loudly, and the gun goes.
       await play_silence(L, { crowd: Z.crowd, lit: Z.lit, hall: st.tag, book: true, bookAt: { x: -8.6, z: 5.3 }, hide: [V, M, L.actor('candia')], land });
       follow(); p.resetCamera?.(st.yaw); G.timeScale = auto() ? 1 : 0.6; goal(L, 'Give the word', null);
@@ -165,7 +165,7 @@ export const REST = [
       }
       // over it goes, and the Kyrie comes back with it
       G.ui.setObjective(''); G.ui.marker(null);
-      await play_fall(L, { hide: [Z.crowd, ...lit.parts, ...Z.foot, Z.men], land: { x: -2.4, z: 6.7, yaw: PI, y: F }, onEnd() { G.pipeline.duotone?.({ keep: ['red', 'gold'], amount: 1, dur: 0 }); want = lit.tilt = -0.98; lit.drop(); lit.place(); Z.crowd.recoil(); ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit'); } });
+      await play_fall(L, { hide: [Z.crowd, ...lit.parts, ...Z.foot, Z.men], land: { x: -2.4, z: 6.7, yaw: PI, y: F }, onEnd() { G.pipeline.duotone?.({ keep: ['red', 'gold'], amount: 1, dur: 0 }); want = lit.tilt = -0.98; lit.drop(); lit.place(); Z.crowd.recoil(); ata.anchor = null; ata.place(-1.8, 5.2, PI + 0.5, F); ata.anim?.setStance?.('sit', { seat: 0.1 }); const c = G.world.addBox({ x: 1, y: F, z: 0.4, w: 5.4, h: 4.6, d: 6 }); later(() => G.world.remove(c)); } });   // the wreck of it: nobody walks through it, lens included
       // and then a soldier's blade, from the side: your own men
       const blades = [[-9, 10, 'rodelero'], [5.5, 11.5, 'rodelero'], [-9.5, 2.5, 'piquero']].map(([x, z, c], i) => npc(L, 'blade' + i, c, x, z, 0, { weapon: 'sword' }));
       let saved = 0, hand = false; onEv(L, 'protect-calmed', () => saved++); onEv(L, 'hand-wound', () => { hand = true; });
@@ -182,12 +182,13 @@ export const REST = [
       const bx = a.breach?.x ?? 108, bz = a.breach?.z ?? -49; Z.crowd.press(bx, bz);
       G.ui.setObjective(''); G.ui.marker(null); await L.wait(1.5);
       await scene(L, async () => {
-        shot(L, { from: [bx - 5.5, 11.5, bz + 23], to: [bx - 5, 9.8, bz + 21], look: [bx - 1, 2.4, bz - 0.5], fov: 50, dur: 9 }); G.audio.sfx('crowd_panic', { vol: 1 }); await L.wait(5.5);
+        // from among them, over their heads: there is a wall, and the plain on the other side of it
+        shot(L, { from: [bx - 12.6, 2.15, bz + 15.6], to: [bx - 11.4, 2.3, bz + 14], look: [bx, 5, bz - 1.2], fov: 46, dur: 9, ease: 'linear' }); G.audio.sfx('crowd_panic', { vol: 0.8 }); await L.wait(6);
         CW.setBreach(true); L.cam.shake(0.7); G.audio.sfx('stone_hit', { vol: 1, rate: 0.5 }); G.audio.sfx('thunder', { vol: 0.4, rate: 0.6 }); Z.crowd.breach(bx, bz);
         const wx = Math.cos(W.A.breach.yaw), wz = -Math.sin(W.A.breach.yaw); for (let i = 0; i < 6; i++) try { G.fx.burst('dust', { x: bx + (i - 2.5) * 2.6 * wx, y: F + 1, z: bz + (i - 2.5) * 2.6 * wz }, { n: 18, size: 4 }); } catch (e) { /* */ }
-        await L.wait(3.5);
+        await L.wait(2);
         // and from the plain: they come out through it and go on going
-        shot(L, { from: [bx + 30, 1.7, bz - 9], to: [bx + 31, 2.0, bz - 9.5], look: [bx + 2, 4.5, bz - 1], fov: 44, dur: 9 }); await L.wait(5.5); G.audio.sfx('trumpet', { vol: 0.6 }); await L.wait(1.5);
+        shot(L, { from: [bx + 42, 4.4, bz - 17.4], to: [bx + 43.4, 5.2, bz - 18], look: [bx, 4, bz], fov: 40, dur: 10, ease: 'linear' }); await L.wait(6.5); G.audio.sfx('trumpet', { vol: 0.5 }); await L.wait(2);
       });
       await L.fade(true, 1.6);
     },

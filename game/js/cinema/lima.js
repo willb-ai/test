@@ -83,7 +83,7 @@ export const play_visitor = scene({
     C.mark(a, 0.1, -16.6, PI, F1); C.go(() => C.walk(a, 0.15, LINE.z + 0.75, { speed: 0.6 })); await C.take({ from: [-0.95, F1 + 1.35, -14.4], to: [-0.75, F1 + 1.75, -16.2], look: { of: a, off: [0, 1.2, 0] }, lens: 50, dur: 8, lag: 0.2, free: true, hand: 0.15, tag: 'the load' });
     C.pov(false);
     // 4. He sits down on the floor. He has never in his life sat lower than another man.
-    C.mark(a, 0.2, LINE.z + 0.3, PI, F2); a.anim?.setStance?.('sit', { seat: 0.1 }); C.look(a, V(X, Y - 0.1, Z - 0.3)); await C.take({ from: [2.2, F2 + 0.45, LINE.z - 1.15], to: [2.05, F2 + 0.48, LINE.z - 1.1], look: [0.3, F2 + 0.68, LINE.z - 0.1], lens: 45, dur: 8, free: true, hand: 0.15, tag: 'lower' });
+    C.mark(a, 0.2, LINE.z + 0.3, PI, F2); a.anim?.setStance?.('sit', { seat: 0.1 }); C.load?.position.set(-0.55, 0.05, 0.25); C.look(a, V(X, Y - 0.1, Z - 0.3)); await C.take({ from: [2.2, F2 + 0.45, LINE.z - 1.15], to: [2.05, F2 + 0.48, LINE.z - 1.1], look: [0.3, F2 + 0.68, LINE.z - 0.1], lens: 45, dur: 8, free: true, hand: 0.15, tag: 'lower' });
     C.pov(true);
     // 5. From the floor: a shape against a bright door, near enough to touch. Then he looks. At the face. Held as long as the baths were.
     C.shot({ from: [X - 0.05, low + 0.1, Z - 0.1], to: [X - 0.03, low + 0.16, Z + 0.1], look: a, lens: 58, dur: 17, ease: 'settle', free: true, hand: 0.12, fill: 0.01, dof: a, frame: [0, 0.05], tag: 'the eyes' }); await C.wait(5); C.look(a, V(X, Y + 0.05, Z)); C._key({ look: a, fill: 0.9, fillColor: '#ffe6c8' }); await C.wait(12);

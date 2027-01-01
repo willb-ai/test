@@ -61,19 +61,20 @@ export function createCore(o = {}) {
   for (let i = 0; i < n; i++) { vmax[i] = 3.5 + 1.9 * hash(i, 1); if (hash(i, 2) < .22) flag[i] |= 2; if (hash(i, 3) < .4) flag[i] |= 4; yaw[i] = -PI / 2; st[i] = ST.PARK; x[i] = 400; z[i] = 0; anim[i] = prev[i] = AN.idle; dirty[i] = 1; }
   // ------------------------------------------------------------ where they stand: blocks with streets, the axis left open, a ring of lords round the litter
   const LANE = 4.4, entryZ = px => PLAZA.gateZ * smooth(70, 100, px);
-  function makeSlots(need, xa, xb) {
-    let out = []; for (let s = 1.9; s > .85; s -= .05) { out = []; const dr = s * 1.12; for (let px = xa; px < xb; px += dr) { const bi = Math.floor((px + 66) / 18); if ((px + 66) - bi * 18 < 2.6) continue; const hw = plazaHalf(px) - 4.5; for (let pz = LANE; pz < hw; pz += s) { const bj = Math.floor((pz - LANE) / 20); if ((pz - LANE) - bj * 20 > 17.6) continue; for (const sg of [-1, 1]) { const zz = pz * sg; if ((px - 1) ** 2 + zz * zz < 15.5 * 15.5 || (px - PLAZA.usnu.x) ** 2 + (zz - PLAZA.usnu.z) ** 2 < PLAZA.usnu.r ** 2 || (px > 62 && Math.abs(zz - entryZ(px)) < 8.5) || isB(px, zz)) continue; out.push({ x: px, z: zz, k: bi * 1e6 + (50 - bj) * 1e4 + Math.round(px * 10) / 10 + 70 - pz * .001 }); } } } if (out.length >= need) break; }
+  function makeSlots(need, xa, xb, west) {
+    let out = []; for (let s = o.spacing ?? 1.3; s > .85; s -= .05) { out = []; const dr = s * 1.12; for (let px = xa; px < xb; px += dr) { const bi = Math.floor((px + 66) / 18); if ((px + 66) - bi * 18 < 2.6) continue; const hw = plazaHalf(px) - 4.5; for (let pz = LANE; pz < hw; pz += s) { const bj = Math.floor((pz - LANE) / 20); if ((pz - LANE) - bj * 20 > 17.6) continue; for (const sg of [-1, 1]) { const zz = pz * sg; if ((px - 1) ** 2 + zz * zz < 15.5 * 15.5 || (px - PLAZA.usnu.x) ** 2 + (zz - PLAZA.usnu.z) ** 2 < PLAZA.usnu.r ** 2 || (px > 62 && Math.abs(zz - entryZ(px)) < 8.5) || isB(px, zz)) continue; out.push({ x: px, z: zz, k: bi * 1e6 + (50 - bj) * 1e4 + Math.round(px * 10) / 10 + 70 - pz * .001 }); } } } if (out.length >= need) break; }
+    if (out.length > need) { out.sort((a, b) => west ? b.x - a.x : a.x - b.x); out.length = need; } // keep the ranks nearest the litter: a dense mass, and the rest of the floor left enormous and empty
     out.sort((a, b) => a.k - b.k || a.z - b.z); return out;
   }
   const ring = []; for (let pz = 3.6; pz < 14; pz += 1.05) for (let px = 9; px < 15.6; px += 1.1) for (const sg of [-1, 1]) if ((px - 1) ** 2 + pz * pz < 240) ring.push({ x: px, z: pz * sg });
   // litters: rigid things carried by the people in their slots
   function litter(px, rows, cols, dx, main) { const L = { x: 400, z: PLAZA.gateZ, yaw: -PI / 2, endX: px, main, slots: [], upright: true, down: false, carriers: 0, need: rows * cols, back: main ? 6 : 3.6, u: 0, sag: 0, roll: 0, rank: 0, pool: 0, moving: false }; const offs = rows === 4 ? [-2.3, -1.45, 1.45, 2.3] : [-1.15, 1.15]; for (const s of offs) for (let c = 0; c < cols; c++) L.slots.push({ f: (c - (cols - 1) / 2) * dx, s, a: -1, want: -1 }); C.litters.push(L); return L; }
-  const LM = litter(PLAZA.litter.x, 4, 12, .92, true), L1 = litter(17, 2, 6, .9, false), L2 = litter(27, 2, 6, .9, false);
+  const LM = litter(PLAZA.litter.x, 4, 12, .92, true); if (o.litterSlots?.length) { LM.slots = o.litterSlots.slice(0, NB).map(q => ({ f: q.f, s: q.s, a: -1, want: -1 })); LM.need = LM.slots.length; } const CARRY = o.carry !== false; const L1 = litter(17, 2, 6, .9, false), L2 = litter(27, 2, 6, .9, false);
   const FILES = o.enterFiles || 8, GAP = 1.15; let V = 1.4, T0 = 0, entered = 0;
   function plan() {
-    const slW = makeSlots(bearer0, -66, 1), slE = makeSlots(n - lord0 - NL, 9.5, 100); let wi = 0, ei = 0, k = 0, r = 0; const order = i => { ts[i] = r; lat[i] = ((k % FILES) - (FILES - 1) / 2) * .92; if (++k % FILES === 0) r++; }; // ts holds the rank number for now
+    const slW = makeSlots(bearer0, -66, 1, true), slE = makeSlots(n - lord0 - NL, 9.5, 100); let wi = 0, ei = 0, k = 0, r = 0; const order = i => { ts[i] = r; lat[i] = ((k % FILES) - (FILES - 1) / 2) * .92; if (++k % FILES === 0) r++; }; // ts holds the rank number for now
     let si = 0, ri = 0; for (let i = 0; i < n; i++) {
-      if (role[i] === ROLE.BEARER) { const j = i - bearer0; if (j === 0) { if (k % FILES) { k += FILES - k % FILES; r++; } r += 2; LM.rank = r; } if (j < LM.slots.length) { LM.slots[j].a = i; slotOf[i] = j; litOf[i] = 0; ts[i] = LM.rank + 5; if (j === LM.slots.length - 1) { r += 11; k = 0; } continue; } const p = ring[ri++]; sx[i] = p.x; sz[i] = p.z; order(i); continue; }
+      if (role[i] === ROLE.BEARER) { const j = i - bearer0; if (j === 0) { if (k % FILES) { k += FILES - k % FILES; r++; } r += 2; LM.rank = r; } if (CARRY && j < LM.slots.length) { LM.slots[j].a = i; slotOf[i] = j; litOf[i] = 0; ts[i] = LM.rank + 5; if (j === LM.slots.length - 1) { r += 11; k = 0; } continue; } if (j === 0) { r += 11; k = 0; } const p = ring[ri++]; sx[i] = p.x; sz[i] = p.z; order(i); continue; }
       if (role[i] === ROLE.LORD) { const j = i - lord0, L = j < 12 ? L1 : L2, li = j < 12 ? 1 : 2, jj = j % 12; if (jj === 0) { if (k % FILES) { k += FILES - k % FILES; r++; } r += 1; L.rank = r; } L.slots[jj].a = i; slotOf[i] = jj; litOf[i] = li; ts[i] = L.rank + 3; if (jj === 11) { r += 6; k = 0; } continue; }
       const p = (i < bearer0 ? slW[wi++] : slE[ei++]) || ring[ri++] || { x: 60, z: 40 }; sx[i] = p.x; sz[i] = p.z; order(i);
     } C.ranks = r + 1;
@@ -113,6 +114,8 @@ export function createCore(o = {}) {
   C.topple = () => { if (LM.down) return; LM.down = true; LM.upright = false; for (const s of LM.slots) if (s.a >= 0 && st[s.a] === ST.CARRY) { st[s.a] = ST.HOLD; slotOf[s.a] = -1; s.a = -1; } emit('litter-down', { carriers: LM.carriers }); };
   function breach() { if (C.breaching || C.breached) return; C.breaching = true; emit('wall-strain', { strain: C.strain }); C.tBreach = C.t + (o.breachDelay ?? 3.5); }
   C.forceBreach = breach;
+  /** k of the men under the poles go down (the level's Spaniards reached them) */
+  C.strike = (k = 1) => { for (const sl of LM.slots) { if (k <= 0) break; const i = sl.a; if (i >= 0 && st[i] === ST.CARRY) { sl.a = -1; slotOf[i] = -1; litOf[i] = -1; drop(i, 2); fall(i, true); emit('bearer-fell', { carriers: LM.carriers - 1, x: x[i], z: z[i] }); k--; } } };
   function openWall() { C.breached = true; C.breaching = false; raster(70, 150, -110, -10); fields(); for (let i = 0; i < n; i++) if (st[i] === ST.PANIC) { goal[i] = 0; stuck[i] = 0; } emit('breach', { x: B.x, z: B.z, strain: C.strain, t: C.t - (C.tSignal || 0) }); }
   // ------------------------------------------------------------ cavalry: moving repulsors that cut lanes
   function spawnRiders(m) { const rs = C.riders = []; for (let k = 0; k < m; k++) { const d = PLAZA.doors[k % 4], px = d[0] + (hash(k, 21) - .5) * 6, pz = d[1] * (plazaHalf(px) - 2.5); rs.push({ x: px, z: pz, vx: 0, vz: 0, yaw: d[1] < 0 ? 0 : PI, t0: C.t + .9 + (k / 4 | 0) * .55 + hash(k, 22) * .4, tx: 1 + (hash(k, 23) - .5) * 50, tz: (hash(k, 24) - .5) * 30, on: false, v: 0.1, leave: false, gone: false, ph: 0.1, rate: 0.1 }); } }
@@ -125,6 +128,7 @@ export function createCore(o = {}) {
   // ------------------------------------------------------------ neighbour grid (counting sort, rebuilt every step)
   const cstart = new Int32Array(GW * GH + 1), cidx = new Int32Array(n), ccell = new Int32Array(n), dN = new Float32Array(DW * DH), dV = new Float32Array(DW * DH), dVx = new Float32Array(DW * DH), dVz = new Float32Array(DW * DH), dP = new Float32Array(DW * DH);
   const dcell = (px, pz) => { const i = (px - GX0) >> 2, j = (pz - GZ0) >> 2; return i < 0 || j < 0 || i >= DW || j >= DH ? -1 : i + j * DW; };
+  const repNear = new Uint8Array(DW * DH); function markReps() { repNear.fill(0); for (let k = 0; k < C.nrep; k++) { const q = C.reps[k], R_ = Math.max(q.fear, q.r + 3) + 4, i0 = Math.max(0, (q.x - R_ - GX0) >> 2), i1 = Math.min(DW - 1, (q.x + R_ - GX0) >> 2), j0 = Math.max(0, (q.z - R_ - GZ0) >> 2), j1 = Math.min(DH - 1, (q.z + R_ - GZ0) >> 2); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) repNear[i + j * DW] = 1; } }
   C.dens = { N: dN, V: dV, Vx: dVx, Vz: dVz, P: dP, W: DW, H: DH, x0: GX0, z0: GZ0, cell: 4 };
   function buildGrid() {
     cstart.fill(0); dN.fill(0); dV.fill(0); dVx.fill(0); dVz.fill(0); dP.fill(0);
@@ -155,22 +159,23 @@ export function createCore(o = {}) {
   const RAD = .6, RAD2 = RAD * RAD;
   function fall(i, dead) { if (st[i] === ST.DEAD) return; if (st[i] !== ST.FALLEN) { C.counts.fallen++; setAnim(i, AN.fall); if (!(flag[i] & 8) || dead) { flag[i] |= 8; drop(i, flag[i] & 1 ? 3 : 0); } } st[i] = dead ? ST.DEAD : ST.FALLEN; if (dead) C.counts.down++; vx[i] = vz[i] = 0; tm[i] = C.t + 2.2 + 3.5 * hash(i, 6); rate[i] = 0; dirty[i] = 1; }
   function stepPanic(h) {
-    const t = C.t, reps = C.reps, nr = C.nrep, F0 = FD[0]; let wallP = 0, wallN = 0, alive = 0, inside = 0;
+    markReps(); const t = C.t, reps = C.reps, F0 = FD[0]; let nr = 0; let wallP = 0, wallN = 0, alive = 0, inside = 0;
     for (let i = 0; i < n; i++) {
-      const s = st[i]; if (s === ST.PARK || s === ST.DEAD) continue; let px = x[i], pz = z[i];
-      if (s === ST.CARRY) { const L = C.litters[litOf[i]]; if (!L.main) { if (t > tPanicL(i)) { st[i] = ST.PANIC; tm[i] = 0; L.slots[slotOf[i]].a = -1; slotOf[i] = -1; litOf[i] = -1; } continue; } hostile(i, px, pz, h, 1.3, o.bearerGrit ?? 2.4); continue; }
-      if (s === ST.STAND) { if (t >= tPanic[i]) { const court = role[i] === ROLE.PLATE || role[i] === ROLE.BEARER; st[i] = court ? ST.HOLD : ST.PANIC; goal[i] = hash(i, 27) < .42 && sx[i] > -30 ? (sz[i] < PLAZA.gateZ ? 1 : 2) : 0; stuck[i] = 0; tm[i] = 0; ox[i] = oz[i] = 0; if (!court && hash(i, 8) < .3) { flag[i] |= 8; drop(i, hash(i, 9) < .45 ? 0 : hash(i, 9) < .8 ? 1 : 2); } if (flag[i] & 1) tm2[i] = t + 1 + 5 * hash(i, 10); } else { if (nr) { relax(i, h); x[i] = sx[i] + ox[i]; z[i] = sz[i] + oz[i]; dirty[i] = 1; } continue; } }
-      if (s === ST.FALLEN) { if (pr[i] > .5) { crush[i] += h; if (crush[i] > 5 / lethal) { C.counts.trampled++; fall(i, true); continue; } } if (t > tm[i] && rho[i] < 5) { st[i] = ST.PANIC; setAnim(i, AN.run); tm[i] = 0; } else { neighbours(i, px, pz, 0, 0, h, true); continue; } }
+      const s = st[i]; if (s === ST.PARK || s === ST.DEAD) continue; let px = x[i], pz = z[i]; { const dc = dcell(px, pz); nr = dc >= 0 && repNear[dc] ? C.nrep : 0; }
+      if (s === ST.CARRY) { const L = C.litters[litOf[i]]; if (!L.main) { if (t > tPanicL(i)) { st[i] = ST.PANIC; tm[i] = 0; L.slots[slotOf[i]].a = -1; slotOf[i] = -1; litOf[i] = -1; } continue; } if (nr) hostile(i, px, pz, h, 1.3, o.bearerGrit ?? 2.4); continue; }
+      if (s === ST.STAND) { if (t >= tPanic[i]) { const court = role[i] === ROLE.PLATE || role[i] === ROLE.BEARER; st[i] = court ? ST.HOLD : ST.PANIC; goal[i] = hash(i, 27) < .68 && sx[i] > -34 ? (sz[i] < PLAZA.gateZ ? 1 : 2) : 0; stuck[i] = 0; tm[i] = 0; ox[i] = oz[i] = 0; if (!court && hash(i, 8) < .2) { flag[i] |= 8; drop(i, hash(i, 9) < .25 ? 0 : hash(i, 9) < .7 ? 1 : 2); } if (flag[i] & 1) tm2[i] = t + 1 + 5 * hash(i, 10); } else { if (nr) { relax(i, h); x[i] = sx[i] + ox[i]; z[i] = sz[i] + oz[i]; dirty[i] = 1; } continue; } }
+      if (s === ST.FALLEN) { if (pr[i] > .5) { crush[i] += h; if (crush[i] > 5 / lethal) { C.counts.trampled++; fall(i, true); continue; } } if (t > tm[i] && rho[i] < 5) { st[i] = ST.PANIC; setAnim(i, AN.run); tm[i] = 0; } else { neighbours(i, px, pz, 0, 0, h, true, nr); continue; } }
       if (s === ST.HELP) { if (t > tm[i]) { st[i] = ST.PANIC; tm[i] = 0; } else { vx[i] = vz[i] = 0; continue; } }
       // where do I want to go
       let dx, dz, want = vmax[i];
       if (st[i] === ST.OUT) { const a = (hash(i, 12) - .5) * 1.5 + (pz < 0 ? -.35 : .35) * (C.breached && pz < -30 ? 1.6 : 1); dx = Math.cos(a); dz = Math.sin(a); if (px < X + 30) { const f = flow(F0, px, pz); dx = f.x; dz = f.z; } if (px > X + 138 || Math.abs(pz) > 134) { st[i] = ST.PARK; x[i] = 400; vx[i] = vz[i] = 0; dirty[i] = 1; C.counts.escaped++; continue; } }
       else if (st[i] === ST.HOLD || st[i] === ST.TOSLOT) { let tx_, tz_; if (st[i] === ST.TOSLOT) { const sl = LM.slots[slotOf[i]]; tx_ = LM.x - sl.f; tz_ = LM.z + sl.s; } else { const a = hash(i, 13) * PI2, r = 3.6 + 2.5 * hash(i, 14); tx_ = LM.x + Math.cos(a) * r * 1.9; tz_ = LM.z + Math.sin(a) * r; } dx = tx_ - px; dz = tz_ - pz; const d = hyp(dx, dz) || 1; dx /= d; dz /= d; want = Math.min(3.2, d * 1.6); if (st[i] === ST.TOSLOT && d < .45) { st[i] = ST.CARRY; litOf[i] = 0; x[i] = tx_; z[i] = tz_; vx[i] = vz[i] = 0; yaw[i] = -PI / 2; setAnim(i, AN.guard); rate[i] = 0; dirty[i] = 1; emit('bearer-replaced', { carriers: LM.carriers + 1 }); continue; } if (LM.down && st[i] === ST.HOLD && t > tm2[i]) { if (!tm2[i]) tm2[i] = t + 2 + 6 * hash(i, 15); else { st[i] = ST.PANIC; goal[i] = 0; } } }
-      else { const f = flow(FD[goal[i]], px, pz); dx = f.x; dz = f.z; if (flag[i] & 1 && t < tm2[i]) want = 0; }
+      else { const f = flow(FD[goal[i]], px, pz); dx = f.x; dz = f.z; if (flag[i] & 1 && t < tm2[i]) want = 0;
+        const dc = dcell(px, pz); if (dc > DW && dc < DW * DH - DW - 1) { const gx = clamp((dN[dc + 1] - dN[dc - 1]) * .022, -.75, .75), gz = clamp((dN[dc + DW] - dN[dc - DW]) * .022, -.75, .75); dx -= gx; dz -= gz; } } // and away from where it is thickest: this is what spreads a file into a flood
       // fear: run from horses and blades
       for (let k = 0; k < nr; k++) { const q = reps[k]; if (!q.fear) continue; const ax = px - q.x, az = pz - q.z, d2 = ax * ax + az * az; if (d2 < q.fear * q.fear && d2 > .01) { const d = Math.sqrt(d2), w = (1 - d / q.fear) * 2.2; let sxd = -q.vz, szd = q.vx; const sl = hyp(sxd, szd); if (sl > .5) { const side = (ax * sxd + az * szd) > 0 ? 1 : -1; dx += (ax / d * .5 + sxd / sl * side) * w; dz += (az / d * .5 + szd / sl * side) * w; } else { dx += ax / d * w; dz += az / d * w; } } }
       const dl = hyp(dx, dz) || 1; dx /= dl; dz /= dl;
-      const slow = clamp(1.15 - rho[i] * .11, .1, 1); want *= slow; neighbours(i, px, pz, dx * want, dz * want, h, false); if (st[i] !== ST.PANIC && st[i] !== ST.OUT && st[i] !== ST.HOLD && st[i] !== ST.TOSLOT) continue;
+      const slow = clamp(1.15 - rho[i] * .11, .1, 1); want *= slow; neighbours(i, px, pz, dx * want, dz * want, h, false, nr); if (st[i] !== ST.PANIC && st[i] !== ST.OUT && st[i] !== ST.HOLD && st[i] !== ST.TOSLOT) continue;
       // walls and the slow death of a press
       let nvx = vx[i], nvz = vz[i]; const sp = hyp(nvx, nvz), cap = vmax[i] * 1.25; if (sp > cap) { nvx *= cap / sp; nvz *= cap / sp; }
       let nx_ = px + nvx * h, nz_ = pz + nvz * h; if (isB(nx_, nz_)) { const bxk = isB(nx_, pz), bzk = isB(px, nz_); pr[i] += .12 * Math.min(1, sp) + .015; if (!bxk) { nz_ = pz; nvz *= -.1; } else if (!bzk) { nx_ = px; nvx *= -.1; } else { nx_ = px; nz_ = pz; nvx *= -.2; nvz *= -.2; } }
@@ -188,7 +193,7 @@ export function createCore(o = {}) {
       }
     }
     // the wall: load is what the front ranks are carrying against it; it yields when the load has stayed past what mud two feet thick will take
-    const sN = wallP * (wallN > 12 ? 1 : wallN / 12); C.strain += (sN - C.strain) * Math.min(1, h * .8); C.wallN = wallN; if (!C.breached && !C.breaching && C.phase === 'signal') { const th = o.strainMin ?? 9; if (C.strain > th) { C.load += (C.strain - th) * h; if (!C.crushed && C.load > 1) { C.crushed = true; emit('crush', { strain: C.strain, at: BREACH.in }); } if (C.load > (o.strainLimit ?? 60)) breach(); } }
+    const sN = wallP * (wallN > 12 ? 1 : wallN / 12); C.strain += (sN - C.strain) * Math.min(1, h * .8); C.wallN = wallN; if (!C.breached && !C.breaching && C.phase === 'signal') { const th = o.strainMin ?? 30; if (C.strain > th) { C.load += (C.strain - th) * h; if (!C.crushed && C.load > 1) { C.crushed = true; emit('crush', { strain: C.strain, at: BREACH.in }); } if (C.load > (o.strainLimit ?? 600)) breach(); } }
     if (C.breaching && t >= C.tBreach) openWall();
     C.alive = alive; C.inside = inside; if (C.phase !== 'signal' && C.phase !== 'after') return; if (!C.emptied && t - C.tSignal > 20 && inside < n * .004) { C.emptied = true; emit('empty', { down: C.counts.down, escaped: C.counts.escaped }); }
   }
@@ -196,14 +201,14 @@ export function createCore(o = {}) {
   /** blades: anyone within reach of a hostile repulsor is worn down and falls. The level decides who is hostile */
   function hostile(i, px, pz, h, reach, need) { for (let k = 0; k < C.nrep; k++) { const q = C.reps[k]; if (!q.h) continue; const d2 = (px - q.x) ** 2 + (pz - q.z) ** 2, rr = q.r + reach; if (d2 < rr * rr) { hurt[i] += h * (.5 + hash(i, 26)); if (hurt[i] > need) { const wasCarry = st[i] === ST.CARRY; if (wasCarry) { LM.slots[slotOf[i]].a = -1; slotOf[i] = -1; litOf[i] = -1; drop(i, 2); } fall(i, true); if (wasCarry) emit('bearer-fell', { carriers: LM.carriers - 1, x: px, z: pz }); } return; } } }
   /** social forces on i from everyone within arm's reach; also density, pressure, helping the fallen, side-stepping oncoming people */
-  function neighbours(i, px, pz, wx, wz, h, down) {
+  function neighbours(i, px, pz, wx, wz, h, down, nr) {
     const c = ccell[i]; let ax = 0, az = 0, cnt = 0, p = 0, mvx = 0, mvz = 0; const myvx = vx[i], myvz = vz[i], helper = flag[i] & 2 && !down && st[i] === ST.PANIC && pr[i] < .25;
     if (c >= 0) { const ci = c % GW; for (let b = -GW; b <= GW; b += GW) for (let a = -1; a <= 1; a++) { if (ci + a < 0 || ci + a >= GW) continue; const q = c + b + a; if (q < 0 || q >= GW * GH) continue; for (let k = cs(q), e = ce(q); k < e; k++) { const j = cidx[k]; if (j === i) continue; const dx = px - x[j], dz = pz - z[j], d2 = dx * dx + dz * dz; if (d2 > 1) continue; const sj = st[j]; if (sj === ST.DEAD) { if (d2 < .2) cnt += .5; continue; } cnt++; mvx += vx[j]; mvz += vz[j];
       if (sj === ST.FALLEN) { if (helper && d2 < .8 && tm[j] > C.t + .4 && R() < .5 * h) { st[i] = ST.HELP; tm[i] = C.t + 1.1; tm[j] = C.t + .9; crush[j] = 0; setAnim(i, AN.bow); vx[i] = vz[i] = 0; yaw[i] = Math.atan2(-dx, -dz); dirty[i] = 1; C.counts.helped++; } if (d2 < .16) cnt += .5; continue; }
       if (d2 < RAD2) { const d = Math.sqrt(d2) || .01, ov = RAD - d, kf = sj === ST.STAND || sj === ST.CARRY ? 1.6 : 1; ax += dx / d * ov * kf; az += dz / d * ov * kf; p += ov; }
       else if (myvx * vx[j] + myvz * vz[j] < -1) { const sp = hyp(myvx, myvz) || 1; ax += -myvz / sp * .05; az += myvx / sp * .05; } // oncoming: keep right, which is how lanes form
     } } }
-    for (let k = 0; k < C.nrep; k++) { const q = C.reps[k], dx = px - q.x, dz = pz - q.z, d2 = dx * dx + dz * dz, rr = q.r + .3; if (d2 < rr * rr) { const d = Math.sqrt(d2) || .01, ov = (rr - d) * q.f; let nx_ = dx / d, nz_ = dz / d; const sl = hyp(q.vx, q.vz); if (sl > 1) { const sxd = -q.vz / sl, szd = q.vx / sl, side = dx * sxd + dz * szd > 0 ? 1 : -1; nx_ = nx_ * .5 + sxd * side * .8; nz_ = nz_ * .5 + szd * side * .8; } ax += nx_ * ov * 1.4; az += nz_ * ov * 1.4; if (q.h && sl > 4 && d < 1.2 && !down && R() < 2.5 * h) { C.counts.ridden++; fall(i, R() < .3 * lethal); return; } } }
+    for (let k = 0; k < nr; k++) { const q = C.reps[k], dx = px - q.x, dz = pz - q.z, d2 = dx * dx + dz * dz, rr = q.r + .3; if (d2 < rr * rr) { const d = Math.sqrt(d2) || .01, ov = (rr - d) * q.f; let nx_ = dx / d, nz_ = dz / d; const sl = hyp(q.vx, q.vz); if (sl > 1) { const sxd = -q.vz / sl, szd = q.vx / sl, side = dx * sxd + dz * szd > 0 ? 1 : -1; nx_ = nx_ * .5 + sxd * side * .8; nz_ = nz_ * .5 + szd * side * .8; } ax += nx_ * ov * 1.4; az += nz_ * ov * 1.4; if (q.h && sl > 4 && d < 1.2 && !down && R() < 2.5 * h) { C.counts.ridden++; fall(i, R() < .3 * lethal); return; } } }
     rho[i] += (cnt - rho[i]) * .35; pr[i] += (p - pr[i]) * .3; if (down) return;
     // follow the people round you a little (this is what makes streams), want your own way mostly
     if (cnt > 0) { wx = wx * .85 + mvx / cnt * .15; wz = wz * .85 + mvz / cnt * .15; }
@@ -212,7 +217,7 @@ export function createCore(o = {}) {
   // litter: height and list follow the hands under it; empty places are taken by the nearest lord
   function stepLitters(h) {
     for (const L of C.litters) { let c = 0, l = 0, r = 0; for (const s of L.slots) if (s.a >= 0 && st[s.a] === ST.CARRY) { c++; s.s < 0 ? l++ : r++; } L.carriers = c; const k = c / L.need; L.sag += ((L.down || c < 3 ? 1 : (1 - k) * .3) - L.sag) * Math.min(1, h * (L.down ? 1.5 : 2.5)); L.roll += (clamp((r - l) / L.need * 1.2, -.3, .3) - L.roll) * Math.min(1, h * 2); if (!L.main && c < 3 && C.phase === 'signal') L.down = true; }
-    if (C.phase !== 'signal' || LM.down) { LM.pool = 0; return; } let pool = 0; for (let i = 0; i < n; i++) if (st[i] === ST.HOLD) pool++; LM.pool = pool;
+    if (C.phase !== 'signal' || LM.down || !CARRY) { LM.pool = 0; return; } let pool = 0; for (let i = 0; i < n; i++) if (st[i] === ST.HOLD) pool++; LM.pool = pool;
     if ((C.tick & 3) === 0) for (let si = 0; si < LM.slots.length; si++) { const s = LM.slots[si]; if (s.a >= 0 && (st[s.a] === ST.CARRY || st[s.a] === ST.TOSLOT)) continue; s.a = -1; const tx_ = LM.x - s.f, tz_ = LM.z + s.s; let best = -1, bd = 400; for (let i = 0; i < n; i++) if (st[i] === ST.HOLD) { const d = (x[i] - tx_) ** 2 + (z[i] - tz_) ** 2; if (d < bd) { bd = d; best = i; } } if (best >= 0) { st[best] = ST.TOSLOT; slotOf[best] = si; s.a = best; } }
     if (LM.carriers < (o.minCarriers ?? 6) && pool === 0 && C.t - C.tSignal > 5) C.topple();
   }

@@ -11,7 +11,9 @@ import { inside, W, LINE, F1, F2 } from './lima_world.js';
 import { createBoard, fromFEN, GAMES } from './rescate_chess.js';
 import { play_house } from '../cinema/lima.js';
 
-export const S = SCRIPT.lima, PI = Math.PI, V3 = THREE.Vector3;
+/** the script's 'closed' is a guarded face; the face rig's 'closed' is two shut eyes. Words untouched */
+const guarded = o => Array.isArray(o) ? o.map(guarded) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'mood' && v === 'closed' ? 'neutral' : guarded(v)])) : o;
+export const S = guarded(SCRIPT.lima), PI = Math.PI, V3 = THREE.Vector3;
 export const st = () => G.L.state;
 export const pickOf = id => G.progress?.choices?.[id];
 // ---------------------------------------------------------------- light. Outdoors the sky does everything. Indoors the blue is taken away and what is left comes off lime and floor.
