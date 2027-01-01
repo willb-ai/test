@@ -6,6 +6,16 @@ import { fbm, noise2, ridged } from '../core/noise.js';
 import { pathDist } from '../world/terrain.js';
 import { mat, tex } from '../render/materials.js';
 import * as P from '../world/props.js';
+import { PRESETS } from '../render/sky.js';
+
+// The island's light. Slate and deep jade over a strip of warm gold in the west: the yellow is kept for the strip, never for the air.
+Object.assign(PRESETS.gallo, { time: 16.9, cloud: 0.9, deck: 0.72, cirrus: 0, bands: 0.25, sunEl: 7, sunAz: 258, zenith: '#0a1c28', mid: '#2a6a6a', horizon: '#ecc48c', glow: '#ffcf98', aerial: '#3f706e', fogColor: '#7c9e94', sunColor: '#ffd2a0', sunI: 1.5, ambSky: '#5c9c9c', ambGround: '#5c5a44', ambI: 1.15, cloudLit: '#a8b0a0', cloudMid: '#1f4f54', cloudShade: '#0a1e26', fogNear: 30, fogFar: 1300, dust: 0.16, dustH: 20, shafts: 0.6, wet: 0.6, cloudShadow: 0.2, wind: 2, sunSize: 1.1, sunDisc: 0.8,
+  grade: { con: 0.3, sat: 1.1, gam: 1, exp: 1.04, bloom: 0.6, vig: 0.34, lift: 0, ds: '#0c2c34', dm: '#3a7470', dh: '#ffdca6', drown: 0.15, keep: ['red', 'gold', 'orange'], hal: 0.5 } });
+/** the shared sea's breakers are one flat white shape: break them into lace, thin where the wave has spent itself */
+export function calmSea() {
+  const w = G.terrain?.group.getObjectByName('water'), m = w?.material, tag = 'foam = clamp(foam * wP.y, 0., 1.);'; if (!m || m.userData.lace || !m.fragmentShader.includes(tag)) return; m.userData.lace = true;
+  m.fragmentShader = m.fragmentShader.replace(tag, `{ float fa = texture2D(gtZ, p * .21 + vec2(t * .012, -t * .009)).g, fb = texture2D(gtZ, p * mat2(.37, .22, -.22, .37) - t * .013).g, fc_ = texture2D(gtZ, p * .043 + t * .004).r, fd_ = texture2D(gtZ, p * mat2(.9, .5, -.5, .9)).r; float web_ = 1. - smoothstep(.02, .30, min(fa, fb * 1.15)); foam = smoothstep(.02, 1., foam) * clamp(web_ * .95 + smoothstep(.56, .80, fc_ * .7 + fd_ * .3) * .9 - .06, 0., 1.) * mix(1., .62, smoothstep(40., 160., D)) * .85; }\n  ` + tag); m.needsUpdate = true;
+}
 
 /** the way up, [x, z, y]: ravine, stream, log, rock step, ridge, crown */
 export const TRAIL = [[24, 10, 1.9], [18, 24, 4.2], [6, 38, 7.5], [4, 54, 10.5], [16, 66, 13], [34, 70, 15.5], [50, 74, 18.5], [60, 82, 20.5], [64, 90, 27.5], [60, 102, 31.5], [66, 116, 37], [80, 124, 43], [92, 120, 47.5], [98, 112, 48.6]];
@@ -36,7 +46,7 @@ export function height(x, z) {
 }
 export const terrain = {
   size: 440, segments: 384, height, palette: { base: 'jungle', sand: ['#77786a', '#a09f88', '#c4c1a4'], rock: ['#1d2624', '#394541', '#68736a'] },
-  water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, beach: 2.1 },
+  water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, foamColor: '#d5e0d8', beach: 2.1 },
   splat(x, z, h, slope, n) {
     const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
     if (dn < 30 && h > -3 && Math.abs(x + 4) < 92) { o.sand = 1 - smooth(21, 29, dn + n * 6); o.rock = 0; o.dirt = smooth(20, 27, dn + n * 5) * 0.9; o.grass = smooth(24, 31, dn + n * 6); }
@@ -62,7 +72,7 @@ export function plant() {
   F.scatter('moss_rock', { count: N(70), area: box, mask: (x, z) => dn(x, z) > 32 ? smooth(1.9, 2.8, dt(x, z)) * (1 - smooth(5, 8, dt(x, z))) : 0, seed: 41, scale: [0.5, 1.4], collide: true });
   F.scatter('bush', { count: N(70), area: { x: TOP.x, z: TOP.z, r: 24 }, mask: (x, z) => smooth(8, 11, top(x, z)) * smooth(2, 3, dt(x, z)), seed: 51, scale: [0.7, 1.3] });
   // what the sea has left
-  F.scatter('driftwood', { count: 26, area: { x0: -92, z0: -24, x1: 90, z1: 12 }, mask: (x, z) => { const d = dn(x, z); return smooth(9, 12, d) * (1 - smooth(17, 20, d)) * (Math.abs(x) < 14 && d < 20 ? 0 : 1); }, seed: 61, scale: [0.8, 1.5], collide: true });
+  F.scatter('driftwood', { count: 26, area: { x0: -92, z0: -24, x1: 90, z1: 12 }, mask: (x, z) => { const d = dn(x, z); return smooth(9, 12, d) * (1 - smooth(17, 20, d)) * (Math.abs(x + 4) < 24 && d < 21 ? 0 : 1); }, seed: 61, scale: [0.8, 1.5], collide: true });
   F.scatter('log', { count: 7, area: { x0: -88, z0: -20, x1: 84, z1: 14 }, mask: (x, z) => { const d = dn(x, z); return d > 13 && d < 20 && Math.abs(x) > 16 ? 1 : 0; }, seed: 67, scale: [0.9, 1.5], collide: true });
   F.scatter('rock', { count: N(80), area: box, mask: (x, z) => { const d = dn(x, z); return d > -4 && d < 16 ? smooth(44, 64, Math.abs(x + 4)) : 0; }, seed: 71, scale: [0.6, 1.8], collide: true });
   F.scatter('rock_cluster', { count: N(34), area: box, mask: (x, z) => { const d = dn(x, z); return d > -6 && d < 10 ? smooth(58, 76, Math.abs(x + 4)) : 0; }, seed: 73, scale: [0.7, 1.5], collide: true });

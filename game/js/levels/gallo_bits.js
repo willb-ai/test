@@ -67,7 +67,7 @@ export function maizeSpill(n = 150) {
 
 /** THE LINE. One stroke along X at z0, grown by extend(x). A dark wet cut with a thrown-up lip on each side. */
 export function createLine(z0, yAt) {
-  const MAX = 240, pos = new Float32Array(MAX * 6 * 3), colr = new Float32Array(MAX * 6 * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+  const MAX = 240, pos = new Float32Array(MAX * 6 * 3), colr = new Float32Array(MAX * 6 * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(colr, 3)); { const nn = new Float32Array(MAX * 18); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); }
   const idx = []; for (let i = 0; i < MAX - 1; i++) for (let j = 0; j < 5; j++) { const a = i * 6 + j, b = a + 6; idx.push(a, b, a + 1, a + 1, b, b + 1); } g.setIndex(idx); g.setDrawRange(0, 0);
   const m = new THREE.Mesh(g, mat({ color: '#ffffff', vertexColors: true, rough: 0.95, unique: true })); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 2;
   // cross-section: lip, wall, floor, floor, wall, lip  (z offset, height, shade)

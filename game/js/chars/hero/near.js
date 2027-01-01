@@ -31,7 +31,7 @@ export function createNear(root) {
         if (out.size >= cap) break; const o = i * 20, clip = CLIP[A[o + 9]]; if (!clip || A[o + 10] > T || (A[o + 19] && T > A[o + 18] - .1)) continue; const k = kit(cls(i), B[o + 8], B[o + 9], B[o + 10], B[o + 12]); if (!k || !heroReady(k.model) || !heroData(k.model)) continue; const H = get(k); if (!H) continue;
         const el = T - A[o + 7]; let x = A[o] + A[o + 4] * el, z = A[o + 2] + A[o + 6] * el; for (const r of rep) { if (r.w <= 0) break; const dx = x - r.x, dz = z - r.y, l = Math.hypot(dx, dz); if (l < r.w) { const q = (r.z + l * (r.w - r.z) / r.w) / (l || 1); x = r.x + dx * q; z = r.y + dz * q; } }
         const v = Math.hypot(A[o + 4], A[o + 6]), e = { x, y: A[o + 1] + A[o + 5] * el, z, yaw: A[o + 3], clip, seed: 1 + (i * 2654435761 >>> 0) % 997, rate: clip === 'walk' ? Math.max(.6, v || 1.25) / 1.35 : clip === 'run' ? Math.max(2.5, v) / 4.2 : .9 + (i % 7) * .03 }, n = H.add(e); if (n < 0) continue;
-        C.setHex(B[o], THREE.SRGBColorSpace); if (k.model === 'guard') { if (k.plain === 1) H.set(n, { dye: [C.r, C.g, C.b, .85] }); else { C.setHex(B[o + 1], THREE.SRGBColorSpace); H.set(n, { dye: B[o + 1] === GUARD_BLACK || C.r < .05 ? [1, 1, 1, 0] : [C.r, C.g, C.b, .8] }); } }
+        C.setHex(B[o], THREE.SRGBColorSpace); if (k.model === 'soldier') H.set(n, { dye: [C.r * 1.5 + .01, C.g * 1.5 + .01, C.b * 1.5 + .01, .6] }); else { if (k.plain === 1) H.set(n, { dye: [C.r, C.g, C.b, .85] }); else { C.setHex(B[o + 1], THREE.SRGBColorSpace); H.set(n, { dye: B[o + 1] === GUARD_BLACK || C.r < .05 ? [1, 1, 1, 0] : [C.r, C.g, C.b, .8] }); } }
         out.add(i);
       }
       for (const s of sets.values()) s.A?.update(0); return out;

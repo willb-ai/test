@@ -51,11 +51,11 @@ export async function createStorm() {
   const read = o => { const r = { az: 180, side: 1, k: 1, haze: 0.8, ...o }; for (const c of COL) r[c] = o[c] ? C(o[c]) : cur?.[c]?.clone() || C('#000'); return r; };
   const S = { mesh, calm: false,
     set(name) { k = 1; const o = MOODS[name]; put(read(o.k ? o : { ...MOODS.evening, k: 0 })); },
-    /** repaint over time. It does not walk about the sky: it stays where it stands unless the new mood is a cut */
-    tween(name, d = 6) { if (!cur || d <= 0.3) return S.set(name); const o = MOODS[name]; from = cur; to = read(o.k ? o : { ...MOODS.evening, k: 0 }); to.az = cur.az; to.side = cur.side; k = 0; dur = d; },
+    /** repaint over time. It never slides about the sky: to stand elsewhere it thins out and gathers again */
+    tween(name, d = 6) { if (!cur || d <= 0.3) return S.set(name); const o = MOODS[name]; from = cur; to = read(o.k ? o : { ...MOODS.evening, k: 0 }); if (from.k < 0.01) { from = { ...to, k: 0 }; } k = 0; dur = d; },
     /** sheet lightning far inside. a, e: radians from its middle, and up */
     flicker(a = (R() - 0.5) * 0.9, e = 0.12 + R() * 0.42, v = 1) { u.uCell.value.set(a, e, 0.13 + R() * 0.2, 0.09 + R() * 0.12); seq = [[0.05, v], [0.06, v * 0.2], [0.05, v * 0.9], [0.1, v * 0.35], [0.06, v * 0.8], [0.5, 0]]; on = true; },
-    update(dt) { u.uTime.value = G.time; if (k < 1) { k = Math.min(1, k + dt / dur); const q = k * k * (3 - 2 * k), v = { ...to, k: lerp(from.k, to.k, q), haze: lerp(from.haze, to.haze, q) }; for (const c of COL) v[c] = from[c].clone().lerp(to[c], q); put(v); }
+    update(dt) { u.uTime.value = G.time; if (k < 1) { k = Math.min(1, k + dt / dur); const q = k * k * (3 - 2 * k), mv = Math.abs(to.az - from.az) > 3 || to.side !== from.side, h = mv && q < 0.5 ? from : to, v = { ...to, az: h.az, side: h.side, k: lerp(from.k, to.k, q) * (mv ? Math.abs(q * 2 - 1) : 1), haze: lerp(from.haze, to.haze, q) }; for (const c of COL) v[c] = from[c].clone().lerp(to[c], q); put(v); }
       if (!mesh.visible) return; next -= dt; if (next < 0) { next = 2.2 + R() * 6; if (!S.calm) S.flicker(undefined, undefined, 0.5 + R() * 0.9); }
       if (on) { const s = seq[0]; if (!s) { on = false; u.uFlash.value = 0; } else { s[0] -= dt; u.uFlash.value += (s[1] * 2.4 - u.uFlash.value) * Math.min(1, dt * 40); if (s[0] <= 0) seq.shift(); } } if (U.flash.value > 0.05) u.uFlash.value = Math.max(u.uFlash.value, U.flash.value * 2.2); },
   };

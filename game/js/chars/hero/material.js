@@ -27,7 +27,7 @@ hCl = clamp(1. - hSk - hHr - hMe, 0., 1.);
   kS *= vTint2.rgb; dy = vTint.a > 0. ? vTint : dy; we = vTint2.a; wp += vTint2.rgb * 7.;
   #endif
   float l = dot(c, vec3(.2126, .7152, .0722));
-  #ifndef HERO_INST
+  #if !defined(HERO_INST) || defined(HERO_LIV)
   hPl = 0.; if (uPlain > 0.) { // another livery on the same tunic: only the black and white checks take the dye; above .5 they give way to plain cloth with woven bands
     float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b)), sa = ch / max(mx, .01), box = smoothstep(.50, .53, vHP.y) * smoothstep(1.47, 1.43, vHP.y) * (1. - smoothstep(mix(.20, .165, smoothstep(1.08, 1.2, vHP.y)), mix(.235, .185, smoothstep(1.08, 1.2, vHP.y)), abs(vHP.x))) * (1. - smoothstep(.09, .06, abs(vHP.x)) * smoothstep(1.385, 1.40, vHP.y)) * (1. - smoothstep(.071, .064, length(vHP.xy - vec2(0., 1.240))) * step(0., vHP.z)), y = vHP.y;
     float on = max((1. - smoothstep(.40, .52, sa)) * smoothstep(.05, .09, mx), smoothstep(.17, .11, mx) * (1. - smoothstep(.07, .12, ch))) * box, yo = uPlain > .5 ? smoothstep(.62, .75, sa) * smoothstep(.30, .18, mx) * smoothstep(1.16, 1.2, y) * box * (1. - on) : 0.; dy.a *= max(on, yo); hCl = max(hCl, max(on, yo)); hSk *= 1. - max(on, yo);

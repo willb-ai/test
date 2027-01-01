@@ -39,3 +39,7 @@
 - The player reads as a black silhouette from behind in nearly every level: add a player rim/fill light in the render or level presets, and give Pizarro his red cloak.
 - Cajamarca square and the ransom hall floors are empty: needs wear, objects, people, light patterns.
 - Every level over ~300 calls / 900k tris (table in the switch-over report): optimisation pass. People assets 47 MB against 20 MB.
+
+## Litter
+- Climax: black wings vanish against the black sky; add a backlight or shift the stopping point. Atahualpa's skin, disc and cuffs go grey under the noon grade: keep his gold gold, as litter.js does.
+- His cloak corners poke through the stool. Untested: Banos, plaza arena, tipped litter in the dusk scene, feather wind in motion.
