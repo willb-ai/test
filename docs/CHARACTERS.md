@@ -201,3 +201,11 @@ Source models `game/assets/people/hero/*_src.glb` (Higgsfield: Meshy 7 / Tripo H
 | look at them | `js/chars/hero/demo.js` (parameters in its header) |
 
 **Building one** (`tools/blender`, python with bpy, numpy, scipy): `hero_rig.py <name>` fits the skeleton and binds weights, `hero_face.py <name>` repairs the picture (seams, blemishes, lamp light) and fits the living head, `hero_build.py <name>` joins them, makes the LODs and packs. All per-person numbers are in `hero_chars.py`, colour and region tests in `hero_masks.py`. Run one at a time: each needs 2-4 GB.
+
+### Judging the cast, crowds up close, light on people
+
+- **See anyone through the real door**: `?demo=chars/door_demo&ids=pizarro,inca_guard&light=key|portrait|dusk&seeds=3&back=ashlar&wallz=5&floor=flagstone&dof=.6` (same options as the body demo, but it calls `createHuman`, so heroes, Atahualpa and sculpted people all come out as the game shows them).
+- **Who is who**: `chars/hero/roster.js` ROLES. New options per role: `dyeC`/`dyeK` (cloth colour and share), `dyes` (a list for squads), `plain` (1 = the guard's chequer becomes plain banded cloth, .1 = the chequer is kept and dyed), `trim`, `m2` (a second model for every other man), `hairT`, `skinT`, `heightK`. Named Inca generals, nobles, women and civilians are still sculpted people.
+- **The front of a crowd is scanned people**: `chars/hero/near.js` takes the nearest soldiers of `G.crowd` (14 at quality 1, 36 at quality 2, none at 0) and draws them with `hero/crowd.js`, weapons and shields in hand, livery colour kept. Only Spaniards on foot and helmeted Inca soldiers who stand, march or run; only if the level already loaded `soldier` / `guard`. Kneeling, bowing, torch, banner and broom carriers keep the crowd's own figure.
+- **Fill light**: `PERSON` in `render/materials.js` lifts skinned people a little out of the ground behind them, scaled by `U.person`. Each grade in `render/pipeline.js` may set `fill` (default 1; night supper 2.6). Raise it there when faces go black, not in the character shaders.
+- **Memory**: `hero/asset.js` caps hero maps at 1024 (q0), 2048 (q1) and full size (q2).

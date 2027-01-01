@@ -86,6 +86,8 @@ function under(g, o) {
 function kneeSkirt(pos, wi, ww, v, n) {
   const H = human().H.bones, f = H.indexOf('skirtF'), b = H.indexOf('skirtB'), N = H.length; for (let i = v; i < v + n; i++) { const s = THREE.MathUtils.smoothstep(-pos[i * 3 + 1], -.64, -.36); if (s <= 0) continue;
     for (let j = 0; j < 4; j++) { const q = wi[i * 4 + j], w = ww[i * 4 + j]; if (!w || (q !== f && q !== b)) continue; const m = Math.round(w * s), to = N + (q === b ? 1 : 0); let e = -1; for (let l = 0; l < 4; l++) if (!ww[i * 4 + l]) { e = l; break; } if (e < 0 || m >= w) wi[i * 4 + j] = s > .5 ? to : q; else if (m) { wi[i * 4 + e] = to; ww[i * 4 + e] = m; ww[i * 4 + j] = w - m; } } } }
+/** mantles were draped over arms held out; the people stand with their arms down, so the spare width falls in against the back instead of standing out like a shelf */
+function drop(P, n) { const S = THREE.MathUtils.smoothstep; for (let i = 0; i < n; i++) { const x = P[i * 3], ax = Math.abs(x), y = P[i * 3 + 1], z = P[i * 3 + 2]; if (ax < .18) continue; const back = S(-z, -.01, .07), k = 1 - .26 * S(1.44 - y, 0, .14) - .34 * back * S(1.30 - y, 0, .22); P[i * 3 + 2] -= .022 * back * S(ax, .18, .3); P[i * 3] = Math.sign(x) * (.18 + (ax - .18) * k); } }
 const col = new THREE.Color();
 /** pieces: [{asset, opts}] sorted inner to outer. opts: {<slot>: '#colour' | {c, fabric, pattern, uv}, c: default} -> one BufferGeometry */
 export function clothGeo(S, pieces, lod, extra = []) {
@@ -96,6 +98,7 @@ export function clothGeo(S, pieces, lod, extra = []) {
     // inner layers lose what an outer layer covers
     let ix = a[q + 'ix']; const over = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide).map(o => hideOf(o.asset)); if (over.length && !A.keep) { const c = new Uint8Array(n); for (let i = 0; i < n; i++) c[i] = over.some(h => h[id[i * 3]] && h[id[i * 3 + 1]] && h[id[i * 3 + 2]]) ? 1 : 0; const o = []; for (let i = 0; i < ix.length; i += 3) if (!(c[ix[i]] && c[ix[i + 1]] && c[ix[i + 2]])) o.push(ix[i], ix[i + 1], ix[i + 2]); ix = o; }
     let sh = null; if (lod < 2) { const ov = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide); if (ov.length) { const e = ov.map(o => o.near ||= nearEdge(hideOf(o.asset), 3)); sh = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; for (const w of e) for (let j = 0; j < 3; j++) m = Math.max(m, w[id[i * 3 + j]]); sh[i] = 1 - .55 * m; if (m > .05) tuck(F, S.V, id, bw, i, m); } } }
+    if (/^yacolla/.test(p.name)) drop(F, n);
     parts.push({ name: p.name, n, sh, P: F, N: a[q + 'nrm'], ix, a, q, A, o: p.opts || {} }); nV += n; nI += ix.length;
   });
   for (const o of parts) if (/^quilted/.test(o.name)) for (const g of parts) if (/^unku/.test(g.name)) { nI -= g.ix.length; under(g, o); nI += g.ix.length; }

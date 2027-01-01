@@ -38,6 +38,12 @@ export default {
     ['pizarro', "What did you think?", { mood: 'neutral' }],
     ['soto', "That it would stop.", { mood: 'closed' }],
   ],
+  // THE GREAT WALL above the city. OPTIONAL. Pedro Sancho did write it, in 1534: neither the bridge of Segovia nor anything Hercules or the Romans built.
+  // Pizarro's father was called, among other things, the Roman. Why is disputed. He was not a man this son could ask.
+  sancho_walls: [
+    ['Pedro Sancho', "I have written that nothing the Romans built is so worth seeing.", { mood: 'neutral' }],
+    ['pizarro', "They called my father the Roman. He never said why. Not to me.", { mood: 'closed' }],
+  ],
   // CORICANCHA. Walls that fit without mortar; along them, at a man's height, rows of small square holes. Player puts a finger in one. He has done this before.
   nail_holes: [
     ['priest_sun', "There were seven hundred. Three of yours took them off with copper bars. We were asked to hold the ladder.", { mood: 'neutral' }],
@@ -177,7 +183,7 @@ export default {
     happened: "On 15 November 1533 Pizarro entered Cusco unopposed, with Manco, a son of Huayna Capac, at his side as an ally. He lodged in the palace called the Casana. In the great square they saw the dead kings seated in order, dressed, attended, given food and drink. Young Pedro Pizarro was sent to ask one of them for a bride on behalf of one of Manco's captains, and found himself addressing a bundle with a spokesman. Manco was crowned. The temple's gold plates had already gone to Cajamarca; the nail holes were there.",
     disputed: "How much stood in the golden garden: Pedro Pizarro saw maize; Cieza heard of llamas and shepherds too. The death of Huayna Capac, usually put down to a pestilence; the story of the covered box is from about 1613. The llama omens are in Sarmiento alone. Whether Manco first met Pizarro before or after Chalcuchimac was burned.",
     invented: "The conversations, including everything the dead man says. The gardener. The walk across the roofs. In the record the errand to the dead was the page's alone.",
-    sources: ["docs/research/05, sections 5-7", "docs/research/10, sections 4, 8, 12", "docs/research/11, sections 3, 7", "Mena, 1534", "Pedro Sancho, 1534", "Pedro Pizarro, 1571", "Cieza de León", "Sarmiento de Gamboa, 1572", "Santa Cruz Pachacuti Yamqui, c. 1613"],
+    sources: ["docs/research/05, sections 5-7", "docs/research/10, sections 4, 8, 12", "docs/research/11, sections 3, 7", "Mena, 1534", "Pedro Sancho, 1534", "Pedro Pizarro, 1571", "Cieza de León", "Sarmiento de Gamboa, 1572", "Santa Cruz Pachacuti Yamqui, c. 1613", "docs/research/14_new_rome"],
     quote: { text: "lacking only the tip of the nose", by: "Pedro Sancho, on the body of Huayna Capac" },
   },
 };

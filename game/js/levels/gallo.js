@@ -28,11 +28,11 @@ let heardInterlude = false; const NOP = () => { };
 const SKY = {
   wake: { weather: 'rain', sunEl: 5, sunAz: 108, zenith: '#0b1a28', mid: '#2b5a66', horizon: '#e0a084', glow: '#ffb48c', fogColor: '#648a8e', sunColor: '#ffc0a0', exposure: 1.25, ambI: 1.35, sunI: 1.1, fogFar: 620 },  // first light, rain: rose under slate
   forage: { sunEl: 14, sunAz: 112, zenith: '#12333e', mid: '#3c8480', horizon: '#eacba2', fogFar: 1000, ambI: 1.25, exposure: 1.1 },   // it lifts for an hour
-  camp: { weather: 'mist', sunEl: 16, sunAz: 118, zenith: '#12303a', mid: '#3f7f7c', fogColor: '#8fa898', fogFar: 420, exposure: 1.05 },
+  camp: { sunEl: 12, sunAz: 118, dust: 0.3, dustH: 9, zenith: '#12303a', mid: '#3f7f7c', fogColor: '#8fa898', fogFar: 420, exposure: 1.05 },
   fire: { sunEl: 2.4, sunAz: 250, zenith: '#0a1230', mid: '#2c4668', horizon: '#ff8a50', glow: '#ff8a44', aerial: '#4a5a78', fogColor: '#7c6a72', sunColor: '#ff9a5c', ambSky: '#4a6a9a', ambGround: '#6a4a3a', cloudLit: '#e07a50', cloudMid: '#2a4560', cloudShade: '#0a1226', exposure: 0.85, sunI: 0.9, ambI: 0.85, fogFar: 800 },
   climb: { weather: 'rain', sunEl: 24, sunAz: 205, exposure: 1.55, ambI: 1.9, sunI: 1.2, fogFar: 210, fogColor: '#5f9482', wind: 2.4 },
-  top: { sunEl: 9, sunAz: 222, horizon: '#dcc092', fogFar: 2400, fogColor: '#6f9690', exposure: 1.08, ambI: 1.15, sunI: 1.9, wind: 2.2 },
-  down: { sunEl: 8, sunAz: 240, fogFar: 1600 },
+  top: { sunEl: 9, sunAz: 222, horizon: '#dcc092', fogFar: 2400, fogColor: '#6f9690', exposure: 1.12, ambI: 1.45, sunI: 2.0, wind: 2.2 },
+  down: { sunEl: 10, sunAz: 240, fogFar: 1600, ambI: 1.6, exposure: 1.15 },
   beach: {},
   tide: { sunEl: 3.4, sunAz: 256, zenith: '#091626', mid: '#265a66', horizon: '#f0ae74', glow: '#ffba78', exposure: 0.98, fogFar: 1700 },
   night: { sunEl: -9, zenith: '#02060c', mid: '#0a1c26', horizon: '#15303a', glow: '#1c3c46', aerial: '#0e2630', fogColor: '#0c1e26', ambSky: '#2a4a60', cloudLit: '#1c3440', cloudMid: '#0e1e28', cloudShade: '#04090e', exposure: 0.6, sunI: 0.06, ambI: 0.42, fogFar: 700, stars: 0 },

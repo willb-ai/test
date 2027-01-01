@@ -10,12 +10,12 @@ const PARK_Y = -9000;
  */
 export const FIGURES = {
   sweeper: { kind: 'inca_sweeper' },                                                                   // chequered livery, white and red (Trujillo)
-  singer: { kind: 'singer', livery: 'singer', weapon: 'none' }, dancer: { kind: 'singer', livery: 'lord', weapon: 'none' }, singer3: { kind: 'singer', livery: 'green', weapon: 'none' }, // "three squadrons in different dress"
+  singer: { kind: 'singer', livery: 'court_ochre', crown: .35, weapon: 'none' }, dancer: { kind: 'singer', livery: 'court', crown: .35, weapon: 'none' }, singer3: { kind: 'singer', livery: 'green', crown: .35, weapon: 'none' }, // "three squadrons in different dress"
   guard: { kind: 'inca_guard', weapon: 'none', shields: 0 },                                           // checkerboard tunics; no arms in sight (Xerez: slings and stones under the shirts)
-  plate: { kind: 'inca_noble', livery: ['lord_gold', 'lord'], crown: 1, disc: 1, weapon: 'none' },     // plates and crowns of gold and silver
-  bearer: { kind: 'inca_noble', livery: 'blue', crown: .6, disc: 1, weapon: 'none', variation: .15 },  // eighty lords in rich blue (anonymous Relacion)
-  lord: { kind: 'inca_noble', livery: 'lord_violet', crown: 1, weapon: 'none' },
-  rear: { kind: 'inca_servant', livery: ['crimson', 'white', 'chequer_red', 'bone', 'ochre'], crown: .5, mantle: .5, weapon: 'none' },
+  plate: { kind: 'inca_noble', livery: ['court_ochre', 'court', 'court_dark'], crown: 1, disc: 1, weapon: 'none' },     // plates and crowns of gold and silver
+  bearer: { kind: 'litter_bearer' },  // eighty lords in rich blue (anonymous Relacion)
+  lord: { kind: 'litter_bearer', livery: ['court_dark'] },
+  rear: { kind: 'inca_servant', livery: ['white', 'bearer_worn', 'bone', 'court', 'white'], crown: .12, mantle: .35, weapon: 'none' },
   rider: { kind: 'horseman' },
 };
 const KEY = s => s.role === ROLE.SWEEPER ? 'sweeper' : s.role === ROLE.SINGER ? ['singer', 'dancer', 'singer3'][s.dress] : s.role === ROLE.GUARD ? 'guard' : s.role === ROLE.PLATE ? 'plate' : s.role === ROLE.BEARER ? 'bearer' : s.role === ROLE.LORD ? 'lord' : 'rear';
@@ -86,19 +86,38 @@ export function createDust(core, T, o = {}) {
   };
 }
 // ---------------------------------------------------------------- what is left: cloaks, sandals, feathers, fallen standards (one instanced mesh), and the ground worn by the stampede
-const CLOTH = ['#8a1a24', '#7a5a2a', '#b9ad92', '#6a1220', '#a8802a', '#8d7c62', '#b9ad92', '#9a9080'], PLUME = ['#c8102e', '#f0bc34', '#1f8a5a', '#1f4fa8', '#e05a1a'];
+const CLOTH = ['#5a1620', '#6b5436', '#9c9078', '#4a1018', '#7a5a22', '#7d6d52', '#a39a84', '#8a7c66'], PLUME = ['#7c1a20', '#b08a34', '#1f5a44', '#24406c', '#a9a08a', '#221d20'];
+const merge = parts => { const p = [], n = [], ix = []; for (const g of parts) { const o = p.length / 3, P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { p.push(P.getX(i), P.getY(i), P.getZ(i)); n.push(N.getX(i), N.getY(i), N.getZ(i)); } const I = g.index; if (I) for (let i = 0; i < I.count; i++) ix.push(I.getX(i) + o); else for (let i = 0; i < P.count; i++) ix.push(i + o); g.dispose(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap((v, i) => i % 3 === 1 ? [] : [v]), 2)); g.setIndex(ix); return g; };
+const shape = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = f(p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, v[0], v[1], v[2]); } g.computeVertexNormals(); return g; };
+/** what people leave behind, at its real size, lying on y = 0 */
+export const LEFT = {
+  // a mantle let go at a run: it has come down on itself, one corner flung out
+  cloak: () => shape(new THREE.PlaneGeometry(1.25, .95, 13, 10).rotateX(-Math.PI / 2), (x, y, z) => { const e = Math.max(Math.abs(x) / .625, Math.abs(z) / .475), c = x * .8 + z * .6, d = -x * .6 + z * .8, r = Math.abs(Math.sin(c * 8.5 + Math.sin(d * 5.) * 1.3)), q = Math.exp(-((x + .12) ** 2 + (z - .05) ** 2) * 7.); return [x * (1 - .24 * Math.sin(z * 5 + 1.)) - .05 * Math.sin(z * 9.), .012 + (.085 * r * r * (.35 + q) + .15 * q * (1 + .5 * Math.sin(d * 12.))) * (1 - e ** 3), z * (1 - .22 * Math.cos(x * 4.)) + .07 * Math.sin(x * 6.)]; }),
+  // crumpled small: a tunic's worth, or a headcloth
+  rag: () => shape(new THREE.PlaneGeometry(.62, .5, 9, 7).rotateX(-Math.PI / 2), (x, y, z) => { const e = Math.max(Math.abs(x) / .31, Math.abs(z) / .25), a = Math.atan2(z, x), l = Math.hypot(x, z); return [x * (1 + .2 * Math.sin(a * 3.)), .01 + (.09 * Math.exp(-l * l * 18.) + .05 * Math.abs(Math.sin(a * 2.5 + l * 16.))) * (1 - e ** 4), z * (1 + .22 * Math.cos(a * 2.))]; }),
+  // a sole of hide, a heel loop, two straps of twisted wool
+  sandal: () => merge([shape(new THREE.BoxGeometry(.088, .014, .265, 4, 1, 8), (x, y, z) => { const k = z / .1325; return [x * Math.sqrt(Math.max(.08, 1 - k * k * k * k)) * (1 - .16 * Math.cos(k * 2.2 - .6)) + .006 * k, y + .008 + .010 * k * k, z]; }), new THREE.TorusGeometry(.042, .005, 4, 9, Math.PI).translate(0, .012, .045).rotateY(.25), new THREE.TorusGeometry(.040, .0045, 4, 9, Math.PI).translate(0, .012, -.02).rotateY(-.3), new THREE.TorusGeometry(.036, .005, 4, 8, Math.PI).rotateX(-1.1).translate(0, .014, -.085)]),
+  feather: () => shape(new THREE.PlaneGeometry(.055, .36, 2, 9).rotateX(-Math.PI / 2), (x, y, z) => { const k = z / .36 + .5; return [x * (.25 + 1.5 * k - 1.55 * k ** 4) + .035 * k * k, .006 + Math.abs(x) * .22 + .05 * k * k, z]; }),
+  // a square standard, its pole under it
+  standard: () => merge([new THREE.CylinderGeometry(.016, .018, 2.7, 6).rotateX(Math.PI / 2).translate(0, .02, 0), shape(new THREE.PlaneGeometry(.72, .76, 7, 7).rotateX(-Math.PI / 2), (x, y, z) => [x + .38, .02 + .05 * Math.abs(Math.sin(x * 9. + z * 5.)) * (.3 + x + .36), z * (1 - .14 * (x + .36)) - .85])]),
+  // beaten discs and ear spools
+  disc: () => merge([shape(new THREE.CircleGeometry(.082, 18).rotateX(-Math.PI / 2), (x, y, z) => { const l = Math.hypot(x, z) / .082; return [x, .012 + .016 * (1 - l * l) + .012 * x / .08, z]; }), new THREE.TorusGeometry(.081, .0035, 4, 20).rotateX(Math.PI / 2).translate(0, .012, 0)]),
+};
+const FOR = { 0: 'cloak', 1: 'sandal', 2: 'feather', 3: 'standard', 4: 'disc', 5: 'rag' };
+/** a field of things on the ground. put(kind, x, y, z, yaw, colour, scale) */
+export function createLitterfall(caps, o = {}) {
+  const O = new THREE.Object3D(), col = new THREE.Color(), g = new THREE.Group(), M = {}; g.name = 'plaza:debris'; G.scene.add(g); const cloth = mat({ color: '#ffffff', surf: 'cloth', rough: .94, double: true }), hide = mat({ color: '#ffffff', surf: 'cloth', rough: .8 }), gold = mat({ color: '#ffffff', metal: 'gold', rough: .42 });
+  for (const k in caps) { const m = M[k] = new THREE.InstancedMesh(LEFT[k](), k === 'disc' ? gold : k === 'sandal' ? hide : cloth, caps[k]); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!o.shadows && k !== 'feather' && k !== 'disc'; g.add(m); }
+  return { mesh: g, M, get count() { let n = 0; for (const k in M) n += M[k].count; return n; }, full: k => !M[k] || M[k].count >= caps[k],
+    put(k, x, y, z, yaw, c, s = 1, tilt = 0) { const m = M[k]; if (!m || m.count >= caps[k]) return; O.position.set(x, y, z); O.rotation.set(tilt, yaw, 0, 'YXZ'); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(m.count, O.matrix); m.setColorAt(m.count, col.set(c)); m.count++; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; },
+    clear() { for (const k in M) M[k].count = 0; }, dispose() { G.scene.remove(g); for (const k in M) { M[k].geometry.dispose(); M[k].dispose(); } } };
+}
 export function createDebris(core, T, o = {}) {
-  const M = o.count ?? [900, 2200, 3600][clamp(G.quality | 0, 0, 2)], g = new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), e = Math.max(Math.abs(x), Math.abs(z)) * 2; p.setY(i, (.5 + .5 * Math.sin(x * 9.1 + z * 5.3) * Math.cos(z * 11.7 - x * 3.1)) * (1 - e * e) + .04); p.setX(i, x * (1 + .12 * Math.sin(z * 14.))); } g.computeVertexNormals();
-  const m = new THREE.InstancedMesh(g, mat({ color: '#ffffff', surf: 'cloth', rough: .92, double: true }), M); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.name = 'plaza:debris'; G.scene.add(m);
-  const O = new THREE.Object3D(), col = new THREE.Color(), c = Math.cos(T.ry), s = Math.sin(T.ry), base = T.y + (o.floor ?? .12) + .015; let taken = 0, num = 0;
-  return { mesh: m, get count() { return num; },
-    update() { const d = core.drops; if (taken >= d.length) return; for (; taken < d.length && num < M; taken++) { const e = d[taken], h = e.h, h2 = (h * 7.13) % 1, k = e.kind; O.position.set(T.x + e.x * c + e.z * s + (h - .5) * .8, base + (k === 0 ? 0 : .005), T.z - e.x * s + e.z * c + (h2 - .5) * .8); O.rotation.set(0, h * 6.283, 0);
-        if (k === 0) { O.scale.set(.6 + h2 * .4, .06 + h * .07, .42 + h * .3); col.set(e.role === ROLE.BEARER ? '#1a3a7a' : e.role === ROLE.GUARD ? (h2 < .5 ? '#b9b09a' : '#15121a') : CLOTH[(h * 977 | 0) % CLOTH.length]); } // a cloak
-        else if (k === 1) { O.scale.set(.11, .03, .26); col.set('#3a2616'); } // a sandal
-        else if (k === 2) { O.scale.set(.07, .015, .42 + h * .2); col.set(PLUME[(h * 991 | 0) % PLUME.length]); } // a feather
-        else { O.scale.set(.9, .1, 1.7); col.set(h2 < .5 ? '#a01c28' : '#c8962a'); } // a standard
-        O.updateMatrix(); m.setMatrixAt(num, O.matrix); m.setColorAt(num, col); num++; } m.count = num; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; },
-    dispose() { G.scene.remove(m); g.dispose(); } };
+  const k = [.45, 1, 1.8][clamp(G.quality | 0, 0, 2)], L = createLitterfall({ cloak: 340 * k | 0, rag: 200 * k | 0, sandal: 420 * k | 0, feather: 300 * k | 0, standard: 40, disc: 60 }, o), c = Math.cos(T.ry), s = Math.sin(T.ry), base = T.y + (o.floor ?? .12) + .015; let taken = 0;
+  return { mesh: L.mesh, get count() { return L.count; }, reset() { taken = 0; L.clear(); },
+    update() { const d = core.drops; for (; taken < d.length; taken++) { const e = d[taken], h = e.h, h2 = (h * 7.13) % 1, h3 = (h * 31.7) % 1, x = T.x + e.x * c + e.z * s + (h - .5) * .8, z = T.z - e.x * s + e.z * c + (h2 - .5) * .8; let k = FOR[e.kind]; if (k === 'cloak' && h2 < .35) k = 'rag'; if (k === 'sandal' && e.role === ROLE.PLATE && h2 < .5) k = 'disc';
+        L.put(k, x, base, z, h * 6.283, k === 'sandal' ? '#4a3220' : k === 'feather' ? PLUME[(h * 991 | 0) % PLUME.length] : k === 'disc' ? (h2 < .3 ? '#b9b6ae' : '#c8913a') : k === 'standard' ? (h2 < .5 ? '#6a1620' : '#8c6a2a') : e.role === ROLE.BEARER ? '#1f2f4f' : e.role === ROLE.GUARD ? (h2 < .7 ? '#8f8672' : '#1b181c') : CLOTH[(h * 977 | 0) % CLOTH.length], (k === 'feather' ? .7 : .85) + h3 * .4); if (k === 'sandal' && h3 < .25) L.put('sandal', x + .2 * h, base, z + .24, h * 6.283 + 1.7 * h2, '#4a3220', 1); } },
+    dispose: L.dispose };
 }
 export function createWear(core, T, o = {}) {
   const S = 256, W = 240, H = 228, acc = new Float32Array(S * S), data = new Uint8Array(S * S), tex = new THREE.DataTexture(data, S, S, THREE.RedFormat, THREE.UnsignedByteType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;

@@ -77,7 +77,7 @@ export const sunrise = {
     const sc = L.state.sc, C = L.state.C, edge = { x: -63.5, y: groundH(-63.5, -389), z: -389 }; L.objective('Walk to the edge', edge); await L.reach(edge.x, edge.z, 4.5);
     L.objective('', null); C.ignite(1, 12); tw({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }, 14); let k = .75; sc.tick(dt => { if (k > .42) { k -= dt * .03; C.smoke(k); } });
     const seen = await play_sunrise(L, { x: edge.x, z: edge.z, land: { x: edge.x, z: edge.z, yaw: .12, y: gy(edge.x, edge.z) }, onEnd() { G.sky.set({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }); C.ignite(1, 0); } });
-    if (seen !== 'watched') { const give = vista({ yaw: .25, pitch: .1, dist: 9, fov: 52, height: 1.2, pace: 1.5 }); await L.wait(6); await L.say(...S.sunrise); give(); } L.unlock('ceques'); G.audio.music('cusco_glory', { fade: 6 });
+    if (seen === 'instant' || seen === 'error') { const give = vista({ yaw: .25, pitch: .1, dist: 9, fov: 52, height: 1.2, pace: 1.5 }); await L.wait(6); await L.say(...S.sunrise); give(); } L.unlock('ceques'); G.audio.music('cusco_glory', { fade: 6 });
     // the way down: people have come out onto the fields to look, and no one calls out
     const line = { x: -85, y: groundH(-85, -213), z: -213 }; sc.find(line, 'Look along the line of stones', async () => { const back = vista({ look: { x: 110, y: 170, z: 464 }, pitch: -.05, dist: 5, fov: 40, pace: 1.5 }); await L.wait(6); L.unlock('calendar'); back(); }, { r: 3.4 });
     L.objective('Go down to the city', { x: -62.4, y: .1, z: -116 }); await L.reach(-62.4, -119, 5);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G, rng, clamp, lerp, smooth } from '../core/ctx.js';
 import { fbm, noise2, ridged } from '../core/noise.js';
 import { pathDist } from '../world/terrain.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat, tex } from '../render/materials.js';
 import * as P from '../world/props.js';
 import { PRESETS } from '../render/sky.js';
@@ -14,7 +15,7 @@ Object.assign(PRESETS.gallo, { time: 16.9, cloud: 0.9, deck: 0.72, cirrus: 0, ba
 /** the shared sea's breakers are one flat white shape: break them into lace, thin where the wave has spent itself */
 export function calmSea() {
   const w = G.terrain?.group.getObjectByName('water'), m = w?.material, tag = 'foam = clamp(foam * wP.y, 0., 1.);'; if (!m || m.userData.lace || !m.fragmentShader.includes(tag)) return; m.userData.lace = true;
-  m.fragmentShader = m.fragmentShader.replace(tag, `{ float fa = texture2D(gtZ, p * .21 + vec2(t * .012, -t * .009)).g, fb = texture2D(gtZ, p * mat2(.37, .22, -.22, .37) - t * .013).g, fc_ = texture2D(gtZ, p * .043 + t * .004).r, fd_ = texture2D(gtZ, p * mat2(.9, .5, -.5, .9)).r; float web_ = 1. - smoothstep(.02, .30, min(fa, fb * 1.15)); foam = smoothstep(.02, 1., foam) * clamp(web_ * .95 + smoothstep(.56, .80, fc_ * .7 + fd_ * .3) * .9 - .06, 0., 1.) * mix(1., .62, smoothstep(40., 160., D)) * .85; }\n  ` + tag); m.needsUpdate = true;
+  m.fragmentShader = m.fragmentShader.replace(tag, `{ float fa = texture2D(gtZ, p * .21 + vec2(t * .012, -t * .009)).g, fb = texture2D(gtZ, p * mat2(.37, .22, -.22, .37) - t * .013).g, fc_ = texture2D(gtZ, p * .043 + t * .004).r, fd_ = texture2D(gtZ, p * mat2(.9, .5, -.5, .9)).r; float web_ = 1. - smoothstep(.02, .30, min(fa, fb * 1.15)); foam = smoothstep(.02, 1., foam) * clamp(web_ * .95 + smoothstep(.56, .80, fc_ * .7 + fd_ * .3) * .9 - .06, 0., 1.) * mix(1., .30, smoothstep(25., 130., D)) * .8; }\n  ` + tag); m.needsUpdate = true;
 }
 
 /** the way up, [x, z, y]: ravine, stream, log, rock step, ridge, crown */
@@ -41,12 +42,12 @@ export function height(x, z) {
   // the stream gorge the log lies across
   { const c = Math.cos(gorge.ang), s = Math.sin(gorge.ang), u = (x - gorge.x) * c + (z - gorge.z) * s, v = -(x - gorge.x) * s + (z - gorge.z) * c, w = 1 - smooth(1.7, 3.6, Math.abs(u + 1.4 * Math.sin(v / 9))); h -= w * (1 - smooth(20, 32, Math.abs(v))) * 5.2; }
   // crown of the hill: a bare shelf of rock, and the drop to the strait
-  const dc = Math.hypot(x - TOP.x, z - TOP.z); h = lerp(48.6, h, smooth(6, 12, dc)); if (de < 9) h *= smooth(-0.5, 7.5, de) ** 0.55;
+  const dc = Math.hypot(x - TOP.x, z - TOP.z); h = Math.min(h, lerp(48.3 - 0.16 * Math.max(0, dc - 7), h, smooth(24, 40, dc))); h = lerp(48.6, h, smooth(6, 12, dc)); if (de < 9) h *= smooth(-0.5, 7.5, de) ** 0.55;
   return h;
 }
 export const terrain = {
-  size: 440, segments: 384, height, palette: { base: 'jungle', sand: ['#77786a', '#a09f88', '#c4c1a4'], rock: ['#1d2624', '#394541', '#68736a'] },
-  water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, foamColor: '#d5e0d8', beach: 2.1 },
+  size: 440, get segments() { return [200, 288, 352][G.quality] ?? 288; }, height, palette: { base: 'jungle', sand: ['#77786a', '#a09f88', '#c4c1a4'], rock: ['#1d2624', '#394541', '#68736a'] },
+  water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
   splat(x, z, h, slope, n) {
     const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
     if (dn < 30 && h > -3 && Math.abs(x + 4) < 92) { o.sand = 1 - smooth(21, 29, dn + n * 6); o.rock = 0; o.dirt = smooth(20, 27, dn + n * 5) * 0.9; o.grass = smooth(24, 31, dn + n * 6); }
@@ -89,22 +90,30 @@ export const SPOT = {
   dead: [-14, 20.5], ruiz: [1, 17.5], fire: [-66, 14], water: [21.5, 24.5], line: [-2, 9.5], boats: [[-9, -1.2, 0.25], [2, -1.6, -0.2], [12, -1.0, 0.1]], ship: [6, -92], hut: [-6, 60], shellRocks: [[45, 1.5], [49, 3.5], [53.5, 1], [57, 4], [50.5, 6.5], [60, 2]],
 };
 export function dress(L) {
-  const put = (o, x, d, ry = 0) => P.put(L, o, x, Z(x, d), ry), S = SPOT;
+  const still = [], keep = o => { still.push(o); return o; }, put = (o, x, d, ry = 0) => { P.put(L, o, x, Z(x, d), ry); return keep(o); }, pl = (o, x, z, ry) => { P.put(L, o, x, z, ry); return keep(o); }, S = SPOT;
   for (const [x, d, ry] of [...S.shelters, ...S.sick, [S.molina[0], S.molina[1], S.molina[2]]]) { put(P.palm_shelter(), x, d, ry); put(P.bed({ kind: 'mat' }), x - 0.5, d + 0.1, ry + 0.1); }
   // what a company of eighty owns after a year
   put(P.barrel({ lying: true, open: true }), -25, 19, 0.8); put(P.barrel({ open: true }), -31.5, 20.3, 0); put(P.crate({ open: true }), -19, 19.6, 0.4); put(P.rope_coil(), -26.5, 19.6, 0); put(P.basket({ fill: 'maize' }), -30.6, 20.9, 0); put(P.sack(), -33, 20.2, 1); put(P.sack(), -18, 20.8, 2);
-  put(P.weapon_rack(), -38.5, 19.2, 2.6); put(P.campfire({ lit: false }), -26, 17.5, 0); put(P.campfire({ lit: true, size: 0.7 }), S.molina[0] + 1.4, S.molina[1] - 1.8, 0);
-  put(P.campfire({ lit: true, size: 1.2 }), S.fire[0], S.fire[1], 0); for (const [dx, dd, ry] of [[-2.2, 0.6, 1.2], [1.8, 1.6, -0.5], [0.4, -2.3, 1.7]]) { const l = G.flora.place('log', S.fire[0] + dx, Z(S.fire[0] + dx, S.fire[1] + dd), { scale: 0.8, ry, collide: true }); void l; }
+  put(P.weapon_rack(), -38.5, 19.2, 2.6); put(P.campfire({ lit: false }), -26, 17.5, 0); P.put(L, P.campfire({ lit: true, size: 0.7 }), S.molina[0] + 1.4, Z(S.molina[0] + 1.4, S.molina[1] - 1.8), 0);
+  P.put(L, P.campfire({ lit: true, size: 1.2 }), S.fire[0], Z(S.fire[0], S.fire[1]), 0); for (const [dx, dd, ry] of [[-2.2, 0.6, 1.2], [1.8, 1.6, -0.5], [0.4, -2.3, 1.7]]) { const l = G.flora.place('log', S.fire[0] + dx, Z(S.fire[0] + dx, S.fire[1] + dd), { scale: 0.8, ry, collide: true }); void l; }
   // the two from the night, and the ones before them
   put(P.corpse_cover({ c: '#5b4a3a', cross: false }), S.dead[0], S.dead[1], 0.3); put(P.corpse_cover({ c: '#6d5b47', cross: false }), S.dead[0] + 1.5, S.dead[1] + 0.2, 0.42);
   for (let i = 0; i < 9; i++) { const x = -78 - (i % 5) * 2.1 + (i > 4 ? 1 : 0), d = 21 + (i > 4 ? 2.4 : 0); put(P.cross({ h: 1.25 + (i % 3) * 0.12, cairn: i % 2 === 0 }), x, d, 0.1 * (i % 3) - 0.1); }
   // Ruiz's seat, the drip, the lookout's roof and the cross somebody put up there in better weather
   G.flora.place('log', S.ruiz[0] + 0.5, Z(S.ruiz[0], S.ruiz[1]) + 0.32, { scale: 1.0, ry: 0.06, collide: false });
-  P.put(L, P.palm_shelter(), TOP.x - 7, TOP.z - 4.5, 0.6); P.put(L, P.cross({ h: 4.2, cairn: true }), TOP.x + 2.5, TOP.z - 3.2, -0.9);
+  pl(P.palm_shelter(), TOP.x - 7, TOP.z - 4.5, 0.6); pl(P.cross({ h: 4.2, cairn: true }), TOP.x + 2.5, TOP.z - 3.2, -0.9);
   // the islanders left rather than share it: one house in the trees, its fire cold, a pot, a canoe hauled up and never fetched
-  const [hx, hz] = S.hut; P.put(L, P.hut_coastal(), hx, hz, 2.2); P.put(L, P.pot_aribalo({ h: 0.55, c: '#8a4a2c' }), hx + 2.6, hz - 1.2, 0); P.put(L, P.campfire({ lit: false }), hx + 2.2, hz - 3, 0); P.put(L, P.basket({ fill: 'chili' }), hx + 3.3, hz - 2.2, 0);
+  const [hx, hz] = S.hut; pl(P.hut_coastal(), hx, hz, 2.2); pl(P.pot_aribalo({ h: 0.55, c: '#8a4a2c' }), hx + 2.6, hz - 1.2, 0); pl(P.campfire({ lit: false }), hx + 2.2, hz - 3, 0); pl(P.basket({ fill: 'chili' }), hx + 3.3, hz - 2.2, 0);
+  bake(L, still);
   // the log over the stream gorge: a walkable beam
   { const c = Math.cos(gorge.ang), s = Math.sin(gorge.ang), len = 10.5, y = Math.min(height(gorge.x - c * 5, gorge.z - s * 5), height(gorge.x + c * 5, gorge.z + s * 5)) - 0.1, geo = new THREE.CylinderGeometry(0.42, 0.52, len, 12, 8), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getY(i); p.setX(i, p.getX(i) * (1 + 0.08 * Math.sin(a * 2.1)) + 0.06 * Math.sin(a * 0.9)); } geo.computeVertexNormals(); geo.rotateX(Math.PI / 2);
     const m = new THREE.Mesh(geo, mat({ color: '#5a4a38', map: tex.get('bark'), rough: 0.9 })); m.castShadow = m.receiveShadow = true; const yaw = Math.atan2(c, s); L.add(m, gorge.x, y, gorge.z, yaw); G.world.addBox({ x: gorge.x, y: y - 0.5, z: gorge.z, w: 0.6, h: 0.98, d: len, ry: yaw, tag: 'beam' }); LOG.y = y + 0.48; LOG.yaw = yaw; }
 }
 export const LOG = { y: 0, yaw: 0 };
+
+/** everything above that will never move again: one mesh per material per stretch of beach */
+function bake(L, objs) {
+  const bins = new Map(), m4 = new THREE.Matrix4(); for (const o of objs) { o.updateWorldMatrix(true, true); const cell = Math.round(o.position.x / 34) + ',' + Math.round(o.position.z / 60), take = []; o.traverse(c => { if (c.isMesh && !c.isSkinnedMesh && !c.isInstancedMesh && !Array.isArray(c.material) && c.visible && !c.material.transparent) take.push(c); });
+    for (const c of take) { let g = c.geometry.clone().applyMatrix4(m4.copy(c.matrixWorld)); if (g.index) g = g.toNonIndexed(); g.morphAttributes = {}; const key = cell + '|' + c.material.uuid + '|' + Object.keys(g.attributes).sort().map(k => k + g.attributes[k].itemSize).join() + '|' + c.castShadow; if (!bins.has(key)) bins.set(key, { mat: c.material, cast: c.castShadow, gs: [], from: [] }); const b = bins.get(key); b.gs.push(g); b.from.push(c); } }
+  for (const b of bins.values()) { const g = mergeGeometries(b.gs); if (!g) continue; const m = new THREE.Mesh(g, b.mat); m.castShadow = b.cast; m.receiveShadow = true; m.name = 'camp'; L.group.add(m); for (const c of b.from) c.removeFromParent(); }
+}

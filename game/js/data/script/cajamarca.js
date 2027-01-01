@@ -50,6 +50,12 @@ export default {
     ['juan', "And?", { mood: 'neutral' }],
     ['pizarro', "And I still have the horses where they are.", { mood: 'closed' }],
   ],
+  // Xerez, the secretary, writing by a brazier. OPTIONAL. In Seville in 1534 he printed the comparison: the Romans came in the same numbers or nearly,
+  // over known ground, and were paid. Here he only has the draft.
+  post_xerez: [
+    ['Xerez', "I have been comparing us with the Romans. They were never so few. Also, they were paid.", { mood: 'neutral' }],
+    ['pizarro', "Don't read that to the men.", { mood: 'closed' }],
+  ],
   // CONFESSION. A storeroom with one candle; the friar on an upturned jar, face turned away, as is done. Play the sacrament straight.
   // Seal and form matter: this is what a confession looks like. It is the measure for everything said in the dark between chapters.
   confess_open: [
@@ -224,8 +230,8 @@ export default {
     title: "Santiago!",
     happened: "Atahualpa entered the square at Cajamarca near sunset on 16 November 1532 with five or six thousand attendants. Fray Vicente de Valverde spoke to him through an interpreter and gave him a book; he threw it down. Guns, trumpets and horsemen broke from the halls. It lasted a little over half an hour. No Inca in the square is said to have raised a weapon. The bearers held up the litter until they were cut down and others took their places. Pizarro, pulling Atahualpa from it, was cut on the hand by one of his own men: the only Spanish wound recorded. Most accounts say no one on their side died. Estete says one did: a Black man, whom he does not name. The dead were counted at anything from two thousand to eight.",
     disputed: "Nearly every detail of the exchange: who interpreted, whether the book was a Bible or a breviary, what was said. That he held it to his ear is in no eyewitness; the silent book is first told by Gómara, who was never in Peru. Where Pizarro waited, how many guns there were, and whether the attendants carried hidden slings.",
-    invented: "The talk at the posts, the confession, and the words lost in translation, though Betanzos heard from lords beside the litter that the message was badly garbled. That Pizarro hoped to coax him indoors is in Trujillo, the supper in Hernando Pizarro's letter, and the request that horses be tied and the Spaniards keep out of sight in Cieza. 'Three and one are four' is Garcilaso's, and late. The halls are drawn larger than they were.",
-    sources: ["docs/research/03", "docs/research/12, sections 5-6", "Estete, c. 1535", "Cieza de León", "Xerez, 1534", "Mena, 1534", "Hernando Pizarro, letter of 1533", "Diego de Trujillo, 1571", "Pedro Pizarro, 1571", "Betanzos, 1550s", "MacCormack, 'Atahualpa y el libro', 1988"],
+    invented: "The talk at the posts, the confession, and the words lost in translation, though Betanzos heard from lords beside the litter that the message was badly garbled. That Pizarro hoped to coax him indoors is in Trujillo, the supper in Hernando Pizarro's letter, and the request that horses be tied and the Spaniards keep out of sight in Cieza. 'Three and one are four' is Garcilaso's, and late. The comparison with the Romans is the argument of Xerez's printed prologue; that he tried it on his captain is ours. The halls are drawn larger than they were.",
+    sources: ["docs/research/03", "docs/research/12, sections 5-6", "Estete, c. 1535", "Cieza de León", "Xerez, 1534", "Mena, 1534", "Hernando Pizarro, letter of 1533", "Diego de Trujillo, 1571", "Pedro Pizarro, 1571", "Betanzos, 1550s", "MacCormack, 'Atahualpa y el libro', 1988", "docs/research/14_new_rome"],
     quote: { text: "make fortresses of their hearts, for that they had no others", by: "Pizarro to his men, as reported by Xerez" },
   },
 };

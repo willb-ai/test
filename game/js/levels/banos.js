@@ -8,6 +8,7 @@ import { PRESETS } from '../render/sky.js';
 import { createPlayer, createMount } from '../game/player.js';
 import { INTERLUDES, reply } from '../data/script/index.js';
 import { banosTerrain, buildBanos, BANOS_SKY, toWorld } from '../world/hero_banos.js';
+import { play_causeway, play_ranks, play_veil, play_fires } from '../cinema/banos.js';
 import { S, createHandling, pillion, unpillion, beat, bark, muzzle } from './banos_ride.js';
 const V3 = THREE.Vector3, PI = Math.PI, WEST = -PI / 2, EAST = PI / 2;
 const W = (x, z, y = 0) => { const w = toWorld(x, z, y); return [w.x, w.y, w.z]; }, local = p => ({ x: -90 - p.z, z: p.x - 20 }); // court-local <-> world
@@ -18,16 +19,31 @@ let X = null; // everything that dies with a stage restart
 function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart = 'pillion', amb = 'puna_wind' } = {}) {
   const B = L.B;
   if (fresh) {
-    X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); B.veil(0); B.populate({ night, army, guards: true, n: army ? [7000, 19000, 26000][G.quality | 0] ?? 19000 : undefined }); if (army) lane(L, night);
-    const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = .55; p.canAim = false; p.canLock = false; if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
-    L.tick(dt => { B.update(dt); if (X) X.t += dt; }); X.H = createHandling(L); discoveries(L); G.audio?.ambience?.(amb);
-    for (let i = 0; i < riders; i++) { const r = i >> 1, s = i % 2 ? 1 : -1, x = at.x - Math.sin(yaw) * (5 + r * 3.4) + Math.cos(yaw) * s * 1.3, z = at.z - Math.cos(yaw) * (5 + r * 3.4) - Math.sin(yaw) * s * 1.3; const a = L.ensure('jin' + i, { cast: 'jinete', faction: 'spain', x, z, yaw }); a.nonCombat = true; createMount({ id: 'jh' + i, x, z, yaw, coat: ['bay', 'chestnut', 'grey', 'dun', 'black', 'bay'][i % 6], rider: a, rideable: false }); a.follow(p, { dist: 5 + r * 3.4, side: s * 1.3, speed: 9 }); X.riders.push(a); }
+    X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); B.veil(0); B.populate({ night, army, guards: true, n: army ? [6000, 9500, 20000][G.quality | 0] ?? 9500 : undefined }); if (army) lane(L, night);
+    G.combat?.setRules?.({ noAttack: true, invincible: true }); thin(L, at.x > 150 || !army, night);
+    const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = .55; p.canAim = false; p.canLock = false; if (!night) p.dismount = () => {}; // an ambassador does not get down if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
+    L.tick(dt => { B.update(dt); if (X) X.t += dt; lods(); }); X.H = createHandling(L); discoveries(L); G.audio?.ambience?.(amb);
+    for (let i = 0; i < riders; i++) { const r = i >> 1, s = i % 2 ? 1 : -1, x = at.x - Math.sin(yaw) * (9 + r * 3.4) + Math.cos(yaw) * s * 1.3, z = at.z - Math.cos(yaw) * (9 + r * 3.4) - Math.sin(yaw) * s * 1.3; const a = L.ensure('jin' + i, { cast: 'jinete', faction: 'spain', x, z, yaw }); a.nonCombat = true; createMount({ id: 'jh' + i, x, z, yaw, coat: ['bay', 'chestnut', 'grey', 'dun', 'black', 'bay'][i % 6], rider: a, rideable: false }); a.follow(p, { dist: 9 + r * 3.4, side: s * 1.3, speed: 9 }); X.riders.push(a); }
     G.banos = { X, B, L }; // for tests
   }
   const p = G.player, m = L.ensure('martinillo', { cast: 'martinillo', faction: 'spain', x: at.x + 1, z: at.z + 1, yaw, weapon: null, offhand: null }); m.nonCombat = true;
   if (mart === 'pillion') { if (p.horse && m.pillion !== p.horse) pillion(m, p.horse); } else if (mart) { if (m.anchor) unpillion(m, mart.x, mart.z, mart.yaw ?? yaw); else if (fresh) m.place(mart.x, mart.z, mart.yaw ?? yaw); m.human?.expression?.('fear'); }
   return p;
 }
+/** what need not be drawn twice, or so finely: paving and far ranks throw no shadow worth a second pass, and the terraces seen from a quarter mile are a coarser cloth */
+function thin(L, close, night) {
+  const T = L.B.parts?.terraces, q = G.quality | 0; if (T) {
+    const g = T.geometry, U = T.userData; if (!U.fine) { const P = g.attributes.position, nx = (() => { let i = 1; while (i < P.count && P.getX(i) > P.getX(i - 1)) i++; return i; })(), nz = P.count / nx | 0, st = 4, ix = []; U.fine = g.index; const ok = new Set(g.index.array); for (let j = 0; j + st < nz; j += st) for (let i = 0; i + st < nx; i += st) { const a = j * nx + i, b = a + st, c = a + st * nx, d = c + st; if (ok.has(a) && ok.has(d)) ix.push(a, c, b, b, c, d); } U.coarse = new THREE.BufferAttribute(new Uint32Array(ix), 1); }
+    g.setIndex(close ? U.fine : U.coarse); T.castShadow = close && !night && q > 0; }
+  let t = 0, n = 0; L.tick(dt => { if ((t -= dt) > 0) return; t = 1.5; if (++n > 12) return false; L.group.traverse(o => { if (o.isMesh && o.castShadow && (o.name === 'caster' || o.userData.roadPiece || within(o, 'road'))) o.castShadow = false; }); G.crowd?.root?.traverse(o => { if (o.isMesh && o.castShadow && (/tent/.test(o.name) || (q < 2 && /:mid$/.test(o.name)))) o.castShadow = false; }); });
+}
+const within = (o, name) => { for (let i = 0; o && i < 4; i++, o = o.parent) if (o.name === name) return true; return false; };
+// full faces for the film shots, the lighter figure while you ride: nobody is nearer than five metres to the lens then
+function lods() {
+  const play = G.mode === 'play', c = G.camera.position, f = (a, lo) => { const h = a?.human; if (h && 'forceLod' in h || h?.meshes || h) { const d = Math.hypot(a.pos.x - c.x, a.pos.z - c.z); h.forceLod = play ? (d > 30 ? 3 : d > 13 ? 2 : lo) : undefined; } };
+  f(G.player, 1); for (const a of X?.riders || []) f(a, 1); f(L0('hernando'), 1); f(L0('martinillo'), 1);
+}
+const L0 = id => G.L?.actor(id);
 // the lane itself: four more files each side of the royal road, shoulder to shoulder for its whole length, so that from the saddle there is no end to them
 function lane(L, night) {
   const B = L.B, pts = B.path.filter(q => q.s > 300 && q.x > -34 && q.z > 34 && q.x < 200), cr = G.crowd; if (!cr?.add || pts.length < 4) return;
@@ -40,6 +56,8 @@ const FINDS = [
   { id: 'chicha', x: 112, z: -97, r: 9, text: "Jars as tall as a boy, sweating. Beer, by the smell." },
 ];
 function discoveries(L) { const seen = L.state.finds ||= {}; L.tick(() => { const p = G.player; if (!p || G.mode !== 'play') return; for (const f of FINDS) if (!seen[f.id] && Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < f.r) { seen[f.id] = 1; L.unlock(f.id); G.audio?.stinger?.('discovery'); L.toast(f.text); } }); }
+/** the men behind, back in their file after a film or a cut */
+function regroup(yaw) { const p = G.player; (X.riders || []).forEach((a, i) => { const r = i >> 1, s = i % 2 ? 1 : -1, k = 9 + r * 3.4, x = p.pos.x - Math.sin(yaw) * k + Math.cos(yaw) * s * 1.3, z = p.pos.z - Math.cos(yaw) * k - Math.sin(yaw) * s * 1.3; (a.horse || a).place(x, z, yaw); }); p.resetCamera?.(yaw, .14); }
 const cam = (L, o) => L.guard(L.cam.shot(o));
 const music = id => G.audio?.music?.(id, { fade: 3 });
 const lz = () => local(G.player.pos).z, lx = () => local(G.player.pos).x;
@@ -47,7 +65,7 @@ const lz = () => local(G.player.pos).z, lx = () => local(G.player.pos).x;
 // ------------------------------------------------------------------ the people of the court (real humans; the four hundred are crowd)
 function courtCast(L, { veil = 0, hernando = false } = {}) {
   const an = L.B.anchors, C = X.court = {}; L.B.veil(veil);
-  const mk = (id, cast, a, { stance, clip, mood } = {}) => { if (!a) return null; const k = L.ensure(id, { cast, faction: 'neutral', x: a.x, z: a.z, yaw: a.yaw, weapon: null, offhand: null }); k.ghost = true; k.noGravity = true; k.nonCombat = true; k.place(a.x, a.z, a.yaw, a.y); k.pos.y = a.y; if (stance) k.anim?.setStance?.(stance); if (clip) opt(() => k.play(clip, { loop: true, fade: 0 })); if (mood) k.human?.expression?.(mood); return k; };
+  const mk = (id, cast, a, { stance, clip, mood } = {}) => { if (!a) return null; const k = L.ensure(id, { cast, faction: 'neutral', x: a.x, z: a.z, yaw: a.yaw, weapon: null, offhand: null }); k.ghost = true; k.noGravity = true; k.nonCombat = true; k.noTrample = true; k.place(a.x, a.z, a.yaw, a.y); k.pos.y = a.y; if (stance) k.anim?.setStance?.(stance); if (clip) opt(() => k.play(clip, { loop: true, fade: 0 })); if (mood) k.human?.expression?.(mood); return k; };
   C.ata = mk('ata', 'atahualpa', an.throne, { stance: 'sit', clip: 'sit_throne', mood: 'neutral' });
   C.veilW = (an.veilWoman || []).map((a, i) => mk('vw' + i, 'mamacona', a, { mood: 'closed' }));
   C.women = (an.women || []).slice(0, 4).map((a, i) => mk('w' + i, 'aclla', a, { stance: 'kneel', mood: 'closed' }));
@@ -78,16 +96,17 @@ const orders = {
     const an = L.B.anchors, p = G.player, H = X.H, piz = L.actor('piz');
     if (!L.state.intro) { L.state.intro = 1; L.cutscene(true); await L.guard(G.ui.interlude(INTERLUDES.banos)); G.ui.chapter(L.def.meta); await L.wait(1.2); }
     L.cutscene(true); music(null); await cam(L, { from: [p.pos.x + 6.5, p.pos.y + 1.5, p.pos.z - 7.5], to: [p.pos.x + 5.2, p.pos.y + 1.6, p.pos.z - 6.4], look: () => [p.pos.x - .4, p.pos.y + 1.45, p.pos.z - .5], fov: 38, dur: 2.5 });
-    await beat(L, 'orders'); opt(() => G.sky.tween({ weather: 'clear' }, 6)); L.cutscene(false);
-    H.zone({ cap: 7.4, T: 0 }); L.objective('Ride out along the causeway', { x: -36, y: 2, z: 172 }); G.ui.hint('{block} takes up the reins. {sprint} lets him go.', 7); music('cajamarca_eve');
-    await L.reach(an.start.x + 60, 172, 9); bark('ride', X.riders[0]);
-    await L.until(() => p.pos.x > -215); await beat(L, 'causeway', { walk: true });
+    await beat(L, 'orders'); await L.fade(true, .6); L.cutscene(false);
+    await play_causeway(L, { land: { x: -262, z: 172, yaw: EAST }, onEnd() { G.sky.set(BANOS_SKY.day); regroup(EAST); L.remove('piz'); } }); if (G.ui.faded) G.ui.fade(false, .6);
+    H.zone({ cap: 7.4, T: 0 }); L.objective('Ride out along the causeway', { x: -36, y: 2, z: 172 }); music('cajamarca_eve');
+    G.ui.hint('{block} takes up the reins. {sprint} lets him go.', 7);
+    await L.until(() => p.pos.x > -236); await beat(L, 'causeway', { walk: true });
     // marsh birds get up as the column passes
     opt(async () => { const { flock } = await import('../chars/animals.js'); const f = flock('ibis', 16, { x: -150, z: 196, r: 26, h: 7 }); if (f?.root) L.addDyn(f.root); X.birds = f; });
     await L.until(() => p.pos.x > -118);
     // first sight of it: the plain ahead is not a plain
-    p.setCameraMode?.('vista', { yaw: EAST - .25, pitch: -.03, dist: 9, fov: 74, pace: 3.2, side: -1.5 }); music(null); G.audio?.stinger?.('vista'); await L.wait(6.5);
-    p.setCameraMode?.('follow'); bark('ride', X.riders[1]); // "Count the tents..."
+    p.setCameraMode?.('vista', { yaw: EAST - .25, pitch: -.03, dist: 9, fov: 74, pace: 3.2, side: -1.5 }); music(null); G.audio?.stinger?.('vista'); await L.wait(5.5);
+    p.setCameraMode?.('follow'); G.ui.bark(X.riders[1], S.barks.ride[2], 3.4); // "Count the tents..."
     await L.reach(-36, 172, 10);
   },
 };
@@ -99,13 +118,11 @@ const ranks = {
   async run(L) {
     const B = L.B, an = B.anchors, p = G.player, H = X.H, mid = an.ranksMid;
     music(null); G.audio?.ambience?.('puna_wind');
+    await play_ranks(L, { land: { x: -34, z: 172, yaw: EAST }, onEnd() { regroup(EAST); } }); L.unlock('ranks'); H.T = .1;
     // one captain stands a pace into the lane to look at the animal. Nothing else in eighty thousand moves.
     const cp = B.pathAt(B.path.find(q => q.x > 118 && q.z < 166)?.s ?? 500), capt = L.ensure('lanecapt', { cast: 'inca_captain', faction: 'neutral', x: cp.x + Math.cos(cp.yaw) * 3.1, z: cp.z - Math.sin(cp.yaw) * 3.1, yaw: cp.yaw + PI / 2 }); capt.nonCombat = true; capt.ghost = true; opt(() => capt.anim.lookAt?.(p));
-    H.zone({ walk: true, walkCap: 2.2, jog: 4.2, settle: .03, stress: (q, m) => .034 + .26 * smooth(15, 4, Math.hypot(q.x - capt.pos.x, q.z - capt.pos.z)) });
-    L.objective('Hold him at a walk', an.fordNear, '{block}: take up the reins'); G.ui.hint('Watch his breath. {block} to take up the reins.', 7);
-    await L.until(() => p.pos.x > 6);
-    // the lens goes up and shows what you are riding into
-    p.setCameraMode?.('vista', { yaw: EAST - .18, pitch: .3, dist: 21, fov: 66, pace: null }); L.unlock('ranks'); await L.wait(11); p.setCameraMode?.('follow');
+    H.zone({ walk: true, walkCap: 2.3, jog: 4.2, settle: .03, stress: (q, m) => .034 + .26 * smooth(15, 4, Math.hypot(q.x - capt.pos.x, q.z - capt.pos.z)) });
+    L.objective('Hold him at a walk', an.fordNear); G.ui.hint('Watch his breath. {block} to take up the reins.', 7);
     await L.until(() => Math.hypot(p.pos.x - mid.x, p.pos.z - mid.z) < 14 || p.pos.z < mid.z - 10);
     await beat(L, 'ranks', { walk: true, who: w => w === 'jinete' ? X.riders[0] : null }); await L.wait(1.6); await beat(L, 'ranks_answer', { walk: true });
     // somewhere behind the tents a shell trumpet, once. Not for you.
@@ -171,19 +188,17 @@ const court = {
     cam(L, { from: W(-3.2, 7.4, 2.0), to: W(-3.0, 7.0, 2.0), look: () => [p.pos.x, p.pos.y + 2.1, p.pos.z + .9], fov: 34, dur: 6 }); await beat(L, 'veil_untranslated');
     L.cutscene(false);
     // ---- nothing. Steam. A bird. Keep him standing.
-    H.zone({ still: true, cap: 0, settle: 0, stress: () => .17, T: .2 }); L.objective('Keep him still', null, '{block}: take up the reins'); await L.wait(7); L.toast(S.barks.court[1]); await L.wait(6.5);
+    H.zone({ still: true, cap: 0, settle: 0, stress: () => .17, T: .2 }); L.objective('Keep him still', null); await L.wait(7); L.toast(S.barks.court[1]); await L.wait(6.5);
     if (H.creep > 1.2) bark('horse', p);
     L.cutscene(true); L.objective('', null); cam(L, { from: W(7.5, -9, 2.6), to: W(7, -8.4, 2.6), look: () => [C.noble.pos.x, C.noble.pos.y + 1.5, C.noble.pos.z], fov: 30, dur: 6 }); await beat(L, 'veil_silence'); L.cutscene(false);
     // ---- hooves: the brother
     H.zone({ still: true, cap: 0, settle: 0, stress: () => .1 }); G.audio?.sfx?.('horse_gallop', { vol: .8 }); const arr = hernandoIn(L, false); H.T = Math.min(.9, H.T + .3);
     await L.guard(Promise.race([arr, new Promise(r => setTimeout(r, 30000))])); const hern = L.actor('hernando'); if (Math.hypot(hern.pos.x - an.parley2.x, hern.pos.z - an.parley2.z) > 3) hern.horse.place(an.parley2.x, an.parley2.z, WEST);
     L.cutscene(true); p.place(an.parley.x, an.parley.z, WEST); cam(L, { from: W(3.4, 9.6, 1.9), to: W(2.6, 9.2, 1.9), look: () => [hern.pos.x, hern.pos.y + 1.0, hern.pos.z], fov: 36, dur: 6 }); await beat(L, 'hernando_arrives');
-    // ---- the veil comes down: a hand, the ear-spool, the fringe, the ground; then he looks up. Held longer than is comfortable.
+    // ---- the veil comes down (cinema/banos.js): a hand, the fringe, the ground; then he looks up
+    L.cutscene(false); await play_veil(L, { land: { x: an.parley.x, z: an.parley.z, yaw: WEST }, onEnd() { B.veil(1); hern.horse?.place(an.parley2.x, an.parley2.z, WEST); } }); L.cutscene(true); L.unlock('regalia');
     const head = new V3(), hp = () => { ata.human?.headPos?.(head) || head.set(ata.pos.x, ata.pos.y + 1.25, ata.pos.z); return [head.x, head.y, head.z]; }; hp();
-    let k = 0; L.tick(dt => { k = Math.min(1, k + dt / 5); B.veil(smooth(0, 1, k)); return k < 1; });
-    await cam(L, { from: [head.x + 1.5, head.y - .55, head.z + .55], to: [head.x + 1.35, head.y - .5, head.z + .5], look: [head.x, head.y - .62, head.z + .3], fov: 22, dur: 3.2 }); // hand
-    await cam(L, { from: [head.x + 1.25, head.y + .02, head.z + .7], to: [head.x + 1.15, head.y + .03, head.z + .55], look: hp, fov: 18, dur: 3.4 });   // ear, fringe
-    L.unlock('regalia'); await cam(L, { from: [head.x + 2.3, head.y - .05, head.z], to: [head.x + 1.5, head.y - .02, head.z], look: hp, fov: 24, dur: 7 });   // the eyes
+    cam(L, { from: [head.x + 2.3, head.y - .05, head.z + .1], to: [head.x + 1.9, head.y - .02, head.z + .1], look: hp, fov: 24, dur: 9 });
     await beat(L, 'he_speaks', { each: i => { if (i === 1) cam(L, { from: W(3.4, 9.6, 1.9), to: W(3, 9.2, 1.9), look: () => [hern.pos.x, hern.pos.y + 1, hern.pos.z], fov: 34, dur: 5 }); if (i === 3) cam(L, { from: [head.x + 1.7, head.y, head.z + .2], to: [head.x + 1.5, head.y, head.z + .15], look: hp, fov: 22, dur: 5 }); } });
     // ---- the account
     cam(L, { from: W(6, 14, 2.2), to: W(5, 12.5, 2.2), look: W(0, -13, 3), fov: 38, dur: 10 }); await beat(L, 'he_counts', { each: i => { if (i === 3) cam(L, { from: W(-3, 7.4, 2), to: W(-2.8, 7, 2), look: () => [p.pos.x, p.pos.y + 2.1, p.pos.z], fov: 32, dur: 5 }); } });
@@ -206,10 +221,10 @@ const cups = {
   async run(L) {
     const B = L.B, an = B.anchors, p = G.player, H = X.H, C = X.court, ata = C.ata, hern = L.actor('hernando');
     // Pizarro said: look at everything. The player turns the view; what the eye rests on is noted. Four are enough; none is required.
-    H.zone({ still: true, cap: 0, settle: .02, stress: () => .05, T: .1 }); L.objective('Look at everything', null, 'Turn the view. Let your eye rest on what is strange');
+    H.zone({ still: true, cap: 0, settle: .02, stress: () => .05, T: .1 }); L.objective('Look at everything', null);
     const pts = LOOKS.map(l => { const a = l.at(C, an); return a ? { l, a, t: 0, done: false } : null; }).filter(Boolean), dir = new V3(), to = new V3(); let n = 0, tLook = 0;
     const stop = L.tick(dt => { if (G.mode !== 'play') return; tLook += dt; G.camera.getWorldDirection(dir); for (const q of pts) { if (q.done) continue; const a = q.a.pos || q.a; to.set(a.x - G.camera.position.x, (a.y ?? 7) + q.l.up - G.camera.position.y, a.z - G.camera.position.z).normalize(); if (to.dot(dir) > .988) { if ((q.t += dt) > .8) { q.done = true; n++; G.audio?.sfx?.('quill', { vol: .5 }); L.toast(q.l.text); } } else q.t = Math.max(0, q.t - dt * 2); } });
-    await L.until(() => n >= 4 || tLook > 50 || (n >= 1 && G.test?.auto && tLook > 3)); stop(); L.state.looked = n; await L.wait(1.5);
+    await L.until(() => n >= 4 || tLook > 32 || (n >= 1 && G.test?.auto && tLook > 3)); stop(); L.state.looked = n; await L.wait(1.5);
     // ---- the cups. He only looks at the first ones.
     L.cutscene(true); L.objective('', null); p.place(an.parley.x, an.parley.z, WEST);
     const cw = C.cupW.filter(Boolean), home = cw.map(w => ({ x: w.pos.x, z: w.pos.z, y: w.pos.y })), near = i => W(i ? -1.6 : 1.6, -4.2), walk = (w, x, z, speed = 1.5) => { w.ghost = true; return L.guard(Promise.race([w.moveTo(x, z, { speed, stop: .3 }), new Promise(r => setTimeout(r, 9000))])); };
@@ -240,7 +255,7 @@ const charge = {
   async run(L) {
     const B = L.B, an = B.anchors, p = G.player, H = X.H, C = X.court, ata = C.ata, m = p.horse, guards = B.people?.guards;
     await L.fade(true, .7); const cf = an.chargeFrom; p.place(cf.x + 14, cf.z, WEST); L.actor('hernando')?.horse?.place(...[W(-7, 6.5)[0], W(-7, 6.5)[2]], WEST + .5); L.actor('martinillo')?.place(...[W(5.5, 3)[0], W(5.5, 3)[2]], WEST); p.resetCamera?.(WEST, .08); await L.wait(.4); await L.fade(false, .9);
-    music(null); H.zone({ cap: null, T: .25, settle: 0, stress: () => 0 }); L.objective('Ride at him. Stop where you dare', null, '{sprint}: let him go   {dodge}: sit him down'); G.ui.hint('{sprint} lets him go. {dodge} sits him down.', 6);
+    music(null); H.zone({ cap: null, T: .25, settle: 0, stress: () => 0 }); L.objective('Ride at him. Stop where you dare', null); G.ui.hint('{sprint} lets him go. {dodge} sits him down.', 6);
     // wait for a real run, then for its end
     let vmax = 0, flinched = false, out = null; const fl = () => { if (flinched) return; flinched = true; G.audio?.sfx?.('stagger', { vol: .8 }); opt(() => guards?.scatterFrom?.(m.pos.x - 6, m.pos.z, { speed: 4.2, radius: 17, duration: 1.4 })); for (const k of C.caps) if (k) { opt(() => k.play('cower')); k.human?.expression?.('fear'); const dz = Math.sign(k.pos.z - (-90)) || 1; k.ghost = true; k.moveTo(k.pos.x - 1, k.pos.z + dz * 2.4, { speed: 4 }).catch(() => { }); } for (const w of [...C.cupW, ...C.veilW, ...C.women]) w?.human?.expression?.('fear'); C.noble?.human?.expression?.('fear'); setTimeout(() => opt(() => guards?.stop?.()), 2600); };
     await L.until(() => { const v = Math.abs(m.v), z = lz(); vmax = Math.max(vmax, v); if (z < 9 && v > 5) fl(); if (z <= -2.6 && v > 2) { out = 'fringe'; return true; } if (vmax > 6 && v < .25 && z < 26) { out = 'short'; return true; } return false; });
@@ -295,8 +310,8 @@ const ret = {
     L.objective('Report to the Governor', an.townGate); music('cajamarca_eve');
     const g = an.townGate; await L.reach(g.x + 9, g.z, 7);
     L.cutscene(true); const piz = L.actor('piz'); cam(L, { from: [g.x + 12, 4.2, g.z + 5], to: [g.x + 10.5, 4.0, g.z + 4], look: () => [piz.pos.x, piz.pos.y + 1.5, piz.pos.z], fov: 36, dur: 14 });
-    await beat(L, 'report', { who: w => w === 'hernando' ? (L.actor('hernando') || null) : null, each: i => { if (i === 1) cam(L, { from: [g.x + 6.5, 4.3, g.z + 1.2], to: [g.x + 6.8, 4.3, g.z + 1], look: () => [p.pos.x, p.pos.y + 2.05, p.pos.z], fov: 28, dur: 12 }); if (i === 3) cam(L, { from: [g.x + 14, 5, g.z - 4], to: [g.x + 20, 9, g.z - 6], look: [200, 6, 150], fov: 50, dur: 8 }); } });
-    await L.wait(2.5); await L.fade(true, 1.5); L.cutscene(false);
+    await beat(L, 'report', { who: w => w === 'hernando' ? (L.actor('hernando') || null) : null, each: i => { if (i === 1) cam(L, { from: [g.x + 6.5, 4.3, g.z + 1.2], to: [g.x + 6.8, 4.3, g.z + 1], look: () => [p.pos.x, p.pos.y + 2.05, p.pos.z], fov: 28, dur: 12 }); if (i === 3) cam(L, { from: [g.x + 12, 4.2, g.z - 3], to: [g.x + 11.4, 4.2, g.z - 2.6], look: () => { const h = L.actor('hernando') || p; return [h.pos.x, h.pos.y + 1.6, h.pos.z]; }, fov: 30, dur: 8 }); } });
+    await L.wait(1.2); L.cutscene(false); await play_fires(L, { land: { x: p.pos.x, z: p.pos.z, yaw: WEST }, black: true });
   },
 };
 

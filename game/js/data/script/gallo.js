@@ -98,7 +98,10 @@ export default {
     ['pizarro', "Write their names first. Then mine.", { mood: 'closed' }],
   ],
   // Tafur refuses them a ship. Their maize is tipped out on wet sand.
+  // Tafur has read a little. Caesar at his river is the thing anyone with Latin would have said about that line in the sand.
   tafur_refuses: [
+    ['Juan Tafur', "Caesar did this at a river. He had a legion behind him.", { mood: 'neutral' }],
+    ['pizarro', "Then he had bread.", { mood: 'closed' }],
     ['Juan Tafur', "I can't leave you a boat. I would be helping you die. Your corn is there.", { mood: 'sorrow' }],
     ['ruiz', "I go with him, and come back with a ship. So I cross twice. Ribera, write that down as well.", { mood: 'smirk' }],
   ],
@@ -141,7 +144,7 @@ export default {
     title: "The Line in the Sand",
     happened: "In 1527 a starving company on the Isla del Gallo was given leave to go home, and almost all of them went. Thirteen stayed; the Crown's contract of 1529 names each of them. Cieza records the soldiers' verse, and the story that it reached Panama hidden in a ball of cotton yarn meant for the governor's wife.",
     disputed: "The line. Xerez, Cieza, Zárate and Pedro Pizarro say nothing of it. Garcilaso, Ruiz Naharro and Montesinos do, two generations and more afterwards. The long wait for rescue took place on a second island, Gorgona. That he kept pigs as a boy is an old story nobody can prove.",
-    invented: "The conversations, the poet's confession, and Pizarro carrying the yarn to the boat himself. His words at the line follow the sense of the speech printed by Montesinos.",
+    invented: "The conversations, the poet's confession, and Pizarro carrying the yarn to the boat himself. Tafur's Caesar. His words at the line follow the sense of the speech printed by Montesinos.",
     sources: ["docs/research/01, sections 1, 4-6", "Cieza de León, Crónica del Perú III", "Xerez, 1534", "Garcilaso, Historia general del Perú, 1617", "Capitulación de Toledo, 1529"],
     quote: { text: "¡Ah, señor gobernador: miradlo bien por entero, allá va el recogedor y acá queda el carnicero!", by: "Soldiers' verse from Gallo, in Cieza de León" },
   },

@@ -43,3 +43,9 @@
 ## Litter
 - Climax: black wings vanish against the black sky; add a backlight or shift the stopping point. Atahualpa's skin, disc and cuffs go grey under the noon grade: keep his gold gold, as litter.js does.
 - His cloak corners poke through the stool. Untested: Banos, plaza arena, tipped litter in the dusk scene, feather wind in motion.
+
+## Generated heroes
+- Give Pizarro his red cloak by default as the player (h.wear('cloak', true)) and light him. Lima 1541 still uses the old sculpted body: put the hero head on it or give the hero the gown.
+- Guard: scrambled checks on his back; warped checks at 20k. Soldier: one base face, fixed helmet, crowd varies only size, skin, dye. Valverde: sleeve pokes through cloak when walking.
+- Dotted shadow acne on shaded cloth close up (shadow bias). Not checked: speech lips, pain/sorrow faces, riding a real horse.
+- Base body jaw weights look reversed at the lips in human.hmz: check the sculpted people talking.

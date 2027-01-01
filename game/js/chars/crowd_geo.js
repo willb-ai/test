@@ -106,8 +106,10 @@ export function personGeo(cls, lod, only) {
     b.sheet((u, v) => { const a = PI * (.03 + u * .94), r = .115 + v * (.075 + .03 * Math.sin(a)); return [0, hy + .03 + Math.sin(a) * r, -.006 + Math.cos(a) * r * .95]; }, pick(9, 4), 1, { part: P.HEAD, opt: O.CREST, mat: M.FEATHER }); // transverse-seen feather crest, front to back
   }
   if (civ) {
-    band(.035, .092, .092, .109, { opt: O.CROWN, mat: M.METAL }); // broad gold or silver circlet and a fan of plumes
-    const nf = pick(7, 4); for (let k = 0; k < nf; k++) { const a = (k / (nf - 1) - .5) * 2.0; b.sheet((u, v) => { const w = (u - .5) * .046 * (1.15 - v * v), r = .03 + v * (.18 - .045 * Math.abs(a)); return [Math.sin(a) * r + Math.cos(a) * w, hy + .075 + Math.cos(a) * r - Math.sin(a) * w, .075 - v * .03 - Math.abs(a) * .03]; }, 1, pick(2, 1), { part: P.HEAD, opt: O.CROWN, mat: M.FEATHER }); }
+    // rank on a head: a wound braid, a narrow fillet of beaten metal over it, a small domed plate at the brow, and three short plumes standing behind the plate
+    if (N) band(.036, .050, .0905, .1075, { opt: O.CROWN, mat: M.TRIM }); band(N ? .049 : .042, .077, .0925, .1095, { opt: O.CROWN, mat: M.METAL });
+    b.sheet((u, v) => { const a = u * PI * 2, r = (.02 + v * .98) * .036; return [Math.sin(a) * r, hy + .082 + Math.cos(a) * r * 1.18, .118 - v * v * .012 - Math.cos(a) * r * .16]; }, pick(10, 5), pick(2, 1), { part: P.HEAD, opt: O.CROWN, mat: M.METAL }, false);
+    for (const [x, h, l] of N ? [[-.019, .085, .28], [0, .125, 0], [.018, .095, -.24]] : [[0, .115, 0]]) b.sheet((u, v) => { const w = (u - .5) * (N ? .026 : .040) * (.55 + 1.1 * v - 1.25 * v * v * v); return [x + w - l * v * h * .6, hy + .088 + v * h, .102 - v * v * .045 + Math.abs(u - .5) * .008]; }, pick(2, 1), pick(4, 2), { part: P.HEAD, opt: O.CROWN, mat: M.FEATHER });
     b.loft([R(0, hy - .02, -.012, .095, .112), R(0, hy + .085, -.006, .086, .102), R(0, hy + .128, -.01, .07, .088), R(0, hy + .135, -.01, .001)].slice(0, 4), { seg: S(9), part: P.HEAD, opt: O.NANACA, mat: M.MANTLE, a0: PI * .26, a1: PI * 1.74 }); // folded head cloth, falling behind
     b.sheet((u, v) => [(u - .5) * .17, hy + .13 - v * .32, -.06 - Math.sin(v * 2.2) * .075 - (1 - 4 * (u - .5) ** 2) * .018], pick(3, 1), pick(4, 2), { part: P.HEAD, opt: O.NANACA, mat: M.MANTLE });
   }
@@ -154,7 +156,7 @@ function farPeople(only, cls) {
   for (const [opt, y0, y1, mat, tip] of [[O.SPEAR, -.95, 1.3, M.WOOD, cls === 'soldier' ? M.BRONZE : M.STEEL], [O.LANCE, -1, 2, M.WOOD, M.STEEL], [O.BANNER, -.85, 1.55, M.WOOD, 0], [O.MACE, -.3, .45, M.WOOD, M.BRONZE], [O.AXE, -.45, .6, M.WOOD, M.BRONZE], [O.BROOM, -.9, .5, M.WOOD, 0], [O.TORCH, -.25, .45, M.WOOD, M.FLAME]]) if (only.includes(opt)) { b.loft([at(y0, .016), at(y1, .014)], I(opt, mat)); if (tip) b.loft([at(y1 - .02, .03), at(y1 + .1, .003)], I(opt, tip)); }
   if (only.includes(O.BANNER)) b.sheet((u, v) => [HR[0] + .03 + u * .52, HR[1] + 1.52 - v * .52, HR[2] + .01], 1, 1, { part: P.ITEMR, opt: O.BANNER, mat: M.BANNER, uv: (u, v) => [u, v] }); if (only.includes(O.SHIELD)) b.sheet((u, v) => [HL[0] - .06 + (u - .5) * .5, HL[1] + .27 - v * .8, HL[2] + .08], 1, 1, { part: P.ITEML, opt: O.SHIELD, mat: M.SHIELD, uv: (u, v) => [u, v] });
   if (only.includes(O.RODELA)) b.sheet((u, v) => { const a = u * PI * 2, r = .01 + v * .28; return [HL[0] - .05 + Math.sin(a) * r, HL[1] + Math.cos(a) * r, HL[2] + .1 - v * .06]; }, 6, 1, { part: P.ITEML, opt: O.RODELA, mat: M.STEEL }); if (only.includes(O.CREST)) b.sheet((u, v) => { const a = PI * (.05 + u * .9), r = .115 + v * .09; return [0, 1.633 + Math.sin(a) * r, Math.cos(a) * r]; }, 4, 1, { part: P.HEAD, opt: O.CREST, mat: M.FEATHER });
-  if (only.includes(O.CROWN)) b.sheet((u, v) => [(u - .5) * (.1 + v * .2), 1.68 + v * .15 - Math.abs(u - .5) * .08, .08 - v * .03], 2, 1, { part: P.HEAD, opt: O.CROWN, mat: M.FEATHER }); if (only.includes(O.NANACA)) b.sheet((u, v) => [(u - .5) * .18, 1.735 - v * .33, -.05 - Math.sin(v * 2.2) * .08], 1, 2, { part: P.HEAD, opt: O.NANACA, mat: M.MANTLE });
+  if (only.includes(O.CROWN)) { b.loft([R(0, 1.648, -.004, .094, .111), R(0, 1.682, -.004, .094, .111)], { seg: 5, part: P.HEAD, opt: O.CROWN, mat: M.METAL }); b.sheet((u, v) => [(u - .5) * .045 * (1.1 - v * .5), 1.68 + v * .13, .10 - v * .035], 1, 1, { part: P.HEAD, opt: O.CROWN, mat: M.FEATHER }); } if (only.includes(O.NANACA)) b.sheet((u, v) => [(u - .5) * .18, 1.735 - v * .33, -.05 - Math.sin(v * 2.2) * .08], 1, 2, { part: P.HEAD, opt: O.NANACA, mat: M.MANTLE });
   for (const [o, m, r] of [[O.BUNDLE, M.BUNDLE, .2], [O.GOLDJAR, M.GOLD, .16]]) if (only.includes(o)) b.loft([R(0, .9, -.22, .05, .04), R(0, 1.12, -.27, r, r * .75), R(0, 1.36, -.26, r * .8, r * .7), R(0, 1.52, -.22, .02, .02)], { seg: 5, part: P.TORSO, opt: o, mat: m });
   return b.done(only);
 }
@@ -187,7 +189,7 @@ export function personFar(only, cls) {
 /** 12-triangle card: x is a signed half-width expanded toward the camera in the shader, u/v unused */
 export function personTiny() {
   const b = new Builder(), q = (y0, w0, y1, w1, mat, opt = 0, part = P.TORSO, x = 0) => { const id = [[-w0, y0], [w0, y0], [-w1, y1], [w1, y1]].map(([a, y]) => b.vert([a, y, 0], [Math.sign(a), .25, .8], part, opt, mat, 0, x, a, y)); b.i.push(id[0], id[1], id[2], id[1], id[3], id[2]); };
-  q(0, .10, .5, .13, M.LEG, O.LEGS); q(0, .25, .5, .22, M.TUNIC, O.LONG); q(.5, .225, .98, .175, M.TUNIC); q(.98, .175, 1.38, .25, M.TUNIC); q(1.38, .2, 1.47, .06, M.TUNIC); q(1.45, .055, 1.6, .088, M.SKIN); q(1.6, .104, 1.74, .05, M.HAT); q(1.66, .06, 1.84, .15, M.FEATHER, O.CROWN);
+  q(0, .10, .5, .13, M.LEG, O.LEGS); q(0, .25, .5, .22, M.TUNIC, O.LONG); q(.5, .225, .98, .175, M.TUNIC); q(.98, .175, 1.38, .25, M.TUNIC); q(1.38, .2, 1.47, .06, M.TUNIC); q(1.45, .055, 1.6, .088, M.SKIN); q(1.6, .104, 1.74, .05, M.HAT); q(1.665, .098, 1.70, .098, M.METAL, O.CROWN); q(1.70, .022, 1.81, .016, M.FEATHER, O.CROWN);
   q(.6, .0, 2.27, .0, M.WOOD, O.SPEAR, P.ITEMR, -.33); q(.55, .2, 1.3, .2, M.SHIELD, O.SHIELD, P.TORSO, .14);
   return b.done();
 }

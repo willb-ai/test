@@ -2,7 +2,7 @@
 //  uA: [x,y,z,yaw] [vx,vy,vz,stamp] [animA,animB,blendStart,blendDur] [phase,phaseRate,offset,amplitude] [slopeX,slopeZ,bowStart,bowHold + kind*1e5]
 //  uB: [tunicA,tunicB,trim,skin] [arm,leg,hat,mantle] [opts1,opts2,pattern,metal] [shaftLen,height,girth,hair] [fireX,fireZ,fire,gaze]
 export const WIDTH = 128; // instances per texture row; 5 texels each
-export const ANIM = { idle: 0, guard: 1, march: 2, run: 3, flee: 3, panic: 4, kneel: 5, prostrate: 6, bow: 7, cheer: 8, sing: 9, wave: 10, sit: 11, carry: 12, sweep: 13, ride: 14, fight: 15, dance: 16, fall: 17, talk: 18, ready: 19, procession: 20, stand: 1, pray: 5, h_idle: 30, h_walk: 31, h_gallop: 32 };
+export const ANIM = { idle: 0, guard: 1, march: 2, run: 3, flee: 3, panic: 4, kneel: 5, prostrate: 6, bow: 7, cheer: 8, sing: 9, wave: 10, sit: 11, carry: 12, sweep: 13, ride: 14, fight: 15, dance: 16, fall: 17, talk: 18, ready: 19, procession: 20, shoulder: 21, shoulderL: 22, stand: 1, pray: 5, h_idle: 30, h_walk: 31, h_gallop: 32 };
 export const DATA_GLSL = `
 uniform highp sampler2D uA, uB; uniform float uT; uniform vec4 uRep[10]; uniform vec4 uGaze;
 vec4 tA(int id, int k){ return texelFetch(uA, ivec2((id % ${WIDTH}) * 5 + k, id / ${WIDTH}), 0); }
@@ -19,18 +19,22 @@ mat3 RX(float a){ float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s
 mat3 RY(float a){ float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
 mat3 RZ(float a){ float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
 // hip: offset | tor: pitch yaw roll | head: pitch yaw roll | arm: pitch raise elbow | leg: thigh spread knee | it: item pitch, roll, hand-held amount | bd: body pitch, yaw, height
-Pose poseOf(int a, float ph, float off, float amp, float t0, int hold, bool shield){
+Pose poseOf(int a, float ph, float off, float amp, float t0, int hold, bool shield, float rate){
   Pose P; P.hip = vec3(0.); P.tor = vec3(0.); P.head = vec3(0.); P.aL = vec3(-.03, .06, -.16); P.aR = P.aL; P.lL = vec3(0., .02, .02); P.lR = P.lL; P.it = vec3(0., 0., 1.); P.bd = vec3(0.); P.ank = 0.;
-  float T = uT, o1 = off * 6.2831, b = sin(T * 1.25 + o1); P.it = hold == 1 ? vec3(0., .02, 1.) : hold == 2 ? vec3(.35, .12, 1.) : vec3(0., 0., 1.);
+  float T = uT, A3rate = rate, o1 = off * 6.2831, b = sin(T * 1.25 + o1); P.it = hold == 1 ? vec3(0., .02, 1.) : hold == 2 ? vec3(.35, .12, 1.) : vec3(0., 0., 1.);
   bool walkArms = false;
   if (a == 0) { // at ease: breath, slow shift of weight, glances
     float s = smoothstep(-.35, .35, sin(T * .31 + o1 * 3.1)) * 2. - 1.; P.hip.x = .022 * s; P.tor = vec3(.02 + .012 * b, .05 * s, -.035 * s); P.lL.y = .03 + .03 * s; P.lR.y = .03 - .03 * s; P.lL.z = .02 + .10 * max(0., -s); P.lR.z = .02 + .10 * max(0., s); P.lL.x = -.05 * max(0., -s); P.lR.x = -.05 * max(0., s);
     float g = sin(T * .37 + o1 * 5.) ; P.head = vec3(.03 * b, .55 * smoothstep(.55, .9, g) - .5 * smoothstep(.6, .95, -g), 0.); P.aL.x += .03 * b; P.aR.x -= .03 * b;
   } else if (a == 1) { P.tor.x = -.035 + .008 * b; P.lL.y = P.lR.y = .045; P.head.x = -.03; P.aL = vec3(0., .05, -.1); P.aR = P.aL; }
-  else if (a == 2 || a == 12 || a == 20) { // walk: amplitude follows ground speed so the feet do not skate
+  else if (a == 2 || a == 12 || a == 20 || a == 21 || a == 22) { // walk: amplitude follows ground speed so the feet do not skate
     float s = sin(ph), c = cos(ph), A = amp; P.lL.x = -A * s - .04; P.lR.x = A * s - .04; P.lL.z = .10 + 1.55 * A * pow(max(0., c), 1.4) + .12 * max(0., s); P.lR.z = .10 + 1.55 * A * pow(max(0., -c), 1.4) + .12 * max(0., -s);
     P.hip.y = -.85 * (1. - cos(A)) * s * s * .8; P.hip.x = .016 * c; P.tor = vec3(.05, .10 * s * A * 2., .015 * c); P.head = vec3(-.02, -.08 * s * A, 0.); P.aL = vec3(.85 * A * s - .05, .07, -.25 - .2 * max(0., -s)); P.aR = vec3(-.85 * A * s - .05, .07, -.25 - .2 * max(0., s)); P.ank = 0.; walkArms = true;
     if (a == 12) { P.tor.x = .48; P.head.x = .05; P.aL = vec3(-1.15, .06, -2.1); P.aR = P.aL; P.hip.y -= .03; walkArms = false; }
+    if (a > 20) { // a pole on one shoulder: that arm up and round it, the neck bent from it, the back straight, short steps and soft knees; the free hand balances, or takes the next man's pole
+      float q = a == 21 ? 1. : -1., st = 1. - smoothstep(.02, .2, abs(A3rate)), tr = .012 * sin(T * 9. + o1 * 3.) * st; vec3 up = vec3(-.66 + .03 * b, .10, -2.34), fr = vec3(mix(.45 * A * s * q - .05, -.10, st), .10, -.30);
+      P.aR = q > 0. ? up : fr; P.aL = q > 0. ? fr : up; P.tor.x = .07 + .02 * off; P.tor.z = q * (.055 + .01 * b); P.head = vec3(.06, q * .10 + .5 * (off - .5) * st, q * .17); P.hip.x += q * .018;
+      P.lL.z += .10 + tr; P.lR.z += .14 - tr; P.lL.x = mix(P.lL.x, -.10 - .10 * off, st); P.lR.x = mix(P.lR.x, .06 + .10 * off, st); P.lL.y = P.lR.y = .05 + .05 * st; P.hip.y -= .012; walkArms = false; }
     if (a == 20) { P.lL.z += .25 * max(0., c); P.lR.z += .25 * max(0., -c); P.tor.z = .05 * c; P.head.x = -.06; }
   } else if (a == 3 || a == 4) {
     float s = sin(ph), c = cos(ph), A = .95; P.lL.x = -A * s - .25; P.lR.x = A * s - .25; P.lL.z = .35 + 1.7 * pow(max(0., c), 1.2); P.lR.z = .35 + 1.7 * pow(max(0., -c), 1.2); P.hip.y = -.07 + .07 * abs(c); P.tor = vec3(.34, .22 * s, .05 * sin(o1)); P.head = vec3(-.2, .9 * smoothstep(.5, .9, sin(T * .9 + o1 * 7.)), 0.);
@@ -64,8 +68,8 @@ const PERSON = `
 void crowdVertex(int id, inout vec3 p, inout vec3 n, vec4 A2, vec4 A3, vec4 A4, vec4 B2, vec4 B3, float headYaw){
   int part = int(aG.x + .5); int o1 = int(B2.x + .5), o2 = int(B2.y + .5); int hold = (((o1 >> 15) & 1) == 1 || ((o1 >> 19) & 1) == 1 || ((o2 >> 3) & 1) == 1) ? 1 : ((o1 >> 18) & 1) == 1 ? 3 : (((o1 >> 14) & 1) == 1 || ((o1 >> 16) & 1) == 1 || ((o2 >> 1) & 1) == 1) ? 2 : 0; bool sh = ((o1 >> 13) & 1) == 1 || ((o1 >> 22) & 1) == 1;
   float ph = A3.x + A3.y * (uT - tA(id, 1).w), bl = A2.w > 0. ? clamp((uT - A2.z) / A2.w, 0., 1.) : 1.; bl = bl * bl * (3. - 2. * bl);
-  Pose P = poseOf(int((bl > 0. ? A2.y : A2.x) + .5), ph, A3.z, A3.w, A2.z, hold, sh); if (bl > 0. && bl < 1.) P = pmix(poseOf(int(A2.x + .5), ph, A3.z, A3.w, A2.z, hold, sh), P, bl);
-  float kind = floor(A4.w / 1e5), hd = A4.w - kind * 1e5, bw = A4.w > 0. ? smoothstep(0., .9, uT - A4.z) * (1. - smoothstep(0., 1.3, uT - A4.z - hd)) : 0.; if (bw > 0.) P = pmix(P, poseOf(kind < .5 ? 7 : kind < 1.5 ? 5 : 6, ph, A3.z, A3.w, A2.z, hold, sh), bw);
+  Pose P = poseOf(int((bl > 0. ? A2.y : A2.x) + .5), ph, A3.z, A3.w, A2.z, hold, sh, A3.y); if (bl > 0. && bl < 1.) P = pmix(poseOf(int(A2.x + .5), ph, A3.z, A3.w, A2.z, hold, sh, A3.y), P, bl);
+  float kind = floor(A4.w / 1e5), hd = A4.w - kind * 1e5, bw = A4.w > 0. ? smoothstep(0., .9, uT - A4.z) * (1. - smoothstep(0., 1.3, uT - A4.z - hd)) : 0.; if (bw > 0.) P = pmix(P, poseOf(kind < .5 ? 7 : kind < 1.5 ? 5 : 6, ph, A3.z, A3.w, A2.z, hold, sh, A3.y), bw);
   P.head.y += headYaw * (1. - bw);
   if (part == 6 && hasOpt(15., B2) && p.y > .86) p.y = .85 + (p.y - .85) * B3.x; 
 #ifdef CROWD_TINY
@@ -193,7 +197,8 @@ export const COLOR = `
   } else if (m == 8) { c *= .9 + .12 * sin(vQ.x * 31.); float e = max(abs(vQ.x - .5) * 2., vQ.y); c = mix(c, vCc, cwBox(.86, .95, e)); }
   else if (m == 11) { vec2 q = vQ.xy; float b = max(abs(q.x - .5), abs(q.y - .5)); c = vCb; vec2 s = vec2(abs(q.x - .5) * 6., q.y * 3.); float st = cwStep(.5, fract(s.y + floor(s.x) * .34)); c = mix(vCa, vCb, st); c = mix(vCc, c, 1. - cwStep(.43, b)); }
   else if (m == 5) { float a = atan(vQ.z, vQ.w - .01) * 9. + vSeam * 3.; c *= .55 + .5 * abs(sin(a * 2.3 + sin(a * .7) * 2.)) + .35 * cw1(vec2(floor(a * 6.), 1.)); }
-  else if (m == 15) { c = mix(vCc, vec3(.95, .80, .34), cwStep(.62, vQ.y)); c *= .8 + .3 * abs(sin(vQ.x * 28.)); }
+  else if (m == 15) { float b = abs(vQ.x - .5) * 2., fine = .78 + .30 * abs(sin((vQ.y * 26. + b * 7.) )) * (1. - smoothstep(6., 20., length(vViewPosition))) ; c = mix(vCc * vec3(.16, .15, .17), vCc, cwStep(.30, vQ.y + b * .10)); c = mix(c, vCc * vec3(.10, .09, .11), cwStep(.84, vQ.y + b * .08)); c *= fine * mix(1.12, .8, step(b, .10)); } // a feather: dark at the quill, dyed vane, dark tip, barbs running up from the rib
+  else if (m == 9) { vec2 q = vec2(vQ.z * 61. + vMi.z * 37., vH * 73.); float n = cw1(floor(q)) * .5 + cw1(floor(q * .37)) * .5, seam = smoothstep(.55, .95, n); c = mix(c, c * vec3(.42, .36, .33), seam * .75) * (.80 + .28 * n); } // hammered and handled: soot in the hollows
   else if (m == 13) { float s = fract(vQ.y * 9.); c = mix(vCa, mix(vCb, vCa, .3), cwBox(.30, .62, s)); }
   else if (m == 20) { vec2 q = abs(vQ.xy - .5); float b = max(q.x, q.y); c = mix(vCb, vCc, cwStep(.2, max(q.x, q.y))); c = mix(c, vec3(.85, .76, .5), cwBox(.33, .40, b)); c = mix(c, vCa * .0 + vec3(.9, .62, .1), 1. - cwStep(.13, q.x + q.y)); }
   else if (m == 18) { float y = vQ.y; c *= .93 + .07 * sin(vQ.x * 46.); c = mix(c, vCc, cwBox(.80, .87, y) * .85); c *= mix(1., .80, smoothstep(.5, 1., y)); }

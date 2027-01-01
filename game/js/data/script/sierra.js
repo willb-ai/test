@@ -156,6 +156,13 @@ export default {
     ['pizarro', "Is that not good?", { mood: 'neutral' }],
     ['valverde', "I would give all of them for one who asked me a question.", { mood: 'closed' }],
   ],
+  // WALKING WITH SOTO on the paved road, no rut in it anywhere. Cieza, who walked both, put the Roman road past Mérida below this one.
+  // A pause before the last line: the road is swept because somebody is still sweeping it.
+  road_rome: [
+    ['soto', "There's a road like this at home, up from Mérida. The Romans left it.", { mood: 'neutral' }],
+    ['pizarro', "I drove pigs on it. Nobody had swept it.", { mood: 'neutral' }],
+    ['soto', "No. Those Romans had gone.", { mood: 'closed' }],
+  ],
   // THREE SUMMITS. The player raises the Cross; the camera does the speaking. One short prayer each, low, out of breath, sincerely.
   summit_1: [['pizarro', "Pater noster, qui es in caelis, sanctificetur nomen tuum.", { mood: 'closed' }]],
   summit_2: [['valverde', "Salve, Regina, mater misericordiae. Ad te clamamus, exsules filii Hevae.", { mood: 'closed' }]],
@@ -221,7 +228,7 @@ export default {
     happened: "With about 168 Spaniards, and many more porters, interpreters and allies, Pizarro left the coast road and climbed to Cajamarca. The passes could have been held; no one held them. Atahualpa's envoy brought vessels shaped like fortresses and dried, skinned birds, counted the men, tried their swords and pulled a beard. Betanzos gives the envoy's finding: they eat and drink and mend their clothes; they are men. Pizarro's linen shirt was later reported flying over a guard-post as a banner. On 15 November 1532 they came down in hail within sight of the army's tents.",
     disputed: "Whether the gifts were courtesy or threat. Why they were let through: Mena thought it was easier to take them once they had arrived. The size of the army. The exact route.",
     invented: "The storekeeper, the woman at the weaving house, the old man on the mountain, and the chase. The oracle on the hill is not invented: Betanzos, married into Atahualpa's family, tells how it warned him, what he did to it, and that news of the strangers reached him while the hill was still coming down. Others lay the burning on his brother Huascar. Buildings are drawn larger than they were.",
-    sources: ["docs/research/02, sections 6-8", "docs/research/08, section 2", "Xerez, 1534", "Mena, 1534", "Diego de Trujillo, 1571", "docs/research/10, section 1", "docs/research/12, sections 2-3", "Betanzos, 1550s"],
+    sources: ["docs/research/02, sections 6-8", "docs/research/08, section 2", "Xerez, 1534", "Mena, 1534", "Diego de Trujillo, 1571", "docs/research/10, section 1", "docs/research/12, sections 2-3", "Betanzos, 1550s", "docs/research/14_new_rome"],
     quote: { text: "such beautiful roads could not in truth be found throughout Christendom", by: "Hernando Pizarro, letter of 1533" },
   },
 };

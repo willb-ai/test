@@ -52,7 +52,10 @@ export default {
     ['Francisca', "Whose is it?", { mood: 'neutral' }],
     ['pizarro', "He went out. Put it back exactly where it was.", { mood: 'closed' }],
   ],
+  // The Latin is real: it was granted with his arms in 1529, and he could not read it. That it is cut over this door is ours.
   francisca_walk: [
+    ['Francisca', "The friar read me what it says over our door. Caesar's luck, and your work, and your money.", { mood: 'neutral' }],
+    ['pizarro', "It was Almagro's money.", { mood: 'closed' }],
     ['Francisca', "My mother says my grandfather is dead but he still has a house.", { mood: 'neutral' }],
     ['pizarro', "That's so. I have met him.", { mood: 'neutral' }],
     ['Francisca', "Will you still have a house?", { mood: 'neutral' }],
@@ -237,8 +240,8 @@ export default {
     title: "The Cross",
     happened: "On Sunday 26 June 1541, warned by nearly everyone, Francisco Pizarro heard Mass at home. About midday the men of Chile crossed the open square shouting. The door that should have held them was opened. With his half-brother Martín de Alcántara, two pages and a few others he defended an inner doorway, his cuirass half laced, until Juan de Rada pushed one of his own men onto his sword. Wounded in the throat, he called for confession, made a cross, kissed it, and died. Juan de Barbarán and his wife buried him in haste and paid for the candles.",
     disputed: "The hour, the number of attackers, and the manner of the cross: Pedro Pizarro has him make it with his hand, Zárate on the floor. That he traced it in his own blood is a later embellishment. Whether he knew in time of Almagro's execution. For most of a century the city showed visitors a mummy as his; it was someone else. A skull in a lead box, found in 1977, is now generally accepted.",
-    invented: "The old woman, the chessboard, the child's questions, the line on the floor. The conversation in the dark is ours.",
-    sources: ["docs/research/06", "docs/research/04, sections 1, 10", "docs/research/10, section 7", "docs/research/11, section 2", "docs/research/12, section 7", "Cieza de León, Guerra de Chupas", "Zárate, 1555", "Gómara, 1552", "Pedro Pizarro, 1571"],
+    invented: "The old woman, the chessboard, the child's questions, the line on the floor, the inscription over the door, though its words are those granted with his arms. The conversation in the dark is ours.",
+    sources: ["docs/research/06", "docs/research/04, sections 1, 10", "docs/research/10, section 7", "docs/research/11, section 2", "docs/research/12, section 7", "Cieza de León, Guerra de Chupas", "Zárate, 1555", "Gómara, 1552", "Pedro Pizarro, 1571", "docs/research/14_new_rome"],
     quote: { text: "Dios también cansará de sufriros y vendrán otros que os midan como medistes", by: "An Andean noblewoman to fray Domingo de Santo Tomás, in Cieza de León. God will tire of suffering you too, and others will come who will measure you as you measured." },
   },
 };

@@ -14,6 +14,14 @@ export const LIVERY = {
   black: { a: '#1c1922', b: '#e0a828', trim: '#c01a2c', hat: '#3a2f2a', mantle: '#121018', pattern: 'stepped' },
   green: { a: '#2c6e50', b: '#f0c040', trim: '#f2e6c8', hat: '#c9ab72', mantle: '#1a4634', pattern: 'diamond' },
   blue: { a: '#1f4fa8', b: '#f0c040', trim: '#f2ead2', hat: '#2a5fc0', mantle: '#173a7c', pattern: 'band' },
+  // the men under the poles (anonymous Relacion: eighty lords "in very rich blue livery"): indigo on alpaca, three vats, a narrow worked belt, undyed hems
+  bearer_deep: { a: '#1b2a49', b: '#8d7440', trim: '#8f8264', hat: '#1a2340', mantle: '#131c33', pattern: 'tocapu_band' },
+  bearer_mid: { a: '#26395f', b: '#7c6a46', trim: '#14203a', hat: '#22345a', mantle: '#182544', pattern: 'band' },
+  bearer_worn: { a: '#33496b', b: '#a08a5a', trim: '#22304a', hat: '#2a3c5c', mantle: '#1d2b48', pattern: 'tocapu_band' },
+  // lords who walk: dark fine cloth, the colour kept for a belt and a border
+  court: { a: '#4a1420', b: '#a9822e', trim: '#a8925c', hat: '#5e1822', mantle: '#8f826a', pattern: 'tocapu_band' },
+  court_dark: { a: '#241a2c', b: '#9a7a34', trim: '#8c2430', hat: '#5e1822', mantle: '#35202a', pattern: 'tocapu' },
+  court_ochre: { a: '#8a6424', b: '#4a1420', trim: '#c8b88c', hat: '#5e1822', mantle: '#4c1a22', pattern: 'tocapu_band' },
   white: { a: '#f4eedd', b: '#f4eedd', trim: '#d8b050', hat: '#f4eedd', mantle: '#f4eedd', pattern: 'plain' },
   lord: { a: '#a51c30', b: '#f0bc34', trim: '#f0bc34', hat: '#b5232e', mantle: '#f2e8d0', pattern: 'tocapu_band' },
   lord_gold: { a: '#dfa326', b: '#8a1626', trim: '#f6e6b0', hat: '#b5232e', mantle: '#a51c30', pattern: 'tocapu' },
@@ -33,7 +41,9 @@ const SKIN = ['#b0714a', '#a8683f', '#9c6239', '#bb7c52', '#a56a45'], SKIN_ES = 
 export const KINDS = {
   inca_army: { cls: 'soldier', anim: 'guard', drill: .9, variation: .35, jitter: .05, livery: ['crimson', 'bone', 'crimson', 'ochre', 'chequer_red', 'indigo'], weapons: ['pike', 'spear', 'mace', 'pike', 'spear', 'axe'], shields: .35, helmet: 1, crest: .0, banners: 100, squad: 10, opts: [O.FRINGE] },
   inca_guard: { cls: 'soldier', anim: 'guard', drill: 1, variation: .12, jitter: .015, livery: 'guard', weapons: ['mace'], shields: 0, helmet: 1, crest: 1, banners: 0, squad: 10, disc: 1, spools: 1, metal: 0, opts: [O.FRINGE] },
-  inca_noble: { cls: 'civil', anim: 'idle', drill: .3, variation: .4, jitter: .2, livery: ['lord', 'lord_violet', 'lord_gold'], mantle: 1, crown: .6, disc: .8, spools: 1, metal: 0 },
+  inca_noble: { cls: 'civil', anim: 'idle', drill: .3, variation: .4, jitter: .2, livery: ['court', 'court_dark', 'court_ochre'], mix: 1, mantle: 1, crown: .55, disc: .6, spools: 1, metals: [0, 1, 0, 2, 0, 1] },
+  // the lords of the litter: no cloak to catch in the poles, silver and gold on their heads and ears, a disc on a few
+  litter_bearer: { cls: 'civil', anim: 'shoulder', drill: .85, variation: .3, jitter: .05, livery: ['bearer_deep', 'bearer_mid', 'bearer_deep', 'bearer_worn'], mix: 1, weapons: ['none'], crown: .78, disc: .30, spools: 1, metals: [1, 1, 0, 1, 2, 0] },
   inca_servant: { cls: 'civil', anim: 'idle', drill: .6, variation: .25, jitter: .12, livery: 'white' },
   inca_sweeper: { cls: 'civil', anim: 'sweep', drill: .7, variation: .2, jitter: .1, livery: 'chequer_red', weapons: ['broom'] },
   aclla: { cls: 'civil', anim: 'idle', drill: .5, variation: .25, jitter: .1, livery: 'white', female: 1, mantleCol: '#b5232e' },
@@ -57,12 +67,12 @@ export function dress(B, q, o, p, k, R) {
   if (o.species === 'tent') { const big = R() < .06; set(0, pack(o.cloth || '#f3ecdc', j() * .07, j() * .015), pack('#e8dcc0'), pack(big ? '#c9962c' : ['#b5232e', '#c9962c', '#2a4a86', '#b5232e'][h2(p.block ?? (k / 40 | 0), 3) * 4 | 0]), 0); set(8, 0, 0, 0, 0); set(12, 1, (big ? 1.5 : 1) * (1 + j() * .3), 1 + j() * .2, 0); B[q + 18] = R() < .55 ? .45 + .55 * R() : .1; return; }
   // squads keep one livery and one weapon; the block id wins when the formation has streets
   const row = p.rb ?? p.row ?? (k / 10 | 0), col = p.cb ?? p.col ?? k % 10, sq = o.squad || 10, id = p.block ?? (p.row != null ? (p.row / sq | 0) * 31 + (p.col / sq | 0) : k / (sq * 10) | 0), pick = (l, s) => l[(h2(id + 1, s) * 997 | 0) % l.length];
-  let L = o.livery; if (typeof L === 'function') L = L(k, p); if (Array.isArray(L)) L = o.variation > .6 || sq === 1 ? L[R() * L.length | 0] : L[id % L.length]; if (typeof L === 'string') L = LIVERY[L] || LIVERY.crimson; const pat = PATTERN[o.pattern || L.pattern] ?? 0, es = o.es;
+  let L = o.livery; if (typeof L === 'function') L = L(k, p); if (Array.isArray(L)) L = o.variation > .6 || sq === 1 || o.mix ? L[R() * L.length | 0] : L[id % L.length]; if (typeof L === 'string') L = LIVERY[L] || LIVERY.crimson; const pat = PATTERN[o.pattern || L.pattern] ?? 0, es = o.es;
   let weap = o.weapon; if (typeof weap === 'function') weap = weap(k, p); if (weap == null) { const l = o.weapons || ['none']; weap = sq === 1 ? l[R() * l.length | 0] : l[id % l.length]; } if (o.torches && R() < o.torches) weap = 'torch'; if (o.banners && (p.row != null ? row % 10 === 0 && col % Math.max(4, o.banners / 10) === 4 : k % o.banners === 5)) weap = 'banner';
   let o1 = 0, o2 = 0; const on = (x, y = 1) => { if (x && (y >= 1 || R() < y)) { if (x < 23) o1 |= 1 << x; else o2 |= 1 << (x - 23); return true; } return false; }; const fem = o.female && R() < o.female;
   if (fem) { on(O.LONG); on(O.HAIR); on(O.NANACA, .8); on(O.MANTLE); } else { on(O.TUNIC); on(O.LEGS); on(O.HAIR); const crown = o.crown && on(O.CROWN, o.crown); if (o.helmet) { on(O.HELMET, o.helmet); on(O.CREST, o.crest || (weap === 'banner' || row === 0 ? .9 : .0)); } else if (o.steelhat) on(O.STEELHAT, o.steelhat); else if (!crown && !es) on(O.LLAUTU); on(O.MANTLE, o.mantle || (o.helmet && row === 0 ? .8 : 0)); }
   on(W[weap]); if (weap !== 'pike' && weap !== 'banner' && weap !== 'torch' && !(o.weapons?.[0] === 'broom')) { const s = o.shields || 0; if (!es && o.helmet) { if (s && (row % 10 === 0 || (weap === 'mace' && h2(id, 5) < s * 1.6))) on(O.SHIELD); } else if (es) on(O.RODELA, s); } for (const x of o.opts || []) on(x); on(O.DISC, o.disc || (o.helmet && row === 0 ? .7 : 0)); on(O.SPOOLS, o.spools || 0); on(O.BUNDLE, o.bundle || 0); on(O.GOLDJAR, o.gold || 0);
   const skin = es ? SKIN_ES[R() * 4 | 0] : SKIN[R() * 5 | 0], sk = pack(o.skin || skin, j() * .05), dl = j() * .07, dh = j() * .02, big = v > .6; const A = big ? pack(L.a, dl * 1.6, dh * 1.5) : pack(L.a, dl, dh);
-  set(0, A, pack(L.b, dl * .6), pack(L.trim), sk); set(4, L.arm ? pack(L.arm, dl) : fem ? sk : sk, L.leg ? pack(L.leg, dl) : sk, pack(o.hatCol || L.hat, j() * .08), pack(o.mantleCol || L.mantle, j() * .08)); set(8, o1, o2, pat, o.metal ?? (o.helmet ? 2 : 0));
+  set(0, A, pack(L.b, dl * .6), pack(L.trim), sk); set(4, L.arm ? pack(L.arm, dl) : fem ? sk : sk, L.leg ? pack(L.leg, dl) : sk, pack(o.hatCol || L.hat, j() * .08), pack(o.mantleCol || L.mantle, j() * .08)); set(8, o1, o2, pat, o.metal ?? (o.metals ? o.metals[R() * o.metals.length | 0] : o.helmet ? 2 : 0));
   set(12, weap === 'pike' ? (o.pike || 2.5) * (1 + j() * .06) : weap === 'spear' ? 1.1 : 1, (es ? .99 : .945) * (fem ? .94 : 1) * (1 + j() * .09), 1 + j() * .12, pack(es ? ['#3d2619', '#1d1a22', '#5d3820', '#8d8a88'][R() * 4 | 0] : '#15121a'));
 }

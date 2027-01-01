@@ -100,7 +100,7 @@ export const casana = {
   id: 'casana',
   async enter(L, { fresh }) {
     await begin(L, fresh, { sky: 'night', skyX: { ...inside, ambI: .5 }, shut: 'casana', x: -32, z: -62.5, y: .05, yaw: Math.PI, phase: 'night', amb: 'night_camp' }); L.state.hush = true; G.player.human?.setHat?.(null);
-    glow(L, -46, 1.5, -76, { i: 9, d: 15, color: '#ffb25c' }); void NIGHT;
+    glow(L, -46, 1.5, -76, { i: 9, d: 15, color: '#ffb25c' }); glow(L, -34.6, 3.2, -59.4, { i: 7, d: 11, color: '#8fa6ff' }); void NIGHT; // the moon at the door behind him
   },
   async run(L) {
     const sc = L.state.sc, C = L.state.C.anchors.casana, bed = { x: C.bed.x + .2, y: .1, z: C.bed.z + 1.7 }; L.objective('Your bed', bed); let t = 0; sc.tick(dt => { if (G.player.speed > .6 && (t -= dt) < 0 && P().z < -58) { t = .62; G.audio.sfx('step_stone', { vol: .25, rate: .7 }); } });
@@ -110,7 +110,7 @@ export const casana = {
     await scene(L, () => L.cam.shot({ from: [-50.2, 1.35, -73.2], to: [-49.6, 1.4, -73.6], look: () => [q.pos.x, 1.35, q.pos.z], fov: 42, dur: 9 }), async () => { await Promise.race([L.until(() => dist(q.pos, { x: -41.4, z: -71.6 }) < .8), L.wait(18)]); q.face(P()); L.cam.twoShot(G.player, q, { dist: 4, side: -1, dur: 14 }); }, S.casana, echo(S, 'resc_huascar', G.progress.choices), async () => { await L.wait(1); });
     try { const b = props.brazier({ h: .5 }); b.scale.setScalar(.6); L.addDyn(b, q.pos.x - .9, .03, q.pos.z - .6); warm.position.set(q.pos.x - .9, .9, q.pos.z - .6); } catch { } q.moveTo(-32.2, -56.4, { speed: 1.3 }).then(() => q.remove()).catch(() => { }); L.state.sc.end();
     // last shot: one man in a hall. Nobody speaks.
-    L.unlock('siege'); G.audio.music('lament', { fade: 5 }); await play_one_bed(L, { black: true, land: { x: C.bed.x + .1, z: C.bed.z + .62, yaw: 0, y: .05 } }); G.player.freeze?.(false);
+    G.audio.music('lament', { fade: 5 }); await play_one_bed(L, { black: true, land: { x: C.bed.x + .1, z: C.bed.z + .62, yaw: 0, y: .05 } }); L.unlock('siege'); G.player.freeze?.(false);
   },
 };
 void Actor; void kneel; void gy; void barks;

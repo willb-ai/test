@@ -17,10 +17,10 @@ void main(){
   vec2 wb = (texture2D(uN, vec2(u * 9., v * 3.) + uTime * .0016).rg - .5) * .0042;
   vec4 s = mix(texture2D(tS, vec2(u, v) - o * f1 + o * .5 + wb), texture2D(tS, vec2(u, v) - o * f2 + o * .5 + wb), k);
   float g = texture2D(uN, vec2(u * 26., v * 11.)).r - .5; s.r = clamp(s.r * (1. + g * .5), 0., 1.); s.a = smoothstep(.02, .97, s.a);
-  vec3 c = mix(uDark, uMid, smoothstep(.05, .75, s.g)); c = mix(c, uLow, (1. - smoothstep(.0, .30, v)) * .35); c += uLit * pow(s.r, 1.5) * .80;
+  vec3 c = mix(uDark, uMid, smoothstep(.05, .75, s.g)); c = mix(c, uLow, (1. - smoothstep(.0, .30, v)) * .35); c += uLit * (pow(s.r, 2.1) * .78 + .05 * s.r); c *= .82 + .36 * s.g;
   // what goes on inside it
   vec2 q = (vec2(a, el) - uCell.xy) / uCell.zw; float in_ = exp(-dot(q, q)); c += uBolt * uFlash * in_ * (.35 + 1.3 * s.g + .8 * s.b);
-  float hz = exp(-el * 17.) * uHaze; c = mix(c, uGlow, hz); gl_FragColor = vec4(c, s.a * uK * (1. - .55 * hz)); }`;
+  float hz = exp(-el * 17.) * uHaze; c = mix(c, uGlow, hz); float al = max(s.a * (1. - .45 * hz), hz * .62); gl_FragColor = vec4(c, al * uK); }`;
 
 
 /** the panorama: four grey pictures in one file, put back together as one RGBA texture. Until it has been decoded the sky simply has no tower in it. */

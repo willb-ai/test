@@ -28,16 +28,17 @@ export function createPlazaSim(o = {}) {
   // colliders become blocked cells: walls, the usnu, fire bowls. The wall that falls and the litter itself are left to the simulation
   const near = [], solid = (lx, lz) => { const w = toW(lx, lz); near.length = 0; for (const k of G.world.near(w.x, w.z, .1, near)) { if (k.tag === 'breach' || k.tag === 'litter' || k.y1 < T.y + F + .7 || k.y0 > T.y + 2.2) continue; if (k.type === 'cyl') { if ((w.x - k.x) ** 2 + (w.z - k.z) ** 2 < k.r * k.r) return true; } else { const dx = w.x - k.x, dz = w.z - k.z, ax = dx * k.cos - dz * k.sin, az = dx * k.sin + dz * k.cos; if (Math.abs(ax) < k.w / 2 && Math.abs(az) < k.d / 2) return true; } } return false; };
   const subs = new Map(), beats = {}, fire = (type, d) => { beats[type] = core ? core.t : 0; const e = { type, t: core ? core.t : 0, ...d }; if (e.x != null) { const w = toW(e.x, e.z); e.x = w.x; e.z = w.z; } for (const f of [...(subs.get(type) || []), ...(subs.get('*') || [])]) { try { f(e); } catch (er) { console.error('plaza', type, er); } } emit('plaza', e); };
-  const lit = o.litter || null, slots = lit?.userData?.bearers?.length ? lit.userData.bearers.map(b => ({ f: b.z, s: b.x })) : null;
-  let core = null; core = createCore({ n, seed: o.seed, solid, litterSlots: slots, carry: o.carry, lethality: o.lethality, strainMin: o.strainMin, strainLimit: o.autoBreach === false ? 1e9 : o.strainLimit, breachDelay: o.breachDelay, bearerGrit: o.bearerGrit, enterFiles: o.enterFiles, minCarriers: o.minCarriers, emit: (t, d) => onCore(t, d) });
-  const fig = createFigures(core, T, { kinds: o.kinds, floor: F }), dust = o.dust === false ? null : createDust(core, T, {}), debris = o.debris === false ? null : createDebris(core, T, { floor: F }), wear = o.wear === false ? null : createWear(core, T, { floor: F });
+  const lit = o.litter || null, arm = (x, poles) => { let b = poles[0]; for (const p of poles) if (Math.abs(Math.abs(x) - p) < Math.abs(Math.abs(x) - b)) b = p; return b * Math.sign(x) > x ? 1 : 0; }, slots = lit?.userData?.bearers?.length ? lit.userData.bearers.map(b => ({ f: b.z, s: b.x, arm: arm(b.x, [1.05, 2.3]) })) : null,
+    smallSlots = []; for (const z of [-3, -2.1, 2.1, 3]) for (const x of [-.72, .72]) { const s = x + (smallSlots.length + (smallSlots.length >> 2) & 1 ? .17 : -.17); smallSlots.push({ f: z, s, arm: arm(s, [.72]) }); }
+  let core = null; core = createCore({ n, seed: o.seed, solid, litterSlots: slots, carry: o.carry, lethality: o.lethality, strainMin: o.strainMin, strainLimit: o.autoBreach === false ? 1e9 : o.strainLimit, breachDelay: o.breachDelay, bearerGrit: o.bearerGrit, enterFiles: o.enterFiles, minCarriers: o.minCarriers, smallSlots, doors: o.doors, patience: o.patience, emit: (t, d) => onCore(t, d) });
+  const fig = createFigures(core, T, { kinds: o.kinds, floor: F }), dust = o.dust === false ? null : createDust(core, T, {}), debris = o.debris === false ? null : createDebris(core, T, { floor: F, shadows: o.debrisShadows }), wear = o.wear === false ? null : createWear(core, T, { floor: F });
   // the lords' litters (small, ours) and the Inca's (yours, or none)
   const drive = lit && o.driveLitter !== false, lift = o.litterLift ?? 0, small = []; if (o.lordLitters !== false) import('../world/inca.js').then(I => { for (let k = 1; k < 3; k++) { const m = I.litter({ grand: false }); m.position.y = PARK; G.scene.add(m); small[k] = m; } }).catch(() => { });
   const PARK = -9000; let tip = 0;
   function placeLitters(dt) {
     for (let k = 0; k < core.litters.length; k++) { const L = core.litters[k], m = k ? small[k] : drive ? lit : null; if (!m) continue; if (L.x > 300) { if (k) m.position.y = PARK; continue; } const w = toW(L.x, L.z); let roll = L.roll * .25, drop = L.sag * (k ? 1.25 : .5);
       if (!k && L.down) { tip = Math.min(1, tip + dt / 2.6); const e = tip * tip * (3 - 2 * tip); roll = -.98 * e; drop = -.56 * e + L.sag * .5 * (1 - e); } else if (k && L.down) roll = .5 * L.sag;
-      m.position.set(w.x, w.y + lift - drop, w.z); m.rotation.set(0, L.yaw + T.ry, roll, 'YXZ'); }
+      if (!k) roll += sim.lean * (1 - tip); m.position.set(w.x, w.y + (k ? .40 : lift) - drop, w.z); m.rotation.set(0, L.yaw + T.ry, roll, 'YXZ'); }
   }
   function onCore(type, d) {
     if (type === 'signal') { fig.flinch(d.x, d.z); }
@@ -49,13 +50,17 @@ export function createPlazaSim(o = {}) {
     const P = G.player; if (P?.pos && !P.ghost) { toL(P.pos.x, P.pos.z, tl); const big = P.state === 'ride' || P.horse; core.push(tl.x, tl.z, big ? 1.5 : .75, big ? 1.5 : 1, false, (P.vel?.x || 0) * c - (P.vel?.z || 0) * s, (P.vel?.x || 0) * s + (P.vel?.z || 0) * c, big ? 6 : 0); }
     let k = 0; for (const a of G.actors) { if (a === P || a.dead || a.removed || !a.pos || k > 40) continue; toL(a.pos.x, a.pos.z, tl); if (Math.abs(tl.x) > 130 || Math.abs(tl.z) > 120) continue; const sp = a.faction === 'spain'; if (!sp && a.faction !== 'neutral') continue; k++; core.push(tl.x, tl.z, .7, 1, sp && o.hostileActors !== false && !a.nonCombat, 0, 0, sp && o.hostileActors !== false ? 6 : 0); }
   }
-  let acc = 0, ms = 0, msMax = 0, msW = 0, frames = 0, dead = false, chk = 0;
+  let rewinding = false, acc = 0, ms = 0, msMax = 0, msW = 0, frames = 0, dead = false, chk = 0;
   const sim = {
-    core, n, ST, ROLE, beats,
+    core, n, ST, ROLE, beats, figures: fig, small, tipped() { tip = 1; core.LM.sag = 1; placeLitters(0); }, /** list added to the litter by hands on the poles (radians about its own axis; - = towards the south) */ lean: 0,
     get phase() { return core.phase; }, get t() { return core.t; }, get breached() { return core.breached; },
     // ---- phases
     /** the procession pours in through the east gate in its true order. {duration s for the column to pass the gate (pace clamps to 1.0-2.2 m/s), from 0..1 already in} */
     enter(e) { core.enter(e); fire('enter', {}); return sim; },
+    /** cut to any second of the procession (kinematic, so this is free). u: metres walked by the head of the column, or by litter k */
+    walk(u, k = -1, { pace = 0, duration = 420 } = {}) { tip = 0; core.enter({ duration, pace, at: core.timeAt(u, k, pace, duration) }); fig.write(); placeLitters(0); return sim; },
+    /** cut to `sec` seconds after the gun, from the beginning, in slices so that no frame carries more than a few steps. Returns step(): call it every frame until it returns false */
+    rewind(sec, e = {}) { tip = 0; sim.lean = 0; for (const k in beats) delete beats[k]; core.reset(); debris?.reset(); core.form(); core.still(); sim.signal(e); let left = Math.ceil(sec / H); rewinding = true; return (k = 24) => { for (; k > 0 && left > 0; k--, left--) { core.step(H); wear?.update(); } if (left > 0) return true; rewinding = false; fig.write(); placeLitters(0); return false; }; },
     /** everyone in place at once (no walking) */
     form() { core.form(); return sim; },
     /** song stops, every figure goes to attention: the held silence */
@@ -72,12 +77,12 @@ export function createPlazaSim(o = {}) {
     aftermath(e) { core.aftermath(e); return sim; },
     // ---- per frame
     update(dt) {
-      if (dead) return; if ((chk++ & 31) === 0 && !fig.alive()) { sim.dispose(); return; } if (dt <= 0) return; frames++;
+      if (dead) return; if ((chk++ & 31) === 0 && !fig.alive()) { sim.dispose(); return; } if (dt <= 0 || rewinding) return; frames++;
       acc += dt; let k = 0; while (acc >= H - 1e-6 && k < 3) { if (o.auto !== false) autoPush(); const t0 = performance.now(); core.step(H); const e = performance.now() - t0; ms += (e - ms) * .05; if (e > msMax) msMax = e; acc -= H; k++; wear?.update(); } if (acc > H * 3) acc = 0;
       const t1 = performance.now(); if (k) fig.write(); msW += (performance.now() - t1 - msW) * .05; placeLitters(dt); dust?.update(dt, core.phase === 'enter' ? .5 : core.phase === 'after' ? .6 : 1); debris?.update();
     },
     /** run the simulation forward without drawing (cuts, tests). Fixed steps, so it stays deterministic */
-    warp(sec, until) { const m = Math.ceil(sec / H); for (let i = 0; i < m; i++) { core.step(H); G.crowd.update(H); wear?.update(); if ((i & 7) === 0) { dust?.update(H * 8, 1); debris?.update(); } if (until && until(core)) break; } fig.write(); placeLitters(3); return sim; },
+    warp(sec, until) { const m = Math.ceil(sec / H); for (let i = 0; i < m; i++) { core.step(H); G.crowd.update(H); wear?.update(); if ((i & 7) === 0) { dust?.update(H * 8, 1); debris?.update(); } if (until && until(core)) break; } fig.write(); placeLitters(until || sec > 2 ? 3 : 0); return sim; },
     // ---- hooks for the player, horses and actors (world coordinates)
     /** nearest person within r -> {i, x, z, d, role, state, vx, vz} | null */
     nearest(x, z, r = 3) { toL(x, z, tl); const a = core.nearest(tl.x, tl.z, r); if (!a) return null; const w = toW(a.x, a.z); a.x = w.x; a.z = w.z; return a; },
@@ -89,7 +94,7 @@ export function createPlazaSim(o = {}) {
     push(x, z, r = 1, force = 1, e = {}) { toL(x, z, tl); core.push(tl.x, tl.z, r, force, !!e.hostile, (e.vx || 0) * c - (e.vz || 0) * s, (e.vx || 0) * s + (e.vz || 0) * c, e.fear || 0); },
     /** Atahualpa's litter: pos (world), yaw, bearers under the poles, pool of lords ready to step in, upright, sag 0..1, roll; topple(): seven or eight men heave it over; strike(k): k bearers fall */
     litter: { get pos() { const L = core.LM; return toW(L.x, L.z); }, get yaw() { return core.LM.yaw + T.ry; }, get bearers() { return core.LM.carriers; }, get places() { return core.LM.need; }, get pool() { return core.LM.pool; }, get upright() { return core.LM.upright; }, get sag() { return core.LM.sag; }, get roll() { return core.LM.roll; }, get moving() { return core.LM.moving; },
-      topple() { core.topple(); }, strike(k = 1) { core.strike(k); } },
+      topple() { core.topple(); }, strike(k = 1, side = 0) { core.strike(k, side); } },
     on(type, fn) { if (!subs.has(type)) subs.set(type, new Set()); subs.get(type).add(fn); return () => subs.get(type).delete(fn); },
     /** Promise for the next event of a type: formed still signal crush wall-strain breach litter-down empty ... Resolves at once if `past` and it has already happened */
     until(type, past = true) { return past && beats[type] != null ? Promise.resolve({ type }) : new Promise(r => { const off = sim.on(type, e => { off(); r(e); }); }); },
@@ -101,23 +106,39 @@ export function createPlazaSim(o = {}) {
   G.plaza = sim; return sim;
 }
 /**
- * Drop-in for levels/cajamarca_crowd.js: same methods, now simulated. The level keeps its own litter, bearers and wall; `C.sim` is the full simulation.
- * In cajamarca_crowd.js:   export { createPlazaCrowd } from '../game/plaza_sim.js';
+ * The square as Cajamarca uses it, behind one small interface (levels/cajamarca_crowd.js, cinema/cajamarca.js); `C.sim` is the full simulation.
+ * With {litter} the men under the poles are agents too: they fall, lords step in, the litter sags, leans (C.lean) and goes over (recoil()). Without one only the crowd is simulated.
  */
 export function createPlazaCrowd(o = {}) {
-  G.plaza?.dispose?.(); const sim = createPlazaSim({ carry: false, autoBreach: false, lordLitters: false, plaza: G.caj?.plaza, onBreach() { }, ...o }), off = G.L?.tick ? G.L.tick(dt => sim.update(dt)) : null; if (!off) { const p = G.demoTick; G.demoTick = dt => { p?.(dt); sim.update(dt); }; }
-  const C = { sim, groups: [],
-    stand() { sim.form(); sim.still(); sim.warp(.1); try { G.crowd.gaze?.({ x: 1, z: 0 }); } catch (e) { /* */ } },
-    show(on) { sim.setVisible(on); }, setVisible(on) { sim.setVisible(on); },
-    lane() { return { close() { } }; },                 // the axis is already an open street from the west halls to the litter
-    panic() { if (sim.phase !== 'signal') { sim.still(); sim.signal(); } },
-    closeUp() { sim.roar(); },                           // the lords are already pressing in; the shout is what the moment adds
-    recoil() { sim.litter.topple(); },
-    press() { if (sim.phase !== 'signal') { sim.still(); sim.signal(); sim.warp(25); } },
+  G.plaza?.dispose?.(); const q = clamp(G.quality | 0, 0, 2), A = G.caj?.A || {}, doors = []; for (const t of ['N.door', 'S.door']) for (const d of A[t] || []) doors.push([d.x, d.z < 0 ? -1 : 1]); doors.sort((a, b) => hsh(a[0]) - hsh(b[0]));
+  const sim = createPlazaSim({ count: [1150, 2400, 6000][q], carry: !!o.litter, autoBreach: false, lordLitters: !!o.litter, plaza: G.caj?.plaza, onBreach() { }, doors, patience: 60, bearerGrit: 3.2, riders: [16, 36, 60][q], breachDelay: 0, ...o }), step = dt => { if (o.litter) o.litter.visible = sim.core.LM.x < 300; sim.update(dt); }, off = G.L?.tick ? G.L.tick(step) : null; if (!off) { const p = G.demoTick; G.demoTick = dt => { p?.(dt); step(dt); }; }
+  if (o.litter) o.litter.visible = false; const gaze = p => { try { G.crowd.gaze?.(p); } catch (e) { /* */ } };
+  const C = { sim, groups: sim.figures.groups, get t() { return sim.core.tSignal ? sim.core.t - sim.core.tSignal : 0; },
+    /** everyone in his place, silent, turned to the litter */
+    stand() { C.only(null); sim.form(); sim.still(); sim.warp(.1); if (o.litter) o.litter.visible = true; gaze({ x: 1, z: 0 }); },
+    /** cut to a moment of the procession. u metres walked by the head of the column, or by litter k (0 is his); pace m/s */
+    walk(u, k = -1, pace = 1.2) { gaze(null); sim.walk(u, k, { pace }); if (o.litter) o.litter.visible = sim.core.LM.x < 300; },
+    /** the song stops */
+    hush() { sim.core.hush(); gaze({ x: 1, z: 0 }); },
+    /** draw only some of them: 'front' (all who walk before the litter and those under it), null all */
+    only(w) { const R = sim.ROLE; sim.figures.groups.forEach((g, i) => { const s = sim.core.squads[i]; if (s) g.setVisible(!w || s.role !== R.REAR && s.role !== R.LORD); }); sim.small?.forEach?.(m => { if (m) m.visible = !w; }); },
+    show(on) { sim.setVisible(on); if (o.litter) o.litter.visible = on; }, setVisible(on) { C.show(on); },
+    lane() { return { close() { } }; },                  // the axis is already an open street from the west halls to the litter
+    /** the gun. from: {x, z} where it stands */
+    signal(from = {}) { gaze(null); if (sim.phase !== 'signal') { if (sim.phase !== 'still') sim.still(); sim.signal(from); } },
+    /** cut to `sec` seconds after the gun. Returns a stepper to call once a frame until it is false: the work is spread so that no frame stops */
+    rewind(sec, from) { gaze(null); return sim.rewind(sec, from); },
+    panic(sec = 0) { if (sec) { const s = C.rewind(sec); while (s(600)); } else C.signal(); },
+    set lean(v) { sim.lean = v; }, get lean() { return sim.lean; },
+    /** n of the men under the poles go down; the nearest lords take their places without a cry. side 1: the side it is pulled to */
+    strike(n, side = 0) { sim.litter.strike(n, side); },
+    closeUp() { }, press() { C.signal(); },
+    recoil() { sim.litter.topple(); }, /** over, and lying still */ fallen() { sim.litter.topple(); sim.tipped(); },
     breach() { sim.breach(0); },
     dispose() { off?.(); sim.dispose(); } };
   return C;
 }
+const hsh = v => { const s = Math.sin(v * 12.9898) * 43758.5453; return s - Math.floor(s); };
 // ---------------------------------------------------------------- ?demo=game/plaza_sim&phase=enter|still|signal|crush|breach|after&t=seconds&n=count&cam=eye|usnu|top|gate|wall|litter&seed=
 export const CAMS = { eye: [-26, 1.72, 6.5, 40, 2.6, -4, 62], usnu: [72, 10.6, -16, -10, -6, 6, 58], top: [150, 150, 125, 14, 0, -6, 46], gate: [92, 1.75, 24, 118, 4, 17, 60], wall: [93, 9.5, -27, 106, 0, -46, 62], litter: [-13, 1.75, 5, 1, 2.6, 0, 55], high: [-120, 38, 60, 30, 0, -10, 50], plain: [170, 9, -70, 108, 2, -46, 50] };
 export async function demo(G_, qs) {
