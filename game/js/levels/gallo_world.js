@@ -1,0 +1,72 @@
+// GALLO, the place: one small island in the bight of a continent. North (-Z) is the open sea and Panama; the beach looks at it.
+// East, across a strait, the mainland. South, inland and uphill, lies everything else. Used only by gallo.js.
+import * as THREE from 'three';
+import { G, rng, clamp, lerp, smooth } from '../core/ctx.js';
+import { fbm, noise2, ridged } from '../core/noise.js';
+import { pathDist } from '../world/terrain.js';
+import { mat } from '../render/materials.js';
+import * as P from '../world/props.js';
+
+/** the way up, [x, z, y]: ravine, stream, log, rock step, ridge, crown */
+export const TRAIL = [[24, 10, 1.9], [18, 24, 4.2], [6, 38, 7.5], [4, 54, 10.5], [16, 66, 13], [34, 70, 15.5], [50, 74, 18.5], [60, 82, 20.5], [64, 90, 27.5], [60, 102, 31.5], [66, 116, 37], [80, 124, 43], [92, 120, 47.5], [98, 112, 48.6]];
+export const TOP = { x: 98, z: 112 };
+/** the slide back down: a mud gully on the seaward side */
+export const GULLY = [[88, 104, 46], [80, 92, 40], [76, 76, 33], [82, 60, 25], [78, 44, 17], [66, 32, 10], [56, 22, 4.5], [50, 14, 2.2]];
+export const shoreZ = x => -9 + 7 * Math.sin(x * 0.021 + 1.9) + 3 * Math.sin(x * 0.053) - 46 * smooth(84, 118, Math.abs(x + 4)) + 3.5 * noise2(x / 22, 3.1);
+const along = (pts, x, z) => { let m = 1e9, y = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < m) { m = d; y = lerp(a[2], b[2], t); } } return [m, y]; };
+export const gorge = { x: 25, z: 68, ang: 0.34 };
+export function height(x, z) {
+  const n = fbm(x / 34, z / 34, 4), n2 = noise2(x / 9, z / 9, 5), dn = z - shoreZ(x), de = 114 - x - 8 * noise2(z / 24, 1.7) - 5 * noise2(z / 9, 4.1), dw = x + 126 + 9 * noise2(z / 26, 2.3), ds = 172 - z + 10 * noise2(x / 30, 8.1), d = Math.min(dn, de, dw, ds);
+  if (d < 0) { const k = d === dn && Math.abs(x + 4) < 92 ? 0.075 : 0.34; return Math.max(-14, d * k - 0.05 * n2 * Math.min(1, -d / 6) - smooth(0, 60, -d) * 3); }
+  // sand: a long wet slope, a berm, then a flat under the trees
+  const beach = 0.066 * Math.min(d, 24) + 0.25 * smooth(15, 19, d) + 0.06 * n2 * smooth(3, 12, d);
+  const inland = smooth(26, 74, dn) * smooth(0, 12, de) * smooth(0, 16, dw) * smooth(0, 26, ds);
+  const hill = 50 * Math.exp(-(((x - 92) / 44) ** 2) - ((z - 114) / 46) ** 2) + 27 * Math.exp(-(((x + 78) / 46) ** 2) - ((z - 86) / 44) ** 2) + 16 * Math.exp(-(((x - 10) / 60) ** 2) - ((z - 118) / 40) ** 2);
+  let h = beach + inland * (3.5 + hill * (0.94 + 0.16 * n) + 7 * ridged(x / 46, z / 46, 4) * smooth(8, 30, hill) + 3 * n);
+  // rocky heads at both ends of the bay
+  const head = smooth(78, 100, Math.abs(x + 4)) * (1 - smooth(30, 70, z)); h += head * (1 - smooth(28, 60, dn)) * smooth(0, 7, d) * (6 + 7 * ridged(x / 19, z / 19, 3));
+  const [dt, yt] = along(TRAIL, x, z), [dg, yg] = along(GULLY, x, z); let kt = 1 - smooth(1.7, 8.5, dt); if (x > 58 && z > 80.5 && z < 92) kt = 1 - smooth(2.6, 6, dt);
+  h = lerp(h, yt + 0.12 * n2, kt * smooth(0, 6, dn - 12)); if (dt > 2 && dt < 15) h += 2.6 * smooth(2, 6, dt) * (1 - smooth(8, 15, dt)) * smooth(40, 56, dn) * (0.6 + 0.5 * n2);
+  h = lerp(h, yg - 0.5 + 0.35 * smooth(0.6, 2.4, dg), (1 - smooth(2.2, 7, dg)) * smooth(0, 1, dg < 12 ? 1 : 0) * (1 - (1 - smooth(3, 7, dt)) * 0.0));
+  // the stream gorge the log lies across
+  { const c = Math.cos(gorge.ang), s = Math.sin(gorge.ang), u = (x - gorge.x) * c + (z - gorge.z) * s, v = -(x - gorge.x) * s + (z - gorge.z) * c, w = 1 - smooth(1.7, 3.6, Math.abs(u + 1.4 * Math.sin(v / 9))); h -= w * (1 - smooth(20, 32, Math.abs(v))) * 5.2; }
+  // crown of the hill: a bare shelf of rock, and the drop to the strait
+  const dc = Math.hypot(x - TOP.x, z - TOP.z); h = lerp(48.6, h, smooth(6, 12, dc)); if (de < 9) h *= smooth(-0.5, 7.5, de) ** 0.55;
+  return h;
+}
+export const terrain = {
+  size: 440, segments: 384, height, palette: { base: 'jungle', sand: ['#55564a', '#7d7c68', '#a5a288'], rock: ['#1d2624', '#394541', '#68736a'] },
+  water: { level: 0, color: '#2c6a58', deep: '#08231f', shallow: '#8fae84', waves: 1.15, foam: 1, beach: 2.1 },
+  splat(x, z, h, slope, n) {
+    const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
+    if (dn < 30 && h > -3 && Math.abs(x + 4) < 92) { o.sand = 1 - smooth(21, 29, dn + n * 6); o.rock = 0; o.dirt = smooth(20, 27, dn + n * 5) * 0.9; o.grass = smooth(24, 31, dn + n * 6); }
+    if (dn > 24) { const t = 1 - smooth(0.9, 2.5, dt + n * 0.8), g = 1 - smooth(1.2, 3, dg + n * 0.5); if (Math.max(t, g) > 0.02) { o.dirt = Math.max(t, g); o.grass = 1 - Math.max(t, g); o.rock = smooth(0.62, 0.78, slope); } o.canopy = smooth(13, 24, Math.min(dt, dg)) * smooth(38, 56, dn) * (1 - smooth(0.62, 0.8, slope)) * (114 - x > 14 ? 1 : 0); }
+    if (Math.hypot(x - TOP.x, z - TOP.z) < 9) { o.rock = 1 - smooth(5, 9, Math.hypot(x - TOP.x, z - TOP.z) + n * 2); o.canopy = 0; }
+    return o;
+  },
+  grass: { kind: 'lush', density: 0.9, mask: (x, z) => smooth(25, 32, z - shoreZ(x)) * smooth(1.0, 2.4, pathDist(x, z, TRAIL)), height: 0.9, color: '#3f6a34' },
+  far: [{ kind: 'jungle', dir: 1.62, arc: 2.0, soft: 0.5, height: 1.5, seed: 5 }, { kind: 'sea' }],
+};
+
+export function plant() {
+  const F = G.flora, dn = (x, z) => z - shoreZ(x), dt = (x, z) => Math.min(pathDist(x, z, TRAIL), pathDist(x, z, GULLY)), top = (x, z) => Math.hypot(x - TOP.x, z - TOP.z), q = [0.7, 1, 1.15][G.quality], N = n => Math.round(n * q);
+  const box = { x0: -118, z0: -60, x1: 110, z1: 160 };
+  // the wall of trees behind the sand
+  F.scatter('jungle_tree', { count: N(46), area: { x0: -100, z0: 14, x1: 96, z1: 44 }, mask: (x, z) => smooth(31, 36, dn(x, z)) * (1 - smooth(50, 60, dn(x, z))) * smooth(5, 8, dt(x, z)), seed: 3, scale: [0.9, 1.35], collide: true });
+  F.scatter('palm', { count: N(34), area: { x0: -90, z0: 2, x1: 88, z1: 30 }, mask: (x, z) => smooth(21, 25, dn(x, z)) * (1 - smooth(31, 36, dn(x, z))) * smooth(3.5, 5, dt(x, z)), seed: 8, scale: [0.85, 1.3], collide: true });
+  F.scatter('jungle_thicket', { count: N(90), area: box, mask: (x, z) => smooth(29, 33, dn(x, z)) * (1 - smooth(44, 54, dn(x, z))) * smooth(3.6, 5.5, dt(x, z)) + (dn(x, z) > 44 && dt(x, z) > 4 && dt(x, z) < 9 ? 0.9 : 0) * (top(x, z) > 15 ? 1 : 0), seed: 5, scale: [0.8, 1.5], collide: true });
+  // along the climb: close, tall, dripping
+  F.scatter('jungle_tree', { count: N(70), area: box, mask: (x, z) => dn(x, z) > 40 && top(x, z) > 20 ? smooth(3.8, 5.5, dt(x, z)) * (1 - smooth(13, 20, dt(x, z))) : 0, seed: 13, scale: [0.85, 1.3], collide: true });
+  F.scatter('heliconia', { count: N(210), area: box, mask: (x, z) => dn(x, z) > 27 && top(x, z) > 10 ? smooth(1.5, 2.3, dt(x, z)) * (1 - smooth(6, 9, dt(x, z))) : 0, seed: 21, scale: [0.8, 1.6] });
+  F.scatter('fern_bush', { count: N(420), area: box, mask: (x, z) => dn(x, z) > 25 && top(x, z) > 8 ? smooth(1.1, 1.8, dt(x, z)) * (1 - smooth(5, 9, dt(x, z))) + (dn(x, z) < 36 ? 0.35 : 0) : 0, seed: 31, scale: [0.8, 1.7] });
+  F.scatter('moss_rock', { count: N(70), area: box, mask: (x, z) => dn(x, z) > 32 ? smooth(1.9, 2.8, dt(x, z)) * (1 - smooth(5, 8, dt(x, z))) : 0, seed: 41, scale: [0.5, 1.4], collide: true });
+  F.scatter('bush', { count: N(70), area: { x: TOP.x, z: TOP.z, r: 24 }, mask: (x, z) => smooth(8, 11, top(x, z)) * smooth(2, 3, dt(x, z)), seed: 51, scale: [0.7, 1.3] });
+  // what the sea has left
+  F.scatter('driftwood', { count: 26, area: { x0: -92, z0: -24, x1: 90, z1: 12 }, mask: (x, z) => { const d = dn(x, z); return smooth(9, 12, d) * (1 - smooth(17, 20, d)) * (Math.abs(x) < 14 && d < 20 ? 0 : 1); }, seed: 61, scale: [0.8, 1.5], collide: true });
+  F.scatter('log', { count: 7, area: { x0: -88, z0: -20, x1: 84, z1: 14 }, mask: (x, z) => { const d = dn(x, z); return d > 13 && d < 20 && Math.abs(x) > 16 ? 1 : 0; }, seed: 67, scale: [0.9, 1.5], collide: true });
+  F.scatter('rock', { count: N(80), area: box, mask: (x, z) => { const d = dn(x, z); return d > -4 && d < 16 ? smooth(44, 64, Math.abs(x + 4)) : 0; }, seed: 71, scale: [0.6, 1.8], collide: true });
+  F.scatter('rock_cluster', { count: N(34), area: box, mask: (x, z) => { const d = dn(x, z); return d > -6 && d < 10 ? smooth(58, 76, Math.abs(x + 4)) : 0; }, seed: 73, scale: [0.7, 1.5], collide: true });
+  F.scatter('cliff_rock', { count: N(34), area: box, mask: (x, z) => { const d = dn(x, z); return d > -5 && d < 16 ? smooth(80, 92, Math.abs(x + 4)) : 0; }, seed: 79, scale: [0.6, 1.3], collide: true });
+  // stacks standing off the heads: the frame of every view down the beach
+  for (const [x, z, s, r] of [[-104, -62, 1.5, .4], [-118, -84, 1.1, 2], [-96, -50, 1, 3.1], [97, -58, 1.4, 1.2], [112, -84, 1.8, 2.6], [124, -66, 1.2, .3], [88, -44, .9, 4], [-132, -66, 1.3, 5]]) F.place('cliff_rock', x, z, { scale: s, ry: r, collide: true });
+}

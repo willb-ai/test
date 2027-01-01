@@ -59,7 +59,7 @@ function materials() {
     vertexPars: PARS + 'varying vec4 vFl; varying vec3 vFW;', vertexCode: FADE + WIND + 'vFl = vec4(mix(vec3(1.), iTint.rgb, aFlora.z), aFlora.z); vFW = (instanceMatrix * vec4(transformed, 1.)).xyz;',
     fragPars: 'varying vec4 vFl; varying vec3 vFW;\nfloat fIGN(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }',
     colorCode: `diffuseColor.rgb *= vFl.rgb;
-    { vec2 fuv = vMapUv * vec2(4096., 2048.); float ml = max(0., .5 * log2(max(dot(dFdx(fuv), dFdx(fuv)), dot(dFdy(fuv), dFdy(fuv))))); diffuseColor.a *= 1. + ml * .28; // keep coverage in the distance
+    { vec2 fuv = vMapUv * vec2(4096., 2048.); float ml = max(0., .5 * log2(max(dot(dFdx(fuv), dFdx(fuv)), dot(dFdy(fuv), dFdy(fuv))))); diffuseColor.a *= 1. + min(ml, 4.) * .11; // keep coverage in the distance
       vec3 fr = vFW - cameraPosition; float fd = length(fr), k = smoothstep(.5, 1.6, fd);
       vec3 tp = uPlayer + vec3(0., 1.2, 0.) - cameraPosition; float L = length(tp); if (L < 16. && vFl.a > .3) { tp /= L; float t = dot(fr, tp); if (t > 0. && t < L - .7) k = min(k, .12 + .88 * smoothstep(.45, 1.5, length(fr - tp * t))); } // leaves between lens and hero melt away
       if (k < .995 && fIGN(gl_FragCoord.xy) > k) discard; }`,

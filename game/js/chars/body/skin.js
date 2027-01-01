@@ -38,8 +38,8 @@ const SKIN_COLOR = `
 const SKIN_LIGHT = `
 {
   // diffusion: red travels furthest, so it sees the smoothest normal and the softest shadow
-  vec3 w = vec3(.34, .12, .05) * (1. + .8 * pThin), Nr = normalize(mix(tGN2, tN, .35)), Ng = normalize(mix(tGN2, tN, .75)); vec3 nl = vec3(dot(Nr, tSunL), dot(Ng, tSunL), dot(tN, tSunL)); 
-  vec3 sk = clamp((nl + w) / (1. + w), 0., 1.); sk *= mix(vec3(1.), sk, .35); vec3 ss = pow(vec3(clamp(tShadow, 0., 1.)), vec3(.62, 1., 1.2)); vec3 sun = tSunC * sk * ss;
+  vec3 w = vec3(.24, .095, .05) * (1. + .8 * pThin), Nr = normalize(mix(tGN2, tN, .35)), Ng = normalize(mix(tGN2, tN, .75)); vec3 nl = vec3(dot(Nr, tSunL), dot(Ng, tSunL), dot(tN, tSunL)); 
+  vec3 sk = clamp((nl + w) / (1. + w), 0., 1.); sk *= mix(vec3(1.), sk, .35); vec3 ss = pow(vec3(clamp(tShadow, 0., 1.)), vec3(.80, 1., 1.06)); vec3 sun = tSunC * sk * ss;
   float back = pow(clamp(dot(-tV, tSunL) * .6 + .4, 0., 1.), 2.) * clamp(.35 - nl.x, 0., 1.); sun += tSunC * vec3(.95, .16, .045) * back * (pThin * 1.5 + .12 * pow(tFres, 2.)) * mix(.35, 1., tShadow);
   float cav = clamp(.5 + .5 * dot(tN, tGN2), 0., 1.); cav = mix(1., smoothstep(.80, 1., cav), .5); 
   vec3 amb = tAmb * mix(vec3(1.), vec3(1.10, .97, .91), .8);
@@ -55,7 +55,7 @@ tSunPart = clamp(tSunPart / max(dot(tOut, vec3(.33)), 1e-4), 0., 1.);
 `;
 /** o: skin sheet id, age 'young'|'mid'|'old', tone, hairColor, beardColor, scalp, beardShade, brow, flush, lip, dirt, sweat, gloss, bump */
 export function skinMaterial(o) {
-  const m = new THREE.MeshLambertMaterial({ map: get('skin_' + o.sheet + '.webp'), normalMap: get('skinn_' + o.relief + '.webp') }); m.normalScale.setScalar(o.bump ?? 1); withNormals(m, 'vec3 tGN2 = normal;' + NRM('1.9'));
+  const m = new THREE.MeshLambertMaterial({ map: get('skin_' + o.sheet + '.webp'), normalMap: get('skinn_' + o.relief + '.webp') }); m.normalScale.setScalar(o.bump ?? 1); withNormals(m, 'vec3 tGN2 = normal;' + NRM('1.15'));
   const tone = C(o.tone || '#c69a7c'), u = m.userData.u = { uTone: U(new THREE.Color(tone.r / MEAN.r, tone.g / MEAN.g, tone.b / MEAN.b)), uHairC: U(C(o.hairColor || '#2a1d17').multiplyScalar(.9)), uBeardC: U(C(o.beardColor || o.hairColor || '#2a1d17')), uLipC: U(C(o.lip || '#e2a8a0')), uFlash: U(new THREE.Color(0, 0, 0)), uHairA: U(new THREE.Vector4(o.scalp ?? .9, o.beardShade ?? 0, o.brow ?? 0, o.flush ?? .55)), uDirtA: U(new THREE.Vector4(o.dirt ?? .12, o.sweat ?? .15, 0, o.gloss ?? 1)), uMaskT: U(get('mask.webp')) };
   return patchToon(m, { skin: true, skinned: true, surf: 'none', rim: .15, vertexPars: 'attribute vec4 aMask; varying vec4 vMask; varying vec3 vHP;', vertexCode: 'vMask = aMask; vHP = position;', fragPars: SKIN_PARS, colorCode: SKIN_COLOR, lightCode: SKIN_LIGHT, uniforms: u, key: 'skin3' });
 }
@@ -123,6 +123,9 @@ const HAIR_COLOR = `
   #ifdef HAIR_SOFT
   if (cov > .5 || cov < .04) discard; diffuseColor.a = smoothstep(.0, .5, cov);
   #endif
+  #ifdef HAIR_ALL
+  diffuseColor = vec4(vColor.rgb * (.75 + .5 * h.r), min(1., h.g * (1.1 + mip * .2))); hS = .6; if (diffuseColor.a < .02) discard;
+  #endif
 }
 `;
 // Marschner in two lines: a white lobe shifted to the root, a coloured one shifted to the tip, plus forward scatter
@@ -136,10 +139,10 @@ const HAIR_LIGHT = `
 }
 tSunPart = clamp(tSunPart / max(dot(tOut, vec3(.33)), 1e-4), 0., 1.);
 `;
-export function hairMaterial({ soft = false, gloss = 1 } = {}) {
-  const t = get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .5, transparent: soft, depthWrite: !soft }); if (soft) m.defines = { HAIR_SOFT: 1 };
+export function hairMaterial({ soft = false, gloss = 1, map = null, all = false } = {}) {
+  const t = map || get('hair.webp'), m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: soft ? 0 : .5, transparent: soft, depthWrite: !soft }); if (soft) m.defines = all ? { HAIR_ALL: 1 } : { HAIR_SOFT: 1 };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <map_fragment>', ''); }; m.customProgramCacheKey = () => 'hairN' + soft;
   const u = m.userData.u = { uFlash: U(new THREE.Color(0, 0, 0)), uHairK: U(new THREE.Vector4(gloss, 1, 0, 0)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hair4' + soft });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .45, sheen: 0, rim: .25, vertexPars: 'varying vec3 vHP;', vertexCode: 'vHP = position;', fragPars: HAIR_PARS, colorCode: HAIR_COLOR, lightCode: HAIR_LIGHT, uniforms: u, key: 'hair4' + soft + all });
 }
 let depth = null; export const hairDepth = () => depth ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: get('hair.webp'), alphaTest: .4 });

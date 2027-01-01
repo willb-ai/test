@@ -129,3 +129,4 @@ export const AMBIENCE = {
   river: { beds: [['river', 0.5], ['wind', 0.14]], one: [['bird', 7, 20, 0.16, 0.45]] },
 };
 SFX.wood_creak = O(2, i => done([throat(0.6, (t, u) => 38 + 26 * u + i * 12, [[700, 90, 1], [1600, 150, 0.5]], (t, u) => Math.sin(Math.PI * u), { seed: i + 4, rough: 0.6, breath: 0.02 })], S, 0.35));
+SFX.choir = SFX.far_chant; // used by the codex

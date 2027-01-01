@@ -36,6 +36,8 @@ def cut(im,rect,H=1024,it=7,fg=None,key=0):
         ext=cv2.dilate(ext,np.ones((3,3),np.uint8),iterations=2); a=a&(1-ext); a=cv2.morphologyEx(a,cv2.MORPH_OPEN,np.ones((5,5),np.uint8)); n,l,st,_=cv2.connectedComponentsWithStats(a); a=(l==1+np.argmax(st[1:,4])).astype(np.uint8)
     return cv2.resize(im[:,:],(ww*1,hh*1),interpolation=cv2.INTER_AREA),a
 S=[('s_john',202718,(.18,.05,.86,.97),[(.42,.36,.5,.5)]),('s_roch',471459,(.22,.03,.78,.96),[(.48,.34,.54,.5)]),('s_apostle',729911,(.18,.08,.72,.97),[(.45,.3,.52,.5)]),('s_barbara',470617,(.25,.02,.75,.96),[(.47,.3,.53,.7)]),('s_joseph',204269,(.02,.08,.98,.94),[(.45,.4,.55,.7)])]
+def nrm(Z,A,name):
+    W2,H2=1024,896; z=cv2.resize(Z,(W2,H2),interpolation=cv2.INTER_AREA); L=cv2.resize(cv2.cvtColor(A[...,:3],cv2.COLOR_BGR2GRAY),(W2,H2),interpolation=cv2.INTER_AREA).astype(np.float32)/255; L=cv2.GaussianBlur(L,(0,0),.7)-cv2.GaussianBlur(L,(0,0),9); m=cv2.erode((cv2.resize(A[...,3],(W2,H2))>128).astype(np.uint8),np.ones((3,3),np.uint8)).astype(np.float32); h=z*26+L*7*m; gx=cv2.Sobel(h,cv2.CV_32F,1,0)/8; gy=cv2.Sobel(h,cv2.CV_32F,0,1)/8; gx=np.clip(gx,-1.6,1.6)*m; gy=np.clip(gy,-1.6,1.6)*m; nz=1/np.sqrt(gx*gx+gy*gy+1); cv2.imwrite(f'{O}/{name}_n.webp',(np.stack([nz,gy*nz,-gx*nz],-1)*127.5+127.5).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,84])
 W,Hh=2048,1792; A=np.zeros((Hh,W,4),np.uint8); Z=np.zeros((Hh,W),np.float32); x=0
 def goldmask(im): hsv=cv2.cvtColor(im,cv2.COLOR_BGR2HSV).astype(np.float32); return np.clip(1-np.abs(hsv[...,0]-20)/9,0,1)*np.clip((hsv[...,1]-95)/60,0,1)*np.clip((hsv[...,2]-70)/70,0,1)
 def height(im,a,infl=1.):
@@ -57,7 +59,7 @@ y=1024; x=0
 if 's_joseph' not in J: h=764; w=int(h*a.shape[1]/a.shape[0]); place('s_joseph',im,a,0,y,w,h); x=w+4
 for k,i,b in (('r_john',205084,(.17,.155,.75,.90)),('r_family',199674,(.13,.075,.87,.92))):
     im=crop(rd(i),b); h=764; w=int(h*im.shape[1]/im.shape[0]); im=cv2.resize(im,(w,h),interpolation=cv2.INTER_AREA); L=cv2.cvtColor(im,cv2.COLOR_BGR2GRAY).astype(np.float32)/255; z=np.clip(.5+(cv2.GaussianBlur(L,(0,0),5)-cv2.GaussianBlur(L,(0,0),50))*1.1,0,1); A[y:y+h,x:x+w,:3]=im; A[y:y+h,x:x+w,3]=(.6+.4*goldmask(im))*255; Z[y:y+h,x:x+w]=z; J[k]=['saints',x/W,1-(y+h)/Hh,(x+w)/W,1-y/Hh,round(w/h,3)]; print(k,x,w,h); x+=w+4
-cv2.imwrite(f'{O}/saints.webp',A,[cv2.IMWRITE_WEBP_QUALITY,80]); cv2.imwrite(f'{O}/saints_h.webp',cv2.resize((Z*255).astype(np.uint8),(W//4,Hh//4),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,90])
+nrm(Z,A,'saints'); cv2.imwrite(f'{O}/saints.webp',A,[cv2.IMWRITE_WEBP_QUALITY,80]); cv2.imwrite(f'{O}/saints_h.webp',cv2.resize((Z*255).astype(np.uint8),(W//4,Hh//4),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,90])
 bg=np.zeros_like(A[...,:3]); bg[...]=(90,40,120); m=(A[...,3:]>128); cv2.imwrite(f'{D}/../saints.png',cv2.resize(np.hstack([np.where(m,A[...,:3],bg),cv2.cvtColor((Z*255).astype(np.uint8),cv2.COLOR_GRAY2BGR)]),None,fx=.45,fy=.45,interpolation=cv2.INTER_AREA))
 # --- second atlas: crucifix, Mater Dolorosa, crowned Virgin, angels (folder argument 3)
 if len(sys.argv)>3:
@@ -66,6 +68,6 @@ if len(sys.argv)>3:
         im,a=cut(r2(i),r,fg=fg,key={466395:46,469883:46,206288:50}.get(i,0)); ys,xs=np.where(a); y0,y1,x0,x1=max(0,ys.min()-6),ys.max()+6,max(0,xs.min()-8),xs.max()+8; im,a=im[y0:y1,x0:x1],a[y0:y1,x0:x1]; w=int(h*a.shape[1]/a.shape[0]); x=globals().setdefault('CUR',{}).get(y,0); 
         if x+w>W: h2=int((W-x)/w*h); w=W-x; print('shrunk',k,h2); h=h2
         place(k,im,a,x,y,w,h,inf); J[k][0]='saints2'; globals()['CUR'][y]=x+w+4; print(k,x,w,h)
-    cv2.imwrite(f'{O}/saints2.webp',A,[cv2.IMWRITE_WEBP_QUALITY,80]); cv2.imwrite(f'{O}/saints2_h.webp',cv2.resize((Z*255).astype(np.uint8),(W//4,Hh//4),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,90])
+    nrm(Z,A,'saints2'); cv2.imwrite(f'{O}/saints2.webp',A,[cv2.IMWRITE_WEBP_QUALITY,80]); cv2.imwrite(f'{O}/saints2_h.webp',cv2.resize((Z*255).astype(np.uint8),(W//4,Hh//4),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,90])
     bg=np.zeros_like(A[...,:3]); bg[...]=(90,40,120); m=(A[...,3:]>128); cv2.imwrite(f'{D}/../saints2.png',cv2.resize(np.hstack([np.where(m,A[...,:3],bg),cv2.cvtColor((Z*255).astype(np.uint8),cv2.COLOR_GRAY2BGR)]),None,fx=.4,fy=.4,interpolation=cv2.INTER_AREA))
 json.dump(J,open(f'{O}/pics.json','w')); print(json.dumps(J))

@@ -40,7 +40,7 @@ function load(id) {
   const s = slot(id); return s.p ||= Promise.all([bitmap(id + '_c.webp'), bitmap(id + '_n.jpg')]).then(([c, n]) => { s.img = [c, n]; for (const [t, im] of [[s.c, c], [s.n, n]]) { t.dispose(); t.image = im; t.needsUpdate = true; } s.done = true; return s; }).catch(e => { console.warn(String(e)); s.p = null; return s; });
 }
 /** fetch and decode scans. ids: array of ids, or nothing for all of them. onProgress(0..1) */
-export async function preloadMaterials(ids = MATERIAL_IDS, onProgress) { const L = [...new Set(ids.map(idOf))]; let n = 0; onProgress?.(0); await Promise.all(L.map(i => load(i).then(() => onProgress?.(++n / L.length)))); return L; }
+export async function preloadMaterials(ids, onProgress) { if (typeof ids === 'function') [ids, onProgress] = [onProgress, ids]; ids = Array.isArray(ids) ? ids : MATERIAL_IDS; const L = [...new Set(ids.map(idOf))]; let n = 0; onProgress?.(0); await Promise.all(L.map(i => load(i).then(() => onProgress?.(++n / L.length)))); return L; }
 /** raw textures of one material, for people who know what they are doing: {c (sRGB albedo), n (normal xy, height), done} */
 export function materialMaps(id) { id = idOf(id); load(id); return slot(id); }
 
