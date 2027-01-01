@@ -9,10 +9,10 @@ import { OPT as O } from '../crowd_geo.js';
 const MAX = [0, 14, 36], CLIP = { 0: 'idle', 1: 'idle', 18: 'idle', 19: 'idle', 2: 'walk', 20: 'walk', 3: 'run', 4: 'run' }, C = new THREE.Color(), GUARD_BLACK = 0x15121a;
 const has = (a, b, o) => o < 23 ? (a >> o) & 1 : (b >> (o - 23)) & 1;
 /** which scanned crowd fits this person's kit, or null */
-function kit(cls, a, b, pattern) {
+function kit(cls, a, b, pattern, shaft) {
   if (has(a, b, O.TORCH) || has(a, b, O.BANNER) || has(a, b, O.BROOM) || has(a, b, O.LANCE) || has(a, b, O.BUNDLE)) return null;
   if (cls === 'spaniard') return { model: 'soldier', R: has(a, b, O.SPEAR) ? 'spear_inca' : 'sword', L: has(a, b, O.RODELA) && !has(a, b, O.SPEAR) ? 'rodela' : null };
-  if (cls === 'soldier' && has(a, b, O.HELMET)) return { model: 'guard', R: has(a, b, O.SPEAR) ? 'spear_inca' : has(a, b, O.AXE) ? 'porra_axe' : 'champi', L: has(a, b, O.SHIELD) ? 'shield_inca' : null, plain: pattern === 1 ? .1 : 1 };
+  if (cls === 'soldier' && has(a, b, O.HELMET)) return { model: 'guard', R: has(a, b, O.SPEAR) ? shaft > 1.8 ? 'pike_inca' : 'spear_inca' : has(a, b, O.AXE) ? 'porra_axe' : 'champi', L: has(a, b, O.SHIELD) ? 'shield_inca' : null, plain: pattern === 1 ? .1 : 1 };
   return null;
 }
 export function createNear(root) {
@@ -28,9 +28,9 @@ export function createNear(root) {
     take(list, A, B, T, cls, rep) {
       const out = new Set(), cap = MAX[Math.min(2, G.quality | 0)]; for (const s of sets.values()) s.A?.clear(); if (cap) list.sort((p, q) => p.f - q.f);
       for (const { i } of cap ? list : []) {
-        if (out.size >= cap) break; const o = i * 20, clip = CLIP[A[o + 9]]; if (!clip || A[o + 10] > T || (A[o + 19] && T > A[o + 18] - .1)) continue; const k = kit(cls(i), B[o + 8], B[o + 9], B[o + 10]); if (!k || !heroReady(k.model) || !heroData(k.model)) continue; const H = get(k); if (!H) continue;
+        if (out.size >= cap) break; const o = i * 20, clip = CLIP[A[o + 9]]; if (!clip || A[o + 10] > T || (A[o + 19] && T > A[o + 18] - .1)) continue; const k = kit(cls(i), B[o + 8], B[o + 9], B[o + 10], B[o + 12]); if (!k || !heroReady(k.model) || !heroData(k.model)) continue; const H = get(k); if (!H) continue;
         const el = T - A[o + 7]; let x = A[o] + A[o + 4] * el, z = A[o + 2] + A[o + 6] * el; for (const r of rep) { if (r.w <= 0) break; const dx = x - r.x, dz = z - r.y, l = Math.hypot(dx, dz); if (l < r.w) { const q = (r.z + l * (r.w - r.z) / r.w) / (l || 1); x = r.x + dx * q; z = r.y + dz * q; } }
-        const v = Math.hypot(A[o + 4], A[o + 6]), e = { x, y: A[o + 1] + A[o + 5] * el, z, yaw: A[o + 3], clip, seed: i * 7 + 3, rate: clip === 'walk' ? Math.max(.6, v || 1.25) / 1.35 : clip === 'run' ? Math.max(2.5, v) / 4.2 : .9 + (i % 7) * .03 }, n = H.add(e); if (n < 0) continue;
+        const v = Math.hypot(A[o + 4], A[o + 6]), e = { x, y: A[o + 1] + A[o + 5] * el, z, yaw: A[o + 3], clip, seed: 1 + (i * 2654435761 >>> 0) % 997, rate: clip === 'walk' ? Math.max(.6, v || 1.25) / 1.35 : clip === 'run' ? Math.max(2.5, v) / 4.2 : .9 + (i % 7) * .03 }, n = H.add(e); if (n < 0) continue;
         C.setHex(B[o], THREE.SRGBColorSpace); if (k.model === 'guard') { if (k.plain === 1) H.set(n, { dye: [C.r, C.g, C.b, .85] }); else { C.setHex(B[o + 1], THREE.SRGBColorSpace); H.set(n, { dye: B[o + 1] === GUARD_BLACK || C.r < .05 ? [1, 1, 1, 0] : [C.r, C.g, C.b, .8] }); } }
         out.add(i);
       }
