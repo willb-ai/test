@@ -48,9 +48,10 @@ export const play_sunrise = scene({
     // 3. Water in every street, and the sun in the water.
     await C.take({ from: [22, 27, -18], to: [21, 22, 34], look: [20, -4, 178], lens: 46, dur: 8, free: true, tag: 'silver' });
     // 4. One band of gold on one dark wall.
-    { const q = C.set?.anchors?.coricanchaGate || { x: 20, y: -7, z: 206 }; await C.take({ from: [q.x - 30, q.y + 2.2, q.z - 13], to: [q.x - 24, q.y + 2.4, q.z - 14], look: [q.x + 4, q.y + 4.6, q.z + 1], lens: 40, dur: 6, tag: 'the band' }); }
+    C.sky({ ambI: 1.7, exposure: 1.25 }); { const q = C.set?.anchors?.coricanchaGate || { x: 20, y: -7, z: 206 }; await C.take({ from: [q.x - 30, q.y + 2.2, q.z - 13], to: [q.x - 24, q.y + 2.4, q.z - 14], look: [q.x + 4, q.y + 4.6, q.z + 1], lens: 40, dur: 6, tag: 'the band' }); }
+    C.sky({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise, fogFar: 2200 });
     // 5. Eight backs, and all of it. Nobody has said anything.
-    C.shot({ from: [x + 0.4, y + 1.85, z - 10.5], to: [x + 0.4, y + 1.9, z - 9.6], look: [x + 22, y - 19, z + 150], lens: 33, dur: 16, tag: 'nobody' }); await C.wait(9); if (C.a.say !== false) await C.say(S.sunrise, { hold: 2.5 }); else await C.wait(2); await C.wait(2);
+    C.shot({ from: [x + 0.4, y + 3.9, z - 12.5], to: [x + 0.4, y + 4.3, z - 11.2], look: [x + 24, y - 27, z + 150], lens: 33, free: true, dur: 16, tag: 'nobody' }); await C.wait(9); if (C.a.say !== false) await C.say(S.sunrise, { hold: 2.5 }); else await C.wait(2); await C.wait(2);
   },
   end(C) { G.sky.set({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise }); C.set?.smoke?.(0.42); G.audio.music('cusco_glory', { fade: 6 }); C.a.onEnd?.(C); },
 });

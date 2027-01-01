@@ -68,3 +68,15 @@ export function thrift(city, { drop, shade = [] } = {}) {
     stats: () => ({ full: far.map(f => [f.full.name, f.full.geometry.index.count / 3 | 0, f.lo.geometry.index.count / 3 | 0]), casters: casters.map(m => m.geometry.index.count / 3 | 0), wards: plain.size, cells: cells.length }) };
   return api;
 }
+/**
+ * The two great halls as built carry their light in vertex colour. Here: cane that faced the sky is turned to face the floor, the light is opened up, and gold is moved from red to gold.
+ * k: gain on stone and cloth
+ */
+export function halls(city) {
+  const D = new THREE.Color(); void D; for (const [name, k, warm] of [['hall of the dead', 2.1, .030], ['casana', 1.35, .012]]) { const h = city.group.getObjectByName(name); if (!h) continue; h.traverse(m => {
+    if (!m.isMesh || !/inner/.test(m.name)) return; const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, q = C.array, s = C.itemSize, top = C.normalized ? (q instanceof Uint8Array ? 255 : 65535) : 1, cl = v => top === 1 ? v : Math.max(0, Math.min(top, Math.round(v * top))), gold = /Gold/.test(m.name), cane = /Cloth/.test(m.name);
+    for (let i = 0; i < P.count; i++) { let r = q[i * s] / top, a = q[i * s + 1] / top, b = q[i * s + 2] / top; const y = P.getY(i);
+      if (cane && y > 12) { if (N.getY(i) > 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); const f = warm * (1.25 - (y - 12) / 22) * (.75 + .5 * ((i * 7919) % 97) / 97); r = Math.max(r * k, f * 1.5); a = Math.max(a * k, f * .86); b = Math.max(b * k, f * .5); }
+      else if (gold) { const l = Math.max(r, a, b) * k; r = l * 1.05; a = Math.max(a * k, l * .8); b = Math.max(b * k, l * .42); } else { r *= k; a *= k; b *= k * 1.06; }
+      q[i * s] = cl(r); q[i * s + 1] = cl(a); q[i * s + 2] = cl(b); } C.needsUpdate = true; N.needsUpdate = true; }); }
+}

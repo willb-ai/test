@@ -10,3 +10,11 @@
 - Roads: q2 closest paving shot 1.58M tris (budget 900k); banos hero demo 1.35M at q1: find the heavy part.
 - Cusco streets need a centre water channel (roads.js gutter is side-only).
 - Frame budgets: cusco stage 0 is 841 calls / 1.83M tris; cajamarca 1.32M; vilcaconga 355 / 1.2M; banos 1.08M.
+
+## From look-dev (people), must be fixed before or at switch-over
+- Hair: Quispe Sisa's temple has a bare patch; hairlines hard; black triangles under Almagro's cap. New `hair.js` is imported by nothing yet (live hair shader is in `skin.js`).
+- Inca mantles: Manco's sticks out like a board; red undercloth pokes through Quispe Sisa's shawl.
+- Valverde's sculpted habit covered his chin (generated Valverde replaces him); check `g_gloves` exists.
+- Night: faces lost under helmets (Rumiñahui). Fire light makes skin orange.
+- Size: people assets about 27 MB against a 20 MB budget; never ship `hero/*_src.glb`.
+- Frame rate, q2 and new people inside any level are untested. Crowds too.

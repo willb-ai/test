@@ -1,7 +1,7 @@
 // LIMA, the quiet half: Thursday's oranges; Sunday before light; the garden; Mass at home. Owner: level lima.
 import * as THREE from 'three';
 import * as P from '../world/props.js';
-import { G, S, W, F1, PI, V3, st, stage, N, use, go, optional, scene, shot, two, close, walk, path, bark, bg, echoes, anim, sfx, near, tick, keep, hang, chess, caption, hero, setSky, deepen, clamp, damp, reply, pickOf } from './lima_kit.js';
+import { G, S, W, F1, PI, V3, st, stage, N, use, go, optional, scene, shot, two, close, walk, path, bark, bg, echoes, anim, sfx, near, tick, keep, hang, chess, caption, hero, bare, setSky, deepen, clamp, damp, reply, pickOf } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { mat } from '../render/materials.js';
 import { createWeapon } from '../chars/weapons.js';
@@ -64,8 +64,8 @@ export const morning = [
       await L.wait(1); await use(L, 'Dress, in the dark', { x: W.chair.position.x, y: F1, z: W.chair.position.z }, 'Dress', 1.9); await L.fade(true, .5); sfx('page', { vol: .4, rate: .7 }); { const p = G.player; hero([p.pos.x, F1, p.pos.z, .4], 'bare'); G.player.resetCamera(.3, .1); } await L.wait(.5); await L.fade(false, .7);
       const p = G.player; L.objective('Go down. Wake nobody', { x: A.bedDoor.x, y: F1 + 1, z: A.bedDoor.z }); await L.until(() => p.pos.z > -3.1); p.moveScale = .62;
       // REMEMBER THIS SHOT: the lens on the tiles; an old man's feet; the gallery running away into blue
-      p.setCameraMode('fixed', { pos: [-5.6, F1 + .2, .5], look: [-15, F1 + .75, -.5], track: .22, fov: 36, cut: true }); st().low = true; let lap = 0; tick(dt => { if (!st().low) return false; if (p.speed > .3 && (lap += dt) > .62) { lap = 0; sfx('step_stone', { pos: p.pos, vol: .16, rate: .7 }); } });
-      const pg = L.actor('page'); L.objective('', null); L.goal = pg; await L.until(() => p.pos.x > -5.9); st().low = false; p.setCameraMode('follow', { cut: true }); p.resetCamera(E, .1); p.moveScale = .8; await L.until(() => near(p, pg, 2.6)); pg.face(p); p.face(pg);
+      p.setCameraMode('fixed', { pos: [-5.6, F1 + .2, .5], look: [-15, F1 + .75, -.5], track: .22, fov: 36, cut: true }); st().low = true; bare(true); let lap = 0; tick(dt => { if (!st().low) return false; if (p.speed > .3 && (lap += dt) > .62) { lap = 0; sfx('step_stone', { pos: p.pos, vol: .16, rate: .7 }); } });
+      const pg = L.actor('page'); L.objective('', null); L.goal = pg; await L.until(() => p.pos.x > -5.9); st().low = false; bare(false); p.setCameraMode('follow', { cut: true }); p.resetCamera(E, .1); p.moveScale = .8; await L.until(() => near(p, pg, 2.6)); pg.face(p); p.face(pg);
       await scene(L, () => two(p, pg, { dist: 2.8 }), async () => { await L.say(...S.dawn_page); await L.say(...echoes('e', 'resc_nail')); }); pg.face(-E); bg(() => path(L, pg, [[-9, .2], [-15, .2]], { speed: 1.6 })); sfx('rooster', { vol: .35 });
       // the sun comes as he goes down
       bg(async () => { await L.until(() => p.pos.z > 9); G.sky.tween({ sunEl: 7, sunAz: 110, time: 6.4, sunI: 1.25, ambI: .95, stars: 0, zenith: '#2f6f90', mid: '#9ab8b4', horizon: '#ffd9a8', glow: '#ffc888', ambSky: '#98bcd4', ambGround: '#c8a888', aerial: '#d8c4ae' }, 14); G.audio.music('lima_morning', { fade: 6 }); });

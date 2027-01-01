@@ -93,7 +93,7 @@ export const play_ship = scene({
 export const play_fire = scene({
   id: 'fire', level: 'gallo', len: 34, demo: { stage: 'tide', args: { black: true } }, defaults: { fire: { x: -26, d: 17.5 } },
   setup(C) {
-    const fx = C.a.fire.x, fz = C.a.fire.z ?? Z(fx, C.a.fire.d); C.f = { x: fx, y: gy(fx, fz), z: fz }; C.sky(SKY({ sunEl: -9, exposure: 0.62, sunI: 0.06, ambI: 0.42, fogFar: 1100, stars: 0, wind: 1.5 })); C.silence(2); C.amb('sea');
+    calmLine(C); const fx = C.a.fire.x, fz = C.a.fire.z ?? Z(fx, C.a.fire.d); C.f = { x: fx, y: gy(fx, fz), z: fz }; C.sky(SKY({ sunEl: -9, exposure: 0.62, sunI: 0.06, ambI: 0.42, fogFar: 1100, stars: 0, wind: 1.5 })); C.silence(2); C.amb('sea');
     if (C.L.state?.ship) C.hide(C.L.state.ship); C.fire({ x: fx, y: C.f.y + 0.15, z: fz }, { size: 1.5, light: true }); C.men = stayers(C); C.men.forEach((a, i) => { const k = i * 0.52; C.mark(a, fx + Math.cos(k) * 2.7, fz + Math.sin(k) * 2.3, 0); a.yaw = Math.atan2(fx - a.pos.x, fz - a.pos.z); a.anim?.setStance?.(i % 3 ? 'sit' : 'relaxed'); });
     const p = G.player; if (p) { C.h = C.borrow(p); C.mark(p, fx - 3.3, fz - 2.6, 0.9); p.anim?.setStance?.('relaxed'); }
   },

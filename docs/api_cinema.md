@@ -32,7 +32,7 @@ See the header of each file for stage and moment. `SCENES[level][id].spec.len` i
 | puna | `play_loading` | `play_sails` | `play_ashes` | |
 | sierra | `play_mountain` | `play_fires` | `play_down` | `play_thread` |
 | banos | `play_causeway` | `play_veil` | `play_fires` | `play_ranks` |
-| cajamarca | `play_arrival` | `play_procession` | `play_table` | `play_silence`, `play_gun` |
+| cajamarca | `play_arrival` | `play_procession` | `play_table` | `play_silence`, `play_gun` (climax), `play_fall` |
 | rescate | `play_room` | `play_gold` | `play_post` | `play_eclipse` |
 | vilcaconga | `play_bridge` | `play_rivers` | `play_dawn` | `play_answer` |
 | cusco | `play_manco` | `play_sunrise` | `play_one_bed` | `play_hall` |
@@ -64,3 +64,16 @@ Rules: make everything temporary through `C`; anything that stays is set in `end
 `node tools/shot.mjs --demo game/cinema --level banos --page "scene=veil" --run 24 --out a.png --run 9 --out b.png`
 Page keys: `scene`, `t` (start there), `stage` (or `none`), `prove=1`. Then `--eval "return await G.cine.prove(9)"` runs it skipped at the start, middle and end, and watched, and compares the world afterwards.
 `G.cine.skip()` skips. In the harness a scene warns when a lens had to be pushed out of something, or its subject is hidden.
+
+## THE KYRIE (Cajamarca only)
+
+`import { play_silence, play_gun, play_fall, kyrie } from '../cinema/cajamarca.js'`. `kyrie(beat)` calls `G.audio.kyrie[beat]()` and is silent if the audio has none. No other scene or level may call it.
+
+| moment | who | beat |
+|---|---|---|
+| after `S.salid`, before the "Santiago" prompt | `play_silence` | `arm`: strings under the held silence |
+| first thing in `storm` (take the level's own blast, falconet, stinger and `music: 'ambush'` out of `enter`) | `play_gun` | `strike` exactly on the gun; `christe` as he steps out of the door, which is where control returns |
+| after the third heave, in place of the level's own "over it goes" shot | `play_fall` | `fall` |
+| `S.hand` (where the level does `music(null)`) | the level | `kyrie('end')`, then no music until supper |
+
+Skipping any of them leaves the Mass at the same beat. Torn down (death, menu), they call `end`. No line is spoken from `strike` to `end` inside these scenes; the level should hold its barks for the first ten seconds after `christe`.

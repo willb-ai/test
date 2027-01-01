@@ -65,18 +65,24 @@ Copy a function from `garments_base.py`. A garment is `build(lod) -> [Mesh, ...]
 AO (ray-cast against body and cloth), wear (ridge/hollow), normals, weights, body hiding are baked by `save_garment`. Typical size 20-150 KB per garment, LOD0 1-5k tris.
 Rule of thumb for layering: give each layer at least 5 mm more offset/ease than the one below, and more `taut`.
 
-## Making hair (`tools/blender/hair_*.py`)
+## Making hair (`tools/blender/hair_cast.py`, shader `js/chars/body/hair.js`)
 
-`scatter(mask, n, seed)` picks roots on the skin (`B.scalp`, `B.beard` come from `mask.webp`, the same masks the skin shader uses to paint stubble under the cards),
-`cards(roots, normals, flow, length, width, segs, lift, hug, gravity, col, grey)` grows strips: `flow(P,N)` is the combing direction, `hug` how long the strip follows the head before it hangs, `col` the column of `hair.webp` (0-1 dense locks .. 6 fly-aways, 7 short curls).
-`save_hair(name, build)`; beards and anything that must survive a hat pass `over=True`. Colours are per person (`color`, `color2` mixes in by the card's `grey` value).
-LOD0 is drawn twice (alpha-tested core + soft fringe). Keep LOD0 under about 10k tris, LOD1 3k, LOD2 500.
+Run `hair_cast.py` for everything, or `hair_cast.py [sheet] style ...`. Hair: swept, swept_young, thin_old, short, short_grey, bob, bowl, curly, tonsure, cropped, long, andean, long_f. Beards: beard_thin, beard_old, beard_full, beard_big, beard_pointed, goatee, scruff. Shaven men have no beard mesh, only `skin.beardShade`.
+A style is a list of `lay(L, mask, n, seed, flow, length, width, lift, cols, ...)` layers. Masks are `scalp(recede, temples, nape, crown, low)` or the beard mask; `low` brings the hairline down (metres). `front()` fills behind the hairline, `temple()` is the fine row in front of swept-back hair, `whorl()` covers the crown.
+- Keep cards narrow (about 4-10 mm). Wide cards read as paper chips, above all in moustaches and curls.
+- Only border cards start at the root of the sheet, where the shader fades them in. Do not feather a beard mask by more than about 5 rings or it breaks into islands.
+- Grey is baked per card and shows only if the person has `hair.color2` / `beard.color2`.
+- `save_hair` packs the file (steps in byte planes); `unpackHair` in `human.js` undoes it. Change both together. Normals and skin weights are derived at run time.
+- LOD0 is drawn twice (core + soft pass). LOD1/2 hair is part of the cloth mesh, fabric `hair`.
 
-## Faces
-
-A face is a dict of slider weights in `face:` plus `race`, `age`, `skin`. No new mesh is needed. To see the sliders: `PAIR`/`ONE` in `body.py` (nose, mouth, chin, cheek, eye, ear, brow, forehead, head shape, asymmetry).
-Keep weights mostly within +-.6, always add 2-3 asymmetry sliders, shoot `view=face` in `light=key`, `shade` and `fire` and at `yaw=35`. Skin `tone` is linear-multiplied onto the sheet: choose it from references, not by eye on one light.
-New skin sheets or reliefs: `skins.py` (`SK` table). New expression units or sliders: add to `EX` / `PAIR` in `body.py`, rerun body.py (1 min), then rerun every garment and hair script (binding ids change only if the kept-vertex set changes; it does not for morph additions).
+- **Wrinkles**: authored lines in `skins.py` (`LINES`, `BOTH`), strength by relief `mid` / `old`.
+- **Shape**: `poise()` (head 4% narrower, neck 8% slimmer, shoulder slope lower) and `planes()` (sharper face planes; override with `face.planes`, default .32 men, .15 women, 0 children) are applied to everyone at run time; clothes and hair follow.
+- **Dyes**: cloth.js holds every non-metal colour below a pure primary and varies it thread by thread. Author the colour you want on a new garment; it will read a little aged.
+- **Bends**: cloth gathers at elbow, knee, hip and waist from `uBend`, no work for garment authors.
+- **Edges**: skin and lower layers darken next to whatever is worn over them (`nearEdge`).
+- **Standing**: `idle.js` gives each person a weight leg, shoulder counter-tilt, hands, breathing, weight shifts and glances in stance `relaxed`. `spec.idle`: `hang | belt | folded | hip | mantle | stiff` (use `stiff` for guards and ceremonies); `spec.calm` glances less. It also runs on the old `chars/human.js` people.
+- **Never undressed**: if the outfit does not resolve to something covering breast and loins (missing or half-built asset), `decent()` puts on `g_unku_plain` and the console names the missing garment.
+- **Demo**: `light=portrait` is the flattering set-up for portraits and cutscenes; `G.demoSet({light,view,who,yaw,expr})` takes many shots in one page load.
 
 ## File ownership
 
@@ -84,10 +90,10 @@ New skin sheets or reliefs: `skins.py` (`SK` table). New expression units or sli
 |---|---|
 | foundation | `tools/blender/{mhlib,body,skins,fabrics,glib,preview}.py`, `js/chars/body/{load,skeleton,shape,skin,cloth,face,human,people,glsl,weapon_lod,demo}.js`, core of `patterns.js`, `human.hmz`, `skin*.webp`, `mask.webp`, `brows.webp`, `fabrics_*.webp` |
 | heads / cast | `js/chars/body/cast_<group>.js` (one file per group: `cast_heroes`, `cast_spain`, `cast_inca`, ...), each imported by one line in `cast.js`; `outfits.js` (registry) |
-| hair | `tools/blender/hair_*.py` (starts from `hair_base.py`), `h_*.hmz`, `hair.webp` |
+| hair | `tools/blender/hair_*.py`, `js/chars/body/hair.js`, `h_*.hmz`, `hair.webp` |
 | Spanish dress & armour | `tools/blender/garments_spain.py`, `g_*.hmz` it writes, `js/chars/body/patterns_spain.js`, `outfits_spain.js` |
 | Inca dress | `tools/blender/garments_inca.py`, its `g_*.hmz`, `js/chars/body/patterns_inca.js` (tocapu, unku designs), `outfits_inca.js` |
-`garments_base.py` and `hair_base.py` are the reference pieces; improve them in place only if you own that culture, otherwise copy. Pattern files only call `register()`; import them from your cast file.
+`garments_base.py` is the reference piece; improve it in place only if you own that culture, otherwise copy. Pattern files only call `register()`; import them from your cast file.
 Log every downloaded source in `game/assets/CREDITS.md`. Budget for `game/assets/people/`: 20 MB (now about 6 MB).
 
 ## Wanted outfits (list by the cast agent; built by the dress agents)

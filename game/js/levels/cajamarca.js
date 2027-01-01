@@ -63,7 +63,7 @@ const stages = [
     async enter(L, { fresh }) {
       installBot(); const a = CW.W.A, T = a.usnuTop;
       const p = begin(L, fresh, { sky: { ...NIGHT }, x: T.x, z: T.z, yaw: -PI / 2, y: T.y, music: 'cajamarca_eve', amb: 'night_camp', keep: true });
-      const Z = L.state.z = { camp: camp(L, { lit: true }), done: new Set() }; p.coldness = 0.8;
+      const Z = L.state.z = { camp: camp(L, { lit: true }), done: new Set() };
       // council brazier at the foot of the fort
       dyn(L, P.brazier({ lit: true }), 50, -11); fire({ x: 50, y: F + 0.95, z: -11 }, { size: 0.6, light: 2.4, smoke: 0.15 });
       npc(L, 'hernando', 'hernando', 51.6, -9.6, -2.3); npc(L, 'soto', 'soto', 48.4, -9.8, 2.3); npc(L, 'juan', 'juan', 50.2, -13, 0);
@@ -74,7 +74,7 @@ const stages = [
       const ds = door('S', 2); Z.page = npc(L, 'page', 'page', ds.x - Math.sin(ds.yaw) * 0.6, ds.z - Math.cos(ds.yaw) * 0.6, ds.yaw);
       const dn = door('N', 2); Z.bal = npc(L, 'ballestero', 'ballestero', dn.x + 2.6, dn.z + 1.6, dn.yaw + 0.5);
       Z.juanPost = { x: 108, z: 14 }; Z.val = npc(L, 'valverde', 'valverde', -131.3, -99.1, PI, { stance: 'sit', weapon: null, offhand: null });
-      dyn(L, P.candle({ lit: true }), -132.4, -98.2, 0, F + 0.0); light({ x: -132.4, y: F + 0.5, z: -98.2 }, { color: '#ffb060', intensity: 1.6, range: 7, flicker: 0.3 });
+      dyn(L, P.candle({ lit: true }), -132.4, -98.2, 0, F + 0.0); light({ x: -132.4, y: F + 0.5, z: -98.2 }, { color: '#ffb060', intensity: 2.2, range: 8, flicker: 0.3 }); light({ x: -128.9, y: F + 1.7, z: -97.0 }, { color: '#ff9a4c', intensity: 0.8, range: 5, flicker: 0.2 });
       Z.fires = watchFires(L, [[-96, -34], [-60, -84], [24, -52], [58, 42], [-20, 70], [-96, 40]]);
       Z.barkers = [[-94, -32.4, 0], [-58.2, -82.6, 1], [25.6, -50.4, 2], [-94.4, 41.4, 3]].map(([x, z, i]) => [npc(L, 'rod' + i, i % 2 ? 'piquero' : 'rodelero', x, z, R() * 6), S.barks.night[i]]);
       try { Z.hs = G.crowd.add({ kind: 'horseman', riders: 0, positions: a['S.hide'].map(h => ({ x: h.x - Math.sin(h.yaw) * 5, z: h.z - Math.cos(h.yaw) * 5, yaw: h.yaw + 0.3 })), ground: () => F, seed: 5 }); } catch (e) { console.warn(e.message); }
@@ -109,7 +109,7 @@ const stages = [
       await scene(L, async () => {
         p.place(-130.2, -97.3, 2.6, F); p.anim.setStance('kneel'); shot(L, { from: [-127.3, 1.25, -95.2], to: [-127.9, 1.2, -95.6], look: [-131, 0.95, -98.4], fov: 36, dur: 40 });
         await L.wait(1.5); await say(L, S.confess_open); const pick = await L.choice(S.choices.caja_confess); await say(L, reply(S, 'caja_confess', pick));
-        shot(L, { from: [-129.2, 1.0, -99.4], to: [-129.3, 1.05, -99.2], look: [-130.4, 1.0, -97.4], fov: 30, dur: 20 }); Z.val.play?.('cross_self'); G.audio.sfx('pray', { vol: 0.6 });
+        shot(L, { from: [-127.9, 1.2, -99.9], to: [-128.2, 1.18, -99.7], look: [-131, 0.98, -98.1], fov: 34, dur: 20 }); Z.val.play?.('cross_self'); G.audio.sfx('pray', { vol: 0.6 });
         await say(L, S.absolution); G.audio.stinger('amen'); G.progress.add?.({ fe: 40 }); unlock(L, 'confession'); await L.wait(2);
         p.anim.setStance('relaxed'); Z.val.anim.setStance('relaxed'); Z.val.face(p); shot(L, { from: [-127.6, 1.6, -96], look: [-130.8, 1.45, -98.4], fov: 38, dur: 20 });
         await say(L, S.valverde_asks);
@@ -123,7 +123,7 @@ const stages = [
     async enter(L, { fresh }) {
       installBot(); const a = CW.W.A;
       const p = begin(L, fresh, { sky: { ...NIGHT, time: 3.4, moonEl: 52, cloud: 0.1 }, x: -125.5, z: -64.6, yaw: -2.2, y: F, music: 'cajamarca_eve', amb: 'night_camp' });
-      const Z = L.state.z = { camp: camp(L, { lit: true }) }; p.coldness = 1;
+      const Z = L.state.z = { camp: camp(L, { lit: true }) };
       const fl = CW.flourPlan(); L.addDyn(fl, -129.5, F + 0.80, -66.8, 0.3); later(() => fl.parent?.remove(fl)); dyn(L, P.candle({ lit: true, n: 3 }), -130.5, -66.5, 0, F + 0.79); light({ x: -129.6, y: F + 1.5, z: -66.6 }, { color: '#ffb868', intensity: 2.2, range: 9, flicker: 0.25 });
       fire({ x: CW.BRZ.x, y: F + 0.95, z: CW.BRZ.z }, { size: 0.6, light: 2, smoke: 0.1 });
       Z.cap = [npc(L, 'hernando', 'hernando', -131, -65.2, 1.9), npc(L, 'soto', 'soto', -128.2, -68.6, -0.4), npc(L, 'candia', 'candia', -131.2, -68.2, 0.8), npc(L, 'juan', 'juan', -127.4, -65.4, -2.4)];
@@ -158,7 +158,7 @@ const stages = [
     async enter(L, { fresh }) {
       installBot();
       const p = begin(L, fresh, { sky: { ...NIGHT, time: 5.1, moonEl: 8, stars: 0.5, cloud: 0.25 }, x: -119, z: -80, yaw: 0.5, y: F, music: null, amb: 'church', inside: 'predawn' });
-      const Z = L.state.z = { camp: camp(L, { lit: true }) }; p.coldness = 1;
+      const Z = L.state.z = { camp: camp(L, { lit: true }) };
       dyn(L, P.altar({ field: true, lit: true }), -127, -46.4, PI); light({ x: -127, y: F + 1.6, z: -47.8 }, { color: '#ffc070', intensity: 3, range: 14, flicker: 0.2 }); dyn(L, P.banner({ kind: 'burgundy', h: 4.4 }), -131.5, -45.6, PI);
       Z.val = npc(L, 'valverde', 'valverde', -127, -48.6, 0);
       Z.rows = men(grid(-134, -90, -120.5, -57, 7, 13, 0, R, 0.35).filter(q => Math.hypot(q.x - CW.BRZ.x, q.z - CW.BRZ.z) > 3.4 && Math.hypot(q.x + 129.5, q.z + 66.8) > 2.2 && !(Math.abs(q.x + 127) < 1.5 && q.z > -66)), 'kneel', { seed: 21, drill: 0.3 });

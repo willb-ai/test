@@ -10,7 +10,7 @@ import { NOISE } from './glsl.js';
 export const FABRIC = {
   linen: [4, .8, .88, 0, .5, .35, .6, .035], wool: [3, 1.1, .95, 0, .6, .9, .5, .02], cumbi: [6, .9, .82, 0, .45, .8, .35, .04], velvet: [5, .5, .9, 0, .35, 1.6, .4, .02], leather: [2.2, 1.0, .52, 0, .7, .1, .5, .05], suede: [3, .7, .9, 0, .5, .7, .5, .02],
   mail: [9, 1.5, .34, 1, .9, 0, 0, .5], steel: [1.6, .7, .36, 1, .5, 0, 0, .5], gold: [3.2, .9, .30, 1, .25, 0, 0, .5], quilt: [5, 1.3, .92, 0, .5, .5, .4, .02], plait: [12, 1.3, .9, 0, .7, .4, 0, .03], feather: [6, .8, .5, 0, .8, .8, 0, .05], fur: [6, 1.2, .95, 0, .9, 1.2, 0, .03], fringe: [14, 1.4, .85, 0, .8, .6, 0, .04],
-  skin: [1, 0, .55, 0, 0, .2, 0, .03], hair: [7, 1.0, .6, 0, .8, .3, 0, .04], gem: [1, 0, .08, 0, 0, 0, 0, .09], eye: [1, 0, .15, 0, 0, 0, 0, .05], crease: [1, 1, .9, 0, 0, 0, 0, 0],
+  skin: [1, 0, .55, 0, 0, .2, 0, .03], hair: [7, .6, .7, 0, .35, .5, 0, .005], gem: [1, 0, .08, 0, 0, 0, 0, .09], eye: [1, 0, .15, 0, 0, 0, 0, .05], crease: [1, 1, .9, 0, 0, 0, 0, 0],
 };
 export const FAB = Object.fromEntries(Object.keys(FABRIC).map((k, i) => [k, i])); const NF = Object.keys(FABRIC).length, SHEETS = 15, BLANK = 15;
 const SRC = { crease: 14, hair: 12, skin: BLANK, gem: BLANK, eye: BLANK }; // fabrics that reuse another tile; sheet column 14 is the crease relief
@@ -56,7 +56,7 @@ const LIGHT = `
   // dielectric: wrapped a little like thick wool, colour bleeds into its own folds
   vec3 wrap = vec3(clamp((tNL0 + .10) / 1.10, 0., 1.)); vec3 col = tAlb * (sun * wrap * vis + tAmb * ao * mix(T2, vec3(1.), .35 + .65 * ao) * 1.08 + tPt * vis);
   float sh = pow(tFres, 2.6) * cSheen; col += sqrt(max(tAlb, 0.)) * sh * (tAmb * .42 * ao + sun * clamp(.35 + .65 * tNL0, 0., 1.) * .30 * vis + tPt * .22);
-  float F = cSpec + (1. - cSpec) * toonF5(tNV) * (1. - .9 * tRough); vec3 sp = sun * min(toonGGX(tN, tV, tSunL, tA), 16.) * (cSpec + .4 * toonF5(clamp(dot(tV, normalize(tSunL + tV)), 0., 1.))) + tPtSpec * cSpec; sp += toonSky(tRw, tRough) * F * tHo * ao * mix(.5, 1., tShadow) * (1. - .6 * tRough); col += sp * vis;
+  float F = (cSpec + (1. - cSpec) * toonF5(tNV) * (1. - .9 * tRough)) * min(1., cSpec * 50.); /* far hair (spec .005) must not mirror a blue sky */ vec3 sp = sun * min(toonGGX(tN, tV, tSunL, tA), 16.) * (cSpec + .4 * toonF5(clamp(dot(tV, normalize(tSunL + tV)), 0., 1.))) + tPtSpec * cSpec; sp += toonSky(tRw, tRough) * F * tHo * ao * mix(.5, 1., tShadow) * (1. - .6 * tRough); col += sp * vis;
   // metal
   if (cMetal > .01) { vec3 F0 = tAlb, Fm = F0 + (1. - F0) * toonF5(tNV) * (1. - .7 * tRough); vec3 env = toonSky(tRw, tRough); float hz = smoothstep(-.35, .25, tRw.y); env = mix(tAmb * 1.25, env, mix(.35, .9, hz)) * mix(.5, 1., tShadow) * tHo * ao; // dark ground in the lower half gives plate its shape
     vec3 m = Fm * (env * 1.25 + sun * (min(toonGGX(tN, tV, tSunL, max(tA, .03)), 40.) + .5 * toonGGX(tN, tV, tSunL, .5)) * vis + tPtSpec * 1.1 + tPt * .35) + F0 * F0 * (tAmb * .35 + sun * clamp(tNL0, 0., 1.) * .35) * ao; col = mix(col, m, clamp(cMetal, 0., 1.)); sp = m; }
@@ -66,7 +66,7 @@ const LIGHT = `
 export function clothMaterial(o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'vec3 cGN;\nvoid main() {').replace('#include <normal_fragment_maps>', NORMAL); }; m.customProgramCacheKey = () => 'clothN1';
   const u = m.userData.u = { uFab: U(get('fabrics')), uPat: { get value() { return patternTex(); } }, uLA: U(LA), uLB: U(LB), uLC: U(LC), uBend: U(new Float32Array(80)), uFlash: U(new THREE.Color(0, 0, 0)), uDirtC: U(new THREE.Vector3(o.dust ?? .35, 1, o.rust ?? .5)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .5, sheen: 0, rim: .3, vertexPars: 'attribute vec4 aMat; attribute vec2 aFu, aPu; varying vec4 vMat; varying vec2 vFu, vPu; varying vec3 vHP; varying float vBend; uniform float uBend[80];', vertexCode: 'vMat = aMat; vFu = aFu; vPu = aPu; vHP = position; vBend = 0.;\n#ifdef USE_SKINNING\nvBend = dot(skinWeight, vec4(uBend[int(skinIndex.x)], uBend[int(skinIndex.y)], uBend[int(skinIndex.z)], uBend[int(skinIndex.w)]));\n#endif\n', fragPars: PARS, colorCode: COLOR, lightCode: LIGHT, uniforms: u, key: 'cloth8' });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .5, sheen: 0, rim: .3, vertexPars: 'attribute vec4 aMat; attribute vec2 aFu, aPu; varying vec4 vMat; varying vec2 vFu, vPu; varying vec3 vHP; varying float vBend; uniform float uBend[80];', vertexCode: 'vMat = aMat; vFu = aFu; vPu = aPu; vHP = position; vBend = 0.;\n#ifdef USE_SKINNING\nvBend = dot(skinWeight, vec4(uBend[int(skinIndex.x)], uBend[int(skinIndex.y)], uBend[int(skinIndex.z)], uBend[int(skinIndex.w)]));\n#endif\n', fragPars: PARS, colorCode: COLOR, lightCode: LIGHT, uniforms: u, key: 'cloth8h' });
 }
 // ------------------------------------------------------------------ garments
 const refs = new Map(), refD = ref => { if (!ref) return null; const k = JSON.stringify(ref); let d = refs.get(k); if (!d) refs.set(k, d = shapeOf(ref).D); return d; };

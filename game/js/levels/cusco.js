@@ -6,7 +6,7 @@ import { PRESETS } from '../render/sky.js';
 import { buildCusco, CUSCO_TERRAIN, CUSCO_SKY } from '../world/hero_cusco.js';
 import { S, installBot } from './cusco_kit.js';
 import { buildNorth, buildCamp, buildLife, buildStore, buildPost } from './cusco_set.js';
-import { thrift, weldStatic } from './cusco_opt.js';
+import { thrift, weldStatic, halls } from './cusco_opt.js';
 import { buildRing, withoutFill, cleared } from './cusco_ring.js';
 import { mist, terraces, sunrise, entry } from './cusco_a.js';
 import * as B from './cusco_b.js';
@@ -16,7 +16,7 @@ const more = [B.city, B.coricancha, C.roofs, C.priests, C.garden, D.mummies, D.h
 export default {
   sky: { ...PRESETS.cusco, ...CUSCO_SKY.dawn }, terrain: { ...CUSCO_TERRAIN, grass: { ...CUSCO_TERRAIN.grass, density: .34 }, far: [CUSCO_TERRAIN.far[0], { kind: 'andes', height: .42, snow: .25, seed: 21, heroes: 3 }] },
   async build(L) {
-    const city = L.state.C = await withoutFill(() => buildCusco(L, { burned: false })); G.cusco = city;
+    const city = L.state.C = await withoutFill(() => buildCusco(L, { burned: false })); G.cusco = city; halls(city);
     const N = buildNorth(L); L.state.north = N.group; L.state.flames = N.flames; L.state.camp = buildCamp(L); L.state.life = buildLife(L); L.state.store = buildStore(L); L.state.post = buildPost(L);
     { const d = city.anchors.sunRoom?.door; if (d) G.world.addBox({ x: d.x + 1.5, y: d.y - 1, z: d.z, w: .5, h: 6, d: 8, climb: false, cam: false, tag: 'sill' }); } // nobody goes in to the Sun
     // budget: weld the town, the camp and the market; then one eye decides what is cut stone and what is a plain wall

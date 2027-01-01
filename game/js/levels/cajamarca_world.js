@@ -116,7 +116,7 @@ export function fuse(L, group) {
   for (const list of by.values()) { if (list.length < 2) continue; try { const gs = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.morphAttributes = {}; return g.applyMatrix4(o.matrixWorld); }), m = new THREE.Mesh(mergeGeometries(gs), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.name = 'fused'; (group || L.group).add(m); for (const o of list) o.parent.remove(o); gs.forEach(g => g.dispose()); } catch (e) { console.warn('fuse', e.message); } }
 }
 /** the halls are lit by what comes in at the doors: nothing at night but firelight, a blade at dawn, a furnace at noon */
-const INSIDE = { night: ['#5a3a2c', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#4a4038', 1], dayx: ['#4a4038', 0], dusk: ['#c86a4a', 0.5] };
+const INSIDE = { night: ['#332a2b', 0], predawn: ['#4a3a44', 0], dawn: ['#d8a890', 0.7], day: ['#4a4038', 1], dayx: ['#4a4038', 0], dusk: ['#c86a4a', 0.5] };
 export function interior(mode = 'night', k = 1) {
   const [hex, beams] = INSIDE[mode] || INSIDE.night, c = new THREE.Color(hex).multiplyScalar(k); if (!W.plaza) return;
   W.plaza.traverse(o => { if (!o.isMesh) return; if (/^mon:i/.test(o.material.name || '')) o.material.color.copy(c); else if (o.name === 'beam' || o.name === 'pools') { o.visible = beams > 0; } });

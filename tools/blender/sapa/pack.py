@@ -1,0 +1,28 @@
+# everything -> game/assets/people/sapa.hmz (bind pose in the 1.70 m template, int16)
+from common import *; from mhlib import save, top4, BONES, BI, HELP
+P0, N0, UV, T, j, b, off = glb(); z = np.load(TMP + 'rig.npz'); V, F, N, W, own, gt, L = [z[k] for k in ('V', 'F', 'N', 'W', 'own', 'gt', 'L')]; fc = np.load(TMP + 'face.npz'); rg = np.load(TMP + 'regalia.npz'); c = V[F].mean(1)
+drop = fc['sel'] | (gt == 9)
+for s in rg['spool']: d = c - s[:3]; h = d @ s[3:]; drop |= (np.linalg.norm(d - h[:, None] * s[3:], axis=1) < .046) & (np.abs(h) < .034) & (own[F[:, 0]] == 5) & ((L == 3) | (np.linalg.norm(d - h[:, None] * s[3:], axis=1) < .037)) & (L != 2) & (c[:, 1] < 1.58)
+import rig as RG
+a_ = np.abs(np.degrees(np.arctan2(c[:, 0], c[:, 2] - .0257))); hemy = np.interp(a_, [0, 30, 60, 90, 120, 150, 180], [1.625, 1.617, 1.600, 1.594, 1.593, 1.589, 1.580]); rad = np.hypot(c[:, 0], c[:, 2] - .0257)
+med = np.load(TMP + 'seg.npz')['cn'][np.load(TMP + 'seg.npz')['F']].mean(1); red = (med[:, 0] > med[:, 1] * 1.95) | (L == 5); drop |= red & (c[:, 1] > hemy) & (c[:, 1] < 1.70) & (own[F[:, 0]] == 5); drop |= np.isin(L, (2, 3)) & (c[:, 1] > 1.638) & (c[:, 1] < 1.72) & (own[F[:, 0]] == 5)
+axd = np.array([0, .3, .95]) / np.linalg.norm([0, .3, .95]); d = c - [0, 1.262, .168]; h = d @ axd; drop |= (np.linalg.norm(d - h[:, None] * axd, axis=1) < .066) & (np.abs(h) < .03) & ((L == 3) | (gt == 5)) & (L != 4)
+for o, S in ((2, 'L'), (3, 'R')):   # upper arms are modelled
+    e, w = np.array(RG.J['foreArm' + S]), np.array(RG.J['hand' + S]); d = w - e; drop |= (gt == o) & ((c - e) @ d / (d @ d) < .78) & (L != 3)
+print('dropped', drop.sum()); 
+FB, TB = F[~drop], T[~drop]; key = FB.ravel().astype(np.int64) * 200000 + TB.ravel(); u, fi, ix = np.unique(key, return_index=True, return_inverse=True); ix = ix.reshape(-1, 3); wid, uid = FB.ravel()[fi], TB.ravel()[fi]; Nb = np.where((own[wid] == 0)[:, None], N[wid], N0[uid])
+# jaw weight also for the head skin that stays with the body
+meta = {'bind': {n: [*np.round(z['R'][k].T.ravel(), 6).tolist(), *np.round(z['P'][k], 6).tolist()] for k, n in enumerate(BONES)}, 'help': {n: list(h) for n, h in HELP.items()}, 'bones': BONES, 'height': 1.7, 'maps': ['body', 'face'], 'parts': [{'name': 'body', 'map': 'body'}, {'name': 'face', 'map': 'face'}, {'name': 'reg', 'map': None}], 'joints': {'eyeL': fc['eyeL'].tolist(), 'eyeR': fc['eyeR'].tolist(), 'jaw': [0, 1.562, .022]}, 'eyeR': .0118, 'morphs': {}}
+meta['bind']['jaw'][9:] = [0, 1.562, .022]; A = {}; s = 1.9 / 32767; ms = .012 / 127; meta['scale'] = s; meta['mscale'] = ms
+def part(n, V, N, uv, W, idx, **k):
+    i, w = top4(W.astype(float)); A[n + '_pos'] = np.round(V / s).clip(-32767, 32767).astype(np.int16); A[n + '_nrm'] = np.round(N * 127).clip(-127, 127).astype(np.int8); A[n + '_uv'] = np.round(np.clip(uv, 0, 1) * 65535).astype(np.uint16); A[n + '_si'] = i; A[n + '_sw'] = w; A[n + '_idx'] = idx.astype(np.uint32)
+    for a, v in k.items(): A[n + '_' + a] = v
+part('body', V[wid], Nb, UV[uid], W[wid], ix); part('face', fc['V'], fc['N'], fc['uv'], fc['W'], fc['F']); part('reg', rg['V'], rg['N'], rg['RM'], rg['W'], rg['F'], rgb=np.round(rg['C'].clip(0, 1) * 65535).astype(np.uint16), mat=np.round(np.c_[rg['MA'], rg['tag'] / 8, 0 * rg['tag']] * 255).astype(np.uint8))
+ms_ = ['blinkL', 'blinkR', 'squint', 'wide', 'browDown', 'browIn', 'smile', 'frown', 'press', 'snarl']; meta['morphs']['face'] = ms_
+for k in ms_: D = fc['m_' + k]; i = np.nonzero(np.abs(D).max(1) > 5e-5)[0]; print(k, len(i), np.abs(D).max().round(4)); A[f'face_m_{k}_id'] = i.astype(np.uint16); A[f'face_m_{k}_d'] = np.round(D[i] / ms).clip(-127, 127).astype(np.int8)
+if os.path.exists(TMP + 'sit.npz'):
+    D = np.load(TMP + 'sit.npz')['D'][wid]; i = np.nonzero(np.abs(D).max(1) > 1e-3)[0]; meta['sitscale'] = float(np.abs(D).max() / 32767); A['body_m_sit_id'] = i.astype(np.uint32); A['body_m_sit_d'] = np.round(D[i] / meta['sitscale']).astype(np.int16); meta['morphs']['body'] = ['sit']
+if os.path.exists(TMP + 'lods.npz'):
+    q = np.load(TMP + 'lods.npz'); meta['lods'] = 2
+    for l in '12': part('l' + l, q['V' + l], q['N' + l], q['uv' + l], q['W' + l], q['F' + l])
+print('tris', len(ix), len(fc['F']), len(rg['F']), save(OUT + 'sapa.hmz', meta, A))

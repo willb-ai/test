@@ -28,6 +28,12 @@ def _rim2(s, depth=.006, back=.0):
     try: return _rim(s, depth, back)
     finally: Mesh.boundary = _bnd
 Mesh.rim = _rim2
+_tube = Mesh.uv_tube
+def _tube2(s, a, b, ref=(0, 0, 1), tris=None, twist=0., R=None):
+    """the radius comes from the triangles that are mapped, not from the whole garment: weave, quilting and mail keep their true size on sleeves and legs"""
+    if R is None and tris is not None: q = s.P[np.unique(s.T[tris])] - np.asarray(a, float); ax = unit(np.asarray(b, float) - np.asarray(a, float)); R = float(np.median(np.linalg.norm(q - np.outer(q @ ax, ax), axis=1)))
+    return _tube(s, a, b, ref, tris, twist, R)
+Mesh.uv_tube = _tube2
 # ------------------------------------------------------------------ distance field
 class SDF:
     """signed distance to a closed-ish surface on a 12 mm grid. infl: per-vertex or constant inflation (armour worn underneath)"""

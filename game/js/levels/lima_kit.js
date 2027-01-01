@@ -43,7 +43,7 @@ export const DRESS = {   // what he has on
   shirt: { outfit: [['sayo', { c: '#efe8da', len: .62 }], ['shirt', { c: '#f4efe4' }]], hat: null },
   bare: { outfit: [['shirt', { c: '#f4efe4' }], ['sayo', { c: '#1b1920', len: .74, waist: 'high' }], ['hose', { c: '#1b1920' }], ['belt', { c: '#2c1b12', high: 1 }], ['towel', { c: '#f3eee2' }]], hat: null },
   house: { hat: null },
-  armed: { outfit: [['shirt', { c: '#f4efe4' }], ['plate', { tassets: 0, pauldrons: 0, trim: 0, c: '#8a8f98' }], ['hose', { c: '#1b1920' }], ['shoes', { c: '#f4efe4' }], ['belt', { c: '#2c1b12', buckle: 1, scabbard: 1 }]], hat: null },
+  armed: { outfit: [['shirt', { c: '#f4efe4' }], ['plate', { tassets: 0, pauldrons: 0, trim: 0, c: '#8a8f98' }], ['breeches', { c: '#1b1920' }], ['hose', { c: '#1b1920' }], ['shoes', { c: '#f4efe4' }], ['belt', { c: '#2c1b12', buckle: 1, scabbard: 1 }]], hat: null },
 };
 export function hero(at, dress, armed) {
   const [x, y, z, yaw] = at, p = createPlayer({ cast: 'pizarro_1541', x, z, yaw, y, human: DRESS[dress] || {}, ...(armed ? {} : { weapon: '', offhand: '' }) });
@@ -54,7 +54,7 @@ export function stage(id, o) {
   return {
     id,
     async enter(L, { fresh }) {
-      if (fresh) { FX = []; OFF = []; env = null; white(0, 0); } else wipe(L);
+      bare(false); if (fresh) { FX = []; OFF = []; env = null; white(0, 0); } else wipe(L);
       const p = hero(o.at, o.dress, o.armed); setSky(o.sky, o.skyO); if (o.music !== undefined) G.audio.music(o.music, { fade: 3 }); G.audio.ambience(o.amb || 'court'); W.doors.salaL?.set(1); W.doors.salaR?.set(1);
       await o.setup?.(L); p.resetCamera(o.look ?? o.at[3], .12);
     },
@@ -87,6 +87,8 @@ export const echoes = (k, cid) => { const p = pickOf(cid) || { resc_nail: 'prete
 /** a plane of white over everything, k 0..1 */
 let wEl = null;
 export function white(k, dur = .5) { if (typeof document === 'undefined') return; if (!wEl) { if (!k) return; wEl = document.createElement('div'); wEl.style.cssText = 'position:fixed;inset:0;background:#f6f1e6;pointer-events:none;opacity:0;z-index:5'; (document.getElementById('ui')?.parentNode || document.body).insertBefore(wEl, document.getElementById('ui')); } wEl.style.transition = `opacity ${dur}s ease`; void wEl.offsetWidth; wEl.style.opacity = k; }
+/** nothing on the glass but the picture */
+export function bare(on) { if (typeof document === 'undefined') return; if (!document.getElementById('lima-css')) { const e = document.createElement('style'); e.id = 'lima-css'; e.textContent = 'body.lima-bare .hud .compass,body.lima-bare .hud .vitals,body.lima-bare .hud .life,body.lima-bare .hud .side,body.lima-bare .hud .topstack{opacity:0!important;transition:opacity .6s}'; document.head.append(e); } document.body.classList.toggle('lima-bare', !!on); }
 /** stand like something painted */
 export const still = a => { a.update = () => { }; a.frozen = true; };
 /** what the white court and the lit floor give back into the rooms at noon */

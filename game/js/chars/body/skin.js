@@ -152,14 +152,14 @@ const EYE_LIGHT = `
   float F = .025 + .75 * toonF5(tNV) * .6; vec3 sky = toonSky(tRw, .12) + tAmb * 2.2 * smoothstep(.10, .55, tRw.y) * (.6 + .4 * smoothstep(-.3, .5, tRw.x * .7 + .2)); // a window of sky always lives in the upper half of an eye
   float vis = smoothstep(.02, .5, eAO); tOut += (sky * F * 1.5 * mix(.5, 1., tShadow) + tSunC * (min(toonGGX(tN, tV, tSunL, .012), 60.) * .05 + min(toonGGX(tN, tV, tSunL, .06), 20.) * .02) * tShadow + tPtSpec * .09) * uEyeA.w * vis;
   // one clean catchlight high on the cornea: the thing that makes an eye look alive
-  { vec3 rv = reflect(-tV, normalize(mix(B, tN, .6))); float kx = dot(rv, normalize(vec3(-.42, .62, .66))), k2 = dot(rv, normalize(vec3(.55, .2, .8))); tOut += (tAmb * 5.5 + tSunC * .16 * mix(.35, 1., tShadow) + tPt * 2.5) * (smoothstep(.962, .985, kx) + .10 * smoothstep(.93, .99, k2)) * eCor * smoothstep(.02, .25, eAO) * uEyeA.w * .55; }
+  { vec3 rv = reflect(-tV, normalize(mix(B, tN, .6))); float kx = dot(rv, normalize(vec3(-.40, .46, .79))), k2 = dot(rv, normalize(vec3(.55, .2, .8))); tOut += (vec3(.085, .088, .095) + tAmb * 5.5 + tSunC * .16 * mix(.35, 1., tShadow) + tPt * 2.5) * (smoothstep(.962, .985, kx) + .10 * smoothstep(.93, .99, k2)) * eCor * smoothstep(.0, .12, eAO) * uEyeA.w * .60; }
   // tear line along the lower lid
   float tl = exp(-pow((vEye.y - uLids.y - .035) / .035, 2.)) * (1. - .5 * eCor); tOut += (tAmb * 1.2 + tSunC * tShadow * .35 + tPt * .4) * tl * .20 * uEyeA.w; tOut += uFlash; tSunPart = .3;
 }
 `;
 export function eyeMaterial(o = {}) {
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff' }), ir = C(o.iris || '#4a2c16'); const u = m.userData.u = { uIris: U(ir), uIris2: U(o.iris2 ? C(o.iris2) : ir.clone().lerp(new THREE.Color(.42, .22, .07), .45).multiplyScalar(1.25)), uSclera: U(C(o.sclera || '#cfc4ba')), uFlash: U(new THREE.Color(0, 0, 0)), uEyeA: U(new THREE.Vector4(o.irisR ?? .47, o.pupil ?? .36, o.red ?? .35, o.wet ?? 1)), uLids: U(new THREE.Vector2(.45, -.42)) };
-  return patchToon(m, { skinned: true, surf: 'none', rough: .2, rim: 0, vertexPars: EYE_V, vertexCode: EYE_VC, fragPars: EYE_PARS, colorCode: EYE_COLOR, lightCode: EYE_LIGHT, uniforms: u, key: 'eye5' });
+  return patchToon(m, { skinned: true, surf: 'none', rough: .2, rim: 0, vertexPars: EYE_V, vertexCode: EYE_VC, fragPars: EYE_PARS, colorCode: EYE_COLOR, lightCode: EYE_LIGHT, uniforms: u, key: 'eye6' });
 }
 /** both eyeballs around their joints, cornea bulge included */
 export function eyeGeo(S, R = .47, bones, seg = 36, ring = 26) {

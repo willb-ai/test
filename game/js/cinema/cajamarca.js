@@ -2,7 +2,8 @@
 //   play_arrival   stage 'arrive', after the chapter card     dusk hail, a colossal square with nobody in it
 //   play_procession stage 'procession'                         the square fills like a lock, and goes silent  (centrepiece)
 //   play_silence   stage 'procession', after S.salid           the held breath behind the doors; hands back before the word is given
-//   play_gun       stage 'storm', first thing                  the gun, the doors, the horses
+//   play_gun       stage 'storm', first thing                  the choir enters on the gun (climax). Lands as he breaks for the litter: Christe
+//   play_fall      stage 'storm', when the third heave goes    the litter goes over; the Kyrie comes back. Nobody speaks
 //   play_table     stage 'dusk', at the end                    a table laid for two
 // Anchors default to the level's own set (G.caj.A = userData.anchors of cajamarcaPlaza). Axis: east gate (+X) -> west sun gate (-X).
 import * as THREE from 'three';
@@ -28,6 +29,11 @@ export function fillSquare(add, k = 1) {
   return [a('inca_sweeper', 80, { x0: -76, z0: -44, x1: -58, z1: 44 }), a('singer', 340, { x0: -52, z0: -62, x1: -14, z1: -12 }), a('inca_guard', 380, { x0: -52, z0: 12, x1: -14, z1: 62 }), a('inca_noble', 140, { x: 1, z: 0, r0: 11, r: 20 }, { weapon: 'none' }), a('gold_bearer', 110, { x0: 26, z0: -30, x1: 54, z1: -10 }),
     a('inca_servant', 1150, { poly: TRI, mask: (x, z) => (x > 24 && !(x > 50 && z < -4 && z > -36) && !(z > -10 && z < 6)) || Math.abs(z) > 66 || x < -80 ? 1 : 0 })];
 }
+/** THE KYRIE. Heard here and nowhere else in the game. beat: arm (strings, in the held silence) strike (choir, on the gun) christe (soprano, he breaks for the litter) fall (the litter goes over) end (silence).
+ *  Guarded: nothing happens while the audio has no kyrie. Levels use it too: kyrie('end') on the hand. */
+export const kyrie = (beat, o) => { const K = G.audio?.kyrie || G.kyrie; try { return K?.[beat]?.(o); } catch (e) { console.warn('kyrie', beat, e.message); } };
+/** each beat once per scene, and in order: a skipped scene leaves the Mass exactly where a watched one does */
+const beat = (C, b) => { C.mass ||= new Set(); if (!C.mass.has(b)) { C.mass.add(b); kyrie(b); } };
 const NOON = { reset: true, ...PRESETS.cajamarca_noon, sunAz: 265, sunEl: 22, dust: 0.3, dustH: 26 };
 // ================================================================ the procession. He is kept from us as long as it can be borne: brooms, a door, an order of march, a back against the sun.
 export const play_procession = scene({
@@ -94,37 +100,68 @@ export const play_arrival = scene({
 // ================================================================ the held silence. Ends with the player in the doorway and the word not yet said.
 const ready = async C => { C.sky({ ...NOON, sunEl: 17 }); C.silence(0.6); C.amb('plaza'); if (C.a.hide) C.hide(C.a.hide); C.full = C.a.crowd ? [] : fillSquare(o => C.crowd(o), 1.3); C.lit = C.a.lit ? null : await litter(C, 1, 0, -PI / 2); };
 export const play_silence = scene({
-  id: 'silence', level: 'cajamarca', len: 33, demo: { stage: 'wait', args: { land: { x: -116.6, z: -31.2, yaw: PI / 2, y: F } } }, setup: ready,
+  id: 'silence', level: 'cajamarca', len: 46, demo: { stage: 'wait', args: { land: { x: -116.6, z: -31.2, yaw: PI / 2, y: F } } }, defaults: { book: null, bookAt: { x: -8.6, z: 5.3 } },
+  async setup(C) { await ready(C); C.amb(null); if (!C.a.book) { const b = P.book({ open: true }); b.rotation.z = PI; C.prop(b, C.a.bookAt.x, C.a.bookAt.z, 0.7, F + 0.09); } },
   async run(C) {
-    const A = anc(C), d = door(C, C.a.hall || 'P', 0), T = A.usnuTop || { x: 78, y: 8.5, z: -19 }, lord = C.lit?.lord || C.a.lit?.ata;
-    // 1. The gunner: a slow match, and nothing else moving. Far under his hand, the square.
+    const A = anc(C), d = door(C, C.a.hall || 'P', 0), T = A.usnuTop || { x: 78, y: 8.5, z: -19 }, lord = C.lit?.lord || C.a.lit?.ata, K = C.a.bookAt;
+    // 1. A book on a floor. Strings, under it, as if they had been there for some time. And then how much floor.
+    beat(C, 'arm'); await C.take({ path: [[K.x + 1.5, 0.5, K.z + 1.1], [K.x + 2.2, 0.9, K.z + 1.9], [K.x + 7, 8, K.z + 9], [K.x + 16, 27, K.z + 22]], look: [[K.x, 0.15, K.z], [K.x - 0.3, 0.15, K.z], [K.x - 4, 0, K.z - 1], [K.x - 16, 0, K.z - 6]], lens: 36, dur: 14, ease: 'heavy', free: true, tag: 'the book' });
+    // 2. The gunner: a slow match, and nothing else moving. Far under his hand, the square.
     { const c = C.cast('candia', 'candia', T.x - 1.1, T.z + 1.5, -PI / 2, { y: T.y, stance: 'crouch', hold: 'torch' }); c.noGravity = true; C.emit('smoke', { x: T.x - 1.6, y: T.y + 1.1, z: T.z + 1.1 }, { rate: 2, size: 0.3 }); await C.take({ from: [T.x + 1.6, T.y + 1.35, T.z + 3.1], to: [T.x + 1.2, T.y + 1.3, T.z + 2.9], look: [-20, 2, 8], lens: 40, dur: 6.5, dof: c, free: true, frame: [0, -0.1], tag: 'the match' }); }
-    // 2. The horse, behind the door. Rags in the bells.
-    { C.sky({ dust: 0.05, shafts: 0.15 }); const e = door(C, 'N', 4), p = into(e, 4.2, 0), h = C.horse('h', p[0], p[1], e.yaw, 'black'), q = into(e, 3.2, 1.25); C.cast('groom', 'jinete', q[0], q[1], e.yaw - 1.3, { y: F, hold: null, off: null }); C.sfx('horse_snort', { vol: 0.25, rate: 0.8 });
-      const f = into(e, 7.6, -1.5), t = into(e, 7.1, -1.3); await C.take({ from: [f[0], 1.5, f[1]], to: [t[0], 1.5, t[1]], look: [e.x, 1.75, e.z], lens: 40, dur: 5.5, tag: 'the horse' }); void h; }
-    // 3. All of them, and not a sound. One shred of straw the brooms missed.
+    // 3. The horse, behind the door. Rags in the bells.
+    { C.sky({ dust: 0.05, shafts: 0.15 }); const e = door(C, 'N', 4), p = into(e, 4.2, 0), q = into(e, 3.2, 1.25); C.horse('h', p[0], p[1], e.yaw, 'black'); C.cast('groom', 'jinete', q[0], q[1], e.yaw - 1.3, { y: F, hold: null, off: null }); C.sfx('horse_snort', { vol: 0.18, rate: 0.8 });
+      const f = into(e, 7.6, -1.5), t = into(e, 7.1, -1.3); await C.take({ from: [f[0], 1.5, f[1]], to: [t[0], 1.5, t[1]], look: [e.x, 1.75, e.z], lens: 40, dur: 5.5, tag: 'the horse' }); }
+    // 4. All of them, and not a sound from any. One shred of straw the brooms missed.
     C.sky({ dust: 0.3, shafts: 0.35 }); C.burst('leaves', { x: -20, y: 0.6, z: 30 }, { n: 3, dir: new THREE.Vector3(-1, 0.2, 0) }); await C.take({ from: [-98, 1.1, -24], to: [-96, 1.1, -24], look: [10, 4.2, 0], lens: 60, dur: 7, tag: 'not a sound' });
-    // 4. He is looking at the door.
+    // 5. He is looking at the door.
     if (lord) { C.look(lord, new THREE.Vector3(d.x, 1.6, d.z)); await C.take({ from: [-8.4, 2.2, -3.4], to: [-7.4, 2.3, -3], look: lord, lens: 100, dur: 6, dof: lord, free: true, frame: [0.05, 0.05], tag: 'he looks back' }); }
-    // 5. One breath.
+    // 6. One breath.
     { C.sky({ dust: 0.06, shafts: 0.2 }); const h = C.hero(...into(d, 1.9, 0.2), d.yaw); await C.take({ from: at(h, -0.5, 1.35, 1.6), to: at(h, -0.42, 1.05, 1.61), look: h, lens: 75, dur: 7, dof: h, frame: [0.32, 0.08], tag: 'one breath' }); }
   },
-  end(C) { C.a.onEnd?.(C); },
+  end(C) { if (C.torn) kyrie('end'); else beat(C, 'arm'); C.a.onEnd?.(C); },
 });
-// ================================================================ the gun
+// ================================================================ THE GUN. The choir comes in with it. Long, wide and slow: it is not exciting, it is enormous. Nobody has a line.
 export const play_gun = scene({
-  id: 'gun', level: 'cajamarca', len: 15, demo: { stage: 'wait', args: { land: { x: -110, z: -30, yaw: PI / 2 - 0.3, y: F } } }, setup: ready,
+  id: 'gun', level: 'cajamarca', len: 58, demo: { stage: 'wait', args: { land: { x: -110, z: -30, yaw: PI / 2 - 0.3, y: F } } },
+  async setup(C) { C.sky({ ...NOON, sunEl: 17, dust: 0.16, shafts: 0.25, exposure: 0.95 }); C.amb(null); if (C.a.hide) C.hide(C.a.hide); C.full = C.a.crowd ? [] : fillSquare(o => C.crowd(o), 1.3); C.lit = C.a.lit ? null : await litter(C, 1, 0, -PI / 2); beat(C, 'arm'); C.duo({ keep: ['red', 'gold'], amount: 1, dur: 0.3 }); },
   async run(C) {
-    const A = anc(C), T = A.usnuTop || { x: 78, y: 8.5, z: -19 }, gun = C.a.gun || { x: T.x - 3, y: T.y + 1, z: T.z };
-    C.cast('candia', 'candia', gun.x + 2, gun.z + 1.6, -PI / 2, { y: T.y, hold: 'torch' }); C.shot({ from: [T.x + 5, T.y + 1.9, T.z + 7], look: [gun.x - 2, gun.y + 0.3, gun.z], lens: 42, dur: 3, free: true, tag: 'the gun' }); await C.wait(0.9);
-    G.fx.blast?.(gun, new THREE.Vector3(-1, 0.05, 0.2), { size: 2.1 }); C.sfx('falconet', { vol: 1 }); G.pipeline.flash('#ffffff', 0.35); C.shake(0.5); await C.wait(1.4);
-    // the whole length of the dark hall, and every door with a horse in it
-    const out = []; for (const t of ['N', 'S']) for (let i = 0; i < 10; i++) { const e = door(C, t, i), g = C.crowd({ kind: 'horseman', positions: Array.from({ length: i === 5 && t === 'N' ? 11 : 4 }, () => ({ x: into(e, 9)[0], z: into(e, 9)[1] })), ground, seed: i }), s = t === 'N' ? -1 : 1; g?.flow([into(e, 9), into(e, -12), [lerp(e.x, 1, 0.45), e.z * 0.55], [lerp(e.x, 1, 0.6) + s * 20, s * 12]], 8.5, { width: 3.2, gap: 3.1, start: 6, onEnd: 'stop' }); out.push(g); }
-    C.sky({ dust: 0.08, shafts: 0.1, exposure: 0.82 }); C.sfx('trumpet', { vol: 0.9 }); C.sfx('horse_gallop', { vol: 0.9 }); C.full.forEach((g, i) => g?.scatterFrom?.(i % 2 ? -30 : 20, i % 2 ? 60 : -60, { speed: 3.2, exits: [{ x: 121, z: 17, r: 4 }, { x: 104, z: -46, r: 2 }], vanish: false, panic: 0.6 })); C.duo({ keep: ['red', 'gold'], amount: 1, dur: 0.3 });
-    { const e = door(C, 'N', 5), f = into(e, -11, 4.6), t = into(e, -10.4, 4.1); for (let i = 3; i < 8; i++) C.burst('dust', { x: door(C, 'N', i).x, y: 0.4, z: door(C, 'N', i).z + 2 }, { n: 9, size: 2.5 }); await C.take({ from: [f[0], 0.7, f[1]], to: [t[0], 0.75, t[1]], look: [e.x, 2.3, e.z], lens: 30, dur: 3.2, hand: 3, tag: 'the doors' }); }
-    C.sfx('crowd_panic', { vol: 1 }); await C.take({ from: [-60, 44, 74], to: [-54, 47, 70], look: [14, 0, -12], lens: 30, dur: 5, free: true, tag: 'the square breaks' });
+    const A = anc(C), T = A.usnuTop || { x: 78, y: 8.5, z: -19 }, gun = C.a.gun || { x: T.x - 3, y: T.y + 1, z: T.z }, puff = (x, z, y = 0.4, n = 6, size = 2.5) => C.burst('dust', { x, y, z }, { n, size });
+    // 1. Behind the gunner, and the whole square under him, and the sun in the far gate. The last bar of the strings. Then.
+    { const c = C.cast('candia', 'candia', gun.x + 1.4, gun.z + 1.9, -PI / 2, { y: T.y, hold: 'torch' }); c.noGravity = true; } C.shot({ from: [T.x + 15, T.y + 6.2, T.z + 9], to: [T.x + 13.5, T.y + 6.8, T.z + 8.4], look: [-26, 0, 7], lens: 30, dur: 10.5, free: true, tag: 'the gun' }); await C.wait(1.6);
+    beat(C, 'strike'); C.sfx('falconet', { vol: 1 }); G.fx.blast?.(gun, new THREE.Vector3(-1, 0.05, 0.2), { size: 1.7 }); G.pipeline.flash('#ffffff', 0.3); C.shake(0.35);
+    // every door at once: sixty horse, which is all there were
+    C.go(async () => { await C.wait(1.1); for (const t of ['N', 'S']) for (let i = 0; i < 10; i++) { const e = door(C, t, i), s = t === 'N' ? -1 : 1, g = C.crowd({ kind: 'horseman', positions: Array.from({ length: 3 }, () => ({ x: into(e, 9)[0], z: into(e, 9)[1] })), ground, seed: i + (s > 0 ? 10 : 0) }); g?.flow([into(e, 9), into(e, -12), [lerp(e.x, 1, 0.45), e.z * 0.55], [lerp(e.x, 1, 0.62) + s * 20, s * 13], [lerp(e.x, 1, 0.4) + s * 40, s * 30]], 7.2, { width: 3.2, gap: 3.4, start: 5, onEnd: 'loop' }); } C.full.forEach((g, i) => g?.scatterFrom?.(i % 2 ? -30 : 20, i % 2 ? 60 : -60, { speed: 2.9, exits: [{ x: 121, z: 17, r: 4 }, { x: 104, z: -46, r: 2 }], vanish: false, panic: 0.6 })); });
+    await C.wait(8.9);
+    // 2. The long wall, and out of every dark door in it, a horse. Most of these people have never seen one.
+    { const e = door(C, 'N', 2), f = into(e, -17, 9), t = into(e, -19, 6), m = door(C, 'N', 6); for (let i = 1; i < 10; i++) { const q = into(door(C, 'N', i), -3); puff(q[0], q[1], 0.4, 7); } C.sfx('horse_gallop', { vol: 0.4 }); await C.take({ from: [f[0], 1.5, f[1]], to: [t[0], 2.4, t[1]], look: [m.x, 3.4, m.z + 5], lens: 30, dur: 8, tag: 'every door' }); }
+    // 3. From where the Mass is addressed. It moves like water somebody has put his hand in.
+    await C.take({ from: [18, 96, 10], to: [8, 74, 4], look: [14, 0, 6], lookTo: [3, 0, 1], lens: 32, dur: 12, ease: 'linear', free: true, roll: 12, rollTo: 24, tag: 'from above' });
+    // 4. And he sits over it and does not move. The litter sways a little. That is the men under it.
+    { const L = C.lit, l = L?.lord || C.a.lit?.ata; if (L) C.tick((dt, t) => { L.g.rotation.z = 0.028 * Math.sin(t * 1.5) + 0.014 * Math.sin(t * 2.7); }); for (let i = 0; i < 5; i++) puff(-4 + i * 3, 6 - i * 2.6, 0.5, 5, 3); await C.take({ from: [-15, 0.9, 8.5], to: [-12.5, 0.95, 7], look: l ? { of: l, off: [0, 0.75, 0] } : [1, 4.4, 0], lens: 55, dur: 11, fill: 0.01, free: true, tag: 'he does not move' }); }
+    // 5. Into the sun. All that white floor, and everyone on it running toward a door for two men.
+    for (let i = 0; i < 8; i++) puff(-50 + i * 13, -22 + (i * 17 % 44), 0.5, 7, 4); C.sky({ dust: 0.34, shafts: 0.5 }); await C.take({ from: [72, 6.5, 24], to: [63, 4.2, 20], look: [-127, 15, 0], lens: 36, dur: 11, free: true, tag: 'into the sun' });
+    // 6. One man comes out of one door. A single voice.
+    { const d = door(C, C.a.hall || 'P', 0), p = into(d, 1.5, 0), q = into(d, -16, 0), h = C.hero(p[0], p[1], d.yaw, { hold: 'sword', off: 'adarga' }); beat(C, 'christe'); C.go(async () => { await C.wait(1.6); await C.walk(h, q[0], q[1], { speed: 3.4 }); }); C.shot({ from: at(h, 1.6, 9.5, 1.3), to: at(h, 1.1, 8.2, 1.35), look: h, lens: 60, dur: 5.2, lag: 0.12, dof: h, frame: [-0.12, 0.1], free: true, tag: 'one man' }); await C.wait(5.2); }
   },
-  end(C) { C.a.onEnd?.(C); },
+  end(C) { if (C.torn) kyrie('end'); else for (const b of ['arm', 'strike', 'christe']) beat(C, b); C.a.onEnd?.(C); },
+});
+// ================================================================ THE LITTER. The Kyrie comes back as it goes over. Then there is a good deal of room round one man.
+export const play_fall = scene({
+  id: 'fall', level: 'cajamarca', len: 43, demo: { stage: 'wait', args: { land: { x: -2.4, z: 6.7, yaw: PI, y: F } } },
+  async setup(C) { C.sky({ ...NOON, sunEl: 15, dust: 0.3, shafts: 0.4, exposure: 0.95 }); C.amb(null); C.duo({ keep: ['red', 'gold'], amount: 1, dur: 0 }); if (C.a.hide) C.hide(C.a.hide); C.full = C.a.crowd ? [] : fillSquare(o => C.crowd(o), 1); C.full.forEach((g, i) => i !== 3 && g?.setAnim?.('panic')); C.lit = await litter(C, 1, 0, -PI / 2); C.lit.g.rotation.order = 'YXZ'; C.tilt = -0.1; C.tick((dt, t) => { C.lit.g.rotation.z = C.tilt + (C.down ? 0 : 0.03 * Math.sin(t * 1.9)); }); C.air('feathers', { amount: 0.4 }); },
+  async run(C) {
+    const { lit } = C, l = lit.lord, lerpTilt = (a, b, sec, e = x => x * x) => { const t0 = C.t; C.tick(() => { const k = clamp((C.t - t0) / sec); C.tilt = lerp(a, b, e(k)); return k < 1; }); };
+    // 1. From under it. He has one hand on the rail, and he is not looking down.
+    lerpTilt(-0.1, -0.3, 6); await C.take({ from: [-7.5, 0.55, 7.2], to: [-6.8, 0.5, 6.6], look: { of: l, off: [0, 0.5, 0] }, lens: 46, dur: 6.5, fill: 0.01, free: true, tag: 'under it' });
+    // 2. Over. It takes a long time: there is a great deal of gold in it, and they are still trying to hold it up.
+    beat(C, 'fall'); C.slow(0.6); C.shot({ from: [-27, 12, 23], to: [-22, 9.5, 19], look: [0, 2.6, 1.2], lens: 42, dur: 9, free: true, tag: 'over' }); await C.wait(0.8); lerpTilt(C.tilt, -0.98, 2.3); await C.wait(2.2); C.down = true; lit.bear?.scatterFrom?.(0, -2, { speed: 2.4, vanish: false }); for (const g of C.full) g?.scatterFrom?.(0, 3, { speed: 3, radius: 60, vanish: false }); C.burst('dust', { x: -1, y: 0.4, z: 4 }, { n: 16, size: 3 }); C.burst('feathers', { x: -1, y: 2.5, z: 4 }, { n: 30 }); C.sfx('stone_hit', { vol: 0.5, rate: 0.6 }); C.shake(0.25);
+    l.anchor = null; C.mark(l, -1.8, 5.2, -PI / 2 - 0.25, F); l.anim?.stop?.(0.1); l.anim?.setStance?.('sit', { seat: 0.1 }); await C.wait(5.2); C.slow(1);
+    // 3. Feathers. He has sat up. He has arranged himself. There is nobody within ten metres of him, and it is the first time in his life that he has touched the ground.
+    await C.take({ from: [-8.6, 0.42, 6.9], to: [-7.2, 0.45, 6.5], look: { of: l, off: [0, 0.72, 0] }, lens: 58, dur: 12, ease: 'linear', fill: 0.7, fillColor: '#ffe2b0', free: true, dof: l, range: 1.6, frame: [0.12, -0.05], tag: 'the ground' });
+    // 4. Up, and up. One red point in a white place.
+    await C.take({ from: [-2.6, 17, 11], to: [-2.2, 62, 15], look: [-1.8, 0, 5], lookTo: [-1.2, 0, 4], lens: 35, dur: 14, ease: 'heavy', free: true, roll: -8, rollTo: 10, tag: 'one point' });
+  },
+  end(C) { if (C.torn) kyrie('end'); else beat(C, 'fall'); C.a.onEnd?.(C); },
 });
 // ================================================================ red dusk. Supper.
 export const play_table = scene({

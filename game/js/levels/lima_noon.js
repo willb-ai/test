@@ -2,7 +2,7 @@
 // Nothing here counts anything. The player is never told that he cannot win.
 import * as THREE from 'three';
 import * as P from '../world/props.js';
-import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, use, optional, scene, shot, two, close, walk, path, bark, bg, anim, sfx, near, tick, keep, hang, chess, clamp, damp, lerp, stroke, top, white, deepen, smooth, bounce } from './lima_kit.js';
+import { G, S, W, F1, F2, LINE, PI, V3, st, stage, N, use, optional, scene, shot, two, close, walk, path, bark, bg, anim, sfx, near, tick, keep, hang, chess, clamp, damp, lerp, stroke, top, white, deepen, smooth, bounce, bare } from './lima_kit.js';
 import { A } from './lima_world.js';
 import { alcantara } from './lima_morning.js';
 import { mat } from '../render/materials.js';
@@ -77,8 +77,8 @@ export const noon = [
       await scene(L, () => { al.face(p); p.face(al); two(p, al, { dist: 2.7 }); }, () => L.say(...S.arming)); p.freeze(false); p.draw?.(); p.autoSheathe = false; p.restStance = null; sfx('sword_draw');
       bg(() => walk(L, al, -1.5, -22.3, { speed: 2.6, stop: .25 })); L.objective('The inner door', { x: 0, y: F2 + 1, z: Z0 - .6 }); await L.until(() => Math.hypot(p.pos.x, p.pos.z - (Z0 - .7)) < 1.3); G.ui.setObjective('', ''); G.ui.marker(null);
       // ---- the line. The camera of the beach. Nobody says anything
-      const ln = st().line; p.vel.set(0, 0, 0); top(6.2, { dur: 1.3 }); G.mode = 'play'; G.ui.hint('Hold {light} and walk', 6); let go = 0, snd = 0, on = false; const x0 = -LINE.half + .35; p.control = dt => { const I = G.input, d = I.down('light'), m = d && Math.abs(I.move.x) > .25, mv = m || G.test?.auto; go = clamp(go + (mv ? dt / 2.6 : 0)); const X = lerp(-x0 * 1 - 0, x0, go) * -1; p.pos.x = damp(p.pos.x, -LINE.half + .05 + go * (LINE.half * 2 - .5), 7, dt); p.pos.z = damp(p.pos.z, Z0 - .5, 6, dt); p.pos.y = F2 + .01; p.vel.set(0, 0, 0); p.yaw = damp(p.yaw, .95, 6, dt); void X; p.anim.setLocomotion?.(mv ? .5 : 0, 0, true); ln.set(go * .999); if (mv) { if (!on) { on = true; p.playRaw('draw_line', { loop: true, speed: .7 }); } if ((snd -= dt) < 0) { snd = .12; sfx('step_sand', { vol: .4, rate: .5 }); G.fx.burst('dust', ln.at(go), { n: 1, size: .3, color: '#f4efe2' }); } } else if (on) { on = false; p.anim.stop?.(.25); } };
-      await L.until(() => go >= 1); p.control = null; p.anim.stop?.(.3); await L.wait(1.4); din();
+      const ln = st().line; p.vel.set(0, 0, 0); top(6.2, { dur: 1.3 }); bare(true); G.mode = 'play'; G.ui.hint('Hold {light} and walk', 6); let go = 0, snd = 0, on = false; const x0 = -LINE.half + .35; p.control = dt => { const I = G.input, d = I.down('light'), m = d && Math.abs(I.move.x) > .25, mv = m || G.test?.auto; go = clamp(go + (mv ? dt / 2.6 : 0)); const X = lerp(-x0 * 1 - 0, x0, go) * -1; p.pos.x = damp(p.pos.x, -LINE.half + .05 + go * (LINE.half * 2 - .5), 7, dt); p.pos.z = damp(p.pos.z, Z0 - .5, 6, dt); p.pos.y = F2 + .01; p.vel.set(0, 0, 0); p.yaw = damp(p.yaw, .95, 6, dt); void X; p.anim.setLocomotion?.(mv ? .5 : 0, 0, true); ln.set(go * .999); if (mv) { if (!on) { on = true; p.playRaw('draw_line', { loop: true, speed: .7 }); } if ((snd -= dt) < 0) { snd = .12; sfx('step_sand', { vol: .4, rate: .5 }); G.fx.burst('dust', ln.at(go), { n: 1, size: .3, color: '#f4efe2' }); } } else if (on) { on = false; p.anim.stop?.(.25); } };
+      await L.until(() => go >= 1); p.control = null; p.anim.stop?.(.3); await L.wait(1.4); din(); bare(false);
       // ---- the doorway
       const foes = new Set(); let kills = 0, n = 0, rush = false, downs = 0, closed = false; const pool = ['chileno', 'chileno', 'chileno_captain', 'chileno'];
       const spawn = (z = -5.2) => { const i = n++, x = (i % 2 ? 1 : -1) * (.5 + (i % 3) * .5), a = N(L, 'foe' + i, pool[i % 4], [x, F1, z, PI], { human: { seed: 60 + i }, hp: 62 }); C.giveBrain(a, { group: 'chile', aggro: 40 }); foes.add(a); return a; };

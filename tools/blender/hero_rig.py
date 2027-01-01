@@ -71,10 +71,11 @@ def build(name):
             return o @ Rh.T * k + J['hand' + S] + p[3:6], Rh, k, M
         # first guess from wrist, finger tips (fingers down the y axis, thumb side = +z)
         y = -unit(tips[1:].mean(0) - J['hand' + S]); z = unit(tips[1] - tips[4]); x = unit(np.cross(y, z)); Rg = np.stack([x, y, np.cross(x, y)], 1)
-        pts = np.concatenate([rng.permutation(len(sel))[:700]]); from scipy.optimize import least_squares
+        pts = rng.permutation(len(sel))[:260]; from scipy.optimize import least_squares
         tipw = .6
-        def cost(p): o = hand(p)[0]; _, _, d = bvh.closest(o[pts]); return np.r_[np.minimum(d, .012) * .6, (o[tipi] - tips).ravel() * tipw * np.sqrt(20), p[7:] * .006, p[3:6] * .15, p[6] * .02]
-        p = np.zeros(22); r = least_squares(cost, p, diff_step=1e-3, max_nfev=40); tipw = .12; r = least_squares(cost, r.x, diff_step=1e-3, max_nfev=40); o, Rh, k, M = hand(r.x); d = bvh.closest(o)[2]; print('hand', S, 'scale %.3f mean gap %.1f mm, 90%% %.1f' % (k, d.mean() * 1e3, np.quantile(d, .9) * 1e3))
+        ks = np.log(np.linalg.norm(tips[1:] - J['hand' + S], axis=1).mean() / np.linalg.norm(X[tipi[1:]], axis=1).mean()); qn = np.sqrt(len(pts))
+        def cost(p): o = hand(p)[0]; _, _, d = bvh.closest(o[pts]); return np.r_[np.minimum(d, .012) / qn, (o[tipi] - tips).ravel() * tipw / np.sqrt(15), p[7:] * .0012, p[3:6] * .05, (p[6] - ks) * .02]
+        p = np.zeros(22); p[6] = ks; r = least_squares(cost, p, diff_step=1e-3, max_nfev=12); tipw = .25; r = least_squares(cost, r.x, diff_step=1e-3, max_nfev=12); o, Rh, k, M = hand(r.x); d = bvh.closest(o)[2]; print('hand', S, 'scale %.3f mean gap %.1f mm, 90%% %.1f' % (k, d.mean() * 1e3, np.quantile(d, .9) * 1e3))
         J['hand' + S] = J['hand' + S] + r.x[3:6]; R['hand' + S] = Rh; HF[S] = o
         for i, f in enumerate(F5):
             for j in range(3): Rl, Pl = M[1 + 3 * i + j]; R[f + str(j + 1) + S] = Rh @ Rl; J[f + str(j + 1) + S] = Rh @ Pl * k + J['hand' + S]
@@ -100,7 +101,9 @@ def build(name):
     i, u, d = bb.closest(U, NU, .15); j, v, e = bb.closest(U); bad = (i < 0) | (d > e + .05); i[bad] = j[bad]; u[bad] = v[bad]; W = bb.at(B.W, i, u); S_ = smoother(F, len(U)); gap = np.where(bad, e, d)
     fing = [BI[b] for b in mh.FINGERS]; W0 = W.copy()
     for it in range(14): W = .5 * W + .5 * (S_ @ W)
-    hnd = ss(.25, .6, W0[:, fing].sum(1))[:, None]; Wh = W0.copy(); [exec('Wh = .5 * Wh + .5 * (S_ @ Wh)', {'S_': S_}, L_ := {'Wh': Wh}) or Wh.__setitem__(slice(None), L_['Wh']) for _ in range(2)]; W = W * (1 - hnd) + Wh * hnd
+    hnd = ss(.25, .6, W0[:, fing].sum(1))[:, None]; Wh = W0
+    for it in range(2): Wh = .5 * Wh + .5 * (S_ @ Wh)
+    W = W * (1 - hnd) + Wh * hnd
     W = dress(name, C, U, NU, F, W, g, first, S_, X)
     W /= W.sum(1, keepdims=True); wi, ww = pack_w(W); W4 = dense_w(wi, ww)
     # ---- carry the scan over
