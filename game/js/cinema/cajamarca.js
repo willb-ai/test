@@ -114,7 +114,7 @@ export const play_silence = scene({
     // 4. All of them, and not a sound from any. One shred of straw the brooms missed.
     C.sky({ dust: 0.3, shafts: 0.35 }); C.burst('leaves', { x: -20, y: 0.6, z: 30 }, { n: 3, dir: new THREE.Vector3(-1, 0.2, 0) }); await C.take({ from: [-98, 1.1, -24], to: [-96, 1.1, -24], look: [10, 4.2, 0], lens: 60, dur: 7, tag: 'not a sound' });
     // 5. He is looking at the door.
-    if (lord) { C.look(lord, new THREE.Vector3(d.x, 1.6, d.z)); await C.take({ from: [-8.4, 2.2, -3.4], to: [-7.4, 2.3, -3], look: lord, lens: 100, dur: 6, dof: lord, free: true, frame: [0.05, 0.05], tag: 'he looks back' }); }
+    if (lord) { C.look(lord, new THREE.Vector3(d.x, 1.6, d.z)); await C.take({ from: [-8.4, 2.2, -3.4], to: [-7.4, 2.3, -3], look: lord, lens: 100, dur: 6, dof: lord, free: true, fill: 2, frame: [0.05, 0.05], tag: 'he looks back' }); }
     // 6. One breath.
     { C.sky({ dust: 0.06, shafts: 0.2 }); const h = C.hero(...into(d, 1.9, 0.2), d.yaw); await C.take({ from: at(h, -0.5, 1.35, 1.6), to: at(h, -0.42, 1.05, 1.61), look: h, lens: 75, dur: 7, dof: h, frame: [0.32, 0.08], tag: 'one breath' }); }
   },

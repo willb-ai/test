@@ -84,7 +84,7 @@ export const play_veil = scene({
       await C.take({ from: W(-0.5, -7.0, 1.5), to: W(-0.3, -7.9, 1.72), look: W(0, -14.4, 3.45), lens: 50, dur: 9, free: true, tag: 'down' }); }
     // 6. A hand. The fringe. He is looking at the ground between them, as one looks at weather.
     C.shade(); const hl = C.light({ x: E[0] + 1.3, y: chest[1] + 0.5, z: E[2] + 1.3 }, { color: '#ffd49a', intensity: 3, range: 3 }); C.go(async () => { await C.wait(4.4); hl?.set?.({ intensity: 0 }); });
-    await C.take({ from: [E[0] + 1.7, chest[1] - 0.25, E[2] + 0.9], to: [E[0] + 1.6, chest[1] - 0.2, E[2] + 0.8], look: [E[0] + 0.4, chest[1] - 0.52, E[2] + 0.16], lens: 105, dur: 4.5, free: true, dof: [E[0] + 0.35, chest[1] - 0.6, E[2] + 0.15], tag: 'the hand' });
+    { const B_ = a.human?.bones?.handR, q = new THREE.Vector3(E[0] + 0.4, chest[1] - 0.5, E[2] + 0.16); if (B_?.getWorldPosition) { a.root.updateMatrixWorld(true); B_.getWorldPosition(q); } q.x += 0.05; await C.take({ from: [q.x + 1.25, q.y + 0.34, q.z + 0.5], to: [q.x + 1.15, q.y + 0.3, q.z + 0.42], look: [q.x, q.y, q.z], lens: 100, dur: 4.5, free: true, dof: [q.x, q.y, q.z], tag: 'the hand' }); }
     await C.take({ from: [E[0] + 2.3, E[1] - 0.85, E[2] + 0.75], to: [E[0] + 2.0, E[1] - 0.75, E[2] + 0.65], look: a, lens: 80, dur: 7, free: true, dof: a, frame: [0.12, 0.1], tag: 'not looking' });
     // 7. What he would see if he looked: two wet men on animals, small, with the sun in their faces. Over his shoulder.
     await C.take({ from: [T.x - 2.7, T.y + 1.85, T.z + 0.95], to: [T.x - 2.5, T.y + 1.8, T.z + 0.8], look: W(0, 7, 1.9), lens: 42, dur: 7, free: true, dof: C.riders[0].man, range: 6, tag: 'over him' });

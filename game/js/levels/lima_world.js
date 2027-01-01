@@ -168,7 +168,12 @@ function furnish(L) {
   retablo(k, x, .18, z + .3, { w: 3.4, h: 3.5, depth: .36, out: true, cells: [['p:p_zach', 's:s_virgin', 'p:p_baptism']], banco: [], crest: true, mirrors: false }); chAltar(k, x, .18, z + 1.5, { w: 2.5, out: true, frontal: 'cloth', candles: 6 }); for (const s of [-1, 1]) candlestick(k, x + s * 2.4, .18, z + 2.4, 1.3, { out: true, metal: 'orn', wax: .45 });
   const o = k.build('oratory'); L.add(o, 0, F1, 0, 0); G.world.addBox({ x, y: F1, z: z + .9, w: 3.4, h: 2.4, d: 2, climb: false }); 
   // the one rich thing in the white house: two falls of crimson velvet, hooked back from the inner doorway, on the chamber side
-  const q = new CK(9); for (const s of [-1, 1]) hanging(q, 'pcloth', s < 0 ? [-3.3, 7.1, -20.86] : [1.34, 7.1, -20.86], s < 0 ? [-1.34, 7.1, -20.86] : [3.3, 7.1, -20.86], 7.05, [1, 1, 1], { pic: 'velvet', folds: 8, depth: .13, sag: .03, nu: 44, nv: 10, flip: true }); q.box('wood', 7.2, .09, .09, 0, 7.12, -20.9, [.3, .19, .12]); L.add(q.build('curtains'), 0, F2, 0, 0);
+  const red = M('wool', { tint: '#b3141f', norm: 1, bump: .7, scale: 2.2, double: true }), D = 7.0; for (const s of [-1, 1]) {
+    const g = new THREE.PlaneGeometry(1, 1, 110, 44), p = g.attributes.position; for (let i = 0; i < p.count; i++) {   // u 0 at the outer hook, 1 at the jamb; gathered by a cord at the height of a man's shoulder
+      const u = p.getX(i) + .5, v = .5 - p.getY(i), tie = Math.exp(-Math.pow((v - .74) / .13, 2)), w = v < .74 ? lerp(2.15, .62, smooth(.05, .74, v)) : lerp(.62, .98, smooth(.74, 1, v)), f = Math.sin(u * 50 + .6 * Math.sin(v * 5 + u * 3)) * lerp(.085, .05, tie) * (1 - .25 * Math.sin(u * 11)) + .03 * Math.sin(u * 23 + v * 2);
+      p.setXYZ(i, s * (1.3 + 2.15 - u * w - (1 - tie) * .02 * Math.sin(v * 9 + u * 6)), D * (1 - v) + .03 + .05 * Math.sin(u * Math.PI) * v, -.12 - .1 * (1 - tie) + f - .12 * tie * Math.sin(u * Math.PI)); } g.computeVertexNormals(); const m = new THREE.Mesh(g, red); m.castShadow = m.receiveShadow = true; m.name = 'curtain'; L.add(m, 0, F2, -20.8, 0);
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(.34, .022, 8, 30).rotateX(E), mat({ color: '#c79a4a', rough: .5 })); cord.scale.set(1, 1, .55); L.add(cord, s * 3.13, F2 + D * .26, -20.98, 0); }
+  { const rod = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 7.3, 12).rotateZ(E), mat({ color: '#4a2f1e', surf: 'wood', rough: .7 })); L.add(rod, 0, F2 + D + .05, -20.95, 0); }
   // the niche with the two cups from Cusco
   const cup = s => { const c = P.goldware('cup'); c.scale.setScalar(1.1); L.add(c, 9.65 + s * .2, F1 + 1.2, -1.98 + .0, 0); }; cup(-1); cup(1);
 }

@@ -61,13 +61,14 @@ export const play_fires = scene({
     // the top of the pass is a road's width of ground with air on both sides: everyone stands on the road
     const R = WD(C)?.roads?.pass, q = {}; let s0 = 0; if (R?.at) { let b = 1e9; for (let d = 0; d <= R.length; d += 1) { R.at(d, q); const e = Math.hypot(q.x - x, q.z - z); if (e < b) { b = e; s0 = d; } } }
     C.on = (ds, lat = 0, u = 0) => { if (!R?.at) return [x + Math.cos(yaw) * lat + Math.sin(yaw) * ds, gy(x, z) + u, z - Math.sin(yaw) * lat + Math.cos(yaw) * ds]; const a = { ...R.at(clamp(s0 + ds, 0, R.length), {}) }, b = R.at(clamp(s0 + ds + 1, 0, R.length), {}), w = Math.atan2(b.x - a.x, b.z - a.z), X = a.x + Math.cos(w) * lat, Zz = a.z - Math.sin(w) * lat; return [X, gy(X, Zz) + u, Zz]; };
-    { const o = C.on(0, 0); C.mark(C.h, o[0], o[2], yaw); } C.men = [['hernando', -0.8, 1.9], ['soto', 1.7, -1.5], ['juan', 3.3, 1.2], ['martinillo', -2.6, -1.3], ['valverde', -3.6, 1.0], ['candia', 4.6, -0.9]].map(([c, ds, lat], i) => { const o = C.on(ds, lat); return C.cast(c, c, o[0], o[2], yaw + (i % 3 - 1) * 0.1, { hold: null, off: null }); }); [C.h, ...C.men].forEach(a => C.look(a, new THREE.Vector3(V.x, 150, V.z)));
+    { const o = C.on(0, 0); C.mark(C.h, o[0], o[2], yaw, o[1]); } C.men = [['hernando', -0.8, 1.9], ['soto', 1.7, -1.5], ['juan', 3.3, 1.2], ['martinillo', -2.6, -1.3], ['valverde', -3.6, 1.0], ['candia', 4.6, -0.9]].map(([c, ds, lat], i) => { const o = C.on(ds, lat); return C.cast(c, c, o[0], o[2], yaw + (i % 3 - 1) * 0.1, { y: o[1], hold: null, off: null }); }); [C.h, ...C.men].forEach(a => C.look(a, new THREE.Vector3(V.x, 150, V.z)));
     C.f = C.a.fires || WD(C)?.fires || C.fires({ area: { x0: -400, z0: -492, x1: -236, z1: -392 }, count: 620, lit: false, size: 1.5, glow: true }); C.f?.douse?.();
   },
   async run(C) {
     const { x, z, } = C.a, y = gy(x, z), V = P.valley, s = Math.sin(C.yaw), c = Math.cos(C.yaw), rel = (l, f, u) => [x + c * l + s * f, y + u, z - s * l + c * f];
+    const mid = (o, p, q, k = 0.6) => { const d = (a, L = Math.hypot(a[0] - o[0], a[1] - o[1], a[2] - o[2])) => [(a[0] - o[0]) / L, (a[1] - o[1]) / L, (a[2] - o[2]) / L], A = d(p), B = d(q); return [0, 1, 2].map(i => o[i] + 30 * lerp(A[i], B[i], k)); };   // a look that holds the men and the valley both
     // 1. The last of the light leaves a valley full of something white.
-    C.skyTo({ ...PRESETS.puna_night, time: 19.3, stars: 0.9 }, 26); await C.take({ from: C.on(-11, 0.3, 4.4), to: C.on(-9, 0.3, 4.0), look: [V.x, 158, V.z], lens: 32, dur: 11, free: true, tag: 'white' });
+    C.skyTo({ ...PRESETS.puna_night, time: 19.3, stars: 0.9 }, 26); await C.take({ from: C.on(-11, 0.3, 3.4), to: C.on(-9.5, 0.3, 3.1), look: mid(C.on(-11, 0.3, 3.4), C.on(1, 0, 2.2), [V.x, 158, V.z]), lens: 26, dur: 11, free: true, tag: 'white' });
     // 2. He counts. It is a habit.
     await C.take({ from: at(C.h, -0.9, 1.7, 1.58), to: at(C.h, -0.75, 1.45, 1.58), look: C.h, lens: 75, dur: 8, dof: C.h, frame: [0.28, 0.08], tag: 'counting' });
     // 3. One.
@@ -77,7 +78,7 @@ export const play_fires = scene({
     // 5. Six men who have stopped doing anything.
     await C.take({ from: C.on(8.5, 0.5, 1.7), to: C.on(7.6, 0.2, 1.7), look: C.on(0.5, 0, 1.5), lens: 45, dur: 7, free: true, dof: C.h, range: 4, tag: 'six men' });
     // 6. Their backs, and it.
-    await C.take({ from: C.on(-8, 0.2, 3.8), to: C.on(-12, 0.2, 6.4), look: [V.x, 160, V.z], lens: 36, dur: 8, free: true, tag: 'and it' });
+    await C.take({ from: C.on(-9, 0.2, 2.8), to: C.on(-12.5, 0.2, 4.6), look: mid(C.on(-10.5, 0.2, 3.6), C.on(1, 0, 2.2), [V.x, 160, V.z]), lens: 26, dur: 8, free: true, tag: 'and it' });
   },
   end(C) { const f = C.a.fires || WD(C)?.fires; f?.ignite?.({ from: { x: C.a.x, z: C.a.z }, speed: 1e5, spread: 0 }); G.sky.set({ reset: true, ...PRESETS.puna_night, time: 19.3, stars: 0.9 }); C.a.onEnd?.(C); },
 });

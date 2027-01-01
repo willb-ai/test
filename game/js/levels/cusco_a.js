@@ -27,12 +27,12 @@ export const mist = {
     await L.until(() => dist(P(), manco.pos) < 7.5);
     manco.stop(); manco.face(P()); mar.place(P().x + Math.cos(G.player.yaw) * 1.3, P().z - Math.sin(G.player.yaw) * 1.3, G.player.yaw); G.player.face?.(manco.pos);
     await scene(L, () => L.cam.closeup(manco, { dist: 2.6, side: .5, dur: 9, push: .5, fov: 30 }), async () => { await L.wait(2.6); }, S.manco_meets);
-    manco.follow(G.player, { dist: 1.9, side: 1.3, speed: 4.4 }); mar.follow(G.player, { dist: 2.6, side: -1.4, speed: 4.6 }); lords.forEach((a, i) => a.follow(manco, { dist: 2.4 + i, side: i - 1, speed: 4.2 })); L.actor('juan')?.follow(G.player, { dist: 5, side: -2.2, speed: 4.6 });
+    manco.follow(G.player, { dist: .2, side: 1.7, speed: 4.6 }); mar.follow(G.player, { dist: .9, side: -1.9, speed: 4.6 }); lords.forEach((a, i) => a.follow(manco, { dist: 7 + i, side: i - 1, speed: 4.2 })); L.actor('juan')?.follow(G.player, { dist: 8, side: -2.2, speed: 4.6 });
     L.objective('Walk on with him', { x: -58, y: groundH(-58, -432), z: -432 }); G.audio.music('sierra_explore', { fade: 6 });
     await L.until(() => P().z > -456); await L.say(...S.manco_walk);
     const pick = await L.choice(S.choices.cusco_home); await L.say(...reply(S, 'cusco_home', pick));
     // the sky ahead is the wrong colour for dawn
-    G.audio.sfx('pututu', { vol: .7 }); if (L.state.flames) L.state.flames.visible = true; tw({ ...PRESETS.cusco, ...CUSCO_SKY.burning, weather: 'clear', fogNear: 40, fogFar: 1400 }, 7); G.audio.music(null, { fade: 3 });
+    G.audio.sfx('pututu', { vol: .7 }); if (L.state.flames) L.state.flames.visible = true; if (L.state.walls) L.state.walls.visible = true; tw({ ...PRESETS.cusco, ...CUSCO_SKY.burning, weather: 'clear', fogNear: 40, fogFar: 1400 }, 7); G.audio.music(null, { fade: 3 });
     L.objective('Smoke over the city', { x: -58, y: groundH(-58, -430), z: -430 }); await L.reach(-58, -431, 6);
   },
 };
@@ -41,7 +41,7 @@ export const mist = {
 export const terraces = {
   id: 'terraces',
   async enter(L, { fresh }) {
-    await begin(L, fresh, { sky: 'burning', x: -57.5, z: -434, yaw: -.28, north: true, flames: true, camp: false, smoke: 1, music: 'battle_sierra', amb: 'puna_wind', party: ['juan', 'soto', 'candia'] });
+    await begin(L, fresh, { sky: 'burning', x: -57.5, z: -434, yaw: -.28, north: true, flames: true, walls: true, camp: false, smoke: 1, music: 'battle_sierra', amb: 'puna_wind', party: ['juan', 'soto', 'candia'] });
     fire(-40, -412, 3.4, 3, 2.6); fire(-46, -386, 3.2, 3, 2.6); fire(-96, -390, 3, false, 2.6); fire(-36, -428, 1.6, false); fire(-102, -405, 1.8, false);
     for (const [x, z] of [[-44, -420], [-90, -398], [-60, -380]]) try { G.fx.emitter('ember', new V3(x, groundH(x, z) + 2, z), { rate: 16, area: 9 }); G.fx.emitter('smoke', new V3(x + 6, groundH(x, z) + 3, z - 4), { rate: 3, area: 5 }); } catch { }
   },
@@ -65,8 +65,8 @@ export const sunrise = {
   id: 'sunrise',
   async enter(L, { fresh }) {
     await begin(L, fresh, { sky: 'dawn', x: -66.5, z: -403, yaw: .12, north: true, valley: true, flames: true, camp: false, smoke: .75, phase: 'sunrise', amb: 'puna_wind' }); L.state.hush = true;
-    const p = G.player; npc(L, 'manco', 'manco', -64.4, -404.6, .12).follow(p, { dist: 2, side: 1.4, speed: 4.4 }); npc(L, 'martinillo', 'martinillo', -63.6, -406.4, .12).follow(p, { dist: 3.2, side: 2.2, speed: 4.6 });
-    npc(L, 'juan', 'juan', -68.6, -405, .12).follow(p, { dist: 2.4, side: -1.5, speed: 4.6 }); npc(L, 'soto', 'soto', -70.4, -407, .12).follow(p, { dist: 4, side: -2.4, speed: 4.6 }); npc(L, 'candia', 'candia', -66, -408, .12).follow(p, { dist: 5.4, side: .4, speed: 4.6 });
+    const p = G.player; npc(L, 'manco', 'manco', -64.4, -404.6, .12).follow(p, { dist: .5, side: 2.1, speed: 4.6 }); npc(L, 'martinillo', 'martinillo', -63.6, -406.4, .12).follow(p, { dist: 7, side: 1.6, speed: 4.6 });
+    npc(L, 'juan', 'juan', -68.6, -405, .12).follow(p, { dist: .8, side: -2.3, speed: 4.6 }); npc(L, 'soto', 'soto', -70.4, -407, .12).follow(p, { dist: 7.4, side: -1.6, speed: 4.6 }); npc(L, 'candia', 'candia', -66, -408, .12).follow(p, { dist: 9, side: .4, speed: 4.6 });
     fire(-96, -390, 1.6, false, 2); fire(-46, -386, 1.4, false, 2);
   },
   async run(L) {
@@ -84,9 +84,12 @@ export const entry = {
   id: 'entry',
   async enter(L, { fresh }) {
     await begin(L, fresh, { sky: 'morning', x: -63.4, z: -118, yaw: 0, phase: 'entry', camp: false, smoke: 1, music: 'procession', amb: 'town' }); L.state.hush = true;
-    const p = G.player; npc(L, 'manco', 'manco', -61.4, -118.6, 0).follow(p, { dist: 1.2, side: 1.9, speed: 4.2 }); npc(L, 'soto', 'soto', -63.8, -121, 0).follow(p, { dist: 2.4, side: -.6, speed: 4.4 }); npc(L, 'martinillo', 'martinillo', -61.2, -121.4, 0).follow(p, { dist: 3, side: 1.8, speed: 4.4 });
-    npc(L, 'juan', 'juan', -63.6, -124, 0).follow(p, { dist: 4.6, side: -.8, speed: 4.4 }); npc(L, 'valverde', 'valverde', -61.6, -125, 0).follow(p, { dist: 5.6, side: 1.4, speed: 4.4 });
-    try { const pos = []; for (let i = 0; i < 28; i++) pos.push({ x: -63.6 + (i % 2) * 2.2, z: -128 - Math.floor(i / 2) * 1.7, y: gy(-62.5, -128 - Math.floor(i / 2) * 1.7), yaw: 0 }); G.crowd.add({ kind: 'spaniard', count: pos.length, positions: pos, anim: 'march' })?.flow?.([[-62.5, -126], [-62.5, -58], [-46, -42], [-30, -30]], 1.5, { width: 2.4, onEnd: 'stop' }); } catch { }
+    const p = G.player; npc(L, 'manco', 'manco', -61.4, -118.6, 0).follow(p, { dist: .3, side: 1.7, speed: 4.4 }); npc(L, 'soto', 'soto', -63.8, -121, 0).follow(p, { dist: 7, side: -.6, speed: 4.4 }); npc(L, 'martinillo', 'martinillo', -61.2, -121.4, 0).follow(p, { dist: 7.6, side: 1, speed: 4.4 });
+    npc(L, 'juan', 'juan', -63.6, -124, 0).follow(p, { dist: 9, side: -.8, speed: 4.4 }); npc(L, 'valverde', 'valverde', -61.6, -125, 0).follow(p, { dist: 9.6, side: .9, speed: 4.4 });
+    // they have come out onto the sand as well: two banks of people and a lane between them, all the way to the stone of the Sun
+    try { const A = [-51, -46], B = [-25, 0], d = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / d, uz = (B[1] - A[1]) / d, banks = [[], [], []]; for (const s of [-1, 1]) for (let r = 0; r < 7; r++) for (let i = 0; i < 40; i++) { const t = i / 39 * d + Math.sin(i * 7 + r * 3) * .3, o = s * (6.6 + r * 1.15 + Math.sin(i * 3.1 + r) * .25 + (i < 6 ? (6 - i) * .8 : 0)), x = A[0] + ux * t + uz * o, z = A[1] + uz * t - ux * o; if (x < -58.5 || z < -49.5 || (i * 5 + r * 3) % 11 === 0) continue; (r === 0 && i % 6 === 0 ? banks[2] : banks[(i + r) % 2]).push({ x, z, y: .03, yaw: Math.atan2(-uz * s, ux * s) + Math.sin(i * 5 + r) * .2 }); }
+      ['commoner', 'commoner_f', 'inca_noble'].forEach((kind, k) => { const h = G.crowd.add({ kind, count: banks[k].length, positions: banks[k], anim: 'idle' }); const P0 = L.state.C.people ||= {}; (P0.square ||= []).push(h); }); } catch (e) { console.warn('banks', e.message); }
+    try { const pos = []; for (let i = 0; i < 22; i++) pos.push({ x: -63.6 + (i % 2) * 2.2, z: -141 - Math.floor(i / 2) * 1.7, y: gy(-62.5, -141 - Math.floor(i / 2) * 1.7), yaw: 0 }); G.crowd.add({ kind: 'spaniard', count: pos.length, positions: pos, anim: 'march' })?.flow?.([[-62.5, -139], [-62.5, -58], [-46, -42], [-30, -30]], 1.5, { width: 2.4, onEnd: 'stop' }); } catch { }
   },
   async run(L) {
     const sc = L.state.sc, C = L.state.C, men = ['soto', 'juan'].map(i => L.actor(i)); L.objective('Enter the city', { x: -55, y: .1, z: -49 });

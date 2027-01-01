@@ -44,6 +44,8 @@ U_, s__, Vt = np.linalg.svd(B2); dt_ = np.sign(np.linalg.det(U_ @ Vt)); U_[:, :,
 nb = [np.r_[i, A.indices[A.indptr[i]:A.indptr[i + 1]]][:12] for i in range(m)]; NB = np.full((m, 12), -1); 
 for i, a in enumerate(nb): NB[i, :len(a)] = a
 q = NB[lab]; mk = q >= 0; qq = q.clip(0); d = np.linalg.norm(X[:, None] - x0[qq], axis=2); wt = np.exp(-(d / .022) ** 2) * mk + 1e-9 * mk; wt /= wt.sum(1, keepdims=True); Y = (wt[..., None] * (np.einsum('vkij,vkj->vki', Rn[qq], X[:, None] - x0[qq]) + x[qq])).sum(1); Y[~ok] = lbs(X, w, M1)[0][~ok]
+hz = hips1[2]; tb = (o == 1) & (Y[:, 1] < hips1[1] + .12); Y[tb, 2] = np.where(Y[tb, 2] < hz - .10, hz - .10 + .25 * (Y[tb, 2] - hz + .10), Y[tb, 2]); q_ = tb & (Y[:, 2] < hz); Y[q_, 0] = np.sign(Y[q_, 0]) * np.minimum(np.abs(Y[q_, 0]), .175 + .2 * (np.abs(Y[q_, 0]) - .175).clip(0))   # the back of the shirt is sat on, not worn over the mantle
+cb = (o == 0) & (Y[:, 1] < hips1[1] + .10) & (np.abs(Y[:, 0]) < .27) & (Y[:, 2] > -.222) & (Y[:, 2] < .0); print('mantle inside the seat', cb.sum(), 'holes', len(f)); side = cb & (np.abs(Y[:, 0]) > .20) & (Y[:, 2] > -.17); Y[side, 0] = np.sign(Y[side, 0]) * .272; cb &= ~side; Y[cb, 2] = -.222 - .02 * (Y[cb, 2] + .222)
 L, S = lbs(X, w, M1); Y[:, 1] = np.maximum(Y[:, 1], .003); bl = np.where(o == 0, 1 - ss(1.38, 1.43, V[ids][:, 1]), ss(.97, .93, V[ids][:, 1]))[:, None]; Y = Y * bl + L * (1 - bl); D = np.einsum('vij,vj->vi', np.linalg.inv(S[:, :3, :3] + np.eye(3) * 1e-6), Y - S[:, :3, 3]) - X; print('delta', np.abs(D).max(), np.percentile(np.abs(D).max(1), [50, 99]).round(3)); full = np.zeros_like(V); full[ids] = D / K
 # the knees draw in under the cloth so they never come through
 for s_ in 'LR':

@@ -111,6 +111,7 @@ Only data is used (mesh, morph targets, weights, textures); no MakeHuman program
 | `people/light.hmz` (self-shadow bake of the MakeHuman base mesh), `people/skinp.webp` (procedural pore relief), wrinkle lines in `people/skinn_*.webp` | this project, `tools/blender/light.py`, `pores.py`, `skins.py` | own work on CC0 data | - | people skin |
 | Rough Linen (`rough_linen`), Caban (`caban`), Ribbed Corduroy (`ribbed_corduroy`), Velour Velvet (`velour_velvet`), Scuba Suede (`scuba_suede`), Curly Teddy Natural (`curly_teddy_natural`) | Poly Haven | CC0 1.0 | https://polyhaven.com/textures/fabric | fabric array `fabrics_a/b.webp`: linen, wool, cumbi, velvet, suede, fur (and the quilt base) |
 | Leather033A, Chainmail004, Metal052C, Metal048C | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Leather033A | fabric array: leather, mail, steel, hammered gold |
+| Atahualpa: `people/sapa.hmz`, `people/sapa_body_*.webp`, `people/sapa_face_*.webp` (source `people/hero/atahualpa_src.glb`, not needed by the game) | AI-generated 3D model and reference picture, made for this project by its owner with Higgsfield; rig, eyes, mouth, fringe, ear spools, disc, arms, materials, seated cloth and LODs by this project (`tools/blender/sapa/`) | the project's own asset, AI-generated | - | the Sapa Inca in every scene |
 
 Made here, no third-party source: `mask.webp`, `hair.webp`, plait / feather / fringe / crease tiles, every `g_*.hmz` and `h_*.hmz`, all woven patterns (`js/chars/body/patterns*.js`, original compositions in the tocapu vocabulary).
 

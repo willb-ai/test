@@ -1,7 +1,7 @@
 # People: bodies, faces, hair, clothes (the sculpted pipeline)
 
 Replaces the block-built humans. Everything lives in `game/js/chars/body/` (runtime), `tools/blender/` (bakes) and `game/assets/people/` (shipped data).
-`js/chars/human.js` is NOT switched over yet; the new system sits beside it behind the same signature. See "Switching over" at the end.
+`js/chars/human.js` is the door to it. See "Switched over" near the end.
 
 Look at them: `node tools/shot.mjs --demo chars/body/demo --page "ids=pizarro,atahualpa&view=face&light=key" --out x.png`
 (query: `ids` `view=full|bust|face|eye|hands|feet` `light=key|noon|dusk|shade|fire` `yaw` `expr` `talk=1` `clip` `t` `equip=sword,rodela` `lod=0|1|2` `crowd=40` `bare=1|2` `spin=1` `still=1`; use `--cam` for anything else; `G.demoHumans` holds the instances for `--eval`).
@@ -148,12 +148,18 @@ Sources: `docs/research/07` (arms, dress), 03, 04, 06, 11.
 | `puna_islander` / `puna_lord` | puna_warrior / puna_chief | full cotton sleeveless tunic to the knee, shell collar, band; lord: teal mantle, gold, feather crown. Always a full tunic |
 | `canari` / `huanca` / `chachapoya` | allied warriors | black tunic with hoop crown / striped tunic, mantle, wool band / white diamond tunic, pelt, wool turban |
 
-## Switching over (not done yet)
+## Switched over
 
-1. Every `CAST[id].human` becomes `{ person: '<people id>' }` (or register PEOPLE under the cast id and pass the id).
-2. `js/chars/human.js` becomes: `export { createHuman, preloadHumans, PEOPLE } from './body/human.js'; import './body/cast.js';` plus its `demo`. `main.js` already awaits `preloadHumans(undefined, onProgress)`.
-3. Levels that spawn people not in the preload list: `await preloadHumans([ids])` in `build`, or createHuman throws "people assets are not loaded".
-4. `crowd.js` keeps its own instanced far crowd; for mid distance it can take geometry from `geoOf` via `h._look()`.
+`js/chars/human.js` is the one door for levels, party, menus, cutscenes and mounts. `createHuman(spec)` hands the part to, in this order: the Sapa Inca's model (`sapa_cast.js`), a generated hero (`hero/roster.js`, if loaded), the sculpted people (`body/human.js`). It also translates the old spec words (`outfit:[['cuera',{}]]`, `hat:'hat_felt'`, `skin:'#4a2c1e'`).
+- **Loading**: `core/level.js` awaits `preloadLevel(id)` before building. Lists are in `level_people.js`: add a cast id there when a level or cutscene gains a person. Someone who is missing stays invisible until his clothes have streamed in, never undressed.
+- **Synchronous pictures** (party screen): `await prepare(id)` before `figure(id)`, or the picture comes out empty and is cached that way.
+- **Inked HUD portraits** use `CAST[id].ink` (the old drawing words); 3D people use `CAST[id].human`.
+- **Crowd**: `crowd_geo.js` takes its figures from `people/crowd.hmz`, baked from the new people by `tools/blender/crowd_bake.py`.
+- **Shadows**: `shadowProxy(geo)` in `body/human.js`. The far mesh throws the shadow for people, heroes and animals; the real parts cast only within 2.6 m. Use it for anything heavy that is skinned: two cascades double its cost.
+- **Long skirts** bend at the knee: bones `hemF`, `hemB` (`skeleton.js`) hang under the rig's skirt bones, and `kneeSkirt()` in `cloth.js` hands them the weights below the knee. Nothing to do for garment authors.
+- **If the cloth shader does not compile**, nobody is shown (`watchCloth`): an empty place, not an undressed person.
+- **Animals**: `animals_mat.js` is the coat, mane and tack shader. `aKind` per vertex: 0 coat, 1 mane, 2 cloth, 3 leather, 4 hoof and eye.
+- The old block-built files (`human_*.js`) are no longer imported, except by each other.
 
 ## Known limits
 - Cloaks and skirts do not collide with raised arms (no cloth simulation; bones only).
@@ -166,3 +172,16 @@ Sources: `docs/research/07` (arms, dress), 03, 04, 06, 11.
 
 ## Generated heroes
 Source models `game/assets/people/hero/*_src.glb` (Higgsfield: Meshy 7 / Tripo H3.1 from generated pictures). They are SOURCES: never publish them; ship only the rigged, compressed versions.
+
+**Never in the shipped set** (sources, 15-20 MB each): `game/assets/people/hero/pizarro_src.glb`, `guard_src.glb`, `soldier_src.glb`, `soto_src.glb`, `valverde_src.glb`, `atahualpa_src.glb` (pattern: `game/assets/people/hero/*_src.glb`). Nothing in `game/js` loads them; the game loads `<name>.hmz` and `<name>_{b,f}_{col,nrm,orm}.webp`.
+
+| what | where |
+|---|---|
+| who is played by which model | `js/chars/hero/roster.js` `ROLES` (`squad: n` = every seed is another man) |
+| a person | `createHuman(spec)` as before; `human.js` asks the roster. `spec.noHero` keeps the sculpted body |
+| options | `createHero({ model, seed, skinT, hairT, dye: [r,g,b,share], wear: 0..1, heightK, shape: {jawW,nose,cheek,brow,chin,girth}, cloak, rest })` |
+| Pizarro's red cloak | `cloak: 1` or `h.wear('cloak', true/false)`, a separate part on the cloth bones |
+| armies | `createHeroCrowd({ model, max, clips, role })` in `js/chars/hero/crowd.js`, documented in its header |
+| look at them | `js/chars/hero/demo.js` (parameters in its header) |
+
+**Building one** (`tools/blender`, python with bpy, numpy, scipy): `hero_rig.py <name>` fits the skeleton and binds weights, `hero_face.py <name>` repairs the picture (seams, blemishes, lamp light) and fits the living head, `hero_build.py <name>` joins them, makes the LODs and packs. All per-person numbers are in `hero_chars.py`, colour and region tests in `hero_masks.py`. Run one at a time: each needs 2-4 GB.

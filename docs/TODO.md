@@ -18,3 +18,8 @@
 - Night: faces lost under helmets (Rumiñahui). Fire light makes skin orange.
 - Size: people assets about 27 MB against a 20 MB budget; never ship `hero/*_src.glb`.
 - Frame rate, q2 and new people inside any level are untested. Crowds too.
+
+## Atahualpa (rigged, live through chars/sapa_cast.js)
+- Play the Banos veil scene and the Cajamarca procession with him; he sits about 20 cm lower at Banos, adjust cameras.
+- Banos: red tunic shows through the mantle from behind; face too dark against low sun, add a fill light in close-ups.
+- Blink/closed lids only half shut: check before any death shot. Firelight and 100 m not seen. Mantle reads satin: give it a visible soft nap.

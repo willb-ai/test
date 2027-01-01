@@ -57,7 +57,7 @@ export const bark = (who, text, dur = 3.2) => { if (!G.ui.busy) G.ui.bark(who, t
 /** stay and hold {interact}: resolves when held long enough */
 export function hold(L, target, label, secs, { r = 2.4 } = {}) {
   let t = 0, done = false; if (auto()) secs = Math.min(secs, 0.3); const h = inter(L, target, label, () => { }, { r, once: false });
-  tick(L, dt => { if (L.near === h && G.input.down('interact')) t += dt; else t = Math.max(0, t - dt * 0.6); G.ui.counter?.('caj', t > 0.05 ? { label, value: Math.round(clamp(t / secs) * 100), max: 100 } : null); if (t >= secs) { done = true; h.remove(); G.ui.counter?.('caj', null); return false; } });
+  tick(L, dt => { if (L.near === h && G.input.down('interact')) t += dt; else t = Math.max(0, t - dt * 0.6); G.ui.counter?.('caj', t > 0.05 ? { label, value: Math.round(clamp(t / secs) * 100), max: 100, bar: true } : null); if (t >= secs) { done = true; h.remove(); G.ui.counter?.('caj', null); return false; } });
   return L.until(() => done);
 }
 export const vista = (o) => G.player?.setCameraMode?.('vista', o);

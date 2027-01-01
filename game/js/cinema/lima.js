@@ -50,7 +50,7 @@ export const play_crossing = scene({
     C.adv(140, 1.8); await C.take({ from: [-63, 1.55, 104], to: [-62, 1.55, 101], look: { of: C.men[0], off: [0, 1.2, 0] }, lens: 60, dur: 7, lag: 0.3, hand: 1, free: true, tag: 'doorways' });
     await C.take({ from: [1.5, 0.35, 97], to: [1.2, 0.38, 98], look: { of: C.men[0], off: [0, 1.1, 0] }, lens: 80, dur: 7, lag: 0.3, free: true, dof: C.men[0], range: 5, tag: 'walking' });
     // 4. God's view: a white square, thirteen shadows, one line to the door.
-    C.adv(112, 1.8); await C.take({ from: [3, 74, 84], to: [1, 66, 72], look: [0, 0, 92], lookTo: [0, 0, 74], lens: 34, dur: 7, free: true, tag: 'one line' });
+    C.adv(108, 1.8); await C.take({ from: [3, 58, 92], to: [1, 52, 84], look: [0, 0, 103], lookTo: [0, 0, 93], lens: 34, dur: 7, free: true, tag: 'one line' });
     // 5. Him, hearing it. He has the look of a man asked to get up from table.
     C.look(C.h, V(0, F1 + 1.4, 10)); await C.take({ from: at(C.h, -0.7, 1.6, 1.52), to: at(C.h, -0.6, 1.4, 1.54), look: C.h, lens: 75, dur: 5, dof: C.h, frame: [0.26, 0.08], free: true, tag: 'him' });
     // 6. Two leaves of a door, shut. It would have held for an hour. A careful man puts his hand on it.
@@ -65,7 +65,7 @@ export const play_visitor = scene({
   id: 'visitor', level: 'lima', len: 52, demo: { stage: 'none', player: { cast: 'pizarro_1541', x: 0.5, y: F2, z: LINE.z - 1.6, yaw: PI } }, defaults: { x: 0.3, z: LINE.z - 1.5, y: F2, from: -1.2 },
   async setup(C) {
     C.sky({ ...NOON, ...IN, indoor: 0.75, cloud: 0.2, exposure: 1.25 }); C.silence(0.2); C.amb(null); C.desat(0.35); const p = G.player, { x, y, z } = C.a; if (p) C.hide(p); C.face = [x, y + 0.16, z];
-    C.lie = C.cast('lying', 'pizarro_1541', x + 0.1, z, 0, { y, hold: null, off: null, mood: 'pain' }); C.lie.noGravity = true; C.lie.play?.('sleep', { loop: true, fade: 0 });
+    C.lie = C.cast('lying', 'pizarro_1541', x + 0.1, z, 0, { y, hold: null, off: null, mood: 'pain' }); C.lie.noGravity = true; C.lie.play?.('die_cross', { hold: true, fade: 0 }); for (let i = 0; i < 4; i++) { C.lie.anim?.seek?.(4.5); C.lie.human?.update?.(0.03); } C.lie.root.updateMatrixWorld(true); { const b = C.lie.human?.bones?.head; if (b) { const h = b.getWorldPosition(new THREE.Vector3()); C.face = [h.x, Math.max(h.y, y + 0.12), h.z]; } } C.tick(() => { C.lie.anim?.seek?.(4.5); }); C.pov = on => { C.lie.root.visible = !on; };   /* through his eyes, he is not in the way */
     C.him = await C.sapa('guest', 'atahualpa_captive', 0, C.a.from, PI, { y: F1, mood: 'neutral' }); C.him.noGravity = true; C.tick(() => { const a = C.him; a.pos.y = a.pos.z > -16.2 ? F1 : a.pos.z < -18.5 ? F2 : lerp(F1, F2, smooth(0, 1, (-16.2 - a.pos.z) / 2.3)); });
     try { const P = await import('../world/props.js'), b = P.sack({ c: '#a8916a' }); b.scale.setScalar(0.5); b.position.set(0, 1.02, -0.24); C.him.root.add(b); C.load = b; C.made.push(() => b.parent?.remove(b)); } catch (e) { /* without his load, then */ }
     C.stand = [[-1.5, -18.0, 2.9, 'rodelero'], [1.6, -17.6, 3.4, 'piquero'], [-2.1, -23.0, 0.7, 'jinete'], [2.3, -23.4, -0.8, 'ballestero'], [-2.9, -20.2 - 1.9, 1.3, 'settler']].map(([X, Z, w, c], i) => { const a = C.cast('still' + i, c, X, Z, w, { y: Z < -18.5 ? F2 : F2 - 0.5, human: { seed: i + 3, hat: null }, stance: 'combat', mood: 'anger' }); a.noGravity = true; a.pos.y = Z < -18.5 ? F2 : F1 + 0.45; const u = a.update.bind(a); let n = 0; a.update = dt => { if (n++ < 6) u(dt); }; return a; });
@@ -73,15 +73,18 @@ export const play_visitor = scene({
   },
   async run(C) {
     const a = C.him, [X, Y, Z] = C.face, low = Y + 0.02;
+    C.pov(true);
     // 1. Everything has stopped. Along the floor, between the boots of standing men, the bright door; and somebody in it, far off, with the light behind him.
     C.go(async () => { await C.wait(2.5); await C.walk(a, 0, -15.6, { speed: 0.72 }); });
     await C.take({ from: [X - 0.25, low + 0.05, Z - 0.9], to: [X - 0.2, low + 0.05, Z - 0.8], look: [0, F1 + 1.5, -3], lens: 38, dur: 11, free: true, hand: 0.15, tag: 'somebody in it' });
     // 2. Feet. Bare, in no hurry, on tile. He walks as if the floor were his and he had taken it off as a courtesy.
-    C.mark(a, 0, -13.2, PI, F1); C.go(() => C.walk(a, 0, -16.1, { speed: 0.55 })); await C.take({ from: [1.15, F1 + 0.2, -16.2], to: [1.0, F1 + 0.2, -16.4], look: { of: a, off: [0, 0.16, 0] }, lens: 60, dur: 6.5, lag: 0.15, free: true, hand: 0.15, dof: { of: a, off: [0, 0.15, 0] }, tag: 'feet' });
+    C.mark(a, 0, -13.2, PI, F1); C.go(() => C.walk(a, 0, -15.3, { speed: 0.4 })); await C.take({ from: [0.75, lerp(F1, F2, 0.45) + 0.2, -17.5], to: [0.7, lerp(F1, F2, 0.45) + 0.2, -17.6], look: { of: a, off: [0, 0.16, 0] }, lens: 60, dur: 6.5, lag: 0.15, free: true, hand: 0.15, dof: { of: a, off: [0, 0.15, 0] }, tag: 'feet' });
     // 3. The load on his back, tied in a square of cloth: what anyone carried who came before the Inca. He carries it between the swords.
     C.mark(a, 0.1, -16.6, PI, F1); C.go(() => C.walk(a, 0.15, LINE.z + 0.75, { speed: 0.6 })); await C.take({ from: [-0.95, F1 + 1.35, -14.4], to: [-0.75, F1 + 1.75, -16.2], look: { of: a, off: [0, 1.2, 0] }, lens: 50, dur: 8, lag: 0.2, free: true, hand: 0.15, tag: 'the load' });
+    C.pov(false);
     // 4. He sits down on the floor. He has never in his life sat lower than another man.
-    C.mark(a, 0.2, LINE.z + 0.3, PI, F2); a.anim?.setStance?.('sit', { seat: 0.1 }); C.look(a, V(X, Y - 0.1, Z - 0.3)); await C.take({ from: [X + 1.9, low + 0.25, Z + 0.35], to: [X + 1.75, low + 0.28, Z + 0.4], look: [X + 0.05, Y + 0.62, LINE.z - 0.3], lens: 45, dur: 8, free: true, hand: 0.15, tag: 'lower' });
+    C.mark(a, 0.2, LINE.z + 0.3, PI, F2); a.anim?.setStance?.('sit', { seat: 0.1 }); C.look(a, V(X, Y - 0.1, Z - 0.3)); await C.take({ from: [2.2, F2 + 0.45, LINE.z - 1.15], to: [2.05, F2 + 0.48, LINE.z - 1.1], look: [0.3, F2 + 0.68, LINE.z - 0.1], lens: 45, dur: 8, free: true, hand: 0.15, tag: 'lower' });
+    C.pov(true);
     // 5. From the floor: a shape against a bright door, near enough to touch. Then he looks. At the face. Held as long as the baths were.
     C.shot({ from: [X - 0.05, low + 0.1, Z - 0.1], to: [X - 0.03, low + 0.16, Z + 0.1], look: a, lens: 58, dur: 17, ease: 'settle', free: true, hand: 0.12, fill: 0.01, dof: a, frame: [0, 0.05], tag: 'the eyes' }); await C.wait(5); C.look(a, V(X, Y + 0.05, Z)); C._key({ look: a, fill: 0.9, fillColor: '#ffe6c8' }); await C.wait(12);
   },

@@ -4,15 +4,24 @@ import * as THREE from 'three';
 import { G, rng } from '../core/ctx.js';
 import * as inca from '../world/inca.js';
 import * as props from '../world/props.js';
-import { flameMesh } from '../world/monuments.js';
+import { U } from '../render/materials.js';
 import { groundH, axisY } from '../world/hero_cusco.js';
+import { northCarve } from '../world/hero_cusco_plan.js';
 const put = (L, o, x, z, ry = 0, y) => { try { return props.put(L, o, x, z, ry, y ?? groundH(x, z)); } catch (e) { console.warn('cusco set', e.message); return null; } };
 const make = (f, ...a) => { try { return f(...a); } catch (e) { console.warn('cusco set', e.message); return null; } };
 const sub = (L, name) => { const g = new THREE.Group(); g.name = name; L.group.add(g); return { group: g, add(o, x, y, z, ry) { o.position.set(x, y, z); if (ry != null) o.rotation.y = ry; g.add(o); return o; } }; };
 
+/** standing fire along lines on the ground: [{p:[[x,y,z],...], h}]. Three thin sheets a line, torn by the wind; one draw call */
+export function fireLines(lines) {
+  const P = [], A = [], I = []; for (const l of lines) for (let k = 0; k < 3; k++) { let s = k * 7.3 + l.p[0][0] * .37, px, pz; const o = (k - 1) * .5; l.p.forEach((q, i) => { const n = l.p[Math.min(i + 1, l.p.length - 1)], m = l.p[Math.max(i - 1, 0)], dx = n[0] - m[0], dz = n[2] - m[2], d = Math.hypot(dx, dz) || 1, x = q[0] - dz / d * o, z = q[2] + dx / d * o; if (i) s += Math.hypot(x - px, z - pz); px = x; pz = z; const e = Math.min(1, Math.min(i, l.p.length - 1 - i) / 2), b = P.length / 3; for (const y of [0, 1]) { P.push(x, q[1] - .1 + y * l.h * (k === 1 ? 1.6 : 1.25), z); A.push(s, y, e, k); } if (i) I.push(b - 2, b, b - 1, b, b + 1, b - 1); }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { uNoise: U.noise, uTime: U.time }, vertexShader: 'attribute vec4 aF; varying vec4 vF; void main(){ vF=aF; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec4 vF; void main(){ float x=vF.x, y=vF.y, t=uTime; vec2 w=texture2D(uNoise,vec2(x*.045+vF.w*.3,y*.10-t*.16)).rg-.5; float tall=.30+.95*texture2D(uNoise,vec2(x*.031+vF.w*.21,t*.035)).r; float a=texture2D(uNoise,vec2(x*.085+w.x*.5,y*.16-t*.46)+vF.w*.17).r, b=texture2D(uNoise,vec2(x*.24+w.y*.6,y*.42-t*.95)).g, c=texture2D(uNoise,vec2(x*.62-w.x,y*.95-t*1.7)).r; float n=a*.52+b*.33+c*.2; float d=n*1.55*tall-y*.98+.02; d*=smoothstep(0.,1.,vF.z+n*.3); float e=smoothstep(.0,.20,d), h=smoothstep(.20,.55,d), k=smoothstep(.55,.95,d); vec3 col=vec3(.95,.17,.018)*e+vec3(.85,.47,.05)*h+vec3(.5,.5,.22)*k; col*=.35+.65*smoothstep(.0,.3,y); gl_FragColor=vec4(col*.66,1.); }` }));
+  m.renderOrder = 3; m.name = 'fire lines'; return m;
+}
 /** the road north of the pass: the night camp, then terrace lips, maize and three houses alight. Returns the group (hidden once the city is entered). */
 export function buildNorth(L) {
-  const N = sub(L, 'cusco north'), R = rng(41), fl = [];
+  const N = sub(L, 'cusco north'), R = rng(41), fl = [], seg = (x, z, n) => { const t = (R() - .5) * .9; return Array.from({ length: Math.ceil(n) + 1 }, (_, i) => { const a = x + (i - n / 2) * Math.cos(t), b = z + (i - n / 2) * Math.sin(t) + Math.sin(i * .9 + x) * .35; return [a, groundH(a, b), b]; }); };
   // the camp in the notch, both sides of the paved road
   for (const [x, z, ry, c] of [[-22, -496, .4, '#b8232c'], [-26, -484, -.3, '#d8c9a4'], [-50, -492, 2.2, '#d8c9a4'], [-52, -480, 1.4, '#2f4f8a']]) { const t = make(props.tent_spanish, { c, flag: c === '#b8232c' }); t && put(N, t, x, z, ry); }
   const cf = make(props.campfire); cf && put(N, cf, -30, -488, 0); const cr = make(props.cross, { h: 4.2 }); cr && put(N, cr, -47, -497, .5);
@@ -20,12 +29,16 @@ export function buildNorth(L) {
   for (let i = 0; i < 5; i++) { const o = make(i % 2 ? props.crate : props.barrel); o && put(N, o, -24.5 + R() * 3.5, -499.5 + R() * 2, R() * 3); }
   // terrace lips across the fall of the ground: fieldstone, a man's chest high, maize behind each
   const lips = [[-96, -424, 26], [-36, -426, 22], [-106, -402, 24], [-42, -400, 26], [-118, -378, 22], [-54, -376, 30], [-24, -446, 18], [-84, -446, 20]];
-  for (const [x, z, len] of lips) { const w = make(inca.wall, { len, h: 1.5, style: 'fieldstone' }); w && put(N, w, x, z, (R() - .5) * .12); if (z > -440 && Math.abs(x + 66) > 34) for (let i = 0; i < 2; i++) fl.push([x + (R() - .5) * len * .8, groundH(x, z - 3) + .1, z - 2 - R() * 7, 1 + R() * 1.2]); }
+  for (const [x, z, len] of lips) { const w = make(inca.wall, { len, h: 1.5, style: 'fieldstone' }); w && put(N, w, x, z, (R() - .5) * .12); if (z > -440 && Math.abs(x + 66) > 34) for (let i = 0; i < 2; i++) fl.push({ h: 2.4 + R() * 1.6, p: seg(x + (R() - .5) * len * .5, z - 2 - R() * 6, 5 + R() * 5) }); }
   // three houses burning from the thatch down
   for (const [x, z, ry] of [[-40, -412, .5], [-96, -390, -2.2], [-46, -386, 2.6]]) { const h = make(inca.house, { w: 8, d: 5.4, h: 2.9, style: 'fieldstone' }); h && put(N, h, x, z, ry); }
   // far fires down the slope towards the city
-  for (let i = 0; i < 9; i++) { const x = -150 + R() * 130, z = -350 + R() * 90; for (let k = 0; k < 7; k++) { const a = x + (R() - .5) * 7, b = z + (R() - .5) * 5; fl.push([a, groundH(a, b) + .1, b, .8 + R() * 1.5]); } }
-  const f = make(flameMesh, fl); if (f) { f.visible = false; L.group.add(f); N.flames = f; }
+  for (let i = 0; i < 9; i++) { const x = -150 + R() * 130, z = -350 + R() * 90; fl.push({ h: 3 + R() * 3, p: seg(x, z, 8 + R() * 14) }); if (i % 2) fl.push({ h: 2.5 + R() * 2, p: seg(x + 5, z + 5, 6 + R() * 8) }); }
+  const f = make(fireLines, fl); if (f) { f.visible = false; L.group.add(f); N.flames = f; }
+  // the rows they lit last: walls of fire along the terrace edges either side of the road (only while the crest is held)
+  { const C = northCarve(), W = [], keep = [[-76, -391], [-81, -388], [-71, -387], [-93, -395], [-61, -381], [-47, -405], [-67, -402], [-78, -390]], roadX = z => { let b = 0, d = 1e9; for (let x = -130; x < -10; x += 1) { const q = C.dist(x, z); if (q < d) { d = q; b = x; } } return b; };
+    for (const [z, side, from, n, k] of [[-423, 1, 12, 20, 1], [-419, -1, 13, 24, 1.15], [-411, 1, 15, 12, 1.1], [-408, -1, 17, 22, 1.3], [-397, 1, 12, 22, 1.2], [-395, -1, 30, 14, 1.3], [-384, -1, 20, 26, 1.35], [-377, 1, 10, 26, 1.35], [-366, -1, 6, 40, 1.5]]) { const rx = roadX(z); let run = []; const flush = () => { if (run.length > 3) W.push({ h: 3.1 * k, p: run }); run = []; }; for (let i = 0; i < n; i++) { const x = rx + side * (from + i * 1.15), q = z + Math.sin(i * .5 + z) * .9 + Math.sin(i * 1.7) * .25; if (C.dist(x, q) < 5 || keep.some(e => Math.hypot(e[0] - x, e[1] - q) < 4)) { flush(); continue; } run.push([x, groundH(x, q), q]); } flush(); }
+    const w = make(fireLines, W); if (w) { w.visible = false; L.group.add(w); N.walls = w; } }
   try { G.flora.scatter('maize', { count: 400, area: { x0: -125, z0: -452, x1: -16, z1: -368 }, seed: 5, mask: (x, z) => { for (const [lx, lz, len] of lips) if (Math.abs(x - lx) < len / 2 && z < lz - .8 && z > lz - 10) return 1; return 0; } }); } catch (e) { console.warn('maize', e.message); }
   N.fires = fl; return N;
 }

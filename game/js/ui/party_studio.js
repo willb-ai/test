@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { U } from '../render/materials.js';
-import { createHuman } from '../chars/human.js';
+import { createHuman, preloadHumans } from '../chars/human.js';
 import { CAST } from '../chars/cast.js';
 import { createAnimal } from '../chars/animals.js';
 import { COMPANIONS } from '../game/party_roster.js';
@@ -36,6 +36,8 @@ void main(){ vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 o = (vec2(flo
   gl_FragColor = s / 24.; }` });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post), ps = new THREE.Scene(); q.frustumCulled = false; ps.add(q); return rig = { S, key, edge, hemi, post, ps, pc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), cam: new THREE.PerspectiveCamera(22, 1, 0.1, 50) };
 }
+/** loads what figure(id) needs; companions of other levels are not in memory yet. Await it before figure() */
+export const prepare = id => { const d = COMPANIONS[id]; return d?.cast && CAST[d.cast] ? preloadHumans([d.cast], [0]).catch(() => {}) : Promise.resolve(); };
 /** canvas (w x h) of a companion, or null if the renderer is not there. Cached. */
 export function figure(id, w = 560, h = 760) {
   const k = id + w + 'x' + h; if (cache.has(k)) return cache.get(k); const R = G.renderer, d = COMPANIONS[id]; if (!R || !d) return null; let c = null; try { c = shoot(id, d, w, h); } catch (e) { console.warn('portrait', id, e); } cache.set(k, c); return c;
@@ -46,7 +48,7 @@ function shoot(id, d, w, h) {
   if (d.beast) who = createAnimal(d.beast, { ...d.spec, seed: 3, noFx: true, calm: true }); else { const C = CAST[d.cast]; who = createHuman({ ...C.human, seed: 5 }); who.forceLod = 0; if (C.weapon) who.equip('R', C.weapon); if (C.offhand) who.equip('L', C.offhand); }
   const root = who.root, parentPos = G.camera.position.clone(); root.position.set(0, 0, 0); root.rotation.y = m.turn; s.S.add(root); G.camera.position.set(0, 1.4, 4); // whoever measures distance to the lens should see us standing close
   try {
-    who.anim.setLocomotion(0, 0, true); if (m.stance) who.anim.setStance(m.stance); who.expression?.(m.look || 'neutral'); for (let i = 0; i < 50; i++) who.update(1 / 30); if (m.clip) { const k = who.anim.play(m.clip[0]), T = (k?.dur || 1) * (m.clip[1] || (k?.hit || 0.4) / (k?.dur || 1)); for (let t = 0; t < T; t += 1 / 30) who.update(1 / 30); }
+    who.auto = false; who.anim.setLocomotion(0, 0, true); if (m.stance) who.anim.setStance(m.stance); who.expression?.(m.look || 'neutral'); for (let i = 0; i < 50; i++) who.update(1 / 30); if (m.clip) { const k = who.anim.play(m.clip[0]), T = (k?.dur || 1) * (m.clip[1] || (k?.hit || 0.4) / (k?.dur || 1)); for (let t = 0; t < T; t += 1 / 30) who.update(1 / 30); }
     if (!d.beast) { who.auto = false; for (const S of ['L', 'R']) { const b = who.bones['lidU' + S]; if (b && b.rotation.x > 0.35) b.rotation.x = 0.1; } }
     const H = who.height || 1.7, beast = d.beast === 'horse', dog = d.beast === 'dog', side = m.turn > 0 ? -1 : 1; root.updateMatrixWorld(true);
     // camera: a little below the eye, long lens. framed from mid-thigh so the face carries

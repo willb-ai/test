@@ -1,6 +1,6 @@
 // V. SANTIAGO!  The day: the long white wait, the procession, the book, half an hour, and the dusk. Second half of cajamarca.js.
 import * as THREE from 'three';
-import { G, clamp, lerp } from '../core/ctx.js';
+import { G } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { reply, echo } from '../data/script/index.js';
 import * as P from '../world/props.js';
@@ -161,7 +161,7 @@ export const REST = [
       for (let r = 0; r < 3; r++) {
         goal(L, 'Pull the litter down', pole, [], ['', 'Again', 'Again'][r]);
         const h = hold(L, pole, 'Heave', 2.2, { r: 3 }); let k = 0; const un = tick(L, dt => { if (G.input.down('interact') && L.near) { k = Math.min(1, k + dt / 2.2); want = -(0.1 + 0.18 * k + r * 0.04); if (R() < dt * 2) L.cam.shake(0.08); } }); await h; un();
-        if (r < 2) { lit.relieve(L, 5 + r * 3); G.audio.sfx('hit_shield', { vol: 0.5 }); Z.crowd.closeUp(); await L.wait(1.1); want = 0; rate = 1.4; if (r === 1) bark(Z.foot[0], S.barks.storm[2], 4); G.ui.setObjective(''); await L.wait(3); rate = 3; }
+        if (r < 2) { lit.relieve(L, 5 + r * 3); G.audio.sfx('hit_shield', { vol: 0.5 }); Z.crowd.closeUp(); await L.wait(1.1); want = 0; rate = 1.4; if (r === 1) bark(Z.foot[0], S.barks.storm[2], 2.8); G.ui.setObjective(''); await L.wait(3); rate = 3; }
       }
       // over it goes, and the Kyrie comes back with it
       G.ui.setObjective(''); G.ui.marker(null);

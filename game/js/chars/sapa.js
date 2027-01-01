@@ -56,7 +56,7 @@ export function SHOTS(actor) {
   const h = actor.human || actor, r = h.root, e = h.headPos(new THREE.Vector3()), yaw = (() => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(r.getWorldQuaternion(new THREE.Quaternion())); return atan2(v.x, v.z); })(), fl = r.getWorldPosition(new THREE.Vector3()).y;
   const at = (x, y, z) => new THREE.Vector3(e.x + x * cos(yaw) + z * sin(yaw), y, e.z - x * sin(yaw) + z * cos(yaw));
   return {
-    throne: { from: at(0, fl + .32, 5.2), look: at(0, e.y - .12, 0), fov: 22 },      // from the floor, where the visitor's eyes should be
+    throne: { from: at(0, fl + .32, 5.2), look: at(0, fl + .98, 0), fov: 24 },      // from the floor, where the visitor's eyes should be
     alone: { from: at(0, fl + .5, 17), look: at(0, e.y + 1.4, 0), fov: 26 },          // small, central, and the room is his
     face: { from: at(.35, e.y - .22, 1.7), look: at(0, e.y - .01, 0), fov: 15 },      // below the fringe; the eyes
     profile: { from: at(-2.3, e.y - .30, .5), look: at(0, e.y - .06, .05), fov: 17 }, // one edge of light on the nose and the gold
@@ -70,10 +70,11 @@ export const LIGHT = L;
 export const light = (name, yaw = 0) => { const l = L[name] || L.edge, o = { time: l.time, sun: [((yaw * 180 / PI + l.az) % 360 + 360) % 360, l.el], weather: 'clear', ...l.o }; G.sky.set({ reset: true, ...o }); return o; };
 /** everything else stops: the music goes, the ambience may stay. hush() ... hush(false) */
 export const hush = (on = true, fade = 1.6) => { if (on) G.audio?.music?.(null, { fade }); G.audio?.duck?.(!!on); };
-// ?demo=chars/sapa&shot=throne|alone|face|profile|back|hand&light=back|edge|veil|noon&veil=0..1&look=1&raise=1&cast=atahualpa_captive
+// ?demo=chars/sapa&shot=throne|alone|face|profile|back|hand&light=back|edge|veil|noon&veil=0..1&look=1&raise=1&cast=atahualpa_captive&set=litter&dist=metres&cam=
 export async function demo(GG, q) {
   const { createHuman, preloadHumans } = await import('./human.js'), { CAST } = await import('./cast.js'), { M } = await import('../world/matlib.js'); await preloadHumans(['atahualpa', ...(q.get('veil') != null ? ['mamacona'] : [])]); const h = createHuman({ ...CAST[q.get('cast') || 'atahualpa'].human }); GG.scene.add(h.root); GG.sapaDemo = h;
   const fl = new THREE.Mesh(new THREE.CircleGeometry(80, 48).rotateX(-PI / 2), M('flagstone')), st = new THREE.Mesh(new THREE.BoxGeometry(.5, .40, .36), M('ashlar')); st.position.y = .20; for (const m of [fl, st]) { m.receiveShadow = true; m.castShadow = m === st; GG.scene.add(m); } if (q.get('stand')) st.visible = false; else h.anim.setStance('sit', { seat: .42 }); h.update(.016);
-  light(q.get('light') || 'back', 0); const p = presence(h), V = q.get('veil') != null ? await createVeil({ x: 0, z: 0 }) : null; V?.set(+q.get('veil')); h.root.updateMatrixWorld(true); const S = SHOTS(h)[q.get('shot') || 'throne'], c = GG.camera; c.position.copy(S.from); c.fov = S.fov; c.updateProjectionMatrix(); c.lookAt(S.look);
+  if (q.get('set') === 'litter') { const { litter } = await import('../world/inca.js'), g = litter({ grand: true }), y = 1.0; g.position.y = y; GG.scene.add(g); st.visible = false; g.updateMatrixWorld(true); g.userData.seat.getWorldPosition(h.root.position); (GG.actors ||= []).push({ human: h, anchor: g.userData.seat, pos: h.root.position, root: h.root, update() {} }); h.update(.016); h.root.updateMatrixWorld(true); }
+  light(q.get('light') || 'back', 0); const p = presence(h), V = q.get('veil') != null ? await createVeil({ x: 0, z: 0 }) : null; V?.set(+q.get('veil')); h.root.updateMatrixWorld(true); const S = SHOTS(h)[q.get('shot') || 'throne'], c = GG.camera; c.position.copy(S.from); c.fov = S.fov; c.updateProjectionMatrix(); if (q.get('dist')) { c.position.sub(S.look).setLength(+q.get('dist')).add(S.look); c.position.y = Math.max(c.position.y, 1.2); c.fov = S.fov; } c.lookAt(S.look);
   let t = 0, a = 0; GG.demoTick = dt => { t += dt; if (!a && t > .4) { a = 1; if (q.get('look')) p.look(c.position.clone(), +q.get('look') > 1 ? +q.get('look') : 3.6); if (q.get('raise')) p.raise(1, 1); } h.update(dt); V?.update(dt); };
 }

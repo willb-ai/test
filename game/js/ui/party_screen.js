@@ -3,7 +3,7 @@
 // Keys: arrows / WASD move, Enter or E acts, Q / Tab swaps screens when the caller allows it, Esc or Backspace leaves. Pad, mouse and touch too.
 import { G, clamp } from '../core/ctx.js';
 import { h, partyCss } from './party_dom.js';
-import { figure, MOOD } from './party_studio.js';
+import { figure, prepare, MOOD } from './party_studio.js';
 import { portrait } from './hud_portrait.js';
 import { CAST } from '../chars/cast.js';
 import { COMPANIONS, ROLL } from '../game/party_roster.js';
@@ -40,7 +40,7 @@ export function buildPartyScreen(el, done, start) {
     const id = ids[cur], d = COMPANIONS[id], s = P.status(id), m = MOOD[id]; marks(); tail(); rows[cur].scrollIntoView({ block: 'nearest' }); root.style.setProperty('--sky', m.sky); root.style.setProperty('--glow', m.glow); root.style.setProperty('--edge', m.edge);
     const orders = h('ul.pc-orders', {}, s.moves.filter(v => v.known).map(v => h('li', {}, h('b', {}, v.name), h('p', {}, v.text))), s.moves.every(v => v.known) ? null : h('li.no', {}, d.beast ? 'More, when he trusts you.' : id === 'quispe_sisa' ? 'More, when she knows you better.' : 'More, when he knows you better.'));
     page.replaceChildren(h('small.pc-title', {}, d.title), h('h2', {}, d.name), h('p.pc-bio', {}, d.bio), d.margin ? h('p.pc-margin', {}, d.margin) : '', s.here ? h('p.pc-gift', {}, h('span', {}, s.bond), d.gift.text) : h('p.pc-gift', {}, h('span', {}, s.gone ? 'Gone' : 'Not here'), s.where || ''), s.fate ? h('p.pc-gift', {}, h('span', {}, 'Afterwards'), s.fate) : '', s.here ? orders : ''); page.classList.remove('in'); void page.offsetWidth; page.classList.add('in');
-    fig.replaceChildren(); clearTimeout(wait); fig.className = 'pc-fig ' + (d.beast || 'man'); wait = setTimeout(() => { if (closed || ids[cur] !== id) return; const big = innerHeight > 700 ? 1 : 0.72, wd = d.beast === 'horse' ? 1.5 : d.beast ? 1.35 : 0.86, H = Math.round(1000 * big); let c = figure(id, Math.round(H * wd), H); if (!c && d.cast && CAST[d.cast]) { c = portrait(CAST[d.cast].human, { scale: 2 }); fig.classList.add('ink'); } if (c) { c.classList.add('pc-cut'); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; fig.append(c); } }, 130);
+    fig.replaceChildren(); clearTimeout(wait); fig.className = 'pc-fig ' + (d.beast || 'man'); wait = setTimeout(async () => { await prepare(id); if (closed || ids[cur] !== id) return; const big = innerHeight > 700 ? 1 : 0.72, wd = d.beast === 'horse' ? 1.5 : d.beast ? 1.35 : 0.86, H = Math.round(1000 * big); let c = figure(id, Math.round(H * wd), H); if (!c && d.cast && CAST[d.cast]) { c = portrait(CAST[d.cast].ink || CAST[d.cast].human, { scale: 2 }); fig.classList.add('ink'); } if (c) { c.classList.add('pc-cut'); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; fig.append(c); } }, 130);
   }
   show(); click('ui_open'); return root;
 }

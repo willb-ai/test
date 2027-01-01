@@ -85,7 +85,12 @@ def source(name, C, fresh=False):
             q = 1 / (1 + np.exp((sc(lm, st_[mi]) - sc(lum, st_)) * 3.2)); q = np.where(w[mi] > .1, q, 1); t = low * q[:, None] + mr_ * (1 - q)[:, None]; n1 = np.exp(-np.abs(lum[on] - Bq) / .12); med = (low[on] * n1[:, None]).sum(0) / n1.sum(); dv = med - t; t = t + dv * e.get('k', .3) * np.clip(np.abs(dv) / .25, 0, 1); gn = np.exp(np.clip(t - low, -1.0, 1.5))
             for _ in range(3): gn = .5 * gn + .5 * (S_ @ gn)
             G *= 1 + (gn - 1) * w[:, None]; print('even: %d verts, gain %.2f..%.2f' % (on.sum(), *np.quantile(G[on] @ LUM, [.02, .98])))
-        col = (col * im(G[inv])).clip(0, 1)
+        col = (col * im(G[inv])).clip(0, 1); e = E[0]; W = im((e['w'](U, c, c.max(1), sat(c)).astype(float))[inv]) # what is left of the lamp's edge and shine on the face, pixel by pixel: pressed down to the skin round it, and given its colour back
+        cv = np.clip(c * G, 0, 1); lv = np.log(np.maximum(cv @ LUM, .01)); sv = sat(cv)
+        for _ in range(3): lv = .5 * lv + .5 * (S_ @ lv); sv = .5 * sv + .5 * (S_ @ sv)
+        L = np.log(np.maximum(col @ LUM, .01)); on = (W > .5) & m; lo = np.quantile(L[on], .62); big = im(lv[inv]); skin = ss(.30, .46, im(sv[inv])); base = np.median(col[on & (np.abs(L - lo) < .2)], 0); base = base / (base @ LUM)
+        ex = np.maximum(big - lo - .10, 0); ex2 = np.maximum(L - big - .22, 0); L2 = L - W * (ex * .85 + ex2 * .6); st2 = gaussian_filter(sat(col), 1.5); pull = (W * np.maximum(ss(.56, .74, st2) * ss(-2.9, -2.2, L) * .9, np.maximum(ss(.05, .35, ex), ss(lo - .55, lo - .2, big) * (1 - skin) * .8)))[..., None] * .8
+        col = (col * np.exp(L2 - L)[..., None] * (1 - pull) + pull * base * np.exp(L2)[..., None]).clip(0, 1).astype(np.float32)
     g['col'] = col; np.savez(fn, col=(col.clip(0, 1) * 65535).astype(np.uint16), nrm=(g['nrm'] * 255).round().astype(np.uint8), mr=(g['mr'] * 255).round().astype(np.uint8)); return g, V
 def baker(g, R):
     """-> im(per vertex values) = R x R picture in the scan's own layout"""

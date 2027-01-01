@@ -37,7 +37,7 @@ export const deepen = v => { if (env) { env.deep = v ?? env.deep; env.k = -9; } 
 function lean() {
   let t = 0; const A = []; tick(dt => {
     if ((t -= dt) > 0) return; t = .25; A.length = 0; const c = G.camera, f = Math.tan(c.fov * PI / 360) / .52; for (const a of G.actors) if (a !== G.player && a.human && !String(a.id).startsWith('cine:')) { a._d = a.pos.distanceTo(c.position) * f; A.push(a); }
-    A.sort((p, q) => p._d - q._d); const play = G.mode === 'play' && !G.director.active; A.forEach((a, i) => { a.human.forceLod = (i < 2 && a._d < 5.5 && !play) || a._d < 2.2 ? null : a._d < 12 ? 1 : 2; }); const h = G.player?.human; if (h) h.forceLod = play && G.player.canLock ? 1 : null;
+    A.sort((p, q) => p._d - q._d); const play = G.mode === 'play' && !G.director.active; A.forEach((a, i) => { const was = a.human.forceLod; a.human.forceLod = !a._still && ((i < 2 && a._d < 5.5 && !play) || a._d < 2.2) ? null : a._d < 12 ? 1 : 2; if (a._still && was !== a.human.forceLod) a.human.update(0); }); const h = G.player?.human; if (h) h.forceLod = play && G.player.canLock ? 1 : null;
   });
 }
 // ---------------------------------------------------------------- stage wrapper
@@ -99,7 +99,7 @@ export function white(k, dur = .5) { if (typeof document === 'undefined') return
 /** nothing on the glass but the picture */
 export function bare(on) { if (typeof document === 'undefined') return; if (!document.getElementById('lima-css')) { const e = document.createElement('style'); e.id = 'lima-css'; e.textContent = 'body.lima-bare .hud .compass,body.lima-bare .hud .vitals,body.lima-bare .hud .life,body.lima-bare .hud .side,body.lima-bare .hud .topstack{opacity:0!important;transition:opacity .6s}'; document.head.append(e); } document.body.classList.toggle('lima-bare', !!on); }
 /** stand like something painted */
-export const still = a => { a.update = () => { }; a.frozen = true; };
+export const still = a => { a.update = () => { }; a.frozen = true; a._still = true; };
 /** what the white court and the lit floor give back into the rooms at noon */
 export const bounce = (a = 1, b = 1) => { if (a) keep(G.fx.light(new V3(0, F1 + 2.4, -5.2), { color: '#fff0dc', intensity: 15 * a, range: 15 })); if (b) keep(G.fx.light(new V3(0, F2 + 1.1, -22.8), { color: '#ffdfae', intensity: 20 * b, range: 13 })); };
 /** attach a small mesh to a bone */

@@ -74,6 +74,14 @@ const refs = new Map(), refD = ref => { if (!ref) return null; const k = JSON.st
 export function hideOf(A) { if (!A.a.hide) return null; if (!A.hide) { A.hide = new Uint8Array(human().n); for (let i = 0; i < A.hide.length; i++) A.hide[i] = A.a.hide[i >> 3] >> (i & 7) & 1; } return A.hide; }
 /** how close a base vertex is to the edge of something worn over it: 1 under the edge .. 0 a few centimetres away. Collars, cuffs, hems and cloaks sit in their own shade because of this */
 export function nearEdge(h, steps = 4) { const B = human(), q = B.a.quads; let w = Float32Array.from(h); for (let k = 0; k < steps; k++) { const s = new Float32Array(B.n), c = new Uint8Array(B.n); for (let i = 0; i < q.length; i++) { const a = q[i], b = q[i % 4 === 3 ? i - 3 : i + 1]; s[a] += w[b]; s[b] += w[a]; c[a]++; c[b]++; } const o = w.slice(); for (let i = 0; i < B.n; i++) if (c[i]) o[i] = Math.max(h[i], .45 * w[i] + .55 * s[i] / c[i]); w = o; } return w; }
+/** a loose sleeve or tunic is pressed to the body where a tighter garment over it ends, so it never breaks through at the armhole or the hem */
+function tuck(F, V, id, bw, i, m) { let x = F[i * 3], y = F[i * 3 + 1], z = F[i * 3 + 2], a = 0, b = 0, c = 0; for (let j = 0; j < 3; j++) { const q = id[i * 3 + j] * 3, w = bw[i * 3 + j]; a += V[q] * w; b += V[q + 1] * w; c += V[q + 2] * w; } const dx = x - a, dy = y - b, dz = z - c, l = Math.hypot(dx, dy, dz); if (l < .009) return; const k = Math.max(.009 / l, 1 - .85 * m); F[i * 3] = a + dx * k; F[i * 3 + 1] = b + dy * k; F[i * 3 + 2] = c + dz * k; }
+/** tunic g under coat o: between armpit and coat hem the tunic is out of sight, but its loose side panels follow the arms and would swing out through the coat. That part is left out; yoke, sleeves and hem stay */
+function under(g, o) {
+  let hem = 9; for (let i = 0; i < o.n; i++) hem = Math.min(hem, o.P[i * 3 + 1]); hem += .05; const P = g.P, hid = new Uint8Array(g.n), ix = [];
+  for (let i = 0; i < g.n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (y > 1.25 || y < hem) continue; for (let j = 0; j < o.n; j++) if ((x - o.P[j * 3]) ** 2 + (y - o.P[j * 3 + 1]) ** 2 + (z - o.P[j * 3 + 2]) ** 2 < .017) { hid[i] = 1; break; } }
+  for (let i = 0; i < g.ix.length; i += 3) if (!(hid[g.ix[i]] || hid[g.ix[i + 1]] || hid[g.ix[i + 2]])) ix.push(g.ix[i], g.ix[i + 1], g.ix[i + 2]); g.ix = ix;
+}
 /** what hangs from the skirt bones below the knee goes over to their lower halves (skeleton.js) */
 function kneeSkirt(pos, wi, ww, v, n) {
   const H = human().H.bones, f = H.indexOf('skirtF'), b = H.indexOf('skirtB'), N = H.length; for (let i = v; i < v + n; i++) { const s = THREE.MathUtils.smoothstep(-pos[i * 3 + 1], -.64, -.36); if (s <= 0) continue;
@@ -87,9 +95,10 @@ export function clothGeo(S, pieces, lod, extra = []) {
     let F = follow(P, id, bw, D); if (R) F = follow(F, id, bw, R, -1);
     // inner layers lose what an outer layer covers
     let ix = a[q + 'ix']; const over = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide).map(o => hideOf(o.asset)); if (over.length && !A.keep) { const c = new Uint8Array(n); for (let i = 0; i < n; i++) c[i] = over.some(h => h[id[i * 3]] && h[id[i * 3 + 1]] && h[id[i * 3 + 2]]) ? 1 : 0; const o = []; for (let i = 0; i < ix.length; i += 3) if (!(c[ix[i]] && c[ix[i + 1]] && c[ix[i + 2]])) o.push(ix[i], ix[i + 1], ix[i + 2]); ix = o; }
-    let sh = null; if (lod < 2) { const ov = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide); if (ov.length) { const e = ov.map(o => o.near ||= nearEdge(hideOf(o.asset), 3)); sh = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; for (const w of e) for (let j = 0; j < 3; j++) m = Math.max(m, w[id[i * 3 + j]]); sh[i] = 1 - .55 * m; } } }
-    parts.push({ n, sh, P: F, N: a[q + 'nrm'], ix, a, q, A, o: p.opts || {} }); nV += n; nI += ix.length;
+    let sh = null; if (lod < 2) { const ov = pieces.slice(pi + 1).filter(o => o.asset.layer > A.layer && o.asset.a.hide); if (ov.length) { const e = ov.map(o => o.near ||= nearEdge(hideOf(o.asset), 3)); sh = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; for (const w of e) for (let j = 0; j < 3; j++) m = Math.max(m, w[id[i * 3 + j]]); sh[i] = 1 - .55 * m; if (m > .05) tuck(F, S.V, id, bw, i, m); } } }
+    parts.push({ name: p.name, n, sh, P: F, N: a[q + 'nrm'], ix, a, q, A, o: p.opts || {} }); nV += n; nI += ix.length;
   });
+  for (const o of parts) if (/^quilted/.test(o.name)) for (const g of parts) if (/^unku/.test(g.name)) { nI -= g.ix.length; under(g, o); nI += g.ix.length; }
   for (const e of extra) { nV += e.n; nI += e.ix.length; }
   const pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), fu = new Float32Array(nV * 2), pu = new Float32Array(nV * 2), mt = new Uint8Array(nV * 4), co = new Float32Array(nV * 3), wi = new Uint8Array(nV * 4), ww = new Uint8Array(nV * 4), idx = new (nV > 65535 ? Uint32Array : Uint16Array)(nI); let v = 0, t = 0;
   for (const g of parts) {

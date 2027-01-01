@@ -33,11 +33,11 @@ export async function begin(L, fresh, o) {
   const sc = L.state.sc = scope(L), C = L.state.C; L.state.hush = false; G.ui.setObjective?.('', ''); G.ui.marker?.(null);
   setSky(o.sky || 'morning', o.skyX); await C.mummies(!!o.mummies); if (o.mummies) for (const g of C.group.children) if (g.type === 'Group' && !g.name && g.children[0]?.name === 'cusco') L.state.T?.adopt(g, .05, 13); C.smoke(o.smoke ?? 1);
   if (o.grade) G.pipeline?.setGrade?.({ ...(G.pipeline.grades?.cusco || {}), ...o.grade }, 0);
-  if (L.state.north) L.state.north.visible = !!o.north; if (L.state.flames) L.state.flames.visible = !!o.flames; if (L.state.post) L.state.post.visible = !!o.post; if (L.state.camp) L.state.camp.visible = o.camp !== false;
+  if (L.state.north) L.state.north.visible = !!o.north; if (L.state.flames) L.state.flames.visible = !!o.flames; if (L.state.walls) L.state.walls.visible = !!o.walls; if (L.state.post) L.state.post.visible = !!o.post; if (L.state.camp) L.state.camp.visible = o.camp !== false;
   const p = createPlayer({ cast: o.cast || 'pizarro', x: o.x, z: o.z, yaw: o.yaw || 0 }); if (o.y != null) p.place(o.x, o.z, o.yaw || 0, o.y);
   if (o.phase) C.populate(o.phase, o.pop); sc.tick(dt => { C.update(dt); });
   L.state.T?.hide(!!o.veil); L.state.ring?.hide(!!o.veil); if (L.state.life) L.state.life.visible = !o.veil; C.ignite(o.gold ?? (o.sky === 'dawn' || o.sky === 'burning' ? 0 : o.sky === 'night' ? .08 : 1));
-  for (const m of L.state.ground || []) m.visible = m.castShadow = !!o.valley; // the valley's own shadow matters on the pass, not on the sand
+  for (const m of L.state.ground || []) if (o.valley) G.terrain.group.add(m); else m.removeFromParent(); // the valley's own shadow matters on the pass, not on the sand
   shut(L, o.shut);
   if (o.party) G.party.deploy(L, { ids: o.party, x: o.x, z: o.z, yaw: o.yaw || 0 });
   G.audio.music(o.music || null, { fade: 3 }); G.audio.ambience(o.amb || null); G.mode = 'play';

@@ -40,7 +40,7 @@ return mix(mix(mix(h3(i), h3(i + k.yxx), f.x), mix(h3(i + k.xyx), h3(i + k.yyx),
 `;
 const COL = `sId = texture2D( roughnessMap, vRoughnessMapUv ).r; tSkinW = smoothstep( .88, .98, sId ); sCloak = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .40, .47, sId ) ); sEm = smoothstep( .70, .76, sId ) * ( 1. - smoothstep( .84, .90, sId ) );
 float sCl = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .62, .70, sId ) ); tSheenW = sCl * mix( .5, .42, sCloak ); tDetK = smoothstep( .24, .32, sId ) * ( 1. - smoothstep( .575, .60, sId ) ) * mix( .5, .26, sCloak );
-{ float n = sN( vRest * vec3( 900., 60., 900. ) ); diffuseColor.rgb *= 1. + sCloak * ( n - .5 ) * .5; if ( sEm > .01 ) { float e = sN( vRest * 160. ) * .6 + sN( vRest * 520. ) * .4; diffuseColor.rgb *= mix( 1., .45 + 1.15 * e, sEm ); tRough += sEm * ( e - .35 ) * .45; }
+{ float n = sN( vRest * vec3( 900., 60., 900. ) ); diffuseColor.rgb *= 1. + sCloak * ( n - .5 ) * .9; if ( sEm > .01 ) { float e = sN( vRest * 160. ) * .6 + sN( vRest * 520. ) * .4; diffuseColor.rgb *= mix( 1., .45 + 1.15 * e, sEm ); tRough += sEm * ( e - .35 ) * .45; }
   float sH = smoothstep( .08, .12, sId ) * ( 1. - smoothstep( .18, .24, sId ) ); if ( sH > .01 ) { float a = atan( vRest.x, vRest.z - .026 ), n2 = sN( vec3( a * 70., vRest.y * 9., length( vRest.xz ) * 40. ) ) * .6 + sN( vec3( a * 190., vRest.y * 14., 3. ) ) * .4; diffuseColor.rgb *= 1. + sH * ( n2 - .5 ) * 1.5; tRough += sH * ( .5 - n2 ) * .35; } }`;
 /** parts that are not worn: reg tags 1 fringe and llautu, 2 spools, 6 disc; body: feathers, gold on wrists and feet */
 const HIDE = { court: [0, 0, 0, 0], litter: [0, 0, 0, 0], captive: [0, 0, 0, 1], last: [1, 0, 1, 1] };
@@ -95,7 +95,7 @@ export function createSapa(spec = {}) {
       for (const n in POSES) lay(B, POSES[n], h.pose[n]);
       for (const n of ['cloak1', 'cloak2', 'cloak3']) B[n].quaternion.slerp(ID, 1 - h.sway * (1 - h.sit)); if (h.sit) { B.skirtF.quaternion.slerp(ID, h.sit); B.skirtB.quaternion.slerp(ID, h.sit); }
       root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, q = h.forceLod ?? (!H.lods ? 0 : d < (G.quality === 0 ? 7 : 10) ? 0 : d < 28 ? 1 : 2); if (q !== lod && (lod < 0 || q < lod || h.forceLod != null || d > [11, 31, 1e9][lod])) setLod(q);
-      h.over?.(B, dt); place(dt); B.hips.position.y -= drop / k; body.solve(); for (const m of meshes) { const N = H.morphs?.[m.name]; if (lod && N) m.morphTargetInfluences[0] = h.sit; } if (lod) return; const o = face.update(dt); B.jaw.rotation.x = o.jaw * .6; // he barely opens his mouth
+      h.over?.(B, dt); place(dt); B.hips.position.y -= drop; if (h._stool) B.hips.position.z -= .09 * h.sit; body.solve(); for (const m of meshes) { const N = H.morphs?.[m.name]; if (lod && N) m.morphTargetInfluences[0] = h.sit; } if (lod) return; const o = face.update(dt); B.jaw.rotation.x = o.jaw * .6; // he barely opens his mouth
       for (const S of 'LR') B['eye' + S].rotation.set(-o.gy, o.gx, 0);
       for (const m of meshes) { const N = H.morphs?.[m.name]; if (N) for (let i = 0; i < N.length; i++) m.morphTargetInfluences[i] = N[i] === 'sit' ? h.sit : face.weights[EXPR.indexOf(N[i])] || 0; }
     },
@@ -104,7 +104,7 @@ export function createSapa(spec = {}) {
   h.anim = createAnimator(h); setLod(0); return h;
 }
 /** folded cloths of cumbi on the low stool, under him */
-function pad(k) { const g = new THREE.BoxGeometry(.46, .20, .36, 12, 6, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.sin((y + .085) / .17 * Math.PI * 4) ** 2 * .012; p.setXYZ(i, x - Math.sign(x) * (f * (Math.abs(x) > .22 ? 1 : 0)), y - .012 * (x * x * 12 + z * z * 16) * (y > 0 ? 1 : 0), z - Math.sign(z) * (f * (Math.abs(z) > .17 ? 1 : 0))); } g.computeVertexNormals(); const m = new THREE.Mesh(g, patchCinematic(new THREE.MeshStandardMaterial({ color: '#4a0f18', roughness: .9 }), { surf: 'cloth', sheen: .5 })); m.position.y = .13; m.castShadow = m.receiveShadow = true; m.scale.setScalar(k); return m; }
+function pad(k) { const g = new THREE.BoxGeometry(.40, .20, .30, 12, 6, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.sin((y + .085) / .17 * Math.PI * 4) ** 2 * .012; p.setXYZ(i, x - Math.sign(x) * (f * (Math.abs(x) > .19 ? 1 : 0)), y - .012 * (x * x * 12 + z * z * 16) * (y > 0 ? 1 : 0), z - Math.sign(z) * (f * (Math.abs(z) > .14 ? 1 : 0))); } g.computeVertexNormals(); const m = new THREE.Mesh(g, patchCinematic(new THREE.MeshStandardMaterial({ color: '#4a0f18', roughness: .9 }), { surf: 'cloth', sheen: .5 })); m.position.set(0, .13, -.07); m.castShadow = m.receiveShadow = true; m.scale.setScalar(k); return m; }
 // poses laid over the animator: bone -> [x, y, z] euler in the rig's frames. stand: his own stance, arms a little away from the body; sit: back straight, hands flat on the thighs
 export const POSES = {
   stand: { upperArmL: [.02, 0, .20], upperArmR: [.02, 0, -.20], foreArmL: [-.28, .25, 0], foreArmR: [-.28, -.25, 0], handL: [0, -.9, 0], handR: [0, .9, 0] },
