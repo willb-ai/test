@@ -44,7 +44,6 @@ var callback: Callable
 var veil := 1.0
 var veil_tween: Tween
 var contact := 0.0
-var foot := 0.0
 var clock := 0.0
 var retry := Vector3.ZERO
 var aim_point := Vector3.ZERO
@@ -486,11 +485,6 @@ func _move(dt):
 	if player.position.y<retry.y-15: spawn_at(retry,yaw)
 	var vel=player.get_real_velocity()
 	var movement=Vector2(vel.x,vel.z).length()
+	var landing:bool = hero.movement.airborne>.14 and player.is_on_floor()
 	hero.travel(movement,sprint,player,dt)
-	if player.is_on_floor():
-		foot+=movement*dt
-		if foot>(1.5 if sprint else 1.16):
-			foot=0
-			if index==0 and player.position.z<21.:
-				score.step_sound("sand",-18. if sprint else -21.)
-			else:score.effect("step",-22)
+	score.boots(self,dt,movement,landing)

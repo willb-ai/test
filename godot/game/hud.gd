@@ -128,9 +128,9 @@ func _draw():
 		var x=w*.12
 		if mode=="help":
 			text(FACE,"Controls",x,158,72)
-			for i in 7:
-				text(TYPE,["W A S D","Mouse   /   arrows","E   /   click","Shift","Space","M","Esc"][i],x,242+55*i,30,GOLD)
-				text(BOOK,["Move / steer","Look around","Act · speak · advance","Run","Jump","Pilot’s chart","Pause · return"][i],x+265,242+55*i,28)
+			for i in 9:
+				text(TYPE,["W A S D","Mouse   /   arrows","E   /   click","Shift","Space","J   /   left click","K   /   right click","M","Esc"][i],x,224+44*i,27,GOLD)
+				text(BOOK,["Move / steer","Look around","Act · speak · advance","Run","Jump · sidestep in combat","Cut in combat","Parry in combat","Pilot’s chart","Pause · return"][i],x+265,224+44*i,26)
 			btn("Back",x,h-90,"back")
 		elif mode=="chapters":
 			text(FACE,"Chapters",x,110,66)
