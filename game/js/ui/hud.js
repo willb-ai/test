@@ -28,7 +28,7 @@ export function createHud(root) {
   // The world leads, not the screen (user direction): by default there is no objective text, no marker, no distance, no compass.
   // The goal stays readable on the pause page. Only a player who has got nowhere for a long while is shown the bearing, for a few seconds.
   // settings.guide = 1 (Settings > Play) brings the classic guidance back.
-  const guide = () => !!G.progress?.settings?.guide, seenKeys = new Set(); let goal = '', raw = ['', ''], stuckT = 0, bestD = 1e9, help = 0, cOn = null;
+  const guide = () => G.level?.meta?.id === 'gallo' || !!G.progress?.settings?.guide, seenKeys = new Set(); let goal = '', raw = ['', ''], stuckT = 0, bestD = 1e9, help = 0, cOn = null;
   const LOST = 150, HELP = 9;
   const api = {
     get goal() { return goal; },

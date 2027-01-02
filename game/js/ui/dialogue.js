@@ -16,9 +16,15 @@ export function createDialogue(root, hooks) {
     return new Promise(res => { cur = { lines, i: -1, res, opts, n: 0, t: 0, wait: 0, full: false, hold: 0, rel: null, walk: false }; step(); });
   }
   const act = l => { const a = typeof l.who === 'object' ? l.who : l.who === 'pizarro' ? G.player : actorById(l.who) || G.actors.find(q => q.spec?.cast === l.who || q.name === l.who); if (a && !a.dead) a.human?.expression?.(l.mood || 'neutral'); return a; };
+  const coast = () => G.level?.meta?.id === 'gallo';
   function step() {
     const c = cur; if (!c) return; if (++c.i >= c.lines.length) { end(); return; } const l = c.lines[c.i], w = whois(l.who), walk = c.opts.walk ?? (G.mode === 'play'); if (walk !== c.walk || !c.rel) { c.walk = walk; c.rel?.(); c.rel = walk ? () => {} : focus.push({ confirm: advance, grace: .15, canvasClick: true }); }
-    act(l); c.text = l.text; c.n = 0; c.pause = 0; c.full = false; c.hold = 0; face(l, w); put(name, w.name); put(title, w.title || ''); shown.textContent = ''; rest.textContent = l.text; box.classList.toggle('walk', walk); box.classList.toggle('blank', !w.name); catcher.classList.toggle('on', !walk); next.replaceChildren(); next.classList.remove('on'); box.classList.add('on'); hooks.talking(true, walk); sfx('quill', { vol: .1, rate: .9 + (c.i % 3) * .1 });
+    act(l); c.text = l.text; c.n = 0; c.pause = 0; c.full = false; c.hold = 0; box.classList.toggle('coast', coast());
+    if (coast()) { leaf.replaceChildren(); last = ''; }
+    else face(l, w);
+    put(name, w.name); put(title, w.title || ''); shown.textContent = ''; rest.textContent = l.text; box.classList.toggle('walk', walk); box.classList.toggle('blank', !w.name); catcher.classList.toggle('on', !walk); next.replaceChildren(); next.classList.remove('on'); box.classList.add('on'); hooks.talking(true, walk);
+    if (coast()) { c.n = c.text.length; paint(c); }
+    else sfx('quill', { vol: .1, rate: .9 + (c.i % 3) * .1 });
   }
   function advance() { const c = cur; if (!c) return; if (!c.full) { c.n = c.text.length; paint(c); return; } sfx('page', { vol: .25 }); step(); }
   function paint(c) { const n = Math.floor(c.n); if (n >= c.text.length) { c.full = true; c.hold = 0; if (!c.walk) { next.replaceChildren(cap('interact')); next.classList.add('on'); } } shown.textContent = c.text.slice(0, n); rest.textContent = c.text.slice(n); }
@@ -31,6 +37,7 @@ export function createDialogue(root, hooks) {
     return new Promise(res => {
       let sel = 0, done = false; const was = G.mode, grab = was === 'play', locked = G.input.locked; if (grab) { G.mode = 'menu'; if (G.player) G.player.vel.set(0, 0, 0); } hooks.modal(true); G.input.clear(); G.input.unlockPointer();
       const cards = options.map((o, i) => el('button.card', { type: 'button', style: { '--i': i }, onpointerenter: e => { if (e.pointerType === 'mouse') mark(i); }, onclick: () => take(i) }, el('i', String(i + 1)), el('span', el('b', ...fmt(o.text)), o.hint ? el('small', ...fmt(o.hint)) : null)));
+      ch.classList.toggle('coast', coast());
       ch.replaceChildren(el('div.choice-in', prompt ? el('p', ...fmt(prompt)) : null, ...cards)); void ch.offsetWidth; ch.classList.add('on');
       const mark = i => { if (i !== sel) sfx('ui_move'); sel = i; cards.forEach((c, k) => c.classList.toggle('sel', k === i)); }, n = options.length; cards[0].classList.add('sel');
       const take = i => { if (done) return; done = true; mark(i); sfx('ui_ok'); cards[i].classList.add('took'); ch.classList.add('out'); rel(); clock.after(.42, () => finish(options[i].id, true)); };

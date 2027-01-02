@@ -122,7 +122,16 @@ export const RUN = {
   },
   async startStage(s) {
     const L = G.L, def = RUN.def; L.teardownStage(); await Promise.resolve(); const tk = L.token; let fresh = true; G.input.clear();
-    try { for (RUN.stage = s; RUN.stage < def.stages.length; RUN.stage++) { const st = def.stages[RUN.stage]; G.progress.checkpoint(RUN.index, RUN.stage); emit('stage', st.id); await st.enter?.(L, { fresh }); if (fresh) sweepTextures(G.scene); if (!G.player) console.error('stage did not create a player', st.id); if (fresh) { G.player?.resetCamera?.(); G.ui.fade(false, 0.8); } fresh = false; if (G.mode === 'cutscene' && !G.director.active) G.mode = 'play'; await st.run(L); if (tk !== L.token) throw CANCEL; } }
+    try { for (RUN.stage = s; RUN.stage < def.stages.length; RUN.stage++) { const st = def.stages[RUN.stage]; G.progress.checkpoint(RUN.index, RUN.stage); emit('stage', st.id); await st.enter?.(L, { fresh }); if (fresh) sweepTextures(G.scene); if (!G.player) console.error('stage did not create a player', st.id); if (fresh) { G.player?.resetCamera?.(); G.ui.fade(false, 0.8); } fresh = false; if (G.mode === 'cutscene' && !G.director.active) G.mode = 'play'; await st.run(L); if (tk !== L.token) throw CANCEL;
+      // An optional route can rejoin the story later without entering, saving
+      // or briefly displaying the stages the player chose to pass by.
+      const next = st.next?.(L);
+      if (next != null) {
+        const i = def.stages.findIndex(stage => stage.id === next);
+        if (i <= RUN.stage) throw new Error('Invalid stage after ' + st.id + ': ' + next);
+        RUN.stage = i - 1;
+      }
+    } }
     catch (e) { if (e === CANCEL || tk !== L.token) return; if (!G.test) loadFailure(e, RUN.index, RUN.stage);
       else { console.error('stage error', def.stages[RUN.stage]?.id, e); G.lastError = String(e.stack || e); }
       return; }

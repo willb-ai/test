@@ -86,3 +86,21 @@
 @media (prefers-reduced-motion:reduce){.ld-art canvas,.vitals.full .fe-cross,.vitals.low .hp-bar{animation:none}}
 #ui .walk .dlg-text{text-wrap:pretty}
 @media (max-height:520px) and (orientation:landscape){.ch-cols{grid-template-columns:.8fr 1fr;gap:24px}.ch-art{margin-bottom:12px}.ch-foot{padding:7px 22px 9px}#ui .ch-foot .btn{padding:11px 28px 11px 20px;font-size:16px}.ch-score b{font-size:16px;display:inline;margin-right:.35em}.ch-score{font-size:14px}.chron{padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))}.ch-leaf h2{font-size:30px;margin-bottom:8px}}
+
+/* Isla del Gallo. Leave the faces and the horizon in the frame. */
+#ui .dlg.coast {
+  inset:auto 0 0; width:100%; max-width:none; transform:none; justify-content:center;
+  padding:10vh 5vw calc(5vh + var(--sb)); text-align:center; clip-path:none;
+  background:linear-gradient(transparent,rgba(11,11,16,.68) 60%,rgba(6,7,12,.94));
+}
+#ui .dlg.coast.walk {padding-bottom:calc(8vh + var(--sb));pointer-events:none}
+.coast .dlg-title, .coast .dlg-leaf {display:none}
+#ui .coast .dlg-body {padding:0 5vw;min-height:0;max-width:935px}
+#ui .coast .dlg-head {justify-content:center;margin:0 0 .45em}
+#ui .coast .dlg-name {font:600 clamp(14px,1.95vh,21px)/1.2 var(--body);color:#f4d195;letter-spacing:.11em;text-transform:uppercase}
+#ui .coast .dlg-text {min-height:0;font:500 calc(clamp(18px,2.85vh,29px)*var(--subs,1))/1.28 var(--body);color:#fff9e9;text-shadow:0 2px 5px #110809}
+#ui .coast .dlg-next {bottom:0}
+#ui .coast .card {margin:0;clip-path:none;background:linear-gradient(90deg,rgba(26,20,19,.76),transparent);border-left:2px solid #a38e70;color:#eee4d2;animation:none}
+#ui .coast .card.sel {background:linear-gradient(90deg,rgba(105,62,31,.88),rgba(64,40,22,.3));border-color:#ffdc96;color:#fff8e6;transform:none}
+#ui .coast .card i {color:#f3c77c;font:500 18px var(--body)}
+#ui .coast .card b {font-weight:500}
