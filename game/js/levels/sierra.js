@@ -90,29 +90,62 @@ const stages = [
       L.objective('A man is walking into the camp. Alone.', ciq); for (const i of [0, 1]) L.actor('porter' + i)?.moveTo(T.x - 2 - i * 1.5, T.z - 2 + i * 2, { speed: 1.5 }); await L.guard(ciq.moveTo(T.x, T.z, { speed: 1.6, stop: .6 })); ciq.face(G.player.pos);
       if (!G.test?.auto) await L.guard(G.ui.champion({ actor: ciq, name: 'Ciquinchara', title: "Atahualpa's envoy" }) || Promise.resolve()); L.unlock('ciquinchara');
       await scene(L, own(S.envoy_arrives), ciq, mar, { dist: 4.2 });
-      ciq.follow(G.player, { dist: 2.4, side: -1, speed: 3.2 }); mar.follow(G.player, { dist: 3.4, side: 1.2, speed: 3.4 });
-      const st = WD.stations, left = new Set(['barber', 'farrier', 'tumbler']); L.objective('Show him the camp', null, 'The barber, the farrier, Morillo');
-      while (left.size) {
-        let hit = null;
-        await L.until(() => { for (const k of left) if (d2(pp(), st[k]) < 5.5) { hit = k; return true; } return false; });
-        left.delete(hit); ciq.follow(null);
-        // A tent or a tether can leave him on the wrong side of the camp. Call him over.
-        if (d2(ciq.pos, st[hit]) >= 9) await L.guard(ciq.moveTo(st[hit].x, st[hit].z, { speed: 3.4, stop: 3.2, timeout: 9 }));
-        ciq.face(st[hit]); await L.wait(.6); if (hit === 'tumbler') LIFE.tumble(L); await walk(L, own(S['envoy_' + hit])); if (hit === 'tumbler') { await L.wait(.5); LIFE.tumble(L); } await L.wait(.8);
-        ciq.follow(G.player, { dist: 2.4, side: -1, speed: 3.2 }); L.objective('Show him the camp', null, [...left].map(k => ({ barber: 'The barber', farrier: 'The farrier', tumbler: 'Morillo' })[k]).join(', '));
+      // He has his own interests. Lead him elsewhere and he follows your
+      // example. Hang back and the visit still happens, in earshot or out.
+      mar.follow(ciq, { dist: 2.4, side: 1.2, speed: 3.6 });
+      L.objective('Walk with Ciquinchara', ciq);
+      const st = WD.stations, sights = ['tumbler', 'farrier', 'barber'];
+      while (sights.length) {
+        const nearby = () => sights.find(k => d2(pp(), st[k]) < 6);
+        let hit = nearby() || sights[0];
+        const visit = k => ciq.moveTo(st[k].x, st[k].z, { speed: 2.4, stop: 3, timeout: 11 });
+        // One change of direction per leg. A player circling the tents
+        // cannot trap him in an endless shuttle.
+        const first = hit;
+        const redirect = L.tick(() => {
+          const choice = nearby();
+          if (!choice || choice === hit || first !== hit) return;
+          hit = choice; ciq.stop(); return false;
+        });
+        const reached = await L.guard(visit(hit));
+        redirect();
+        if (!reached || first !== hit) await L.guard(visit(hit));
+        sights.splice(sights.indexOf(hit), 1);
+        ciq.face(st[hit]); await L.wait(.6);
+        if (hit === 'tumbler') LIFE.tumble(L);
+        if (d2(pp(), ciq.pos) < 13) {
+          await walk(L, own(S['envoy_' + hit]));
+          if (hit === 'tumbler') { await L.wait(.5); LIFE.tumble(L); }
+        } else await L.wait(2.6);
+        await L.wait(.8);
       }
       // the beard
-      const bd = L.actor('bearded'); L.objective(''); ciq.follow(null); await L.guard(ciq.moveTo(bd.pos.x + .7, bd.pos.z + .3, { speed: 1.6, stop: .5 })); ciq.face(bd.pos); bd.face(ciq.pos); try { ciq.play('point'); } catch (e) { } await L.wait(1.1);
+      const bd = L.actor('bearded');
+      await L.guard(ciq.moveTo(bd.pos.x + .7, bd.pos.z + .3, { speed: 1.8, stop: .5, timeout: 13 }));
+      L.objective('');
+      const distant = d2(pp(), ciq.pos) > 7;
+      if (distant) {
+        L.cutscene(true);
+        L.cam?.twoShot(ciq, bd, { side: 1, dist: 3.7 });
+      }
+      ciq.face(bd.pos); bd.face(ciq.pos); try { ciq.play('point'); } catch (e) { } await L.wait(1.1);
       try { bd.play('light1'); await L.wait(.35); ciq.play('knockdown'); G.audio.sfx('hit_flesh', { pos: ciq.pos }); } catch (e) { } await L.wait(1.6); try { ciq.play('getup'); } catch (e) { } await L.wait(1);
-      await scene(L, own(S.envoy_beard), ciq, G.player, { dist: 4 });
-      await scene(L, own(S.envoy_count), ciq, mar, { dist: 3.6 }); const pick = await L.choice(S.choices.sierra_count); await scene(L, own(reply(S, 'sierra_count', pick)), G.player, ciq);
+      await scene(L, own(S.envoy_beard), ciq, distant ? bd : G.player, { dist: 4 });
+      await scene(L, own(S.envoy_count), ciq, mar, { dist: 3.6 }); const pick = await L.choice(S.choices.sierra_count); await scene(L, own(reply(S, 'sierra_count', pick)), G.player, distant ? null : ciq);
       try { ciq.play('drink', { speed: .5 }); } catch (e) { } await scene(L, own(S.envoy_gift), ciq, null, { dist: 2.6 });
       // leaving: the man who mends
       const md = L.actor('mender'); mar.follow(null); mar.moveTo(c.x - 12, c.z + 8, { speed: 1.6 }); L.objective('See him out of the camp', ciq); await L.guard(ciq.moveTo(md.pos.x + 2.1, md.pos.z + 1.2, { speed: 1.5, stop: .5 })); ciq.face(md.pos);
-      await L.until(() => d2(pp(), ciq.pos) < 9); await L.wait(2.5); await walk(L, own(S.envoy_mending)); await L.wait(1.5);
-      const out = alongRoad(WD.roads.paved, 120); ciq.moveTo(out.x, out.z, { speed: 2.2, timeout: 120 }); for (const i of [0, 1]) L.actor('porter' + i)?.moveTo(out.x + 2 + i, out.z + 2, { speed: 2.2, timeout: 120 });
+      await L.wait(2.5);
+      if (d2(pp(), ciq.pos) < 12) await walk(L, own(S.envoy_mending));
+      else await scene(L, own(S.envoy_mending), ciq, md, { dist: 4.2 });
+      await L.wait(1.5);
+      RELAY.departCamp(L, WD);
       for (const id of ['hernando', 'soto', 'martinillo']) L.actor(id)?.follow(G.player, { dist: 4, side: id === 'soto' ? 1.3 : -1.3, speed: 5 });
-      const go = alongRoad(WD.roads.paved, 92); near(L, alongRoad(WD.roads.paved, 42), 8, () => walk(L, S.road_rome).catch(() => { })); L.objective('Break camp. Up the road', go); await L.reach(go.x, go.z, 6);
+      const paved = WD.roads.paved;
+      near(L, alongRoad(paved, 42), 8, () => walk(L, S.road_rome).catch(() => {}));
+      L.objective('Break camp. Up the road', alongRoad(paved, 92));
+      // The track forks by the huts. Either side of them is a way through.
+      await L.until(() => (paved.nearest(pp().x, pp().z, 16)?.s ?? 0) >= 89);
     },
   },
   // ------------------------------------------------------------------ 2. THE TAMBO: chasqui, weavers, storehouses, the cord, hot food, the first Cross
@@ -131,6 +164,12 @@ const stages = [
       near(L, alongRoad(rd, 118), 7, () => bark('soto', S.barks.climb, 3)); codexAt(L, WD.spots.potato, 'potato'); codexAt(L, WD.spots.llamas, 'llama', 'Look', 5);
       // optional, on the path: the house of the women
       const mam = L.actor('mamacona'); L.interact(mam, 'Look in', async () => { juan.follow(null); await scene(L, S.mamacona_riddle, mam, G.player, { dist: 4.4 }); juan.follow(G.player, { dist: 3.5, side: 1.2, speed: 5 }); }, { r: 3.4, once: true });
+      // A woman on the road heads home across the yard, to the keeper's fire.
+      const cook = L.actor('store2'), fire = WD.spots.tamboFire;
+      near(L, alongRoad(rd, 147), 13, () => {
+        cook.face(fire); cook.play('beckon');
+        cook.moveTo(fire.x - 2, fire.z + 1.4, { speed: 1.45, stop: .6, timeout: 14 });
+      });
       // The keeper works beside the fire. The pass stays open if you go by.
       eatAt(L, WD.spots.tamboFire, 'soto');
       L.interact(keeper, 'Listen', async () => {

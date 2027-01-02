@@ -77,6 +77,20 @@ export function valley(L, WD) {
   });
 }
 
+// Take the road through the pass. A straight line from the mender to the
+// post would put the envoy on the far side of the terraces from the player.
+export function departCamp(L, WD) {
+  const a = L.actor('ciquinchara'), r = WD.roads.paved;
+  for (let i = 0; i < 2; i++) {
+    L.actor('porter'+i)?.follow(a, { dist: 2.8+i, side: i ? -.82 : .82, speed: 4 });
+  }
+  launch(async () => {
+    const turn = at(r, 17);
+    if (!await a.moveTo(turn.x, turn.z, { speed: 2.4, stop: .8, timeout: 12 })) return;
+    await run(a, r, 17, 120, { speed: 2.7 });
+  });
+}
+
 // From this height the tail of the column is still in the green valley.
 // Raise the distant file only when someone actually takes the high path.
 function fileBelow(WD) {
