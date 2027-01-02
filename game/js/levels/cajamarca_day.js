@@ -1,6 +1,6 @@
 // V. SANTIAGO!  The day: the long white wait, the procession, the book, half an hour, and the dusk. Second half of cajamarca.js.
 import * as THREE from 'three';
-import { G } from '../core/ctx.js';
+import { G, dampAngle, wrapPi } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { reply, echo } from '../data/script/index.js';
 import * as P from '../world/props.js';
@@ -17,6 +17,39 @@ import { S, PI, auto, begin, later, tick, inter, onEv, dyn, light, fire, npc, ho
 const DAY = { ...PRESETS.cajamarca_noon }, R = () => Math.random(), q = () => [0.42, 1, 1.3][G.quality] ?? 1, N = n => Math.max(1, Math.round(n * q()));
 const door = (tag, i) => W.A[tag + '.door'][i];
 const fadeIn = fresh => { if (!fresh) G.ui.fade(false, 1.2); };
+// The gap between the two foremost bearers on the inner pole. Travel there
+// under normal collision resolution, then put both hands on the moving shaft.
+function takePole(p, litter) {
+  const grip = { at: new THREE.Vector3(), effort: 0 };
+  let clip;
+  function reach(dt) {
+    const dx = grip.at.x - p.pos.x, dz = grip.at.z + .52 - p.pos.z;
+    const d = Math.hypot(dx, dz), speed = Math.min(3.7, d * 11);
+    p.vel.set(dx, 0, dz).setLength(speed);
+    p.speed = speed;
+    p.yaw = dampAngle(p.yaw, d > .55 ? Math.atan2(dx, dz) : PI, 15, dt);
+    p.anim.setLocomotion(clip ? 0 : speed);
+  }
+  function release() {
+    if (p.control === reach) { p.control = null; p.stop(); p.anim.setLocomotion(0); }
+    if (clip) { clip.stop(.25); clip = null; }
+  }
+  later(release);
+  return {
+    canPull() {
+      if (p.state !== 'move' || (p.control && p.control !== reach)) { release(); return false; }
+      litter.localToWorld(grip.at.set(1.05, litter.userData.poleY, 4.55));
+      p.control = reach;
+      if (!clip?.active) {
+        if (Math.hypot(grip.at.x - p.pos.x, grip.at.z + .52 - p.pos.z) > .12 || Math.abs(wrapPi(p.yaw - PI)) > .2) return false;
+        clip = p.playRaw('heave', { prop: grip });
+      }
+      return true;
+    },
+    strain(u, held) { grip.effort = u; if (!held) release(); },
+    release,
+  };
+}
 /** where he chose to wait: his lodging, or the hall with the horse (the witnesses disagree) */
 const stand = () => { const hall = G.progress.choices?.caja_stand === 'hall', d = hall ? door('N', 1) : door('P', 0), nx = Math.sin(d.yaw), nz = Math.cos(d.yaw); return { hall, d, nx, nz, in: { x: d.x - nx * 2.6, z: d.z - nz * 2.6 }, out: { x: d.x + nx * 3, z: d.z + nz * 3 }, yaw: d.yaw, tag: hall ? 'N' : 'P' }; };
 /** keep him behind the doors: he asked them to stay out of sight */
@@ -177,12 +210,15 @@ export const REST = [
       // the bearers fall and others take their place, without a cry, over and over
       Z.foot.forEach((m, i) => { m.follow(null); m.moveTo(1 + Math.sin(i * 1.6 + 0.8) * 4.1, Math.cos(i * 1.6 + 0.8) * 4.1, { speed: 4 }); });
       let want = 0, rate = 3; tick(L, dt => { if (Z.over) return false; Z.crowd.lean += (want + 0.02 * Math.sin(G.time * 1.9) - Z.crowd.lean) * Math.min(1, dt * rate); });
+      const hands = takePole(p, lit.g);
       for (let r = 0; r < 3; r++) {
         goal(L, 'Pull the litter down', pole, [], ['', 'Again', 'Again'][r]);
         // Take up the weight quickly, then strain against it. Letting go gives the lords ground.
-        await hold(L, pole, 'Heave', 2.2, { r: 3, onPull(u) {
+        await hold(L, pole, 'Heave', 2.2, { r: 3, canPull: hands.canPull, onPull(u, held) {
+          hands.strain(u, held);
           want = -(0.10 * Math.min(1, u * 6) + (0.18 + r * 0.04) * u);
         } });
+        hands.release();
         L.cam.shake(0.10 + r * 0.03);
         if (r < 2) { lit.relieve(5 + r * 3); G.audio.sfx('hit_shield', { vol: 0.5 }); await L.wait(1.1); want = 0; rate = 1.4; if (r === 1) bark(Z.foot[0], S.barks.storm[2], 2.8); G.ui.setObjective(''); await L.wait(3); rate = 3; }
       }

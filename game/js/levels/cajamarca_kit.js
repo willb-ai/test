@@ -59,17 +59,18 @@ export function goal(L, text, target = null, via = [], sub = '') {
 }
 export const bark = (who, text, dur = 3.2) => { if (!G.ui.busy) G.ui.bark(who, text, dur); };
 /** stay and hold {interact}: resolves when held long enough */
-export function hold(L, target, label, secs, { r = 2.4, onPull } = {}) {
+export function hold(L, target, label, secs, { r = 2.4, onPull, canPull } = {}) {
   let t = 0, done = false; if (auto()) secs = Math.min(secs, 0.3);
   const h = inter(L, target, label, () => { }, { r, once: false });
   if (onPull) h.holdProgress = 0;
   tick(L, dt => {
-    const pulling = L.near === h && G.input.down('interact');
+    const held = L.near === h && G.input.down('interact');
+    const pulling = held && (!canPull || canPull());
     t = Math.max(0, t + (pulling ? dt : -dt * 0.6));
     const u = clamp(t / secs);
     if (onPull) {
       h.holdProgress = u;
-      onPull(u);
+      onPull(u, held);
     } else G.ui.counter?.('caj', t > 0.05 && u < 1 ? { label, value: Math.round(u * 100), max: 100, bar: true } : null);
     if (u >= 1) { done = true; h.remove(); return false; }
   });
