@@ -1,4 +1,5 @@
 ## godot --headless --path godot --fixed-fps 60 --script ../tools/godot_walk.gd
+## Add -- spring (or -- spring powder) to take the bypass both ways.
 ## Run with HOME pointing at a temporary directory. No teleporting between tasks.
 extends SceneTree
 var g
@@ -45,6 +46,7 @@ func run():
 	g.start_level(0,true)
 	await advance(68)
 	island=g.chapter
+	var spring="spring" in OS.get_cmdline_user_args()
 	var flag=not "powder" in OS.get_cmdline_user_args()
 	if flag:
 		await walk(-14.,.24,1.55)
@@ -61,7 +63,26 @@ func run():
 	await advance(20)
 	await walk(-25,12)
 	await walk(0,11)
-	for pt in island.path: await walk(pt.x,pt.z,2. if pt==island.path.back() else .85)
+	if spring:
+		await walk(12.,16.)
+		await walk(20.,30.)
+		await walk(26.,42.9,.6)
+		if not flag:
+			tap(KEY_SPACE)
+			await advance(17)
+		tap(KEY_E)
+		await advance(62)
+		check(g.mode=="choice","cache")
+		tap(KEY_2 if flag else KEY_1)
+		await advance(15)
+		check(g.flags["spring_staff"]==flag,"reach")
+		check(g.flags["spring_stores"]==("carry" if flag else "shared"),"stores")
+		await walk(31.,49.)
+		await walk(37.,60.)
+		await walk(52.,72.)
+		await walk(62.,90.,2.)
+	else:
+		for pt in island.path: await walk(pt.x,pt.z,2. if pt==island.path.back() else .85)
 	await advance(130)
 	key(KEY_D,true)
 	for i in 148:
@@ -73,9 +94,18 @@ func run():
 	tap(KEY_E)
 	await advance(112)
 	check(island.stage>=4,"signal")
-	for i in range(island.path.size()-2,-1,-1):
-		var pt=island.path[i]
-		await walk(pt.x,pt.z)
+	if spring:
+		await walk(52.,72.)
+		await walk(37.,60.)
+		key(KEY_SHIFT,true)
+		await walk(20.,30.)
+		key(KEY_SHIFT,false)
+		check(g.flags.get("spring_run",false),"downhill")
+		await walk(12.,16.)
+	else:
+		for i in range(island.path.size()-2,-1,-1):
+			var pt=island.path[i]
+			await walk(pt.x,pt.z)
 	await walk(5.5,3.1,2.)
 	await advance(18)
 	tap(KEY_E)

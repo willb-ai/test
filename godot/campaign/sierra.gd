@@ -22,6 +22,10 @@ func begin():
 	WATCH.position(g.sky,WATCH.NORTHWEST,.61)
 	g.music("pass")
 	g.note("The high road","October 1532")
+	if g.flags.get("spring_stores")=="carry":
+		# Men provisioned at Gallo have stayed to help the column.
+		g.speed_scale=1.115
+		person("veteran","soldier",-2.04,4.8,.3,"watch")
 	courier = person("runner","inca",.42,10.,-.65)
 	envoy = person("envoy","interpreter",1.26,104.,PI)
 	person("cook","inca",-35.7,52.4,2.4,"kneel")

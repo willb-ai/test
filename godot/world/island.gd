@@ -3,6 +3,12 @@ extends "res://world/land.gd"
 const ROUTE := [Vector2(12,16),Vector2(20,30),Vector2(13,44),Vector2(23,58),Vector2(37,60),Vector2(52,72),Vector2(62,90)]
 const BEACON := Vector2(65,88)
 const SUMMIT := Vector2(62,90)
+const SPRING := Vector2(30.5,44.)
+const POOL_Y := 7.19
+const CACHE := Vector2(26.,43.5)
+
+static func spring_distance(p: Vector2) -> float:
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p,ROUTE[1],ROUTE[4]))
 
 func _ready():
 	begin_land(1527)
@@ -18,6 +24,7 @@ func _ready():
 	field(Rect2i(-164,-84,328,250),_land,beach)
 	_camp()
 	_grove()
+	_ravine()
 	vegetation()
 	# Successively higher ridges flank the western light, leaving the sun clear.
 	ridge(Vector2(-269,-110), 1.06, 196., 48., 36.,371, true)
@@ -34,7 +41,7 @@ func path_dist(p: Vector2) -> float:
 	for i in range(1,ROUTE.size()):
 		var dest := Geometry2D.get_closest_point_to_segment(p,ROUTE[i-1],ROUTE[i])
 		d = minf(d, p.distance_squared_to(dest))
-	return sqrt(d)
+	return minf(sqrt(d),spring_distance(p))
 
 func _land(x:float,z:float) -> Vector4:
 	var d := z-shore(x)
@@ -57,6 +64,13 @@ func _land(x:float,z:float) -> Vector4:
 	var jungle := smoothstep(19.,35.,d+small*4.)*(1.-lookout)
 	var cover := smoothstep(19.,26.,d+n*6.+small*3.)*smoothstep(.95,2.65,track+small*.72)
 	var exposure := 1.-.2*jungle+.12*small
+	# A level basalt shelf carries a spring across the shorter of two trails.
+	if x>13. and x<48. and z>31. and z<57.:
+		var r := ((p-SPRING)*Vector2(.78,1.15)).length()
+		var shore_y := POOL_Y+.145-.455*(1.-smoothstep(1.48,3.11,r+small*.32))
+		land = lerpf(land,shore_y,1.-smoothstep(3.52,12.46,r))
+		cover *= smoothstep(2.6,4.8,r)
+		exposure *= .47+.53*smoothstep(.34,3.54,r)
 	# Ground scorching and soft occlusion beneath the encampment.
 	if x < -5 and x > -38 and z>11 and z<25:
 		for point in [Vector2(-10,16),Vector2(-29,16)]:
@@ -91,7 +105,7 @@ func _grove():
 		var x := rand(-129.,130.)
 		var z := rand(24.,135.)
 		var p := Vector2(x,z)
-		if path_dist(p)<6. or _view(p) or p.distance_to(SUMMIT)<19.: continue
+		if p.distance_to(SPRING)<10. or path_dist(p)<6. or _view(p) or p.distance_to(SUMMIT)<19.: continue
 		var r := rand(.69,1.24)
 		if i%4 == 0:
 			post(place("jungle_thicket"+str(i%7%2),x,z,rand(-PI,PI),r,.2),1.0*r,3.4*r)
@@ -111,7 +125,7 @@ func _grove():
 			var start := rng.randi_range(0,ROUTE.size()-2)
 			p = ROUTE[start].lerp(ROUTE[start+1],rand(.0,1.))+Vector2.from_angle(rand(-PI,PI))*rand(1.9,8.)
 		var d := path_dist(p)
-		if d<1.9 or p.y<22. or p.distance_to(SUMMIT)<10.: continue
+		if p.distance_to(SPRING)<5.56 or d<1.9 or p.y<22. or p.distance_to(SUMMIT)<10.: continue
 		var species := "fern_bush"
 		if d>3. and i%5 == 0: species="heliconia"
 		elif d>4. and i%3 == 1: species="bush"
@@ -135,7 +149,7 @@ func _grove():
 		var x := rand(-82.,102.)
 		var z := rand(27.,117.)
 		var p := Vector2(x,z)
-		if path_dist(p)<4. or p.distance_to(SUMMIT)<9.:continue
+		if p.distance_to(SPRING)<8. or path_dist(p)<4. or p.distance_to(SUMMIT)<9.:continue
 		var r := rand(.58,1.86)
 		post(place("moss_rock"+str(i%2),x,z,rand(-PI,PI),r,.23*r),.89*r,1.06*r)
 	for i in 144:
@@ -151,3 +165,32 @@ func _view(p:Vector2) -> bool:
 	var q := p-SUMMIT
 	# The view across the water to the west and to the approaching sail.
 	return q.x < 5. and q.y < 5. and (absf(q.x*.575-q.y)<20. or absf(q.x)<18.)
+
+func _ravine():
+	# The lip, two outcrops and two standing stones frame the spring from
+	# either direction. The cut between them remains wide enough to sprint.
+	for o in [Vector3(38.1,1.21,43.8),Vector3(35.,.84,40.4),Vector3(39.,.92,48.4),
+			Vector3(23.,.64,47.),Vector3(30.,.46,36.)]:
+		var anchor: float = ground(o.x,o.z)-o.y*.84
+		if o.x>34.:anchor=5.5
+		var p := place("cliff_rock1",o.x,o.z,.14,o.y,ground(o.x,o.z)-anchor)
+		post(p,2.54*o.y,5.9*o.y)
+	for i in 30:
+		var a := TAU*i/30.
+		var pt := SPRING+Vector2(cos(a)*4.3,sin(a)*2.89)
+		if spring_distance(pt)<1.9 or pt.distance_to(CACHE)<2.25:continue
+		var s := rand(.37,1.04)
+		post(place("moss_rock"+str(i%2),pt.x,pt.y,a,s,.24),.86*s,.87*s)
+	for i in 57:
+		var a := TAU*i/57.
+		var pt := SPRING+Vector2(cos(a)*rand(4.7,8.5),sin(a)*rand(3.45,6.22))
+		if spring_distance(pt)<2.1 or pt.distance_to(CACHE)<1.8:continue
+		place(("heliconia" if i%3 else "fern_bush")+str(i%2),pt.x,pt.y,a,rand(.68,1.26),.08)
+	for b in [Vector2(24.1,31.4),Vector2(20.,34.6),Vector2(32.9,57.4),Vector2(36.4,54.)]:
+		var low := place("moss_rock0",b.x,b.y,rand(0.,TAU),.72,.22)
+		post(low,.56,.61)
+		place("rock1",b.x,b.y,.18,.8,-.39)
+		place("rock0",b.x,b.y,.63,.54,-.71)
+	post(place("grave",23.66,43.86,-.34,1.39,.035),.27,1.28)
+	post(place("crate",24.69,42.33,.3,1.,.08),.5,.8)
+	place("coil",25.36,42.22,.4,.9)
