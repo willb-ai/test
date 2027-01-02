@@ -40,7 +40,27 @@ func sierra(i: int,p: Vector3):
 	if spur and (absf(p.z-43.42)<.085 or absf(p.z-66.42)<.085):tap(KEY_SPACE)
 	if i%8==0:tap(KEY_E)
 
+func hold():
+	key(KEY_W,false)
+	key(KEY_SHIFT,false)
+	var f=c.fight
+	# Deliberately lose the first exchange on the rush route. The local
+	# checkpoint must allow a rematch without riding up the pass again.
+	if scenario=="rush" and f.attempts==0:return
+	if f.action:return
+	for enemy in f.foes:
+		if enemy.phase=="wind" and enemy.left<.22:
+			if scenario=="rush" and not f.sidesteps:tap(KEY_SPACE)
+			else:tap(KEY_K)
+			return
+		if scenario=="rush" and enemy.phase=="open":
+			tap(KEY_J)
+			return
+
 func vilcaconga(i: int,p: Vector3):
+	if c.stage==8:
+		hold()
+		return
 	if c.stage<2:forward(0.,53.)
 	else:
 		key(KEY_W,true)
@@ -79,7 +99,7 @@ func run():
 	await g.start_level(indexed[scenario],true)
 	c=g.chapter
 	var reached := false
-	for i in 3800:
+	for i in (4400 if scenario=="escape" else 3800):
 		await physics_frame
 		if g.mode=="loading":
 			reached=c.stage==6
@@ -100,6 +120,11 @@ func run():
 	if scenario=="spur":reached=reached and g.flags.get("relay",false) and g.flags.get("believed",false)
 	if scenario=="sierra":reached=reached and g.flags.get("maize",false)
 	if indexed[scenario]==6:reached=reached and g.flags.get("rescue",false)==(scenario=="vilcaconga")
+	if scenario=="vilcaconga":
+		reached=reached and g.flags.get("pass_held")=="relief" and g.flags.get("pass_parries")==3
+	if scenario=="rush":
+		reached=reached and g.flags.get("pass_retries")==1 and g.flags.get("pass_held")=="routed"
+		reached=reached and g.flags.get("pass_cuts")==2 and g.flags.get("pass_dodges")==1
 	if indexed[scenario]==7:reached=reached and g.flags.get("unseen",false)==(scenario=="shadow")
 	if scenario=="escape":reached=reached and not g.flags.get("caught",true)
 	print("PASS " if reached else "FAIL ",scenario," ",g.player.position," ",g.flags)

@@ -19,6 +19,8 @@ var sight := false
 var approach := false
 var reply := false
 var reserve := false
+var fight
+const HOLD=preload("res://combat/hold.gd")
 
 func begin():
 	ground_source = ANDES.new()
@@ -45,7 +47,7 @@ func begin():
 	person("guard","soldier",2.,159.,.6,"watch")
 	person("hurt","sailor",-.64,158.7,2.24,"kneel")
 	_horse(-4.32,157.,.75)
-	_horse(2.93,161.,-.45)
+	_horse(5.23,158.,-.45)
 	for i in 14:
 		var x := (i-7)*3.32
 		person("sentry"+str(i),"inca",x,181.+sin(i*4.)*4.,PI+sin(i)*.28,"watch")
@@ -216,10 +218,23 @@ func _road(dt: float,use: bool):
 			mount.motion(0.)
 			g.player.velocity=Vector3.ZERO
 			g.talk([["Soto","Half the men thought you were the Inca with a stolen trumpet."],
-				["Pizarro","And you?"],["Soto","I said it was too badly played."]])
-			change(6)
+				["Pizarro","And you?"],["Soto","I said it was too badly played."],
+				["Soto","Two men coming down the slope. Give me time to get the wounded clear."]])
+			change(7)
 			return
 	_ride(dt,control)
+
+func _hold():
+	rider.visible=false
+	g.player.visible=true
+	g.spawn_at(at(0.,164.),0.)
+	g.music("drums")
+	g.score.effect("scrape",-8.)
+	g.fade(0.,.41)
+	fight=HOLD.new()
+	add_child(fight)
+	fight.begin(self,[cast.sentry7,cast.sentry6],Rect2(-4.8,163.,9.6,11.),picked)
+	change(8)
 
 func _nightfall(dt: float):
 	rail_time+=dt
@@ -256,12 +271,30 @@ func step(dt: float,use: bool):
 			if rail_time<5.:
 				_nightfall(dt)
 			_road(dt,use)
+		7:
+			if timer<=dt:g.fade(1.,.27)
+			if timer>.30:_hold()
+		8:
+			if fight.tick(dt):
+				g.flags["pass_held"]=fight.won
+				g.flags["pass_parries"]=fight.parries
+				g.flags["pass_cuts"]=fight.cuts
+				g.flags["pass_dodges"]=fight.sidesteps
+				g.flags["pass_retries"]=fight.attempts
+				change(6)
 		6:
 			if not reserve:
 				reserve=true
 				g.music("lament")
 				g.note("Dawn","9 November 1533")
-				if picked:line("Wounded rider","Captain, save me a place at that fire.")
+				if fight.won=="relief":line("Soto","That trumpet I know. Almagro’s here.")
+				elif picked:line("Wounded rider","Captain, save me a place at that fire.")
+				else:line("Soto","They’re pulling back up the slope.")
+			var t:=smoothstep(0.,4.6,timer)
+			g.cam.position=g.cam.position.lerp(p+Vector3(3.8,2.9,-6.7),dt*1.6)
+			g.cam.look_at(g.cam.position+(-g.cam.basis.z).lerp((p+Vector3.UP*(1.1+t*3.)+Vector3.BACK*4.-g.cam.position).normalized(),dt*2.))
+			fight.light.light_energy=4.28*(1.-t)
+			fight.rim.light_energy=6.35*(1.-t)
 			WATCH.between(g.sky,"night","mist",timer/5.,MOON)
 			ground_source.watch.set_shader_parameter("ignition",1.-smoothstep(.0,4.,timer))
 			for i in 14:
