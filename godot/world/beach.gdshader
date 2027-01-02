@@ -3,6 +3,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://sea/swell.gdshaderinc"
 uniform float sea_time;
+uniform vec4 furrow;
+uniform bool second_line=false;
 uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D damp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ripples : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -57,11 +59,23 @@ void fragment() {
 	float fine=(1.-smoothstep(.025,.165,length(fwidth(grain))))*(1.-greenery);
 	c *= 1.+.047*fine*comb;
 	c *= 1.-.155*swash;
+	float rim=0.;
+	if (furrow.w>0. && p.y>4.8 && p.y<9.3) {
+		vec4 line=(second_line && p.y<6.)?vec4(1.8,5.1,1.,3.):furrow;
+		float along=(p.x-line.x)*line.z;
+		float delta=p.y-line.y+.013*sin(4.*along)+.005*sin(14.*along)+.016*patchiness;
+		float cut=length(vec2(max(-along,along-line.w),delta)*vec2(step(0.,max(-along,along-line.w)),1.));
+		float bead=.05+(.45-beach.g)*.027+.007*sin(55.*along);
+		float split=1.-smoothstep(bead*.38,bead,cut);
+		float lip=1.-smoothstep(.0,.046,abs(cut-bead));
+		rim=lip*sign(delta);
+		c*=1.+.29*lip-.81*split;
+	}
 	ALBEDO = c * splat.g * .86;
 	ROUGHNESS = mix(.89,.21,wet);
 	SPECULAR = .21+.20*wet;
 	vec2 n = texture(ripples,p*.14+patchiness*.031).rg*2.0-1.0;
 	// Keep the mirror in the last few inches broken by the sand underneath.
-	vec3 perturb = vec3(n.x,0.,n.y);
+	vec3 perturb = vec3(n.x,0.,n.y+rim*35.);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*perturb*mix(.015,.084,wet));
 }

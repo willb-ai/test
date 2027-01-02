@@ -17,7 +17,7 @@ var ship
 var people: Array = []
 var trail_index := 0
 var path := []
-var furrow := MultiMesh.new()
+var scrape := CPUParticles3D.new()
 var boarded := {}
 var settling := {}
 var pennon
@@ -84,6 +84,7 @@ func begin():
 	strand=preload("res://world/strand.gd").new()
 	add_child(strand)
 	strand.setup(self)
+	add_child(preload("res://world/traces.gd").new())
 	g.hero.rig.skeleton_updated.connect(_grip)
 
 func _grip():
@@ -247,12 +248,11 @@ func step(dt: float,use: bool):
 			for i in people.size(): walk(people[i],_rank(i),2.9,dt)
 			var edge=at(lead_x,CUT+.6)
 			g.locked=true
-			g.hero.motion(3.25)
+			g.hero.motion(3.85)
 			face(g.hero,edge-g.player.position,dt)
 			g.player.position=g.player.position.move_toward(edge,dt*3.85)
 			if g.player.position.distance_to(edge)<.06:
 				g.hero.draw_line(side,false)
-				g.hero.rotation.y=side*PI*.5
 				g.custom_camera=true
 				change(10)
 		10: _cut(dt,use)
@@ -436,31 +436,41 @@ func _cut(dt:float,use:bool):
 	var target=at((lead_x+side*swath)*.62,CUT-1.,1.05)
 	g.cam.position=g.cam.position.lerp(target+Vector3(3.65,1.07,8.2),1.-exp(-dt*5.))
 	g.cam.look_at(target)
-	if not furrow.mesh:
-		var b=BoxMesh.new()
-		b.size=Vector3(.12,.025,.079)
-		var mat=StandardMaterial3D.new()
-		mat.albedo_color=Color("442719")
-		b.material=mat
-		furrow.transform_format=MultiMesh.TRANSFORM_3D
-		furrow.mesh=b
-		furrow.instance_count=111
-		furrow.visible_instance_count=0
-		for i in 111:
-			furrow.set_instance_transform(i,Transform3D(Basis.IDENTITY,at(lead_x+side*i*.1,CUT+.018*sin(.5*i),.011)))
-		var mark=MultiMeshInstance3D.new()
-		mark.multimesh=furrow
-		add_child(mark)
+	if not scrape.mesh:
+		# Dirt thrown from the actual moving point. Leave the line cut into
+		# the sand material even when the blade is sheathed.
+		var chip=SphereMesh.new()
+		chip.radius=.009
+		chip.height=.017
+		chip.radial_segments=5
+		chip.rings=2
+		var earth=StandardMaterial3D.new()
+		earth.albedo_color=Color("b4885b")
+		chip.material=earth
+		scrape.mesh=chip
+		scrape.amount=42
+		scrape.lifetime=.31
+		scrape.emitting=false
+		scrape.direction=Vector3(-side,.65,-.24)
+		scrape.initial_velocity_min=.47
+		scrape.initial_velocity_max=1.55
+		scrape.spread=32
+		scrape.gravity=Vector3.DOWN*6.3
+		scrape.local_coords=false
+		add_child(scrape)
 	g.prompt("Hold to cut the sand")
 	var moving=timer>.36 and (use or Input.is_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D))
 	g.hero.draw_line(side,moving)
+	scrape.emitting=moving
 	if moving:
 		var old=swath
 		swath=minf(11.,swath+dt*3.6)
 		g.player.position=at(lead_x+side*swath,CUT+.6)
-		furrow.visible_instance_count=1+floori(swath*10.)
+		scrape.position=at(lead_x+side*swath,CUT,.025)
+		ground_source.beach.set_shader_parameter("furrow",Vector4(lead_x,CUT,side,swath))
 		if floori(old)!=floori(swath): g.score.effect("step",-17)
 	if swath>=10.99:
+		scrape.emitting=false
 		g.locked=false
 		g.custom_camera=false
 		g.yaw=0.
@@ -493,15 +503,7 @@ func _cross(dt:float,use:bool):
 		g.hero.motion(1.6)
 		change(13)
 	elif offer(at(q.x,5.1),"Draw the line behind him",use,1.25):
-		var extra=MeshInstance3D.new()
-		var groove=BoxMesh.new()
-		groove.size=Vector3(3.,.028,.082)
-		extra.mesh=groove
-		var dirt=StandardMaterial3D.new()
-		dirt.albedo_color=Color("532919")
-		extra.material_override=dirt
-		add_child(extra)
-		extra.position=at(q.x,5.1,.018)
+		ground_source.beach.set_shader_parameter("second_line",true)
 		g.sfx("steel")
 		g.flags["jaren"]="line"
 		_leave()
