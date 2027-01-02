@@ -2,7 +2,35 @@
 
 Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The owner authorized the source on the public branch and requested that the compiled Mac app stay private.
 
-## Godot 0.3 · native Mac playtest
+## Godot 0.4 · Apple Silicon playtest
+
+The private archive is `168-Godot-0.4.zip` (game revision `79b5488`, Godot 4.7.2). Extract the archive and open **168 God Gold and Glory.app**. The engine is included. **Begin** starts a new playthrough. Use **Chapters** to revisit unlocked scenes. This build keeps the original title art. No Three.js files changed.
+
+### What to try
+
+- Press **J** while Candia offers a practice pass on the beach. Watch the downswing. **K** or right click parries, **J** or left click cuts, and **Space** with a direction sidesteps. You can walk away from the invitation and head straight for the flag.
+- The speech determines who steps forward first. Volunteers cross over several seconds, and a fast rescue leaves the others to finish crossing in their own time. After taking Jarén’s shoulder, hold **W** to walk and steer with **A / D**. You can still draw a second line behind him. Watch the departing boat from the fire.
+- Turn around at the beginning of the high road. The rear mountain mesh used to run through the start of the road and catch character shadows. The replacement ranges stand outside the camera corridor. Curved grasses, exposed strata, snow, the processional road and watchfires give the long view its depth. Pan with **A / D** on the pass.
+- The ride to the baths responds to your pace. In the square, go straight through the guard or go wide behind the horses. At Vilcaconga, defend Soto by holding out with parries or forcing both attackers back. Failure retries the encounter.
+- An arc over the pass precedes the three turning wheels and six-winged figures above Cuzco. The scene leaves silence between the accounts and the full reveal.
+- Reworked the lead meshes, faces, standing animations, armour and clothing for the cast. The captain’s footfalls now follow his ankles. Beach wash, dry ground, broken stone, paving and grass have separate sets of sounds, with harness movement and heavier landings.
+
+### Release checks and limits
+
+The archive is an ad hoc signed arm64 build without Apple notarization. Testing used Godot on Linux and the game pack extracted from the Mac export. All 30 automated routes passed on a clean run, including 187 menu assertions. Render checks included the same reverse camera in 0.3 and 0.4, the opening, the direct route through the square, the pass and the celestial sequence. The gallery mixes development captures and captures from the Mac pack. The ZIP passed unpacking and download checks in local Chromium. The private link requires the cloud workspace to remain available.
+
+The rig and some faces are shared. Extreme poses can still overlap clothing. Melee uses timing, reach and facing, so contacts can miss exact visual alignment. Combat runs in designated encounters. This is still a compact campaign. A human pacing pass, first launch, speakers, sustained frame rate and battery use on the target MacBook Air remain unverified.
+
+To reproduce locally, use the export requirements at the top of `tools/godot_export.sh`. Keep both output archives outside the repository.
+
+```sh
+bash tools/godot_export.sh /tmp/168-build
+python3 tools/godot_apple.py /tmp/168-build/168-Mac.zip /tmp/168-Godot-0.4.zip
+unzip -p /tmp/168-Godot-0.4.zip '*.pck' > /tmp/168-build/Mac.pck
+bash tools/godot_playtest.sh /tmp/168-build/Mac.pck
+```
+
+## Archive · Godot 0.3 · native Mac playtest
 
 The Apple Silicon archive is `168-Godot-0.3.zip` (game revision `ba2d1b0`). Extract it and open **168 God Gold and Glory.app**. It includes the engine. A new game begins standing on the beach with Ruiz and a flag caught in the surf. The pilot’s scale appears after the chapter title clears.
 
