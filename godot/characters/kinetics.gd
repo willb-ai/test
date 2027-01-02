@@ -144,7 +144,8 @@ func posture(actor,delta: float):
 		bend("upperArmL",Vector3(-.33,.02,.87)*pick)
 		bend("skirtF",Vector3(-1.55*pick,0.,0.))
 		bend("skirtB",Vector3(-.48*pick,0.,0.))
-		bend("cloak1",Vector3(-.69*pick,0.,0.))
+		bend("cloak1",Vector3(.18*pick,0.,0.))
+		bend("cloak2",Vector3(-.93*pick,0.,0.))
 	footing(0,moving,left,up,crouch+absf(twist))
 	footing(1,moving,right,up,crouch+absf(twist))
 
