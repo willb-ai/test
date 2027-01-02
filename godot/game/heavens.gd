@@ -32,14 +32,14 @@ func _ready():
 	environment.fog_enabled = true
 	environment.fog_light_energy = 1.0
 	environment.fog_sky_affect = .03
-	environment.fog_sun_scatter = .22
-	environment.fog_aerial_perspective = .6
+	environment.fog_sun_scatter = .09
+	environment.fog_aerial_perspective = .08
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 63
 	sun.directional_shadow_split_1 = .18
-	sun.shadow_bias = .045
-	sun.shadow_normal_bias = 1.03
+	sun.shadow_bias = .19
+	sun.shadow_normal_bias = 1.68
 	add_child(sun)
 	set_mood("sunset")
 

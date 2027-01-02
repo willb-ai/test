@@ -1,0 +1,97 @@
+## godot --headless --path godot --fixed-fps 60 --script ../tools/godot_walk.gd
+## Run with HOME pointing at a temporary directory. No teleporting between tasks.
+extends SceneTree
+var g
+var island
+var frames:=0
+var failed:=false
+
+func _initialize():
+	run.call_deferred()
+func check(ok,label):
+	if not ok:
+		print("FAIL ",label," stage=",island.stage," pos=",g.player.position," mode=",g.mode," prompt=",g.action_text)
+		failed=true
+		quit(1)
+func key(k,down):
+	var e=InputEventKey.new()
+	e.keycode=k
+	e.physical_keycode=k
+	e.pressed=down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+func tap(k):
+	key(k,true)
+	key(k,false)
+func advance(n):
+	for i in n:
+		frames+=1
+		await physics_frame
+func walk(x:float,z:float,r:=.85):
+	key(KEY_W,true)
+	for i in 850:
+		var off=Vector2(x-g.player.position.x,z-g.player.position.z)
+		if off.length()<r: break
+		g.yaw=atan2(off.x,off.y)
+		g.focus_time=0.
+		await advance(1)
+	key(KEY_W,false)
+	print("walk ",g.player.position," to ",x,"/",z," stage ",island.stage," t=",frames/60.)
+	check(Vector2(x-g.player.position.x,z-g.player.position.z).length()<r+.1,"walk")
+func run():
+	g=load("res://game/main.tscn").instantiate()
+	root.add_child(g)
+	await advance(16)
+	g.start_level(0,true)
+	await advance(68)
+	island=g.chapter
+	await walk(-30.7,17.,1.6)
+	await advance(20)
+	tap(KEY_E)
+	await advance(12)
+	check(g.mode=="choice","ration")
+	tap(KEY_1)
+	await advance(20)
+	await walk(-25,12)
+	await walk(0,11)
+	for pt in island.path: await walk(pt.x,pt.z)
+	await advance(300)
+	tap(KEY_E)
+	await advance(100)
+	check(island.stage>=4,"signal")
+	for i in range(island.path.size()-2,-1,-1):
+		var pt=island.path[i]
+		await walk(pt.x,pt.z)
+	await walk(5.5,3.1,2.)
+	await advance(18)
+	tap(KEY_E)
+	await advance(20)
+	for i in 3:
+		tap(KEY_E)
+		await advance(25)
+	check(g.mode=="choice","Tafur")
+	tap(KEY_2)
+	await advance(15)
+	await walk(2,9)
+	await advance(24)
+	tap(KEY_E)
+	await advance(125)
+	check(island.stage==10,"Sword")
+	key(KEY_E,true)
+	await advance(240)
+	key(KEY_E,false)
+	check(island.stage==11,"Cut")
+	await walk(0,11.3)
+	await advance(650)
+	await walk(3.3,8.,1.)
+	await advance(10)
+	tap(KEY_E)
+	await advance(320)
+	check(island.stage==14,"Jarén")
+	await walk(-9.,14.,2.0)
+	await advance(220)
+	tap(KEY_E)
+	await advance(10)
+	check(island.stage==15,"Fire")
+	print("Gallo walked from landing to fire, ",frames/60.0," s")
+	quit(1 if failed else 0)
