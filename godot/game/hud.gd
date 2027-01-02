@@ -172,6 +172,6 @@ func _draw():
 			var x=cx-s*.5-21
 			draw_rect(Rect2(x-14,y-33,s+78,47),Color("130c13cb"))
 			draw_rect(Rect2(x,y-24,29,29),PAPER)
-			draw_string(BOOK,Vector2(x+9,y-2),"E",HORIZONTAL_ALIGNMENT_LEFT,-1,21,INK)
+			draw_string(BOOK,Vector2(x+14.5-BOOK.get_string_size(g.action_key,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x*.5,y-2),g.action_key,HORIZONTAL_ALIGNMENT_LEFT,-1,21,INK)
 			text(BOOK,g.action_text,x+43,y,25)
 	if g.veil>0: draw_rect(Rect2(0,0,w,h),Color(.019,.009,.018,g.veil))

@@ -51,6 +51,17 @@ var dismounted:={}
 var waiting:={}
 var rolled := false
 var called := false
+var drill
+var practised := false
+var lead := 0
+var crossing_order := []
+var across := {}
+var shoulder_speed := 0.
+var shoulder_heading := 0.
+var parting := false
+const BREAKS := [.62,2.86,3.61,4.83,5.43,5.94,6.87,7.21,7.98,8.63,9.19,9.88]
+const YARD := Rect2(-12.5,4.5,7.2,9.)
+
 
 func begin():
 	ground_source=Island.new()
@@ -69,7 +80,7 @@ func begin():
 	g._lens(.016,true)
 	molina=person("molina","molina",-31.4,18.25,2.39,"kneel")
 	guide=person("ruiz","ruiz",-15,10,1.8,"watch")
-	person("candia","candia",-17,17,2.34,"rest")
+	person("candia","candia",-10.8,11.85,2.34,"watch")
 	person("sick","sailor",-24.5,18.7,3.08,"wounded")
 	person("mate","guard",-11.65,15.8,1.65,"kneel")
 	lookout=person("watch","sailor",63.5,86.8,-2.8,"watch")
@@ -117,10 +128,46 @@ func drift(dt):
 	if boat: boat.position.z=move_toward(boat.position.z,-1.8,dt*4.1)
 	if stage<=6:_landing(dt)
 
+# Candia is already in the scene. Play to a single clean touch on the
+# open sand, then return to the same instant in the rescue.
+func _lesson(dt:float,p:Vector3) -> bool:
+	if drill:
+		if drill.tick(dt):
+			drill.free()
+			drill=null
+			practised=true
+			g.flags["practice"]=true
+			g.locked=false
+			g.custom_camera=false
+			g.hero.motion(0.)
+			g.cam.fov=55.
+			cast.candia.play("rest")
+			g.aim(recovery.grip())
+			line("Candia","Good. Now look out to sea, past the flag.")
+		return true
+	if rescued or practised or not YARD.has_point(Vector2(p.x,p.z)):return false
+	if not near(cast.candia.position,4.45):return false
+	if not Input.is_physical_key_pressed(KEY_J):
+		g.prompt("Spar with Candia", "J")
+		return false
+	g.locked=true
+	g.custom_camera=true
+	g.player.velocity=Vector3.ZERO
+	g.words=""
+	g.queue.clear()
+	g.note_time=0.
+	g.focus_time=0.
+	drill=preload("res://combat/hold.gd").new()
+	drill.drill=true
+	add_child(drill)
+	drill.begin(self,[cast.candia],YARD,false)
+	return true
+
 func step(dt: float,use: bool):
 	var p:Vector3=g.player.position
 	ground_source.beach.set_shader_parameter("sea_time",sea.clock)
 	if recovery.update(dt):return
+	if stage==0 and _lesson(dt,p):return
 	if elapsed>3.:g.follow_dist=move_toward(g.follow_dist,5.4,dt*.81)
 	var dist=minf(p.distance_to(at(-29,16)),p.distance_to(at(-10,16)))
 	if g.score.active.has("fire"):
@@ -281,10 +328,7 @@ func step(dt: float,use: bool):
 				g.player.position=at(step_pos.x,step_pos.z)
 				g.hero.motion(pace)
 			if g.player.position.z>CUT+1.85:
-				g.locked=false
-				g.aim(at(0,5.6,1.))
-				g.music("shore")
-				change(12)
+				_pledge()
 		12: _cross(dt,use)
 		13: _lift(dt)
 		14: _depart(dt,use)
@@ -485,31 +529,78 @@ func _cut(dt:float):
 			line("Pizarro","No man owes me his life. Choose for yourselves.")
 		change(11)
 
-func _volunteers(dt:float):
-	crossing_time+=dt
-	# The first volunteer depends on the speech. Two staggered ranks
-	# keep their own lanes, leaving a clear path to the wounded man.
-	var willing:bool=g.flags.get("speech",1)==1
-	for i in 12:
-		var order:=i if willing else (i+10)%12
-		if crossing_time<order*.074+(.04 if willing else .32):continue
-		var a=people[i]
-		var x:=_rank(i).x
-		var z:=12.5+1.6*floori(i/7.)+.32*sin(1.6*i)
-		if walk(a,at(x,z),2.35+.21*(i%4)+.55*floori(i/7.),dt):
-			face(a,at(x,CUT),dt)
+func _pledge():
+	# One man breaks ranks. The men who knew him follow first. The
+	# wounded man makes his own attempt while the rear rank hesitates.
+	lead=1 if g.flags.get("speech",1)==1 else 2
+	crossing_order=[lead,0,3-lead,4,7,5,3,8,6,10,9,11]
+	g.flags["first_across"]=CAST[lead]
+	g.locked=true
+	g.custom_camera=true
+	g.hero.motion(0.)
+	g.player.velocity=Vector3.ZERO
+	face(g.hero,people[lead].position)
+	g.note_time=0.
+	g.music("silence")
+	change(12)
 
+func _volunteers(dt:float):
+	var last:=crossing_time
+	crossing_time+=dt
+	if last<.62 and crossing_time>=.62:
+		if lead==1:line("Candia","I’ve walked this far with you. Make room.")
+		else:line("Molina","Who’s to cook for you if I go home?")
+	if last<2.86 and crossing_time>=2.86:g.music("shore")
+	for order in crossing_order.size():
+		var i:int=crossing_order[order]
+		if i in across:continue
+		var a=people[i]
+		if crossing_time<BREAKS[order]:
+			if crossing_time>BREAKS[order]-.87:
+				face(a,people[lead].position if order else g.player.position,dt)
+				a.play("watch")
+			continue
+		var x:=_rank(i).x
+		# Open an aisle for the man leaning on Pizarro's shoulder.
+		if x>1. and x<4.:x+=1.78
+		elif x>=4.:x+=1.45
+		var z:=12.45+1.68*floori(i/7.)+.33*sin(1.6*i)
+		var speed:=1.45+.12*(i%4)+.22*floori(i/7.)
+		var old:float=a.position.z
+		if walk(a,at(x,z),speed,dt):
+			face(a,at(3.3,CUT))
+			a.play(["watch","rest","idle"][i%3])
+			across[i]=true
+		elif old<CUT and a.position.z>=CUT:
+			g.score._take("dust",5,-12. if order==0 else -21.)
 
 func _cross(dt:float,use:bool):
 	_volunteers(dt)
+	if g.custom_camera:
+		var a=people[lead]
+		var f:=smoothstep(.0,3.45,timer)
+		var focus:Vector3=a.position+Vector3.UP*1.11
+		# The first man crosses the furrow in the foreground. The rest
+		# of the company remains visible behind him, against the sea.
+		g.cam.position=at(_rank(lead).x-2.2-f*1.8,12.16+f*1.66,1.25+f*.76)
+		g.cam.look_at(focus.lerp(at(0,7.,1.15),.14+.26*f))
+		g.cam.fov=40.+f*12.
+		if timer<3.45 and not (use and timer>1.):return
+		g.locked=false
+		g.custom_camera=false
+		g.cam.fov=55.
+		g.yaw=atan2(3.3-g.player.position.x,7.6-g.player.position.z)
+		g.pitch=.18
+		g.focus_time=0.
+		g.aim(at(3.3,7.6,1.))
 	var jar=people[12]
-	if timer<.45:return
+	if timer<3.5:return
 	var q=at(3.3,8.)
 	if not holds and not walk(jar,q,1.94,dt):return
 	jar.play("wounded")
 	if not holds:
 		g.aim(jar.position)
-		line("Jarén","Captain! I want to come, but my leg won’t hold me.")
+		line("Jarén","My leg, Captain. Lend me your shoulder.")
 		holds=true
 	# Both radii overlap at the far edge. Give the smaller target priority,
 	# including on the frame the player taps the prompt.
@@ -526,8 +617,11 @@ func _cross(dt:float,use:bool):
 		partner=jar.position
 		g.player.velocity=Vector3.ZERO
 		g.hero.motion(1.6)
+		g.yaw=0.
+		g.pitch=.23
+		g.focus_time=0.
 		change(13)
-	elif timer>7. and not reminded and not near(jar.position,2.6):
+	elif timer>9.5 and not reminded and not near(jar.position,2.6):
 		g.note("Jarén","Help him across or draw a new line behind him.")
 		g.aim(jar.position)
 		reminded=true
@@ -545,13 +639,25 @@ func _lift(dt: float):
 		g.player.position=at(q.x,q.z)
 		a.rotation.y=lerp_angle(a.rotation.y,0.,clampf(dt*9,0,1))
 		return
-	var u=clampf((timer-.78)/2.36,0.,1.)
-	var d=3.75*smoothstep(0.,1.,u)
+	# The captain bears his weight. Stop with him or steer across the
+	# furrow, keeping the shoulder offset fixed through the turn.
+	var forward:=Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var steer:=float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
+	shoulder_speed=move_toward(shoulder_speed,1.28 if forward else 0.,dt*3.5)
+	shoulder_heading=lerp_angle(shoulder_heading,steer*.52,1.-exp(-dt*4.))
+	var frame:=Basis(Vector3.UP,shoulder_heading)
+	partner+=frame.z*shoulder_speed*dt
+	partner.x=clampf(partner.x,2.55,4.08)
 	g.hero.play("shoulder_help")
 	a.play("shoulder_lean")
-	g.player.position=at(from.x,from.z+d)
-	a.position=at(partner.x,partner.z+d)
-	if u>=1.:
+	for actor in [g.hero,a]:
+		actor.rotation.y=shoulder_heading
+		actor.player.speed_scale=shoulder_speed/1.28
+	var shoulder:=partner+frame*Vector3(-.47,0,.05)
+	g.player.position=at(shoulder.x,shoulder.z)
+	a.position=at(partner.x,partner.z)
+	if not forward:g.prompt("Walk him across   ·   A / D to steer","W")
+	if partner.z>CUT+2.2:
 		a.play("kneel")
 		g.hero.play("idle")
 		g.locked=false
@@ -559,15 +665,21 @@ func _lift(dt: float):
 		_leave()
 
 func _leave():
-	for a in people:a.motion(0.)
-	line("Ruiz","Thirteen men. I’ll bring a ship back for you, Captain.")
 	g.note("The Thirteen","Join the men at the fire above the beach.")
-	g.music("lament")
 	g.aim(at(-10,16))
-	g.score.effect("horn",-16)
 	change(14)
 
 func _depart(dt:float,use:bool):
+	_volunteers(dt)
+	# A quick rescue never cancels the last men's walk or sends anyone
+	# directly from the wrong side of the line to the fire.
+	if across.size()==12 and not parting:
+		parting=true
+		line("Ruiz","Thirteen. I’ll take that number back to Panamá.")
+		g.music("lament")
+		g.score.effect("horn",-17)
+		timer=0.
+	if not parting:return
 	var oars=boat.get_node("Oars")
 	for a in [captain,guide]:
 		var slot:=0 if a==captain else 1
@@ -590,14 +702,14 @@ func _depart(dt:float,use:bool):
 		boat.position.z-=dt*2.3
 		ship.position.z-=dt*4.
 	for i in range(1,13):
-		if timer>i*.115:
+		if timer>i*.22:
 			var a=people[i]
 			if i in settling or walk(a,ring[(i+9)%12],1.28 if i==12 else 2.1+sin(i)*.24,dt):
 				settling[i]=true
 				face(a,at(-10,16),dt)
 				if i%3==1: a.play("kneel")
 			elif i==12: a.play("limp")
-	if offer(at(-10,16),"Keep watch by the fire",use,4.8):
+	if timer>1. and offer(at(-10,16),"Keep watch by the fire",use,4.8):
 		g.locked=true
 		g.hero.play("kneel")
 		change(15)

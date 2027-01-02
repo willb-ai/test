@@ -38,6 +38,7 @@ var card := ""
 var subtitle := ""
 var note_time := 0.0
 var action_text := ""
+var action_key := "E"
 var answers := []
 var question := ""
 var callback: Callable
@@ -179,7 +180,9 @@ func person(model: String,cloak := false):
 func light(key: String): sky.set_mood(key)
 func music(key: String): score.mix("score",key,-12.0)
 func sfx(key: String): score.effect(key,-13 if key in ["step","splash"] else -6)
-func prompt(label: String): action_text=label
+func prompt(label: String,key: String="E"):
+	action_text=label
+	action_key=key
 func note(title: String,detail: String=""):
 	card=title
 	subtitle=detail
