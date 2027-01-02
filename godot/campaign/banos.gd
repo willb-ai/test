@@ -37,7 +37,10 @@ func _mount(model: String,x: float,z: float):
 	return h
 
 func begin():
-	g.light("sunset")
+	g.light("gold")
+	g.sky.sky_mat.set_shader_parameter("sunset",1.)
+	g.sky.environment.ambient_light_color=Color("aba4a6")
+	g.sky.sun.light_energy=1.67
 	g.music("pass")
 	# Turn the setting sun into the notch at the head of the causeway.
 	var west := Vector3(-.091,.175,-.981).normalized()
@@ -50,6 +53,7 @@ func begin():
 	g.player.visible = false
 	ground_source = BATHS.new()
 	add_child(ground_source)
+	_court_dress()
 	horse = _mount("soto",0.,116.)
 	rider = horse.saddle().get_child(0)
 	wings = [_mount("interpreter",-2.32,122.1),_mount("guard",2.45,123.7)]
@@ -65,23 +69,61 @@ func begin():
 		noble.position.y += .39
 	g.player.position = horse.position
 	g.note("The royal baths","Hernando de Soto    ·    15 November 1532")
-	line("Pizarro","Soto, invite him to supper. Count his men.")
+	line("Pizarro","Invite Atahualpa to supper, Soto. Count his men.")
 	_lens(0.)
+
+func _court_dress():
+	# Reuse the city loom. The screens descend from the last ceiling beam,
+	# with enough room between the tassels and the seat for a crosswind.
+	var cloth:=preload("res://city/loom.gd").new()
+	add_child(cloth)
+	for i in range(-2,3):
+		var hook:=Transform3D(Basis.IDENTITY,Vector3(i*1.91,6.92,-84.28))
+		cloth.hang(hook.scaled_local(Vector3(1.78,1.59-.11*absf(i),.74)),i!=0)
+	for side in [-1.,1.]:
+		var gate:=Transform3D(Basis.IDENTITY,Vector3(side*7.,11.51,-27.62))
+		cloth.hang(gate.scaled_local(Vector3(2.18,2.57,1.)))
+	cloth.assemble()
+	var fill:=OmniLight3D.new()
+	fill.position=Vector3(-.84,4.62,-80.47)
+	fill.omni_range=5.1
+	fill.light_energy=1.19
+	fill.light_color=Color("ffe4bf")
+	fill.light_specular=.28
+	add_child(fill)
 
 func _lens(dt: float):
 	var p: Vector3 = horse.position
-	var swing := smoothstep(.0,12.,elapsed)
-	var side := lerpf(.41,.83,swing)
-	if stage==3:side = .91
-	var bob := .042*minf(speed/4.,1.)*sin(beats*TAU)
+	var bob := .033*minf(speed/4.,1.)*sin(beats*TAU)
 	var arch := 1.-smoothstep(6.,23.,absf(p.z-BATHS.STREAM))
+	# Let the reins set the pace. All three are tiny against the pass.
+	# Descend into the saddle in time to read the water and steer.
+	var hill := smoothstep(89.,116.,p.z)
+	var moving := smoothstep(0.,7.,elapsed)
+	var side := lerpf(.55,.91,moving)
 	var eye := Vector3(p.x*.74+side,p.y+3.38+bob+arch*.72,p.z+5.05)
+	var focus := p+Vector3(0.,2.42,-7.4)
+	var lens := lerpf(53.,61.,speed/15.)
+	if stage==0:
+		eye=eye.lerp(p+Vector3(-5.1+2.3*moving,6.95,16.2),hill)
+		focus=focus.lerp(p+Vector3(0.,3.2,-11.),hill)
+		lens=lerpf(lens,47.,hill)
+		# Rise between the spears, then compress the length of the avenue
+		# between rider and gate. The charge keeps its own stable framing.
+		var ranks:=smoothstep(-13.,14.,p.z)*(1.-smoothstep(28.,54.,p.z))
+		eye+=Vector3(-1.05,7.1,12.4)*ranks
+		focus+=Vector3(.0,-1.4,-9.)*ranks
+		lens=lerpf(lens,46.,ranks)
+		var gate:=1.-smoothstep(-29.,-7.,p.z)
+		eye+=Vector3(.48,-1.08,2.9)*gate
+		focus+=Vector3(.0,.58,-8.)*gate
+		lens=lerpf(lens,38.,gate)
 	if dt>0. and previous!=Vector3.ZERO:
 		eye.y = lerpf(previous.y,eye.y,1.-exp(-dt*6.1))
 	previous = eye
 	g.cam.position = eye
-	g.cam.fov = lerpf(53.,61.,speed/15.)
-	g.cam.look_at(p+Vector3(0.,2.42,-7.4))
+	g.cam.fov = lens
+	g.cam.look_at(focus)
 
 func _move_ride(dt: float, steer: float):
 	var p: Vector3 = horse.position
@@ -153,13 +195,13 @@ func step(dt: float, use: bool):
 		1:
 			# One decision in the audience changes the tone of his response.
 			_portrait()
-			g.choice("Atahualpa has heard the invitation. He keeps looking at the horse.",[
+			g.choice("Atahualpa has eyes only for the horse.",[
 				"Wait for him to speak.",
 				"Offer him a demonstration."
 			],_answer)
 			change(2)
 		2:
-			if timer>.36:
+			if timer>.68:
 				g.music("silence")
 				_lens(0.)
 				line("","Hold W to gallop. Pull the reins with Space at the gold pillars.")
@@ -167,20 +209,21 @@ func step(dt: float, use: bool):
 		3:
 			_charge(dt,forward,rein or use)
 		4:
-			if timer>.83:
+			if timer>1.49:
 				_portrait()
 				var reply := "Its breath is warm." if close else ("He could have come nearer." if early else "It knew when to stop.")
 				line("Atahualpa",reply)
 				g.flags["halt"] = "fringe" if close else ("short" if early else "horse")
 				change(5)
 		5:
-			if timer>2.26 or use:
-				g.talk([["Martinillo","He says it’s a fine animal."],["Atahualpa","Tell the old man I will come tomorrow."]])
+			if not g.words or use:
+				g.talk([["Martinillo","His guards stepped back. He never moved." if not early else "He was waiting for you to come closer."],["Atahualpa","Tell your governor I will come tomorrow."]])
 				change(6)
 		6:
 			_report()
 		8:
 			if timer>.35:g.complete()
+		10:_audience(use)
 		9:
 			# A pause during the fade must stay a pause.
 			g.talk([["Pizarro","How many?"],["Soto","Tell the men forty thousand."],["Pizarro","And how many did you count?"],["Soto","Twice that."]])
@@ -189,6 +232,8 @@ func step(dt: float, use: bool):
 func _approach(dt: float,forward: bool,rein: bool,helm: float):
 	var z: float = horse.position.z
 	var rate := 10.85 if Input.is_key_pressed(KEY_SHIFT) else 7.51
+	if z<52. and rate<10.:
+		rate=lerpf(7.51,5.4,1.-smoothstep(32.,52.,z))
 	var wanted := rate if forward else 0.
 	if rein:wanted = 0.
 	if absf(z-BATHS.STREAM)<9.:
@@ -209,11 +254,11 @@ func _approach(dt: float,forward: bool,rein: bool,helm: float):
 	if event==2 and z<55.:
 		event = 3
 		g.music("silence")
-		line("Soto","Tell him what I say. Don’t mend it.")
-		line("Martinillo","Some of it has no words, sir.")
+		line("Soto","Martinillo. Are these all his men?")
+		line("Martinillo","Just the ones he brought to the baths.")
 	if event==3 and z< -18.:
 		event = 4
-		line("Martinillo","Wait until he looks at you.")
+		line("Martinillo","He’s looking straight at us. Don’t look down.")
 	if z<PARLEY+9.: wanted = minf(wanted,maxf(1.6,(z-PARLEY)*1.2))
 	speed = move_toward(speed,wanted,dt*(6.9 if wanted>speed else 9.8))
 	_move_ride(dt,helm)
@@ -221,17 +266,47 @@ func _approach(dt: float,forward: bool,rein: bool,helm: float):
 	if horse.position.z<=PARLEY:
 		_halt()
 		horse.position = at(0.,PARLEY)
-		g.cam.position = at(3.78,KING+7.,2.34)
-		g.cam.look_at(king.position+Vector3.UP*1.1)
-		g.cam.fov = 39.
-		g.talk([["Soto","My governor sends his friendship. Will you dine with him in the town?"],
-			["Martinillo","He says the man from far away will not fight today. He asks you to eat with him."]])
+		change(10)
+
+func _audience(use: bool):
+	# One last look along the pools. No button press needed.
+	var t:=smoothstep(.0,2.9,timer)
+	g.cam.position=at(2.73,KING+16.2-t*3.7,1.7)
+	g.cam.look_at(king.position+Vector3.UP*1.12)
+	g.cam.fov=29.-t*3.
+	if timer>2.9 or (use and timer>.62):
 		change(1)
+		g.talk([["Soto","My governor sends his friendship. Will you dine with him in town?"],
+			["Martinillo","The governor waits in Cajamarca. He asks you to share his table."]])
 
 func _portrait():
-	g.cam.position = king.position+Vector3(.72,1.37,2.32)
-	g.cam.look_at(king.position+Vector3.UP*1.16)
-	g.cam.fov = 32.
+	# Leave the face in the shade of the lintel, with the last sun on
+	# the fringe. The flanking attendants give the audience its scale.
+	g.cam.position = king.position+Vector3(.61,1.31,4.08)
+	g.cam.look_at(king.position+Vector3.UP*.99)
+	g.cam.fov = 31.
+
+func frame_line(who: String,_left: int):
+	if stage>=7:return
+	# Reverse the axis for the reply. Both riders stay mounted where the
+	# player left them. Hold one side of the eyeline throughout the exchange.
+	match who:
+		"Soto":
+			g.cam.position=horse.position+Vector3(1.17,1.92,-5.85)
+			g.cam.look_at(horse.position+Vector3(-.45,1.83,.0))
+			g.cam.fov=34.
+			rider.speak(g.text_time-.5)
+		"Martinillo":
+			if stage>=5:
+				_portrait()
+				return
+			var interpreter=wings[0]
+			g.cam.position=interpreter.position+Vector3(.46,2.17,-4.54)
+			g.cam.look_at(interpreter.position+Vector3(.21,1.97,.0))
+			g.cam.fov=31.
+			interpreter.saddle().get_child(0).speak(g.text_time-.5)
+		"Atahualpa":
+			_portrait()
 
 func _answer(id: int):
 	g.flags["offer"] = id
