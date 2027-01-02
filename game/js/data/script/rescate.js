@@ -320,7 +320,7 @@ export default {
     ['pizarro', "You have paid.", { mood: 'closed' }],
     ['atahualpa_captive', "And I am to stay.", { mood: 'neutral' }],
   ],
-  // THE COMET, toward Cusco. He has been laughing with some soldiers. He stops. Attested by Xerez, in hindsight. Seen from Europe that summer too.
+  // Xerez reports a fiery sign toward Cusco. Its appearance and these words are a reconstruction.
   comet: [
     ['atahualpa_captive', "A great lord will die here. Soon.", { mood: 'neutral' }],
     ['page', "Which, sir?", { mood: 'fear' }],
@@ -478,8 +478,8 @@ export default {
   },
   chronicle: {
     title: "A Room Full of Gold",
-    happened: "Atahualpa offered to fill a room with gold to a white line on the wall, and silver twice over. At supper after his capture he had said, half laughing, that he had meant to capture the Governor and it had turned out the other way. From captivity he had his brother Huascar killed. The gold came, and nearly all of it was melted by Andean smiths: more than 1,300,000 pesos. Pizarro had it proclaimed that the debt was paid, and kept him. On a rumour of an army a council condemned him. On Saturday 26 July 1533, tied to a stake, he accepted baptism and was strangled with a cord instead of burned. Soto came back from his scouting and reported no army. A kinsman wrote that he saw Pizarro weep.",
-    disputed: "His Christian name: Francisco in his sons' legal proof of 1555, Juan in Garcilaso. Whether there was an army; Pizarro's two secretaries say yes, Cieza and Pedro Pizarro no. Who pressed for death. That he played chess is early but second-hand. The word on the thumbnail, and Rada as his protector, are in Garcilaso alone. 'The three to be spared' is in Trujillo.",
+    happened: "Atahualpa offered to fill a room with gold to a white line on the wall, and silver twice over. At supper after his capture he had said, half laughing, that he had meant to capture the Governor and it had turned out the other way. From captivity he had his brother Huascar killed. The gold came, and nearly all of it was melted by Andean smiths: more than 1,300,000 pesos. Pizarro had it proclaimed that the debt was paid, and kept him. Xerez later wrote that Atahualpa saw a fiery sign toward Cusco about twenty days before his death and said a great lord would soon die. On a rumour of an army a council condemned him. On Saturday 26 July 1533, tied to a stake, he accepted baptism and was strangled with a cord instead of burned. Soto came back from his scouting and reported no army. A kinsman wrote that he saw Pizarro weep.",
+    disputed: "Whether the light was the comet seen in Europe that summer is uncertain. His Christian name: Francisco in his sons' legal proof of 1555, Juan in Garcilaso. Whether there was an army; Pizarro's two secretaries say yes, Cieza and Pedro Pizarro no. Who pressed for death. That he played chess is early but second-hand. The word on the thumbnail, and Rada as his protector, are in Garcilaso alone. 'The three to be spared' is in Trujillo.",
     invented: "The conversations, including the page’s fear of the sixth seal. Quispe Sisa discovering the order. The two eclipses are real: the moon was totally eclipsed before dawn on 9 February 1533, and rose in eclipse at sunset on 4 August. No chronicle we know mentions either; the scenes under them are ours.",
     sources: ["docs/research/04", "docs/research/10, sections 1-2, 9", "docs/research/11, sections 1, 11", "docs/research/12, sections 3, 7", "Mena, 1534", "Xerez, 1534", "Pedro Sancho, 1534", "Pedro Pizarro, 1571", "Diego de Trujillo, 1571", "Cieza de León", "Betanzos, 1550s", "Garcilaso, 1617", "docs/research/14_new_rome", "Revelation 6:12–17"],
     quote: { text: "la más mala hazaña que los españoles han hecho en todo este imperio de Indias", by: "Pedro Cieza de León, on the killing of Atahualpa" },

@@ -134,18 +134,60 @@ function eclipseShadow(material) {
   return v => { phase.value = v; };
 }
 
-const cometTex = () => disc((g, s) => { const tail = g.createLinearGradient(s * .22, s * .5, s, s * .5); tail.addColorStop(0, 'rgba(190,255,200,.95)'); tail.addColorStop(.25, 'rgba(70,200,120,.5)'); tail.addColorStop(1, 'rgba(10,60,40,0)'); g.fillStyle = tail; g.beginPath(); g.moveTo(s * .2, s * .5); g.quadraticCurveTo(s * .6, s * .36, s, s * .3); g.lineTo(s, s * .7); g.quadraticCurveTo(s * .6, s * .62, s * .2, s * .5); g.fill(); const h = g.createRadialGradient(s * .2, s * .5, 0, s * .2, s * .5, s * .13); h.addColorStop(0, '#fff'); h.addColorStop(.3, '#c8ffd0'); h.addColorStop(.6, 'rgba(20,90,50,.8)'); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.beginPath(); g.arc(s * .2, s * .5, s * .13, 0, 7); g.fill(); g.fillStyle = 'rgba(2,10,6,.85)'; g.beginPath(); g.arc(s * .2, s * .5, s * .028, 0, 7); g.fill(); });
+// Bake the light once on the cut to July. A tiny hot core, a broad curved
+// veil of dust and a much fainter straight strand. Stars show through both.
+function cometTex() {
+  const w = 384, h = 160, pixels = new Uint8Array(w * h * 4);
+  const fall = x => Math.exp(-x * x);
+  for (let i = 0; i < w; i++) {
+    const x = (i + .5) / w - .2, t = Math.max(0, x);
+    const light = smooth(-.012, .018, x) * Math.exp(-4.2 * t) * (1 - smooth(.47, .78, t));
+    const width = .008 + .115 * t, bend = .22 * t * t;
+    if (!light && x < -.13) continue;
+    for (let j = 0; j < h; j++) {
+      const y = (j + .5 - h / 2) / w, d2 = x * x + y * y;
+      if (d2 > .016 && (y < -bend - 2.5 * width || y > 2.5 * width)) continue;
+      const nucleus = Math.exp(-d2 / .000046);
+      const haze = .35 * Math.exp(-d2 / .00054) + .10 * Math.exp(-d2 / .0038);
+      const v = (y + bend) / width;
+      const dust = light * (.35 * fall(v) + .12 * fall((v + .68) * 3) + .08 * fall((v - .33) * 5));
+      const thread = light * .19 * fall((y - .092 * t) / (.004 + .013 * t));
+      const warm = haze + dust, k = 4 * (j * w + i);
+      // Encode intensity in alpha to preserve the dim outer wisps in RGBA8.
+      const r = nucleus + warm + .55 * thread, g = .94 * nucleus + .46 * warm + .78 * thread, b = .76 * nucleus + .16 * warm + thread;
+      const peak = Math.max(r, g, b);
+      if (peak < .002) continue;
+      pixels[k] = 255 * r / peak; pixels[k + 1] = 255 * g / peak;
+      pixels[k + 2] = 255 * b / peak; pixels[k + 3] = Math.round(255 * Math.min(1, peak));
+    }
+  }
+  const map = new THREE.DataTexture(pixels, w, h);
+  map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return map;
+}
 /**
  * skyObj({kind:'moon'|'comet', az, el, size(deg), color}) puts one thing in the sky; skyObj(null) removes it. returns {mesh, color(hex, k), set({az,el})}
  * A real eclipse: the moon goes the colour of a scab, it is not hidden. Nothing here is supernatural.
  */
 export function skyObj(o) {
   if (sky) { G.scene.remove(sky.mesh); sky.mesh.material.map?.dispose(); sky.mesh.material.dispose(); sky.mesh.geometry.dispose(); sky.off?.(); sky = null; } if (!o) return null;
-  const D = 1500, rad = Math.tan((o.size || 2.2) * PI / 360) * D * 2, m = new THREE.Mesh(new THREE.PlaneGeometry(o.kind === 'comet' ? rad * 2.4 : rad, rad), new THREE.MeshBasicMaterial({ map: o.kind === 'comet' ? cometTex() : moonTex(), transparent: true, depthWrite: false, fog: false, toneMapped: false, color: o.color || '#ffffff' }));
+  const comet = o.kind === 'comet', D = 1500, rad = Math.tan((o.size || 2.2) * PI / 360) * D * 2;
+  const geom = new THREE.PlaneGeometry(comet ? rad * 2.4 : rad, rad);
+  if (comet) geom.translate(rad * 2.4 * .3, 0, 0); // pivot on the nucleus
+  const m = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({
+    map: comet ? cometTex() : moonTex(), transparent: true, depthWrite: false, fog: false,
+    toneMapped: false, blending: comet ? THREE.AdditiveBlending : THREE.NormalBlending,
+  }));
   m.renderOrder = -5; m.frustumCulled = false; m.name = 'skyObj'; G.scene.add(m); const d = dirOf(o.az, o.el), h = { mesh: m, dir: d, k: o.k ?? 1 };
   h.color = (hex, k = 1) => { m.material.color.set(hex).multiplyScalar(k); }; h.set = q => { h.dir.copy(dirOf(q.az, q.el)); }; h.color(o.color || '#ffffff', h.k);
   if (o.eclipse) h.phase = eclipseShadow(m.material);
-  h.off = G.L.tick(() => { m.position.copy(G.camera.position).addScaledVector(h.dir, D); m.quaternion.copy(G.camera.quaternion); if (o.kind === 'comet') m.rotateZ(o.roll ?? -.5); }); sky = h; return h;
+  h.off = G.L.tick(() => {
+    m.position.copy(G.camera.position).addScaledVector(h.dir, D);
+    // Fix the tail against the stars even while the player turns.
+    if (comet) { m.lookAt(G.camera.position); m.rotateZ(o.roll ?? .8); }
+    else m.quaternion.copy(G.camera.quaternion);
+  }); sky = h; return h;
 }
 // ---------------------------------------------------------------- the paper: two flourishes and a space
 let paper = null;

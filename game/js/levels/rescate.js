@@ -3,7 +3,7 @@
 // Script: data/script/rescate.js (staged, not rewritten). World: rescate_world.js. Chess: rescate_chess.js. Verbs and sky: rescate_kit.js.
 // Lines written here and not in the script file are marked OURS; they are the few words the council needs to answer what the player found.
 import * as THREE from 'three';
-import { G, emit } from '../core/ctx.js';
+import { G, emit, smooth } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { echo } from '../data/script/index.js';
 import * as P from '../world/props.js';
@@ -357,12 +357,36 @@ const melt = stage('melt', {
     a.place(VAULT.x - 2.4, VAULT.z + .4, E, FL); p.place(-85, -34, PI, FL); p.resetCamera?.(PI); caption('July. It has been cried in the square that he has paid'); sfx('trumpet', { vol: .6 }); G.ui.fade(false, 1.4);
     await go(L, 'The room', VAULT.x + .4, VAULT.z + 2.4, 1.6); vista({ yaw: PI + .3, pitch: .03, dist: 5, fov: 66 }, 6); await silence(L, 5); follow();
     await scene(L, two(p, a, { side: -1, dist: 3.6 }), () => beat(L, 'room_empty'));
-    // ---- the comet
-    await L.fade(true, 1); G.sky.set({ reset: true, ...SK.stars, starShift: 19 }); G.audio.ambience('night_camp'); st().comet = skyObj({ kind: 'comet', az: 128, el: 27, size: 5, k: 1.4, roll: -.45 });
-    a.place(-76, 2, E + .4, FL); for (let i = 0; i < 3; i++) { const s = N(L, 'lad' + i, ['rodelero', 'ballestero', 'sailor'][i], -74.6 + i * .9, 3.6 - i * 1.5, Wt - .3 + i * .3); anim(s, 'laugh'); } N(L, 'page', 'page', -77.2, .6, E); anim(a, 'laugh');
-    p.place(-92, -6, E, FL); p.resetCamera?.(E); caption('A night in July'); G.ui.fade(false, 1.2);
-    L.objective('He is laughing with the watch', a); await L.until(() => near(a.pos.x, a.pos.z, 5)); anim(a, 'point'); for (let i = 0; i < 3; i++) L.actor('lad' + i)?.face?.({ x: 40, z: 60 }); G.audio.music(null);
-    L.objective('', null); vista({ yaw: E + .68, pitch: -.38, dist: 6, fov: 60 }, 10); await silence(L, 4.5); await beat(L, 'comet'); await silence(L, 3.5); follow();
+    // Xerez, writing afterwards, places a fiery sign toward Cusco about
+    // twenty days before 26 July. Southeast here is +X, +Z.
+    await L.fade(true, 1);
+    G.sky.set({ reset: true, ...SK.stars, starShift: 19 }); G.audio.ambience('night_camp');
+    const light = skyObj({ kind: 'comet', az: 44, el: 26, size: 7, k: 1.85, roll: .84 });
+    const glow = light.mesh.material;
+    glow.opacity = .07;
+    a.place(-76, 2, E + .4, FL); anim(a, 'laugh');
+    const watch = ['rodelero', 'ballestero', 'sailor'].map((cast, i) => {
+      const s = N(L, 'lad' + i, cast, -74.6 + i * .9, 3.6 - i * 1.5, Wt - .3 + i * .3);
+      anim(s, 'laugh'); return s;
+    });
+    const page = N(L, 'page', 'page', -77.2, .6, E);
+    p.place(-92, -6, 1.1, FL); p.resetCamera?.(1.1); caption('A night in July'); G.ui.fade(false, 1.2);
+    L.objective('He is laughing with the watch', a); await L.until(() => near(a.pos.x, a.pos.z, 5));
+    G.audio.music(null); L.objective('', null);
+    // He sees it first. The watch follow his gaze as the light clears the haze.
+    const up = light.dir.clone().multiplyScalar(500).add(a.pos);
+    const notice = man => { man.face(up); man.anim.lookAt?.(up); };
+    notice(a);
+    vista({ yaw: .69, pitch: -.29, dist: 6, fov: 55, ease: 3 }, 12);
+    let elapsed = 0, next = 0;
+    const off = tick(L, dt => {
+      elapsed += dt;
+      glow.opacity = .07 + .93 * smooth(.3, 3.8, elapsed) * (1 - smooth(6, 11, elapsed));
+      if (next < watch.length && elapsed > .8 + next * .46) notice(watch[next++]);
+    });
+    await silence(L, .55); anim(a, 'point');
+    await silence(L, 3.95); await beat(L, 'comet');
+    page.anim.lookAt?.(a); await silence(L, 3.5); off(); follow();
   },
 });
 
