@@ -11,6 +11,8 @@ static func between(sky,from: String,to: String,t: float,bearing := NORTHWEST):
 	var b: Array = sky.MOODS[to]
 	t = smoothstep(0.,1.,t)
 	var night := lerpf(float(from=="night"),float(to=="night"),t)
+	var amber := {"sunset":1.,"dawn":.69,"gold":.55}
+	sky.sky_mat.set_shader_parameter("sunset",lerpf(amber.get(from,0.),amber.get(to,0.),t))
 	position(sky,bearing,lerpf(a[0],b[0],t))
 	sky.sun.light_color = Color(a[5]).lerp(Color(b[5]),t)
 	sky.sun.light_energy = lerpf(a[8],b[8],t)
