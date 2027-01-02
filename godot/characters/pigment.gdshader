@@ -5,37 +5,58 @@ uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail : hint_normal, filter_linear_mipmap;
 uniform sampler2D orm : filter_linear_mipmap;
 uniform vec3 dye : source_color = vec3(1.);
+uniform vec3 flesh : source_color = vec3(1.);
+uniform vec3 locks : source_color = vec3(1.);
 uniform float metal = .57;
-uniform float skin = 0.;
 uniform float wool = 0.;
 uniform vec3 livery : source_color = vec3(1.);
+varying float warmth;
+varying float hair;
 
-// Paint broad planes first. Short broken diagonal strokes follow each
-// garment's own warp, so the pattern never swims when a joint moves.
+// Both the face chart and its surrounding temple ring use this same
+// palette. The masks are painted onto the actor before skinning.
 void fragment(){
-	vec3 pack=texture(orm,UV,.68).rgb;
-	vec3 n=texture(detail,UV,.67).rgb;
-	vec2 flow=vec2(.0024,.00081)*(.84+n.g*.35);
-	vec3 broad=texture(base,UV,1.63).rgb*.45+
-		texture(base,UV-flow,1.0).rgb*.27+
-		texture(base,UV+flow,1.0).rgb*.28;
-	vec3 fine=texture(base,UV).rgb;
-	vec3 pigment=mix(broad,fine,.14+skin*.42)*dye;
-	float luma=dot(pigment,vec3(.27,.59,.14));
-	float cloth=wool*(1.-smoothstep(.13,.5,pack.b))*smoothstep(.025,.12,luma);
-	vec3 dyed=mix(pigment,livery*(.42+2.5*luma),cloth*.9);
-	float tone=dot(dyed,vec3(.29,.55,.16));
-	float plane=.065+.19*smoothstep(.075,.125,tone)+.17*smoothstep(.245,.29,tone)+.23*smoothstep(.39,.45,tone)+.29*smoothstep(.66,.73,tone);
-	vec3 wash=dyed*clamp(plane/max(tone,.001),.62,1.26);
-	// Consistent warm umber base to the face, deep cool base to armour.
-	vec3 dark=mix(vec3(.037,.014,.033),vec3(.106,.035,.025),skin);
-	vec3 colour=mix(wash*.91,dyed,.17+skin*.41)*vec3(1.04,.94,.91)*(1.-skin*.22);
-	float edge=smoothstep(.065,.32,abs(dot(VIEW,NORMAL)));
-	float accent=clamp(2.6*(n.g-.5),-.27,.32);
-	ALBEDO=mix(dark,colour*(1.+accent*.51),.23+.77*edge);
-	METALLIC=metal*pack.b;
-	ROUGHNESS=.65+pack.g*.31;
+	vec3 pack=texture(orm,UV,.25).rgb;
+	vec3 n=texture(detail,UV,.42).rgb;
+	vec3 paint=texture(base,UV,.17).rgb;
+	vec3 soft=texture(base,UV,1.53).rgb;
+	hair=smoothstep(.13,.86,COLOR.g);
+	warmth=smoothstep(.03,.71,COLOR.r)*(1.-hair);
+	float fabric=1.-max(hair,warmth);
+	float light=dot(paint,vec3(.29,.56,.15));
+	float steel=smoothstep(.18,.85,max(pack.b,COLOR.b*.82));
+	float wool_mask=wool*(1.-steel)*smoothstep(.045,.18,light);
+	vec3 cloth=mix(paint,soft,.32)*dye;
+	cloth=mix(cloth,livery*(.19+1.75*light),.77*wool_mask);
+
+	// Muted red scatter over the cheeks. Preserve fine pores and whiskers
+	// without amplifying the reflected studio highlights in the source.
+	vec3 skin=mix(paint,soft,.28)*flesh;
+	skin=mix(skin,vec3(light)*flesh,.116);
+	skin.g=max(skin.g,.465*skin.r);
+	skin.b=max(skin.b,.322*skin.r);
+	vec3 fibres=paint*locks;
+	vec3 pigment=mix(mix(cloth,skin,warmth),fibres,hair);
+	vec3 ink=vec3(.022,.016,.031)+vec3(.059,.017,.007)*warmth;
+	float rim=1.-abs(dot(VIEW,NORMAL));
+	ALBEDO=mix(pigment,ink,.19*rim*rim);
+	METALLIC=steel*metal*fabric;
+	ROUGHNESS=mix(.41+.52*pack.g,.62,warmth);
 	NORMAL_MAP=n;
-	NORMAL_MAP_DEPTH=mix(.28,.19,skin);
+	NORMAL_MAP_DEPTH=.31+.13*hair-.12*warmth;
 }
-#include "res://characters/gilt.gdshaderinc"
+void light(){
+	float sun=dot(NORMAL,LIGHT);
+	float broad=clamp((sun+.17+.27*warmth)/(1.17+.27*warmth),0.,1.);
+	float direct=mix(broad,smoothstep(-.16,.92,sun),.21);
+	float forward=max(0.,-dot(LIGHT,VIEW));
+	float rim=pow(1.-max(0.,dot(NORMAL,VIEW)),3.);
+	vec3 colour=LIGHT_COLOR*ATTENUATION*.31831;
+	vec3 wrap=vec3(.079,.041,.031)*warmth*(1.-direct)*smoothstep(-.78,.22,sun);
+	DIFFUSE_LIGHT+=colour*(.81*direct+wrap);
+	float halfdot=max(0.,dot(NORMAL,normalize(VIEW+LIGHT)));
+	float broad_spec=pow(halfdot,17.)*.066;
+	float bright=pow(halfdot,53.)*(.08+.51*METALLIC+.067*hair);
+	float halo=rim*smoothstep(-.34,.36,sun)*(.025+.42*forward)*(.53+.47*hair);
+	SPECULAR_LIGHT+=colour*(vec3(1.,.65,.34)*halo+(broad_spec+bright)*direct);
+}

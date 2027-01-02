@@ -4,6 +4,7 @@ extends Node3D
 
 const RAPIER = preload("res://characters/rapier.gd")
 const MANTLE = preload("res://characters/mantle.gdshader")
+const CORNEA = preload("res://characters/cornea.gdshader")
 const PIGMENT = preload("res://characters/pigment.gdshader")
 const REGALIA = preload("res://characters/regalia.gdshader")
 const COSTUME := {
@@ -46,7 +47,14 @@ const HEADS := [Vector3(1.05,.96,1.04),Vector3(.95,1.04,1.03),Vector3(.985,.98,.
 	Vector3(1.07,.99,1.015),Vector3(1.02,.94,1.02),Vector3(.93,1.045,.95),
 	Vector3(1.05,1.04,1.02),Vector3(.97,.97,1.035)]
 const PORTRAITS := {"tafur":1,"ruiz":2,"candia":4,"jaren":5,"interpreter":6,"scribe":3}
-const FACES := ["f1ddc6","ffe8db","e4d4bc","f8d8ba","dcc8ba","ffe4d1","fee8cd","f9dac7"]
+# Jaw, cheek and bridge differences travel with the blink and speech rig.
+const FEATURES := [Vector2(.76,-.39),Vector2(-.62,.88),Vector2(.34,.72),Vector2(.1,-.95),
+	Vector2(.96,.59),Vector2(-.87,-.41),Vector2(-.24,.42),Vector2(.42,-.63)]
+const FACES := ["fff3eb","f8e6dc","dbccc0","edceb8","edc7ae","ffebe3","fff4e4","f5dcc9"]
+const HAIR := [Vector3(.95,.81,.71),Vector3(1.47,1.23,.97),Vector3(.63,.48,.37),
+	Vector3(1.39,.82,.56),Vector3(1.08,.94,.87),Vector3(1.56,1.48,1.35),
+	Vector3(.81,.77,.72),Vector3(1.12,.96,.82)]
+const IRISES := ["643c21","68503a","834d26","4a3a23","643622","41504d","4c2619","765533"]
 const JACKETS := ["99493e","495951","a6825a","745267","444d68","9a6439","866743","708478"]
 static var _caps := {}
 static var _next_costume := 0
@@ -97,16 +105,18 @@ static func _gilding() -> ShaderMaterial:
 
 static func _fabric(id: String, surface: String, tint: String, fabric: String, face_id: int) -> Material:
 	var face := surface in ["face", "teeth"]
-	var key := id + surface + (str(face_id) if face else tint + fabric)
+	var key := id + surface + str(face_id) + ("" if face else tint + fabric)
 	if _fabrics.has(key):
 		return _fabrics[key]
 	if surface == "reg":
 		return _gilding()
 	if surface == "eyes":
-		var mat := StandardMaterial3D.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = CORNEA
+		var hue: String = IRISES[face_id] if face_id >= 0 else "684127"
+		if id in ["sapa","guard"]: hue = "502618"
+		mat.set_shader_parameter("iris",Color(hue))
 		_fabrics[key] = mat
-		mat.vertex_color_use_as_albedo = true
-		mat.roughness = 0.17
 		return mat
 	var path := "res://characters/" + id + ("_f_" if face else "_b_")
 	var cloth := ShaderMaterial.new()
@@ -114,9 +124,10 @@ static func _fabric(id: String, surface: String, tint: String, fabric: String, f
 	cloth.set_shader_parameter("base",load(path+"col.webp"))
 	cloth.set_shader_parameter("detail",load(path+"nrm.webp"))
 	cloth.set_shader_parameter("orm",load(path+"orm.webp"))
-	var skin_dye: String = FACES[face_id] if face_id>=0 else "fff2df"
-	cloth.set_shader_parameter("dye",Color(skin_dye if face else tint))
-	cloth.set_shader_parameter("skin",1.0 if face else 0.0)
+	var skin_dye: String = FACES[face_id] if face_id>=0 else "fff4ee"
+	cloth.set_shader_parameter("dye",Color.WHITE if face else Color(tint))
+	cloth.set_shader_parameter("flesh",Color(skin_dye))
+	if face_id >= 0 and id != "guard": cloth.set_shader_parameter("locks",HAIR[face_id])
 	cloth.set_shader_parameter("metal",0.0 if face else (0.26 if id == "sapa" else .69))
 	if fabric and surface == "body":
 		cloth.set_shader_parameter("livery",Color(fabric))
@@ -178,6 +189,10 @@ func setup(who: String, cloak: bool = false) -> void:
 			if piece == "sheath": _sheath = mesh
 			if piece == "captain_hat": _brim = mesh
 			continue
+		if face_id>=0 and mesh.find_blend_shape_by_name("profile")>=0:
+			var portrait: Vector2 = FEATURES[face_id]
+			mesh.set_blend_shape_value(mesh.find_blend_shape_by_name("jaw"),portrait.x)
+			mesh.set_blend_shape_value(mesh.find_blend_shape_by_name("profile"),portrait.y)
 		if mesh.find_blend_shape_by_name("blink") != -1:
 			_faces.append(mesh)
 		if mesh.find_blend_shape_by_name("sit") != -1:

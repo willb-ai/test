@@ -1,23 +1,14 @@
-// A cut light breaks the silhouette into distinct ink, umber, ochre and
-// leaf-gold planes. All four respond to cast shadows and local firelight.
+// Broad reflected sky, a warm edge and soft highlights on cast metal.
 void light() {
 	float key=dot(NORMAL,LIGHT);
-	float face=clamp(dot(NORMAL,VIEW),0.,1.);
-	float lit=smoothstep(.025,.105,key);
-	float rake=smoothstep(.53,.62,key);
-	float crest=smoothstep(.84,.94,key);
-	float reflected=smoothstep(-.58,-.20,key);
-	vec3 value=vec3(.026,.014,.039);
-	value+=vec3(.148,.091,.134)*reflected;
-	value+=vec3(.54,.46,.36)*lit;
-	value+=vec3(.46,.41,.34)*rake;
-	value+=vec3(.20,.19,.155)*crest;
+	float lit=max(0.,(key+.18)/1.18);
+	float broad=mix(lit,smoothstep(-.26,.94,key),.25);
 	vec3 sun=LIGHT_COLOR*ATTENUATION*.31831;
-	float back=clamp(dot(-VIEW,LIGHT),0.,1.);
-	float lip=(1.-smoothstep(.046,.164,face))*smoothstep(-.45,.02,key);
-	float halo=lip*(.082+back*.48);
-	float glint=dot(NORMAL,normalize(VIEW+LIGHT));
-	float steel=smoothstep(.926,.954,glint)*.28+smoothstep(.983,.992,glint)*.76;
-	DIFFUSE_LIGHT+=sun*value*.76;
-	SPECULAR_LIGHT+=sun*(vec3(1.,.71,.34)*halo+mix(vec3(.08,.05,.03),vec3(1.,.88,.63),METALLIC)*steel*.72*(1.-.7*ROUGHNESS));
+	float fresnel=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
+	float rim=fresnel*(.075+.41*max(0.,dot(-VIEW,LIGHT)))*smoothstep(-.33,.36,key);
+	float h=max(0.,dot(NORMAL,normalize(VIEW+LIGHT)));
+	float steel=.24*pow(h,13.)+.71*pow(h,74.);
+	vec3 gloss=mix(vec3(.054,.031,.024),vec3(1.,.74,.46),METALLIC);
+	DIFFUSE_LIGHT+=sun*broad*.91;
+	SPECULAR_LIGHT+=sun*(vec3(1.,.7,.38)*rim+gloss*steel*lit*(1.-.64*ROUGHNESS));
 }

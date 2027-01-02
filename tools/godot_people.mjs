@@ -107,12 +107,20 @@ function pack(body) {
       TEXCOORD_0:accessor(tex,'VEC2')};
     if (bones.length) Object.assign(attributes,{JOINTS_0:accessor(j.array,'VEC4'),WEIGHTS_0:accessor(weights,'VEC4')});
     if(color)attributes.COLOR_0=accessor(color,'VEC3');
+    if(g.attributes.aMat) {
+      // The scan has independent pigment masks for skin, beard and steel.
+      // Preserve them even on the border connecting the two UV charts.
+      const mask=g.attributes.aMat.array.slice();
+      for(let i=3;i<mask.length;i+=4)mask[i]=255;
+      attributes.COLOR_0=accessor(mask,'VEC4');
+      gl.accessors[attributes.COLOR_0].normalized=true;
+    }
     const material=gl.materials.push({name,doubleSided:true})-1;
     const primitive={attributes,indices:accessor(g.index.array,'SCALAR'),material};
     const geom={name,primitives:[primitive]};
     const deltas=g.morphAttributes.position;
     if(deltas){
-      const groups=[['blink','blinkL','blinkR'],['speak','part'],['brow','browIn'],['sit','sit']];
+      const groups=[['blink','blinkL','blinkR'],['speak','part'],['brow','browIn'],['sit','sit'],['jaw','jaw'],['profile','profile']];
       for(const [id,...names] of groups) {
         const sources=deltas.filter(d=>names.includes(d.name));
         if(!sources.length)continue;
@@ -207,6 +215,11 @@ function sapaMesh(H,name) {
   set('position',Float32Array.from(read('pos'),c=>c*H.scale),3);
   set('normal',read('nrm'),3,true);
   set('uv',read('uv'),2,true);
+  if (name==='body'||name==='face') {
+    const mask=new Uint8Array(read('pos').length/3*4);
+    for(let i=0;i<mask.length;i+=4)mask[i]=name==='face'?255:read('mat')[i+1];
+    set('aMat',mask,4,true);
+  }
   set('skinIndex',read('si'),4);
   set('skinWeight',read('sw'),4,true);
   g.setIndex(new THREE.BufferAttribute(read('idx'),1));
@@ -242,19 +255,50 @@ if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto
   const hero=id==='pizarro';
   for(const p of H.parts)if(!p.lod) {
     const g=sapa?sapaMesh(H,p.name):partGeo(id,p.name);
+    if (p.name==='face'&&!sapa) {
+      // Two variations of the same actor. Preserve lid, jaw and temple
+      // seams and use the existing anatomical targets where available.
+      const source=g.attributes.position;
+      const block=(a,b,v)=>Math.min(1,Math.max(0,(v-a)/(b-a)));
+      for(const [name,parts] of [['jaw',{jawW:.94,cheek:.44,chin:.54}],['profile',{nose:.92,brow:.63,cheek:-.18}]]){
+        const target=partGeo(id,p.name,parts).attributes.position;
+        const d=new Float32Array(source.count*3);
+        for(let i=0;i<source.count;i++){
+          const x=source.getX(i),y=source.getY(i),z=source.getZ(i);
+          const front=block(.067,.038,Math.abs(x))*block(1.639,1.605,y)*block(1.468,1.51,y)*block(.043,.082,z);
+          const socket=block(.017,.024,Math.hypot(Math.abs(x)-.032,y-1.595));
+          const region=front*socket;
+          for(let k=0;k<3;k++) d[i*3+k]=(target.array[i*3+k]-source.array[i*3+k])*region;
+          if(source===target){
+            if(name==='jaw'){
+              const f=block(1.581,1.501,y);
+              d[i*3]=x*.143*f*region;
+              d[i*3+2]=.004*f*region;
+            }else{
+              const tip=Math.exp(-((x*x+Math.pow(y-1.558,2))/.00044));
+              d[i*3]=x*.21*tip*region;
+              d[i*3+2]=.008*tip*region;
+            }
+          }
+        }
+        const a=new THREE.BufferAttribute(d,3);
+        a.name=name;
+        g.morphAttributes.position.push(a);
+      }
+    }
     const color=p.name==='reg'?Float32Array.from(H.a.reg_rgb,c=>c/65535):silhouette(id,p.name,g);
     data.mesh(p.name,g,color);
   }
-  const eyes=eyeGeo(H,.47,H.bones,24,20);
-  const e=eyes.attributes.position, colors=new Float32Array(e.count*3);
-  for(let i=0;i<e.count;i++){
-    const [x,y,z]=H.joints[e.getX(i)>0?'eyeL':'eyeR'];
-    const u=(e.getX(i)-x)/H.eyeR,v=(e.getY(i)-y)/H.eyeR;
-    const d=Math.hypot(u,v);
-    const c=d<.185?'#1a1211':d<.41?'#64412b':d<.49?'#271d16':'#bcb1a3';
-    colors.set(new THREE.Color(c).multiplyScalar(v>0?.76:.92).toArray(),3*i);
+  // Iris detail stays fixed to each cornea as the eye turns. Analytic
+  // shading avoids a grid of dark vertices in a close-up.
+  const eyes=eyeGeo(H,.47,H.bones,28,22), dirs=eyes.attributes.aEye;
+  const uv=new Float32Array(dirs.count*2);
+  for(let i=0;i<dirs.count;i++){
+    uv[2*i]=dirs.getX(i)*.5+.5;
+    uv[2*i+1]=dirs.getY(i)*.5+.5;
   }
-  data.mesh('eyes',eyes,colors);
+  eyes.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  data.mesh('eyes',eyes);
   if(hero)bake(data,H);
   if(!sapa)tailor(THREE,body,data,id);
   await data.save(id);

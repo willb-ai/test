@@ -31,14 +31,28 @@ for (const name of ['pizarro','sapa','guard','soldier','soto','valverde']) {
     }
   }
   for(const mesh of gl.meshes){
-    const target={body:name==='pizarro'?30600:18300,face:7300,reg:19500,teeth:710,eyes:920}[mesh.name];
+    const target={body:name==='pizarro'?39000:26300,reg:22000,teeth:960}[mesh.name];
     if(!target)continue;
     for(const p of mesh.primitives){
       const source=Uint32Array.from(read(p.indices));
       if(source.length<=target*3)continue;
       const positions=read(p.attributes.POSITION);
       const normals=read(p.attributes.NORMAL);
-      const [idx,err]=meshopt.simplifyWithAttributes(source,positions,3,normals,3,[.015,.015,.015],null,target*3,.02,['RegularizeLight']);
+      // Keep face and cornea topology intact; collapsing an eyelid changes
+      // expressions. On the body protect the ring shared with the face
+      // and include texture coordinates in the error metric.
+      const uv=read(p.attributes.TEXCOORD_0);
+      const lock=new Uint8Array(positions.length/3);
+      const traits=new Float32Array(lock.length*5);
+      for(let i=0;i<lock.length;i++){
+        const x=positions[i*3],y=positions[i*3+1],z=positions[i*3+2];
+        if(mesh.name==='body'&&y>1.452&&Math.abs(x)<.097&&z>.024)lock[i]=1;
+        for(let j=0;j<3;j++)traits[i*5+j]=normals[i*3+j];
+        traits[i*5+3]=uv[i*2];
+        traits[i*5+4]=uv[i*2+1];
+      }
+      const [idx,err]=meshopt.simplifyWithAttributes(source,positions,3,traits,5,[.022,.022,.022,.028,.028],
+        lock,target*3,.016,['RegularizeLight']);
       const [remap,count]=meshopt.compactMesh(idx);
       if (count<3 || err>.0201)throw Error('Failed simplifying '+name);
       const attributes=[p.attributes,...(p.targets||[])].flatMap(a=>Object.values(a));
