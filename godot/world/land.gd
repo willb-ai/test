@@ -198,7 +198,7 @@ func ridge(center: Vector2, yaw: float, span: float, depth: float, peak: float, 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const U := 156
-	const V := 22
+	const V := 36
 	for j in V+1:
 		for i in U+1:
 			var a := float(i)/U*2.-1.
@@ -220,11 +220,11 @@ func ridge(center: Vector2, yaw: float, span: float, depth: float, peak: float, 
 	var backdrop := MeshInstance3D.new()
 	backdrop.mesh = st.commit()
 	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = .91
-	mat.metallic_specular = .03
+	var mat := ShaderMaterial.new()
+	mat.shader=preload("res://world/cordillera.gdshader")
+	mat.set_shader_parameter("rock",preload("res://world/tex/cliff_c.webp"))
+	if peak>=110. and seed_id in [810,812,698,866,214,97,218]:
+		mat.set_shader_parameter("frost_line",118. if peak<200. else 161.)
 	backdrop.material_override = mat
 	add_child(backdrop)
 
@@ -232,20 +232,27 @@ func ridge(center: Vector2, yaw: float, span: float, depth: float, peak: float, 
 func blade_field(placements: Array[Transform3D]):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 17:
+	# A loose spray of curved needles. Use an independent seed so changing
+	# the leaf count never relocates rocks, trees or collision.
+	var spray:=RandomNumberGenerator.new()
+	spray.seed=313
+	for i in 31:
 		var a := i * 2.39996
 		var radial := Vector3(sin(a),0,cos(a))
-		var root := radial * rand(.065,.41)
-		var top := root + Vector3.UP * rand(.41,.97) + radial*(.08+root.length()*.72)
-		var mid := root.lerp(top,.54) + Vector3.UP*.08
-		var w := radial.rotated(Vector3.UP,rand(.3,2.84))*rand(.022,.058)
-		var tone := rand(-.5,.5)
-		st.set_normal((Vector3.UP+radial*.7).normalized())
-		for p in [root-w,root+w,mid-w*.72,mid+w*.72,top]:
-			st.set_uv(Vector2(tone,p.y))
-			st.add_vertex(p)
-		for j in [0,1,2,1,3,2,2,3,4]:
-			st.add_index(i*5+j)
+		var root := radial * spray.randf_range(.02,.32)
+		var h:=spray.randf_range(.31,.81)
+		var tilt:=radial*(.07+root.length()*.99)
+		var w := radial.rotated(Vector3.UP,spray.randf_range(.3,2.84))*spray.randf_range(.008,.023)
+		var tone := spray.randf_range(-.5,.5)
+		for j in 4:
+			var f:=j/3.
+			var center:=root+Vector3.UP*h*(f+.17*sin(f*PI))+tilt*f*f
+			st.set_normal((Vector3.UP+radial*(1.42-f)).normalized())
+			for side in [-1.,1.]:
+				st.set_uv(Vector2(tone,f))
+				st.add_vertex(center+w*float(side)*(1.-f*f*.98))
+			if j<3:
+				for k in [0,1,2,1,3,2]:st.add_index(i*8+j*2+k)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://world/field.gdshader")
 	_scatter("Blades",st.commit(),placements,mat,false)

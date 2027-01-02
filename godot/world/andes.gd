@@ -32,7 +32,11 @@ func _ready():
 		ridge(Vector2(284.*side,178),1.53,475.,146.,134.,811+int(side))
 	ridge(Vector2(0,361),.08,325.,85.,56.,39)
 	ridge(Vector2(0,492),.04,580.,149.,115.,698)
-	ridge(Vector2(34,-100),.2,383.,95.,122.,461)
+	# The old rotated 383 m ridge ran through the spawn point. Keep
+	# the entire inner shoulder behind the furthest reachable camera.
+	ridge(Vector2(0,-108),.02,320.,68.,38.,461)
+	ridge(Vector2(34,-252),.12,465.,113.,163.,866)
+	ridge(Vector2(-44,654),-.1,681.,202.,247.,214)
 	if not gorge:TAMBO.foothills(self,false)
 
 func road(z: float,shortcut := false) -> float:
