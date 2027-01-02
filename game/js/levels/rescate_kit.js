@@ -1,7 +1,8 @@
 // RESCATE staging kit: stage wrapper (each stage is its own day: black, date, play, black), small verbs, the sky objects
 // (eclipsed moon, comet), the signing of the paper. Owner: level rescate.
 import * as THREE from 'three';
-import { G, clamp, lerp } from '../core/ctx.js';
+import { noise2 } from '../core/noise.js';
+import { G, clamp, lerp, smooth } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { createPlayer } from '../game/player.js';
 import { disposeTree } from '../core/level.js';
@@ -93,7 +94,42 @@ export function nativeTongue(on) {
 let sky = null;
 const dirOf = (az, el) => { const a = az * PI / 180, e = el * PI / 180; return new V3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 function disc(draw, size = 256) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-const moonTex = () => disc((g, s) => { const r = s / 2, gr = g.createRadialGradient(r * .8, r * .8, r * .1, r, r, r * .96); gr.addColorStop(0, '#fff'); gr.addColorStop(.7, '#d8d8d8'); gr.addColorStop(.97, '#8a8a8a'); gr.addColorStop(1, 'rgba(120,120,120,0)'); g.fillStyle = gr; g.beginPath(); g.arc(r, r, r * .97, 0, 7); g.fill(); g.globalAlpha = .16; g.fillStyle = '#222'; for (const [x, y, q] of [[.38, .36, .17], [.6, .3, .1], [.52, .6, .2], [.3, .62, .08], [.7, .55, .09]]) { g.beginPath(); g.ellipse(x * s, y * s, q * s, q * s * .8, .5, 0, 7); g.fill(); } });
+// Resolve maria and highland relief once, rather than sampling noise in the sky pass.
+const moonTex = () => disc((g, s) => {
+  const img = g.createImageData(s, s), data = img.data;
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
+    const x = 2 * (i + .5) / s - 1, y = 2 * (j + .5) / s - 1, r = Math.hypot(x, y);
+    if (r >= .985) continue;
+    const z = Math.sqrt(1 - r * r);
+    const grain = noise2(25*x, 25*y, 8) * .6 + noise2(72*x, 72*y, 2) * .4;
+    const relief = noise2(3*x, 3*y, 9) + .45 * noise2(9*x, 9*y, 3) + .23 * grain;
+    const maria = smooth(-.2, .22, relief - .38*y - .12);
+    const v = (228 - 70*maria + 28*grain) * (.6 + .43*z - .07*y);
+    const k = 4 * (j * s + i);
+    data[k] = data[k+1] = data[k+2] = v;
+    data[k+3] = 255 * (1 - smooth(.965, .985, r));
+  }
+  g.putImageData(img, 0, 0);
+});
+
+// The umbra is wider than the moon. Its curved edge enters on one side,
+// covers the disc in copper, then leaves on the other after the dialogue.
+function eclipseShadow(material) {
+  const phase = { value: -1 };
+  material.onBeforeCompile = shader => {
+    shader.uniforms.uPhase = phase;
+    shader.fragmentShader = 'uniform float uPhase;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      vec2 p = vMapUv * 2. - 1.;
+      float d = length(p - vec2(uPhase * 4.2, .83 + uPhase * .45));
+      float light = smoothstep(2.35, 2.95, d);
+      vec3 copper = mix(vec3(.069, .008, .003), vec3(.52, .081, .019), smoothstep(.18, 2.68, d));
+      diffuseColor.rgb *= mix(copper, vec3(1.42, 1.36, 1.21), light);
+    `);
+  };
+  return v => { phase.value = v; };
+}
+
 const cometTex = () => disc((g, s) => { const tail = g.createLinearGradient(s * .22, s * .5, s, s * .5); tail.addColorStop(0, 'rgba(190,255,200,.95)'); tail.addColorStop(.25, 'rgba(70,200,120,.5)'); tail.addColorStop(1, 'rgba(10,60,40,0)'); g.fillStyle = tail; g.beginPath(); g.moveTo(s * .2, s * .5); g.quadraticCurveTo(s * .6, s * .36, s, s * .3); g.lineTo(s, s * .7); g.quadraticCurveTo(s * .6, s * .62, s * .2, s * .5); g.fill(); const h = g.createRadialGradient(s * .2, s * .5, 0, s * .2, s * .5, s * .13); h.addColorStop(0, '#fff'); h.addColorStop(.3, '#c8ffd0'); h.addColorStop(.6, 'rgba(20,90,50,.8)'); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.beginPath(); g.arc(s * .2, s * .5, s * .13, 0, 7); g.fill(); g.fillStyle = 'rgba(2,10,6,.85)'; g.beginPath(); g.arc(s * .2, s * .5, s * .028, 0, 7); g.fill(); });
 /**
  * skyObj({kind:'moon'|'comet', az, el, size(deg), color}) puts one thing in the sky; skyObj(null) removes it. returns {mesh, color(hex, k), set({az,el})}
@@ -104,6 +140,7 @@ export function skyObj(o) {
   const D = 1500, rad = Math.tan((o.size || 2.2) * PI / 360) * D * 2, m = new THREE.Mesh(new THREE.PlaneGeometry(o.kind === 'comet' ? rad * 2.4 : rad, rad), new THREE.MeshBasicMaterial({ map: o.kind === 'comet' ? cometTex() : moonTex(), transparent: true, depthWrite: false, fog: false, toneMapped: false, color: o.color || '#ffffff' }));
   m.renderOrder = -5; m.frustumCulled = false; m.name = 'skyObj'; G.scene.add(m); const d = dirOf(o.az, o.el), h = { mesh: m, dir: d, k: o.k ?? 1 };
   h.color = (hex, k = 1) => { m.material.color.set(hex).multiplyScalar(k); }; h.set = q => { h.dir.copy(dirOf(q.az, q.el)); }; h.color(o.color || '#ffffff', h.k);
+  if (o.eclipse) h.phase = eclipseShadow(m.material);
   h.off = G.L.tick(() => { m.position.copy(G.camera.position).addScaledVector(h.dir, D); m.quaternion.copy(G.camera.quaternion); if (o.kind === 'comet') m.rotateZ(o.roll ?? -.5); }); sky = h; return h;
 }
 // ---------------------------------------------------------------- the paper: two flourishes and a space

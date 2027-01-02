@@ -221,23 +221,40 @@ const eclipse = stage('eclipse', {
     camp(L, { night: true, lodge: true, household: true }); ata(L, -92, 10.5, Wt + .5); N(L, 'page', 'page', -93.2, 12.4, Wt + .4); N(L, 'valverde', 'valverde', -93.6, 8.2, Wt + .9); N(L, 'quispe_sisa', 'quispe_sisa', WELL.x + 1.5, WELL.z - .6, -2);
     st().town = crowd({ kind: 'commoner', count: 340, area: { x0: -78, z0: -34, x1: -14, z1: 40 }, yaw: Wt, anim: 'wave', torches: .3, jitter: .5, seed: 21 });
     crowd({ kind: 'commoner_f', count: 120, area: { x0: -70, z0: -30, x1: -24, z1: 34 }, yaw: Wt, anim: 'kneel', jitter: .5, seed: 22 });
-    st().moon = skyObj({ kind: 'moon', az: 270, el: 47, size: 5.2, color: '#9a2c16', k: .9 });
-    pulse(L, 2.2, () => sfx('drum', { vol: .5, rate: .8 + L.rng() * .3 })); pulse(L, 7, () => sfx('pututu', { vol: .4 })); pulse(L, 5, () => sfx('dog', { vol: .45, rate: 1.2 })); pulse(L, 3.4, () => sfx('crowd_roar', { vol: .18, rate: 1.3 }));
+    st().moon = skyObj({ kind: 'moon', az: 270, el: 47, size: 5.2, eclipse: true });
+    // Let the square fall away under the close shots. The pulses stop at dawn.
+    const cries = st().cries = { audible: true };
+    const hear = (every, id, options) => pulse(L, every, () => {
+      if (cries.audible) sfx(id, options());
+    });
+    hear(2.2, 'drum', () => ({ vol: .5, rate: .8 + L.rng() * .3 }));
+    hear(7, 'pututu', () => ({ vol: .4 }));
+    hear(5, 'dog', () => ({ vol: .45, rate: 1.2 }));
+    hear(3.4, 'crowd_roar', () => ({ vol: .18, rate: 1.3 }));
   },
   async run(L) {
     const a = L.actor('ata'), p = G.player, q = L.actor('quispe_sisa'), o = st().opt = {}; pAnim('wake');
     await go(L, 'Something is wrong outside', -112.4, 31, 1.8);
     L.objective('Find him', a); await L.until(() => near(a.pos.x, a.pos.z, 12)); vista({ yaw: Wt, pitch: -.42, dist: 6, fov: 64 }, 7); await L.until(() => near(a.pos.x, a.pos.z, 3)); await silence(L, 1.5);
     follow();
+    st().cries.audible = false;
     await play_eclipse(L, { moon: st().moon, x: a.pos.x, z: a.pos.z, yaw: a.yaw });
     await scene(L, shot({ from: [a.pos.x + 3.2, FL + 1.25, a.pos.z + 2.2], to: [a.pos.x + 2.6, FL + 1.2, a.pos.z + 3], look: () => [a.pos.x - .6, FL + 2.3, a.pos.z - .4], fov: 44, dur: 16 }), () => beat(L, 'eclipse'));
     const pick = await L.choice(S.choices.resc_eclipse);
-    if (pick === 'shout') { st().press = true; L.objective('Shout', null); G.ui.hint?.('{interact}: shout to her', 5); for (let i = 0; i < 3; i++) { await L.until(() => { const h = G.input.pressed('interact'); if (h) G.input.consume('interact'); return h; }); pAnim('cheer', { upper: true }); sfx('shout_m', { rate: 1 - i * .06 }); sfx('crowd_roar', { vol: .3 + i * .15 }); G.director.shake?.(.08); await silence(L, .9); } st().press = false; }
-    else { pAnim('pray'); sfx('pray', { vol: .5 }); await silence(L, 3); }
+    if (pick === 'shout') {
+      // One voice travels across the square. The choice itself is the action.
+      pAnim('cheer', { upper: true }); sfx('shout_m', { rate: .94 });
+      await silence(L, .7);
+      sfx('crowd_roar', { vol: .62, rate: 1.08 }); await silence(L, 1.6);
+    } else {
+      pAnim('pray'); sfx('pray', { vol: .35 }); await silence(L, 1.5);
+    }
     await L.say(...(S['resc_eclipse__' + pick] || []));
-    // she comes back: the red drains off over a long breath; nobody says anything
-    L.objective('', null); vista({ yaw: Wt, pitch: -.45, dist: 6.5, fov: 60 }, 11); let t = 0; const c0 = new THREE.Color('#9a2c16'), c1 = new THREE.Color('#f4f0e2'), c = new THREE.Color(); G.sky.tween?.({ ambSky: '#2c5a78', ambGround: '#1c2230', ambI: 1.15 }, 10);
-    await L.until(() => { t += G.dt / 10; c.lerpColors(c0, c1, Math.min(1, t * t)); st().moon?.color('#' + c.getHexString(), .9 + t * .5); return t >= 1; }); try { st().town?.setAnim('idle', { spread: 3 }); } catch (e) { } L.unlock('night_moon'); follow(); await silence(L, 2);
+    // The moon was still in shadow when it set. Let daylight find the square.
+    L.objective('', null); vista({ yaw: Wt, pitch: -.36, dist: 6.5, fov: 60 }, 9);
+    G.sky.tween?.({ ambSky: '#497189', ambGround: '#352630', ambI: 1.15, horizon: '#bf7655', stars: .15 }, 8);
+    try { st().town?.setAnim('idle', { spread: 3 }); } catch (e) { }
+    await silence(L, 8); L.unlock('night_moon'); follow();
     // ---- first light, at the well
     await L.fade(true, 1); skyObj(null); G.sky.set({ reset: true, ...SK.morning, time: 6.4, sunEl: 6 }); G.crowd?.clear(); a.place(-116.6, 31, E, FL); L.actor('valverde')?.remove(); L.actor('page')?.place(-117.4, 33, E, FL); p.place(-96, 26, 0, FL); p.resetCamera?.(.9); G.audio.ambience('court'); G.audio.music('ransom', { fade: 4 }); caption('Three weeks after that supper'); G.ui.fade(false, 1.2);
     await use(L, 'His sister is at the well', q, 'Speak to her'); await scene(L, two(p, q, { side: 1, dist: 3 }), () => beat(L, 'huascar_truth')); L.unlock('brothers');
@@ -464,7 +481,15 @@ const soto = stage('soto', {
     await scene(L, shot({ from: [-72, FL + 1.5, -6.4], to: [-73.6, FL + 1.45, -6.8], look: () => [so.pos.x - 1, FL + 1.45, so.pos.z], fov: 40, dur: 8 }), async () => { await beat(L, 'soto_returns', 0, 1); so.face?.(P0(STAKE.x, STAKE.z)); G.director.shot({ from: [so.pos.x - 2.2, FL + 1.6, so.pos.z - 2.4], look: [STAKE.x, FL + 1.6, STAKE.z], fov: 34, dur: 6 }); await silence(L, 2.4); await beat(L, 'soto_returns', 1, 2); G.director.twoShot(p, so, { side: 1, dist: 3, dur: 12 }); await beat(L, 'soto_returns', 2, 4); });
     await silence(L, 1); await beat(L, 'soto_after'); so.moveTo(-40, 14, { speed: 1.6, timeout: 40 });
     // ---- epilogue: 4 August. The sun is down; the moon comes up already dark, in the east gate. The town begins to shout.
-    await L.fade(true, 1.6); so.remove(); G.sky.set({ reset: true, ...SK.moonrise }); G.audio.ambience('night_camp'); st().moon = skyObj({ kind: 'moon', az: 84, el: 7.5, size: 5.6, color: '#8a2a14', k: .9 });
+    await L.fade(true, 1.6); so.remove(); G.sky.set({ reset: true, ...SK.moonrise }); G.audio.ambience('night_camp'); st().moon = skyObj({ kind: 'moon', az: 84, el: 7.5, size: 5.6, eclipse: true });
+    const rising = st().moon;
+    let phase = .34;
+    rising.phase(phase);
+    tick(L, dt => {
+      phase = Math.min(1, phase + dt / 102);
+      rising.phase(phase);
+      return phase < 1;
+    });
     crowd({ kind: 'commoner', count: 300, area: { x0: -40, z0: -40, x1: 60, z1: 40 }, yaw: E, anim: 'wave', torches: .25, jitter: .6, seed: 51 }); pulse(L, 2.4, () => sfx('drum', { vol: .4, rate: .8 + L.rng() * .3 })); pulse(L, 4, () => sfx('crowd_roar', { vol: .16, rate: 1.3 })); pulse(L, 6, () => sfx('dog', { vol: .4 }));
     p.place(-90, 2, E, FL); p.resetCamera?.(E); caption('4 August 1533. The moon rises in eclipse'); G.ui.fade(false, 2); vista({ yaw: E, pitch: -.1, dist: 7, fov: 52 }, 9); await silence(L, 7); follow();
     await use(L, 'The board is as he left it', P0(LODGE.x - 1.05, LODGE.z), 'Sit', 1.8); seat(LODGE.x - 1.05, LODGE.z, E); await silence(L, 2); await beat(L, 'moon');

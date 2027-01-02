@@ -207,7 +207,7 @@ Play **two or three** echoes in the Lima morning, never all.
 - Pizarro speaking to the dead king himself. In the record it was the page alone.
 - Atahualpa's line about "that fat one and the one with one eye", and the King's melting of the fountain in Seville: written from general knowledge, not traced in our research files. Treat as unverified.
 
-**Two real eclipses** frame rescate: total, before dawn on 9 February 1533, and at moonrise on 4 August 1533. No chronicle we know mentions them.
+**Two real eclipses** frame rescate: total, before dawn on 9 February 1533, and at moonrise on 4 August 1533. No chronicle we know mentions them. The February moon sets dark. The page’s fear of the sixth seal and Pizarro’s prayer draw on Revelation 6:12–17. Both reactions are invented. The calls to Mother Moon draw on the accounts collected in research note 10.
 
 **Looked for and dropped:** a plan to castrate the captives (not found in the early texts we searched); the silent book held to the ear; "sweat of the sun" (no sixteenth-century source found); any prophecy that comes magically true; Saint Michael over Puná; the Cross drawn in blood.
 

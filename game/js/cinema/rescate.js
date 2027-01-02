@@ -17,7 +17,7 @@ function moon(C, az, el, deg, color) {
     // The level owns the moon. Restore its bearing on a skip as well.
     const move = (az, el) => own.set?.({ az, el });
     C.made.push(() => move(az, el));
-    return { color: (c, k) => own.color(c, k), az, el, move, own: true };
+    return { color: (c, k) => own.color(c, k), az, el, move, phase: own.phase, own: true };
   }
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: true, depthWrite: false })); m.renderOrder = -5; m.frustumCulled = false; C.prop(m, 0, 0, 0, 0); m.geometry.userData.cine = true; let a = az / 57.3, e = el / 57.3; const d = 1400; m.scale.setScalar(Math.tan(deg / 114.6) * d); C.tick(() => m.position.set(G.camera.position.x + Math.sin(a) * Math.cos(e) * d, G.camera.position.y + Math.sin(e) * d, G.camera.position.z + Math.cos(a) * Math.cos(e) * d)); return { color: (c, k = 1) => m.material.color.set(c).multiplyScalar(k), az, el, move: (A, E) => { a = A / 57.3; e = E / 57.3; } };
 }
@@ -67,12 +67,20 @@ export const play_eclipse = scene({
     nobody(C); C.silence(0.5); C.amb('night_camp'); C.sky({ reset: true, ...SK.eclipse, ambI: 1.05 }); C.m = moon(C, 270, 47, 5.2, '#f4f0e2'); const { x, z, yaw } = C.a; C.ata = await C.sapa('ata', 'atahualpa_captive', x, z, yaw, { y: FL });
     if (!C.L.state?.town) C.crowd({ kind: 'commoner', count: 340, area: { x0: -78, z0: -34, x1: -14, z1: 40 }, yaw: -E, anim: 'wave', torches: 0.3, jitter: 0.5, seed: 21, ground: () => FL });
     C.w = C.cast('w', 'commoner_f', x + 26, z - 6, -E, { y: FL, hold: null, off: null, mood: 'fear' }); C.look(C.w, V(x - 400, 430, z)); C.w.play?.('beckon', { loop: true });
-    const c0 = new THREE.Color('#f4f0e2'), c1 = new THREE.Color('#9a2c16'), c = new THREE.Color(); C.dark = sec => { const t0 = C.t; C.tick(() => { const k = clamp((C.t - t0) / sec); c.lerpColors(c0, c1, smooth(0.1, 1, k)); C.m.color('#' + c.getHexString(), lerp(1.5, 0.85, k)); return k < 1; }); }; C.m.color('#f4f0e2', 1.5);
+    C.dark = sec => {
+      const t0 = C.t;
+      C.tick(() => {
+        const k = clamp((C.t - t0) / sec);
+        if (C.m.phase) C.m.phase(k - 1);
+        else C.m.color(k < .5 ? '#f4f0e2' : '#9a2c16', lerp(1.5, .85, k));
+        return k < 1;
+      });
+    };
   },
   async run(C) {
     const a = C.ata, { x, z } = C.a, sky = (d, h) => [x - d, h, z];
     // 1. She is whole. Then there is a tooth-mark.
-    C.dark(20); await C.take({ from: [x + 34, FL + 1.2, z - 9], to: [x + 31, FL + 1.25, z - 8], look: sky(300, 318), lens: 45, dur: 10, free: true, tag: 'her' });
+    C.dark(13); await C.take({ from: [x + 34, FL + 1.2, z - 9], to: [x + 31, FL + 1.25, z - 8], look: sky(300, 318), lens: 45, dur: 10, free: true, tag: 'her' });
     // 2. Everyone who can shout is shouting, so that she will be let go.
     C.sky({ ambI: 2.6, exposure: 1.5 }); for (const [dx, dz] of [[30, -4], [38, 8], [46, -9], [26, 9]]) C.light({ x: x + dx, y: FL + 2.6, z: z + dz }, { color: '#ff9440', intensity: 16, range: 15, flicker: 0.4 });
     C.sfx('crowd_roar', { vol: 0.35, rate: 1.2 }); C.sfx('drum', { vol: 0.5 }); await C.take({ from: [x + 19, FL + 2.6, z - 12], to: [x + 21, FL + 3.0, z - 8], look: [x + 50, FL + 1.1, z + 2], lens: 42, dur: 8, tag: 'everyone' });
@@ -83,7 +91,7 @@ export const play_eclipse = scene({
     C.m.move?.(270, 47); C.sky({ ambI: 1.5, exposure: 1.2 }); red?.set?.({ intensity: 6 });
     C.look(a, V(x - 4, FL + 0.6, z + 2)); C.shot({ from: at(a, 0.55, 1.5, 1.25), to: at(a, 0.45, 1.2, 1.32), look: a, lens: 78, dur: 12, ease: 'settle', free: true, dof: a, frame: [0.18, 0.08], fill: 0.8, fillColor: '#ff8a5a', tag: 'he knows' }); await C.wait(6.5); C.look(a, V(x - 300, 320, z)); await C.wait(5);
   },
-  end(C) { C.L.state?.moon?.color?.('#9a2c16', 0.9); C.amb('night_camp'); C.a.onEnd?.(C); },
+  end(C) { C.L.state?.moon?.phase?.(0); C.amb('night_camp'); C.a.onEnd?.(C); },
 });
 // ================================================================ one post
 export const play_post = scene({
