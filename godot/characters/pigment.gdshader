@@ -8,6 +8,8 @@ uniform vec3 dye : source_color = vec3(1.);
 uniform vec3 flesh : source_color = vec3(1.);
 uniform vec3 locks : source_color = vec3(1.);
 uniform float metal = .57;
+uniform float softness = 0.;
+uniform bool plain_weave = false;
 uniform float wool = 0.;
 uniform float strand = 0.;
 uniform vec3 livery : source_color = vec3(1.);
@@ -29,10 +31,17 @@ void fragment(){
 	float wool_mask=wool*(1.-steel)*smoothstep(.045,.18,light);
 	vec3 cloth=mix(paint,soft,.32)*dye;
 	cloth=mix(cloth,livery*(.19+1.75*light),.77*wool_mask);
+	// The guard atlas has a checkerboard war tunic. In civilian dress,
+	// dye the achromatic yarn, retaining the red piping and metalwork.
+	if (plain_weave){
+		float chroma=max(paint.r,max(paint.g,paint.b))-min(paint.r,min(paint.g,paint.b));
+		float cotton=(1.-smoothstep(.10,.28,chroma))*wool*(1.-steel);
+		cloth=mix(cloth,livery*(.52+.54*light),.95*cotton);
+	}
 
 	// Muted red scatter over the cheeks. Preserve fine pores and whiskers
 	// without amplifying the reflected studio highlights in the source.
-	vec3 skin=mix(paint,soft,.28)*flesh;
+	vec3 skin=mix(paint,soft,.28+.66*softness)*flesh;
 	skin=mix(skin,vec3(light)*flesh,.116);
 	skin.g=max(skin.g,.465*skin.r);
 	skin.b=max(skin.b,.322*skin.r);
@@ -46,7 +55,7 @@ void fragment(){
 	// Ribbon roots sample a single point on the scalp. Suppress tangent
 	// detail there: the UV chart has no area and hence no reliable basis.
 	NORMAL_MAP=mix(n,vec3(.5,.5,1.),strand);
-	NORMAL_MAP_DEPTH=(.31+.13*hair-.12*warmth)*(1.-strand);
+	NORMAL_MAP_DEPTH=(.31+.13*hair-(.12+.17*softness)*warmth)*(1.-strand);
 	EMISSION=.045*strand*fibres;
 }
 void light(){

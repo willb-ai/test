@@ -46,12 +46,12 @@ func begin():
 	g.sky.environment.fog_density=.00172
 	g.music("pass")
 	g.note("Cuzco","15 November 1533")
-	manco=person("manco","interpreter",1.46,-68.,-2.68,"watch")
+	manco=person("manco","manco",1.46,-68.,-2.68,"watch")
 	person("sancho","candia",-2.69,-54.,.57,"read")
 	person("captain","inca",-2.38,-12.,2.83,"watch")
 	person("page","guard",2.78,8.,-2.76)
-	person("keeper","interpreter",6.9,15.6,-1.59,"talk")
-	person("gardener","interpreter",-1.97,47.6,PI,"kneel")
+	person("keeper","inca",6.9,15.6,-1.59,"talk")
+	person("gardener","inca",-1.97,47.6,PI,"kneel")
 	if g.flags.get("rescue",false):
 		person("veteran","soldier",-14.4,68.9,2.63,"watch")
 	for side in [-1.,1.]:

@@ -27,7 +27,7 @@ func begin():
 		g.speed_scale=1.115
 		person("veteran","soldier",-2.04,4.8,.3,"watch")
 	courier = person("runner","inca",.42,10.,-.65)
-	envoy = person("envoy","interpreter",1.26,104.,PI)
+	envoy = person("envoy","envoy",1.26,104.,PI)
 	person("cook","inca",-35.7,52.4,2.4,"kneel")
 	person("soto","soto",1.43,2.3,-2.65,"point")
 	person("soldier","guard",-2.43,1.,.68)

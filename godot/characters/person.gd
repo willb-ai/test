@@ -2,6 +2,7 @@ extends Node3D
 ## All performers share a 1.70 metre rig and face local +Z. The actor owns
 ## the world transform; animations stay in place so the ground stays fixed.
 
+const INSIGNIA = preload("res://characters/insignia.gd")
 const RAPIER = preload("res://characters/rapier.gd")
 const MANTLE = preload("res://characters/mantle.gdshader")
 const CORNEA = preload("res://characters/cornea.gdshader")
@@ -9,9 +10,9 @@ const PIGMENT = preload("res://characters/pigment.gdshader")
 const REGALIA = preload("res://characters/regalia.gdshader")
 const COSTUME := {
 	"pizarro":["marshal","captain_hat","sheath","pommel"],
-	"molina":["pioneer"],"ruiz":["pilot"],"candia":["gunner"],"tafur":["captain"],
+	"molina":[],"ruiz":["pilot"],"candia":["gunner"],"tafur":["captain"],
 	"jaren":["binding"],"sailor":["seaman"],"valverde":["cross"],"friar":["cross"],
-	"interpreter":["runner"]
+	"interpreter":[],"envoy":[],"manco":[]
 }
 const ROLES = {
 	"pizarro": ["pizarro", 1.79, "ffffff"],
@@ -27,7 +28,9 @@ const ROLES = {
 	"jaren": ["soldier", 1.71, "bc8766"],
 	"guard": ["soldier", 1.76, "aecbe1"],
 	"inca": ["guard", 1.71, "ffffff"],
-	"interpreter": ["guard", 1.61, "cfa878"],
+	"interpreter": ["guard", 1.61, "e2b582"],
+	"manco": ["guard", 1.73, "ffad78"],
+	"envoy": ["guard", 1.76, "85a9bd"],
 	"atahualpa": ["sapa", 1.74, "ffffff"],
 	"atahualpa_captive": ["sapa", 1.74, "e2c89b"],
 	"atahualpa_last": ["sapa", 1.74, "dfd3bf"],
@@ -46,7 +49,7 @@ const HATS := {"tafur":"flatcap_plume","ruiz":"hat_straw","candia":"burgonet","s
 const HEADS := [Vector3(1.05,.96,1.04),Vector3(.95,1.04,1.03),Vector3(.985,.98,.98),
 	Vector3(1.07,.99,1.015),Vector3(1.02,.94,1.02),Vector3(.93,1.045,.95),
 	Vector3(1.05,1.04,1.02),Vector3(.97,.97,1.035)]
-const PORTRAITS := {"tafur":1,"ruiz":2,"candia":4,"jaren":5,"interpreter":6,"scribe":3}
+const PORTRAITS := {"tafur":1,"ruiz":2,"candia":4,"jaren":5,"interpreter":6,"scribe":3,"manco":1,"envoy":4}
 # Jaw, cheek and bridge differences travel with the blink and speech rig.
 const FEATURES := [Vector2(.76,-.39),Vector2(-.62,.88),Vector2(.34,.72),Vector2(.1,-.95),
 	Vector2(.96,.59),Vector2(-.87,-.41),Vector2(-.24,.42),Vector2(.42,-.63)]
@@ -111,7 +114,7 @@ static func _gilding() -> ShaderMaterial:
 
 static func _fabric(id: String, surface: String, tint: String, fabric: String, face_id: int) -> Material:
 	var face := surface in ["face", "teeth", "tufts_face"]
-	var key := id + surface + str(face_id) + ("" if face else tint + fabric)
+	var key := id + surface + str(face_id) + (fabric if face else tint + fabric)
 	if _fabrics.has(key):
 		return _fabrics[key]
 	if surface == "reg":
@@ -135,6 +138,11 @@ static func _fabric(id: String, surface: String, tint: String, fabric: String, f
 	cloth.set_shader_parameter("flesh",Color(skin_dye))
 	if face_id >= 0 and id != "guard": cloth.set_shader_parameter("locks",HAIR[face_id])
 	cloth.set_shader_parameter("metal",0.0 if face else (0.26 if id == "sapa" else .69))
+	if id == "guard" and fabric:
+		# All court roles share the retargeted jaw and eye animation.
+		# Clearer skin for the young men, sun-worn for the envoy.
+		cloth.set_shader_parameter("plain_weave",true)
+		cloth.set_shader_parameter("softness",.12 if face_id==4 else .88)
 	if surface.begins_with("tufts_"): cloth.set_shader_parameter("strand",1.0)
 	if fabric and surface == "body":
 		cloth.set_shader_parameter("livery",Color(fabric))
@@ -148,6 +156,9 @@ func setup(who: String, cloak: bool = false) -> void:
 	height = data[1]
 	var fabric := ""
 	var face_id: int = PORTRAITS.get(role,-1)
+	if role == "manco": fabric = "962032"
+	elif role == "envoy": fabric = "274a60"
+	elif role == "interpreter": fabric = "ae753c"
 	if role == "inca":
 		face_id = _next_costume%8
 		_next_costume += 1
@@ -161,7 +172,9 @@ func setup(who: String, cloak: bool = false) -> void:
 	actor = _model(id)
 	add_child(actor)
 	actor.scale = Vector3.ONE * height / 1.70
-	if fabric: actor.scale.x *= .93+.019*_variant
+	if role == "envoy": actor.scale.x *= 1.06
+	elif role == "interpreter": actor.scale.x *= .876
+	elif fabric: actor.scale.x *= .93+.019*_variant
 	rig = actor.get_node("Skeleton3D")
 	_jaw = rig.find_bone("jaw")
 	for bone in ["eyeL","eyeR"]:
@@ -225,6 +238,7 @@ func setup(who: String, cloak: bool = false) -> void:
 			elif mesh.name in [&"rim",&"eyes",&"teeth"]:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if mesh.name != &"rim": mesh.visibility_range_end = 19.0
+	if role in ["manco","envoy"]: INSIGNIA.new().dress(rig,role,_gilding())
 	if _sheath: _scabbard()
 	if HATS.has(role):
 		_wear(HATS[role] if role != "sailor" else ["cap_wool","hat_black","bonete","hat_straw"][_variant%4])
@@ -396,7 +410,7 @@ func _process(delta: float) -> void:
 	var q := clampf(_motion_time/.31,0.,1.)
 	movement.settle=movement.lift*6.75*q*(1.-q)*(1.-q)
 	movement.apply(self,delta)
-	if _line_steel and _line_steel.visible: _guide_point()
+	if _line_steel and current.begins_with("furrow_"): _guide_point()
 	if _robe:
 		var sitting := current in ["sit","throne","row"]
 		var w := move_toward(_robe_weight,1.0 if sitting else 0.0,delta*4.0)
