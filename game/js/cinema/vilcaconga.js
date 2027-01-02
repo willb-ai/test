@@ -43,7 +43,7 @@ export const play_rivers = scene({
     // 2. Neither of them says what it is.
     await C.take({ from: at(C.p.man, -1.1, 2.1, 0.62), to: at(C.p.man, -0.95, 1.85, 0.66), look: C.p.man, lens: 72, dur: 6, dof: C.p.man, frame: [0.26, 0.08], free: true, fillColor: '#ffb070', tag: 'neither' });
     // 3. It is moving. It comes down off the mountain in three rivers.
-    C.music('ride_night', 5); await C.take({ from: [RING.x - 120, RING.y + 26, RING.z + 20], to: [RING.x - 96, RING.y + 30, RING.z + 6], look: [RING.x - 30, RING.y + 46, RING.z + 170], lens: 46, dur: 10, free: true, tag: 'rivers' });
+    C.music('ride_night', 5); await C.take({ from: [RING.x - 162, RING.y + 78, RING.z - 125], to: [RING.x - 130, RING.y + 64, RING.z - 110], look: [RING.x - 6, RING.y + 104, RING.z + 140], lens: 24, dur: 10, free: true, tag: 'rivers' });
     // 4. Between the torches. Feet, wool, bronze. They are not hurrying either.
     await C.take({ from: h(-34, 436, 1.35), to: h(-33, 434, 1.4), look: h(-12, 462, 2.4), lens: 50, dur: 6, free: true, tag: 'between' });
     // 5. And under it, one small ring with a fire in it.

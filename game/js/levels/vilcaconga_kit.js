@@ -76,14 +76,22 @@ export function torchLight(K, actor, { power = 46, dist: d = 22, up = 2.5 } = {}
   return l;
 }
 /** the hill of lights. bands of fires that can go out one after another, people with torches, rivers of torches down the stair */
+export function torchColumn(group, path, speed, width) {
+  // Crowd.flow spaces a loop backwards from its lead. Start the lead at the
+  // bottom, otherwise most of the column marches in from beyond the map.
+  const start = path.slice(1).reduce((d, p, i) =>
+    d + Math.hypot(p.x - path[i].x, p.z - path[i].z), 0);
+  group.flow(path, speed, { width, files: 1, start, onEnd: 'loop' });
+}
+
 export function lightHill(K, { people = 0, rivers = 0, fires = 520, arc = 0 } = {}) {
   const C = G.crowd, H = { bands: [], flows: [], army: null, arcMen: null }, q = [0.55, 1, 1.25][G.quality] ?? 1;
   const ground = (x, z) => G.world.terrainAt(x, z);
-  for (let i = 0; fires && i < 4; i++) { const z0 = 410 + i * 58; H.bands.push(K.own(T(() => C.fires({ area: { x: -30 + (i % 2) * 14, z: z0 + 29, w: 300 + i * 40, d: 58 }, count: Math.round(fires * q / 4), size: 0.55 + i * 0.05, lit: true, seed: 21 + i, mask: (x, z) => Math.hypot(x - WD.RING.x, z - WD.RING.z) > 42 ? 1 : 0 })))); }
+  for (let i = 0; fires && i < 4; i++) { const z0 = 410 + i * 58; H.bands.push(K.own(T(() => C.fires({ area: { x: -30 + (i % 2) * 14, z: z0 + 29, w: 300 + i * 40, d: 58 }, count: Math.round(fires * q / 4), size: 0.55 + i * 0.05, glowRadius: 2.15, lit: true, seed: 21 + i, mask: (x, z) => Math.hypot(x - WD.RING.x, z - WD.RING.z) > 42 ? 1 : 0 })))); }
   if (people) H.army = K.own(T(() => C.add({ kind: 'inca_army', count: Math.round(people * q), area: { x: -30, z: 500, w: 330, d: 170, jitter: 0.5 }, torches: 0.55, anim: 'idle', drill: 0.15, yaw: { x: WD.RING.x, z: WD.RING.z }, mask: (x, z) => Math.hypot(x - WD.RING.x, z - WD.RING.z) > 46 ? 1 : 0, seed: 5 })));
   if (arc) H.arcMen = K.own(T(() => C.add({ kind: 'inca_army', count: Math.round(arc * q), area: { x: WD.RING.x, z: WD.RING.z, r0: 34, r: 58 }, torches: 0.4, anim: 'ready', drill: 0.1, yaw: { x: WD.RING.x, z: WD.RING.z }, mask: (x, z) => z > WD.RING.z - 6 ? 1 : 0, seed: 9 })));
   if (rivers) { const down = [...WD.ROAD_H].reverse().map(p => ({ x: p[0], z: p[1] })), side = [[-200, 600], [-150, 520], [-110, 450], [-74, 408]].map(p => ({ x: p[0], z: p[1] })), side2 = [[150, 610], [96, 530], [60, 460], [16, 412]].map(p => ({ x: p[0], z: p[1] }));
-    for (const [path, n, w] of [[down, 150, 2.6], [side, 110, 3.4], [side2, 110, 3.4]].slice(0, rivers)) { const h = K.own(T(() => C.add({ kind: 'inca_army', count: Math.round(n * q), area: { x: path[0].x, z: path[0].z, r: 12 }, torches: 1, weapon: 'torch', anim: 'march', drill: 0.1, seed: 40 + n }))); if (h) { T(() => h.flow(path, 1.9, { width: w, onEnd: 'loop' })); H.flows.push(h); } } }
+    for (const [path, n, w] of [[down, 150, 2.6], [side, 110, 3.4], [side2, 110, 3.4]].slice(0, rivers)) { const h = K.own(T(() => C.add({ kind: 'inca_army', count: Math.round(n * q), area: { x: path[0].x, z: path[0].z, r: 12 }, torches: 1, weapon: 'torch', anim: 'march', drill: 0.1, seed: 40 + n }))); if (h) { T(() => torchColumn(h, path, 1.9, w)); H.flows.push(h); } } }
   H.douse = i => T(() => H.bands[i]?.douse?.());
   return H;
 }

@@ -7,7 +7,7 @@ import { G, clamp, lerp, smooth, wrapPi, yawTo } from '../core/ctx.js';
 import { SCRIPT, INTERLUDES, reply } from '../data/script/index.js';
 import * as WD from './vilcaconga_world.js';
 import { createMount } from '../game/player.js';
-import { T, SKY, setSky, stageKit, begin, npc, rider, sit, loop, walkSay, own, hint, bark, sfx, music, amb, dist, farSound, bearingWords, torchLight, lightHill, awe } from './vilcaconga_kit.js';
+import { T, SKY, setSky, stageKit, begin, npc, rider, sit, loop, walkSay, own, hint, bark, sfx, music, amb, dist, farSound, bearingWords, torchLight, torchColumn, lightHill, awe } from './vilcaconga_kit.js';
 import { play_bridge, play_rivers, play_answer } from '../cinema/vilcaconga.js';
 import { ringStages } from './vilcaconga_ring.js';
 const S = SCRIPT.vilcaconga, B = WD.BRIDGE, V3 = THREE.Vector3;
@@ -94,38 +94,46 @@ async function crossing(L, K, H) {
   // the rein: a line from his hand to the horse's head
   const rein = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Array(21).fill(0), 3)), new THREE.LineBasicMaterial({ color: '#1c1410' })); rein.frustumCulled = false; K.add(rein);
   const hp = new V3(), hh = new V3();
-  K.interact(H, 'Hold: talk to him', () => { }, { r: 4.2, once: false });
+  const soothe = K.interact(H, 'Hold to steady him', () => { }, { r: 0, once: false });
   T(() => G.sky.tween({ ...SKY.night, reset: undefined }, 75));
   H.control = dt => {
     const d = dist(p, H), want = balk > 0 ? 0 : d > 2.7 ? Math.min(2.6, (d - 2.3) * 1.5) : 0;
     if (balk > 0 && onDeck(H) && balk > 0.6) { H.drive(dt, null, 0, { brake: true }); return; }
     H.drive(dt, want > 0 ? Math.atan2(p.pos.x - H.pos.x, p.pos.z - H.pos.z) : null, want);
   };
-  K.tick(dt => {
-    t += dt; const deck = onDeck(p), v = Math.hypot(p.vel.x, p.vel.z), talking = G.input.down('interact') && dist(p, H) < 4.4;
-    p.noJump = deck || onDeck(H); p.canSprint = !(deck || dist(p, H) < 9); p.speedCap = balk > 0 ? 1.1 : deck ? 2.3 : 3.2;
+  const stopCrossing = K.tick(dt => {
+    t += dt; const deck = onDeck(p), v = Math.hypot(p.vel.x, p.vel.z), talking = G.input.down('interact') && dist(p, H) < 5;
+    soothe.r = warn > 0 || balk > 0 ? 5 : 0;
+    p.noJump = deck || onDeck(H); p.canSprint = !(deck || dist(p, H) < 9); p.speedCap = deck ? 2.3 : 3.2;
+    // Take up the slack gradually. Stay within speaking range when he
+    // plants his feet, but always let the player step back towards him.
+    if (balk > 0) {
+      const pulling = p.vel.x * (p.pos.x - H.pos.x) + p.vel.z * (p.pos.z - H.pos.z) > 0;
+      p.speedCap = pulling ? clamp((4.2 - dist(p, H)) * 2, 0, 1.1) : 1.1;
+    }
     // rein
     T(() => { p.human.bones?.handR ? p.human.bones.handR.getWorldPosition(hp) : hp.set(p.pos.x, p.pos.y + 1.0, p.pos.z); H.visual?.bones?.head ? H.visual.bones.head.getWorldPosition(hh) : hh.set(H.pos.x + Math.sin(H.yaw) * 1.25, H.pos.y + 1.55, H.pos.z + Math.cos(H.yaw) * 1.25); });
     const a = rein.geometry.attributes.position; for (let i = 0; i < 7; i++) { const q = i / 6; a.setXYZ(i, lerp(hp.x, hh.x, q), lerp(hp.y, hh.y, q) - Math.sin(q * Math.PI) * clamp(3.6 - hp.distanceTo(hh), 0.02, 0.6), lerp(hp.z, hh.z, q)); } a.needsUpdate = true;
     // wind
     gustV = Math.max(0, gustV - dt * 0.45); T(() => br.setSway?.(1 + gustV * 1.7 + (balk > 0 ? 0.5 : 0)));
-    if (!deck && !onDeck(H)) return;
+    if (!deck && !onDeck(H) && !balk) return;
     if (!taught && deck) { taught = true; bark('almagro', pick(S.barks.bridge, 0), 4); }
     next -= dt;
     if (warn > 0) { warn -= dt; if (warn <= 0) { // the gust lands
         gustV = 1; T(() => br.kick?.((Math.random() < 0.5 ? -1 : 1) * 2.4)); T(() => G.director.shake(0.25)); T(() => G.fx.burst('dust', new V3(p.pos.x - 6, p.pos.y + 1, p.pos.z), { n: 14, dir: new V3(1, 0.1, 0) })); sfx('condor', { vol: 0.5 });
-        if (!talking && (v > 0.7 || calmT < 0.5)) { balk = 3.2; nBalk++; settled = 0; T(() => H.clip('startle')); sfx('horse_neigh', { pos: H.pos }); T(() => br.kick?.(3)); T(() => p.impulse?.(new V3(0, 0, -1), 1.5)); if (nBalk === 1) hint('He will not move. Stand still and hold {interact}: talk to him.', 6); else bark('canari1', pick(S.barks.bridge, 2), 4); }
+        if (v > 1.1 && calmT < 0.5) { balk = 3.2; nBalk++; settled = 0; T(() => H.clip('startle')); sfx('horse_neigh', { pos: H.pos }); T(() => br.kick?.(3)); T(() => p.impulse?.(new V3(0, 0, -1), 1.5)); if (nBalk === 1) hint('He will not move. Stand still and hold {interact}: talk to him.', 6); else bark('canari1', pick(S.barks.bridge, 2), 4); }
         else if (barkI++ === 0) bark('martinillo', pick(S.barks.bridge, 1), 4);
         next = 6.5 + Math.random() * 3.5; } }
     else if (next <= 0 && balk <= 0) { warn = 1.7; T(() => H.clip('nod')); sfx('horse_snort', { pos: H.pos, vol: 1.3 }); T(() => G.fx.burst('leaves', new V3(p.pos.x - 14, p.pos.y + 2, p.pos.z + 2), { n: 18, dir: new V3(1, 0, 0) })); }
-    calmT = talking && v < 0.5 ? calmT + dt : 0;
+    calmT = talking && v < 0.5 ? calmT + dt : Math.max(0, calmT - dt);
     if (talking && v < 0.5 && Math.floor(t * 0.5) !== Math.floor((t - dt) * 0.5)) T(() => p.play?.('talk_calm', { upper: true, fade: 0.2 }));
-    if (balk > 0) { if (talking && v < 0.5) { settled += dt; if (settled > 1.3) { balk = 0; sfx('horse_snort', { pos: H.pos, vol: 0.7 }); T(() => H.clip('nod')); next = 5; } } else balk = Math.max(0.7, balk - dt * 0.2); }
+    if (balk > 0) { if (talking && v < 0.5) { settled += dt; if (settled > 1.3) { balk = 0; sfx('horse_snort', { pos: H.pos, vol: 0.7 }); T(() => H.clip('nod')); next = 11; } } else balk = Math.max(0.7, balk - dt * 0.2); }
   });
   await L.until(() => p.pos.z > B.s + 3.5);
   // he follows you off, or is brought
   await Promise.race([L.until(() => H.pos.z > B.s + 0.5), L.wait(7)]);
   if (H.pos.z < B.s + 0.5) T(() => H.place(0.8, B.s + 2.5, 0));
+  stopCrossing(); soothe.remove();
   H.control = null; T(() => br.setSway?.(1)); Object.assign(p, { noJump: false, canSprint: true, speedCap: null, canMount: true });
   rein.visible = false;
 }
@@ -187,14 +195,15 @@ const trumpet = {
   async run(L) {
     const K = stageKit(L), p = G.player, alm = L.actor('almagro'), tr = L.actor('trumpeter');
     torchLight(K, alm, { power: 52, dist: 24 });
-    const ringFire = K.fire({ x: WD.RING.x, z: WD.RING.z + 1 }, { size: 1.5, light: 30 });
+    K.fire({ x: WD.RING.x, z: WD.RING.z + 1 }, { size: 1.5, light: 30 });
     await L.fade(false, 1.2);
     let calls = 0, cool = 0, found = false, picketDone = false, picket = [], busy = false;
     const blow = async () => {
-      if (cool > 0 || busy) return; cool = 5.5; calls++;
+      if (cool > 0 || busy || (calls === 1 && !picketDone)) return;
+      cool = 5.5; calls++;
       // The third outgoing note is part of the film. The stage owns its lifetime.
       if (calls === 3) { busy = true; return; }
-      T(() => tr.play('blow_trumpet', { upper: true })); sfx('trumpet', { pos: tr.pos, vol: 1.2 }); T(() => G.fx.ring?.(tr.pos, { color: '#b4e0e4', r: 14 }));
+      T(() => tr.play('blow_trumpet', { upper: true })); sfx('trumpet', { pos: tr.pos, vol: 1.2 });
       const n = calls; await L.wait(2.6);
       if (n === 1) { // a shell, much too near
         busy = true; farSound('pututu', PICKET, { vol: 1.3 }); hint('[a conch: ' + bearingWords(PICKET) + ', very near]', 4);
@@ -206,22 +215,47 @@ const trumpet = {
         bark(picket[0], S.barks.enemy[1], 4);
         L.objective('Cut through, or ride round them', null, 'Four men at a covered fire.'); busy = false; return;
       }
-      if (!picketDone) { hint('Not yet. They are on you.', 3); calls = n - 1; cool = 1; return; }
       if (n === 2) { busy = true; await L.wait(3.2); hint('[nothing. Wind.]', 3.5); await walkSay(L, S.trumpet_2); busy = false; L.objective('Sound the trumpet', null, 'Go further in, and call again.'); return; }
       // every repeat after the film: a Castilian trumpet, cracked and off the note
       farSound('trumpet', WD.RING, { vol: 0.9, rate: 0.84 }); K.after(0.55, () => farSound('trumpet', WD.RING, { vol: 0.8, rate: 0.79 }));
       hint('[a trumpet, cracked: ' + bearingWords(WD.RING) + ']', 4.5);
     };
-    K.interact(p, 'Sound the trumpet', blow, { r: 50, once: false });
-    K.tick(dt => { cool -= dt; if (picket.length && !picketDone) { const left = picket.filter(e => !e.dead && !e.removed); if (!left.length || left.every(e => dist(e, p) > 75)) { picketDone = true; music(null, { fade: 2 }); for (const e of left) T(() => e.remove()); L.objective('Sound the trumpet', null, 'Again.'); } } });
+    const call = K.interact(p, 'Sound the trumpet', blow, { r: 1, once: false });
+    K.tick(dt => {
+      cool -= dt;
+      if (picket.length && !picketDone) {
+        const left = picket.filter(e => !e.dead && !e.removed);
+        // A rider who has flanked the fire can leave the patrol behind.
+        // Don't require every pursuer to be 75 metres away in the mist.
+        const past = p.pos.z > PICKET.z + 14 && dist(p, PICKET) > 52;
+        if (left.every(e => dist(e, p) > (past ? 24 : 75))) {
+          picketDone = true; music(null, { fade: 2 });
+          for (const e of left) T(() => e.remove());
+          L.objective('Sound the trumpet', null, 'Again.');
+        }
+      }
+      // A prompt is a promise that pressing the button does something.
+      call.r = cool > 0 || busy || (calls === 1 && !picketDone) ? 0 : 1;
+    });
     L.objective('Sound the trumpet', null, '{interact}: call. Then listen.');
     await L.wait(1.5);
     bark(tr, pick(S.barks.ride, 3), 3);
     // drifting lights in the hollow: a file of torches crossing the bench, to be waited out or gone round
     const file = K.own(T(() => G.crowd.add({ kind: 'inca_army', count: 40, area: { x: -120, z: 210, r: 8 }, torches: 1, weapon: 'torch', anim: 'march', drill: 0.1, seed: 77 })));
-    T(() => file.flow([{ x: -150, z: 236 }, { x: -70, z: 214 }, { x: 10, z: 230 }, { x: 96, z: 214 }, { x: 190, z: 236 }], 1.5, { width: 2.4, onEnd: 'loop' }));
-    let caught = 0;
-    K.tick(dt => { caught -= dt; if (caught <= 0 && found && Math.abs(p.pos.z - 224) < 9 && Math.abs(p.pos.x) < 150) { const pos = T(() => file.nearest?.(p.pos.x, p.pos.z), null); caught = 25; bark(alm, S.barks.ride[0], 3.5); } });
+    T(() => torchColumn(file, [{ x: -150, z: 236 }, { x: -70, z: 214 }, { x: 10, z: 230 }, { x: 96, z: 214 }, { x: 190, z: 236 }], 1.5, 2.4));
+    let passed = false, clear = false;
+    K.tick(() => {
+      if (!found) return;
+      if (!passed && Math.abs(p.pos.z - 224) < 25 && file?.nearest(p.pos.x, p.pos.z)?.d < 20) {
+        passed = true; bark(alm, S.barks.ride[3], 3);
+      }
+      // The fog lifts beyond the hollow while the player still has the reins.
+      if (!clear && dist(p, WD.RING) < 149) {
+        clear = true;
+        G.sky.tween({ fogFar: 315, dust: .4 }, 5);
+        farSound('trumpet', WD.RING, { vol: .75, rate: .79 });
+      }
+    });
     await L.until(() => calls === 3);
     L.objective('');
     await play_answer(L, { litRing: true });
