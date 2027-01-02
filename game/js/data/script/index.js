@@ -57,18 +57,21 @@ export const INTERLUDES = {
     ['pizarro', "When?", { mood: 'closed' }],
     ['voice', "Was it cold, on the last pass?", { mood: 'neutral' }],
   ],
-  // CLUE: 190 is the envoy's count (confirmed in rescate 'supper_count'). CLUE: why a man might not blink.
+  // CLUE: 190 is the envoy's count (confirmed in rescate 'supper_count').
   banos: [
     ['voice', "How many of you came over the mountain?", { mood: 'neutral' }],
     ['pizarro', "A hundred and sixty-eight.", { mood: 'closed' }],
     ['voice', "I was told a hundred and ninety.", { mood: 'neutral' }],
-    ['pizarro', "Some had died, some stayed. I sent Soto ahead. He rode his horse right up to the man, and the man never blinked.", { mood: 'closed' }],
-    ['voice', "Did Soto say why?", { mood: 'neutral' }],
-    ['pizarro', "Pride, he said.", { mood: 'closed' }],
-    ['voice', "It may be that his eyes were full.", { mood: 'neutral' }],
+    ['pizarro', "Some had died. Some stayed. I sent Soto ahead.", { mood: 'closed' }],
+    ['voice', "With how many?", { mood: 'neutral' }],
+    ['pizarro', "I thought you had a man counting us.", { mood: 'stern' }],
   ],
   // CLUES: the fires from the other side; an Inca confesses to no man, only to the Sun (research 10 s.7); the question about morning.
+  // The ride has to be seen before anyone can ask what it meant.
   cajamarca: [
+    ['voice', "Did Soto say why the man never blinked?", { mood: 'neutral' }],
+    ['pizarro', "Pride, he said.", { mood: 'closed' }],
+    ['voice', "It may be that his eyes were full.", { mood: 'neutral' }],
     ['pizarro', "Nobody slept that night.", { mood: 'closed' }],
     ['voice', "No. One could see your fires.", { mood: 'neutral' }],
     ['pizarro', "We were shriven, every man. I saw to that.", { mood: 'pain' }],
@@ -99,11 +102,11 @@ export const INTERLUDES = {
   ],
   // CLUE: he was on his way there.
   cusco: [
-    ['voice', "Now the city. Slowly, please. I should like to see it.", { mood: 'neutral' }],
+    ['voice', "Slowly now. What could you see from the road?", { mood: 'neutral' }],
     ['pizarro', "You have never been to Cusco?", { mood: 'closed' }],
     ['voice', "Not as I meant to. I was on my way.", { mood: 'neutral' }],
     ['pizarro', "What kept you?", { mood: 'closed' }],
-    ['voice', "I was asked to supper. Tell me about the walls.", { mood: 'neutral' }],
+    ['voice', "I was asked to supper. Go on.", { mood: 'neutral' }],
   ],
   // CLUE: an Andean confessor crushed a red bead; in two pieces, the penitent is hiding something; in three, it is a good confession.
   // Hold three full seconds on black after the last line. Then one small church bell, and white morning.
