@@ -17,6 +17,16 @@ export default {
   sierra_fork__god: [
     ['pizarro', "God can find us on either road. I would rather He found us on this one.", { mood: 'stern' }],
   ],
+  // The brief, untranslated exchange is overheard only at running pace.
+  relay: {
+    report: "‹ They turned inland. ›",
+    reply: "‹ All of them? ›",
+    brother: "He asks us to walk slowly. His brother at the huts is still eating.",
+    water: "That's his brother. He says he had time for two bowls.",
+    won: "He let you. Look at him, he isn't even breathing.",
+    lost: "He was here in time to see us start.",
+    below: "I thought we had left them hours behind.",
+  },
   // THE ENVOY. Camp at Serrán, morning. Ciquinchara walks in alone with two loads of gifts and looks at everything in order, like an auditor.
   // Held shot and his name. He is never hostile. Two stone cups carved as fortresses; a bundle of dried, skinned birds.
   envoy_arrives: [

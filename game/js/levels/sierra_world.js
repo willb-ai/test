@@ -46,6 +46,16 @@ export const ROADS = {
   chincha: { style: 'valley_walled', w: 4.6, p: [[64, 428], [10, 425], [-50, 430], [-120, 427]], o: { stone: 'coast', trees: true } },
   valley: { style: 'valley_walled', w: 4.4, p: [[140, 424], [147, 386], [163, 340], [161, 300]], o: { stone: 'coast', trees: true } },
   paved: { style: 'highland_paved', w: 3.6, p: [[161, 300, 17.6], [164, 268, 19], [174, 236, 26], [198, 204, 40], [222, 180, 54], [240, 166, 62.4]] },
+  // A foot track from the runners' huts to the look-out, descending again
+  // just short of the paved stair. Leave the spine of the main road intact.
+  lookout: { style: 'worn', w: 1.65, o: { lod: .45 }, p: [
+    [196.5,201,42.4],[189,196,47],[181,190,52],[179,185,56],
+    [191,182,62],[204,179,68],[208,175,71],[202,172,75],
+    [185,167,82],[177,163,86],[184,159,91],[201,157,100],
+    [202,153,103],
+    [194,151,106],[199,149,106],[216,143,96],[230,143,87],
+    [232,148,84],[219,153,80],[217,157,77],[225,159,72],[238,162.5,64],
+  ] },
   stair: { style: 'stair', w: 3, p: [[240, 166, 62.4], [256, 157, 73], [283, 140, 93]] },
   ledge: { style: 'cliff_ledge', w: 2.5, p: [[283, 140, 93], [298, 106, 110], [300, 64, 119], [300, 28, 119.6]] },
   causeway: { style: 'causeway', w: 4, p: [[-112, 132, 200], [-165, 64, 200], [-212, -8, 200.4], [-240, -80, 201]] },
@@ -101,7 +111,9 @@ export async function build(L) {
   for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { const x = tb.x + 34 + r * 9.5 + i * 1.2, z = tb.z - 26 + i * 8.6 - r * 3, y = gy(x, z); add(INCA.qollqa({ round: r !== 1, r: 2.5, h: 3 + (i % 2) * .3 }), x, z, -Math.PI / 2, y - .25); clear(x, z, 8); }
   add(INCA.house({ w: 11, d: 6, style: 'fieldstone', paint: 'red' }), P.weavers.x, P.weavers.z, 2.2, 44); clear(P.weavers.x, P.weavers.z, 16);
   RP.chaskiHuts(L, rd.paved, 96, { off: 1.2 }); rd.paved.place(RP.topu({}), 70, 1, 1.3); rd.paved.place(RP.slabStack({}), 130, -1, 1.2);
-  for (let i = 0; i < 5; i++) { const x = 200 + i * 2, z = 236 - i * 1; } // (terraces below are part of the ground)
+  for (const [i, s] of [3, 24, 53, 85, rd.lookout.length-7].entries()) {
+    rd.lookout.place(RP.cairn({ h: i ? .84 : 1.3, stone: 'granite', seed: 14+i }), s, i%2 ? 1 : -1, .58);
+  }
 
   rd.stair.place(RP.cairn({ h: 1.1, stone: 'granite' }), 8, -1, 1.2); rd.ledge.place(RP.apacheta({ h: 2.4 }), 6, -1, 1.5);
   // ---------------- the fort: a stair on the edge of the world. Empty: its crowds are never raised.

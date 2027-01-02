@@ -8,6 +8,7 @@ import { SCRIPT, INTERLUDES, reply, echo } from '../data/script/index.js';
 import * as PROPS from '../world/props.js';
 import * as W from './sierra_world.js';
 import * as LIFE from './sierra_life.js';
+import * as RELAY from './sierra_relay.js';
 import * as OPT from './sierra_opt.js';
 import { disposeTree } from '../core/level.js';
 import { play_mountain, play_thread, play_fires, play_down } from '../cinema/sierra.js';
@@ -60,14 +61,16 @@ const stages = [
     },
     async run(L) {
       if (!L.state.opened && !G.test?.skipIntro) { L.state.opened = true; G.mode = 'cutscene'; await L.guard(G.ui.interlude(INTERLUDES.sierra)); await L.guard(G.ui.chapter(L.def.meta)); await play_mountain(L, { WD, land: { x: P.start.x, z: P.start.z, yaw: -PI / 2 } }); G.mode = 'play'; }
+      RELAY.coast(L, WD);
       L.objective('Join the column at the fork', P.fork); codexAt(L, alongRoad(WD.roads.coast, 150, 6.5), 'road');
       near(L, P.palace, 30, () => bark('player', ["Clay, painted like a galley. And nobody in it."], 0));
       await L.reach(P.fork.x + 4, P.fork.z, 7);
       const soto = L.actor('soto'), her = L.actor('hernando'); L.objective(''); G.player.setCameraMode?.('vista', { yaw: PI + .5, pitch: -.1, dist: 7, fov: 58, hold: 4 })?.catch?.(() => { });
       await scene(L, S.fork, soto, her); const pick = await L.choice(S.choices.sierra_fork); await scene(L, reply(S, 'sierra_fork', pick), G.player, null);
       for (const id of ['soto', 'hernando', 'juan', 'martinillo', 'rodelero']) L.actor(id)?.follow(G.player, { dist: 3 + Math.random() * 3, side: id < 'k' ? 1.2 : -1.2, speed: 5 });
+      RELAY.valley(L, WD);
       const end = alongRoad(WD.roads.valley, WD.roads.valley.length - 4); L.objective('Take the mountain road', end);
-      near(L, alongRoad(WD.roads.valley, 40), 8, () => bark('soto', S.barks.road, 0)); near(L, alongRoad(WD.roads.valley, 84), 8, () => bark('juan', S.barks.natives, 0)); near(L, alongRoad(WD.roads.valley, 112), 8, () => bark('hernando', S.barks.road, 2));
+      near(L, alongRoad(WD.roads.valley, 84), 8, () => bark('juan', S.barks.natives, 0)); near(L, alongRoad(WD.roads.valley, 112), 8, () => bark('hernando', S.barks.road, 2));
       near(L, alongRoad(WD.roads.chincha, 30), 14, () => bark('hernando', ["That is the other road, brother."], 0));
       await L.reach(end.x, end.z, 6);
     },
@@ -120,21 +123,33 @@ const stages = [
       const a = alongRoad(WD.roads.paved, 90); hero(L, a, a.yaw, { alt: .2 }); crew(L, ['martinillo', 'juan', 'soto', 'valverde'], a, a.yaw); LIFE.tambo(L, WD);
     },
     async run(L) {
-      const rd = WD.roads.paved, tb = P.tambo, keeper = L.actor('keeper'), mar = L.actor('martinillo'), juan = L.actor('juan');
-      L.objective('The storehouses above', keeper); summit(L, 'sum1', 'Above the storehouses', S.summit_1);
-      // optional: the runner
-      const ch = L.actor('chasqui'); L.interact(ch, 'Race him', async () => {
-        L.unlock('chasqui'); G.audio.sfx('pututu', { pos: ch.pos }); const end = alongRoad(WD.roads.paved, rd.length - 3); let won = null; (async () => { for (let s = 104; s < rd.length; s += 12) { const q = alongRoad(rd, s, .8); await ch.moveTo(q.x, q.z, { speed: 5.9, stop: 1.2 }); } if (won == null) won = false; })();
-        L.tick(() => { if (won == null && d2(pp(), end) < 5) won = true; if (won != null) { G.ui.bark(won ? juan : ch, won ? "He let you. Look at him, he isn't even breathing." : "(He is already sitting down.)", 5); if (won) G.progress.add?.({ fama: 10 }); return false; } });
-      }, { r: 2.6, once: true });
+      const rd = WD.roads.paved, keeper = L.actor('keeper'), mar = L.actor('martinillo'), juan = L.actor('juan');
+      const foot = alongRoad(WD.roads.stair, 5);
+      L.objective('Above the huts', foot);
+      summit(L, 'sum1', 'Above the storehouses', S.summit_1);
+      RELAY.highRoad(L, WD);
       near(L, alongRoad(rd, 118), 7, () => bark('soto', S.barks.climb, 3)); codexAt(L, WD.spots.potato, 'potato'); codexAt(L, WD.spots.llamas, 'llama', 'Look', 5);
       // optional, on the path: the house of the women
-      const mam = L.actor('mamacona'); let rid = false; L.interact(mam, 'Look in', async () => { rid = true; juan.follow(null); await scene(L, S.mamacona_riddle, mam, G.player, { dist: 4.4 }); juan.follow(G.player, { dist: 3.5, side: 1.2, speed: 5 }); }, { r: 3.4, once: true });
-      await L.until(() => d2(pp(), keeper.pos) < 5.5); L.objective(''); L.unlock('tambo'); mar.follow(null); await L.guard(mar.moveTo(keeper.pos.x + 1.4, keeper.pos.z + 1.2, { speed: 2.4, stop: .4 })); mar.face(keeper.pos);
-      await scene(L, S.khipu_store, keeper, G.player, { dist: 4 }); L.unlock('khipu_keeper'); eatAt(L, WD.spots.tamboFire, 'soto');
-      const foot = alongRoad(WD.roads.stair, 3); L.objective('The stair, when you are ready', foot, 'Sit with the keeper, eat, or climb the knoll');
-      L.interact(keeper, 'Sit', async () => { try { G.player.anim.setStance('sit'); } catch (e) { } await scene(L, S.khipu_hold, keeper, G.player, { dist: 2.8 }); const pick = await L.choice(S.choices.sierra_paper); await scene(L, reply(S, 'sierra_paper', pick), keeper, G.player, { dist: 2.8 }); try { G.player.anim.setStance('relaxed'); } catch (e) { } L.unlock('khipu_page'); }, { r: 2.6, once: true });
-      mar.follow(G.player, { dist: 3, side: -1.2, speed: 5 }); await L.reach(foot.x, foot.z, 5);
+      const mam = L.actor('mamacona'); L.interact(mam, 'Look in', async () => { juan.follow(null); await scene(L, S.mamacona_riddle, mam, G.player, { dist: 4.4 }); juan.follow(G.player, { dist: 3.5, side: 1.2, speed: 5 }); }, { r: 3.4, once: true });
+      // The keeper works beside the fire. The pass stays open if you go by.
+      eatAt(L, WD.spots.tamboFire, 'soto');
+      L.interact(keeper, 'Listen', async () => {
+        L.unlock('tambo'); mar.follow(null);
+        await L.guard(mar.moveTo(keeper.pos.x + 1.4, keeper.pos.z + 1.2, { speed: 2.4, stop: .4, timeout: 5 }));
+        mar.face(keeper.pos);
+        await scene(L, S.khipu_store, keeper, G.player, { dist: 4 });
+        L.unlock('khipu_keeper');
+        mar.follow(G.player, { dist: 3, side: -1.2, speed: 5 });
+        L.interact(keeper, 'Sit', async () => {
+          try { G.player.anim.setStance('sit'); } catch (e) {}
+          await scene(L, S.khipu_hold, keeper, G.player, { dist: 2.8 });
+          const pick = await L.choice(S.choices.sierra_paper);
+          await scene(L, reply(S, 'sierra_paper', pick), keeper, G.player, { dist: 2.8 });
+          try { G.player.anim.setStance('relaxed'); } catch (e) {}
+          L.unlock('khipu_page');
+        }, { r: 2.6 });
+      }, { r: 4.2 });
+      await L.until(() => G.mode === 'play' && d2(pp(), foot) < 4.5);
     },
   },
   // ------------------------------------------------------------------ 3. THE STAIR: lead the horse. Steps, then a ledge over nothing.
@@ -344,5 +359,5 @@ export default {
     await LIFE.dress(L, WD); OPT.foldTowns(L, WD); WD.cull = OPT.thrift(L, WD); G.sierra = WD; if (G.test) WD.go = LIFE.testDrive;
   },
   stages: stages.map(wrap),
-  chronicle: { ...S.chronicle, invented: S.chronicle.invented + ' The race with the runner, the horse led up the stair, and the three Crosses on the summits are play, not record.' },
+  chronicle: { ...S.chronicle, invented: S.chronicle.invented + ' The brothers at the relay posts, the high track and the race with the runner, the horse led up the stair, and the three Crosses on the summits are play, not record.' },
 };
