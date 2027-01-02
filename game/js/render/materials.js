@@ -189,8 +189,8 @@ tAO *= mix(1., texture2D(aoMap, vAoMapUv).r, aoMapIntensity);
 }
 #endif
 // Keep the silhouette and suppress small highlights inside the painted planes.
-tN = mix(tN, tGN, .68 * uIllustration);
-tRough = mix(tRough, .72, .65 * uIllustration);
+if (uIllustration > .5) tN = normalize(mix(tN, tGN, .68));
+tRough = mix(tRough, .62, .48 * uIllustration);
 tWN = (vec4(tN, 0.) * viewMatrix).xyz;
 float tNup = dot(tN, tUp), tNV = clamp(dot(tN, tV), 0., 1.);
 { vec3 nx = dFdx(tN), ny = dFdy(tN); float kv = min(.22, .35 * (dot(nx, nx) + dot(ny, ny))); float a_ = tRough * tRough; tRough = sqrt(sqrt(clamp(a_ * a_ + kv, 0., 1.))); if (!(tRough >= 0.)) tRough = uRough; } // calm sparkle

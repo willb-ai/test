@@ -101,7 +101,7 @@ function buildRaft(L) {
 async function raftMemory(L) {
   const p = G.player, raft = L.state.raft, u = raft.userData, home = { x: p.pos.x, z: p.pos.z, yaw: p.yaw }, was = L.state.skyKey || 'camp'; L.state.memory = true; G.ui.setObjective(''); G.ui.marker(null);
   await L.fade(true, 0.5); sky('memory'); G.audio.ambience('sea'); G.audio.music(null, { fade: 0.5 }); raft.visible = true; u.lid.visible = true; u.bal.visible = true; u.lid.position.set(0.35, u.Y + 0.3, 2.45); u.lid.rotation.z = 0;
-  raft.updateWorldMatrix(true, true); const wp = (x, y, z) => raft.localToWorld(new V3(x, y, z)), s = wp(0.2, u.Y, 1.15); p.place(s.x, s.z, raft.rotation.y, s.y); p.setPlatform(raft, { w: 4.2, d: 4.7, z: 0.75, y: u.Y, rail: true }); p.stow?.(true); p.resetCamera(raft.rotation.y + 0.24, 0.49);
+  raft.updateWorldMatrix(true, true); const wp = (x, y, z) => raft.localToWorld(new V3(x, y, z)), s = wp(0.2, u.Y, 1.15); p.place(s.x, s.z, raft.rotation.y, s.y); p.setPlatform(raft, { w: 4.2, d: 4.7, z: 0.75, y: u.Y, rail: true }); p.stow?.(true); p.resetCamera(raft.rotation.y + 0.41, 0.57);
   // three of the raft's people, who do not leave it, and say nothing to him; and the pilot who took it
   const crew = [[-1.3, 5.3, PI - 0.3, 'tallan', 31], [0.1, 6.1, PI, 'tallan', 32], [1.2, 5.2, PI + 0.4, 'commoner_f', 33]].map(([x, z, ry, cast, seed], i) => { const q = wp(x, 0.52, z), a = L.ensure('raft' + i, { cast, x: q.x, z: q.z, y: q.y, yaw: raft.rotation.y + ry, faction: 'neutral', ...bare, human: { seed } }); a.noGravity = true; a.ghost = true; a.place(q.x, q.z, raft.rotation.y + ry, q.y); return a; });
   let t = 0; const bob = L.tick(dt => { t += dt; raft.position.y = 0.05 * Math.sin(t * 0.9); raft.rotation.z = 0.012 * Math.sin(t * 0.7); raft.rotation.x = 0.01 * Math.sin(t * 0.53 + 1); for (const a of crew) a.anim.lookAt?.(p); });
@@ -140,7 +140,7 @@ async function raftMemory(L) {
   // he holds it up: two pans the size of thumbnails, against all that sea
   const hand = new V3(); u.bal.visible = false; const b2 = L.addDyn(B.balance(1.25), 0, 0, 0); const hold = L.tick(() => { p.human.headPos?.(hand); b2.position.set(p.pos.x + Math.sin(p.yaw) * 0.42, (hand.y || p.pos.y + 1.6) - 0.32, p.pos.z + Math.cos(p.yaw) * 0.42); b2.rotation.y = p.yaw + 1.2; b2.userData.beam.rotation.z = 0.12 * Math.sin(G.time * 1.3); });
   p.freeze(true); p.yaw = raft.rotation.y - 0.5; p.human.setExpression?.('closed'); G.audio.sfx('coin'); { const f = new V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), c = p.pos.clone().addScaledVector(f, 1.75).add(new V3(f.z * 0.75, 1.52, -f.x * 0.75)); await L.guard(p.setCameraMode('fixed', { pos: c.toArray(), look: b2, track: 0, fov: 30, cut: true })); } await L.wait(3.2); L.unlock('raft');
-  await L.fade(true, 0.6); hold(); bob(); b2.removeFromParent(); for (const a of crew) a.remove(); p.setPlatform(null); p.freeze(false); p.stow?.(false); raft.visible = false; sky(was); ambience(was); p.place(home.x, home.z, home.yaw); p.setCameraMode('follow', { cut: true }); p.resetCamera(home.yaw); G.audio.music('beach', { fade: 2 }); await L.fade(false, 0.8);
+  await L.fade(true, 0.6); hold(); bob(); b2.removeFromParent(); for (const a of crew) a.remove(); p.setPlatform(null); p.freeze(false); p.stow?.(false); raft.visible = false; sky(was); ambience(was); p.place(home.x, home.z, home.yaw); p.setCameraMode('follow', { cut: true }); p.resetCamera(home.yaw); p.sheathe(true); G.audio.music('beach', { fade: 2 }); await L.fade(false, 0.8);
 }
 const ambience = k => { G.audio.ambience(k === 'climb' || k === 'top' ? 'jungle' : k === 'wake' ? 'rain' : 'sea'); };
 /** a stage begun afresh cuts to its light; one walked into from the last finds the light already changing */
@@ -189,6 +189,7 @@ export default {
       enter(L, { fresh }) { begin(L, 'forage', 'beach', fresh); if (fresh) { L.state.wakeCrab = null; const q = at(-4, 7); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: 1.6 }); life(L); camp(L); } const q = at(-8, 9); man(L, 'candia', q.x, q.z, 1.5, { move: fresh }); },
       async run(L) {
         const p = G.player, can = L.actor('candia');
+        p.sheathe(true);
         const st = L.state.forage = { crab: 0, shell: 0, water: 0 };
         const basket = P.basket({ fill: 'fish' }); basket.scale.setScalar(0.9); can.root.add(basket); basket.position.set(-0.42, 0.78, 0.18); can.follow(p, { dist: 2.6, side: -1.6, speed: 4.2 });
         L.objective('Find something to eat', at(-7, 4), 'Or see how the men have fared');

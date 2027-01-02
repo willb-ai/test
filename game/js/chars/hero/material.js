@@ -22,7 +22,7 @@ hMe = smoothstep(.3, .8, texture2D(metalnessMap, vMetalnessMapUv).b);
 { vec3 c = diffuseColor.rgb; float a = max(c.r, max(c.g, c.b)), b = min(c.r, min(c.g, c.b)), g = smoothstep(.42, .62, (a - b) / max(a, .001)) * smoothstep(.07, .14, dot(c, vec3(.2126, .7152, .0722))) * hHr; hHr -= g; hSk += g; } // bare brow between the locks is skin
 hCl = clamp(1. - hSk - hHr - hMe, 0., 1.);
 { // people of one model differ in skin, hair, dye and wear
-  vec3 c = diffuseColor.rgb, kS = uSkinT, kH = uHairT; vec4 dy = uDye; float we = uWear; vec3 wp = vHP;
+  vec3 c = diffuseColor.rgb, kS = uSkinT, kH = uHairT; vec4 dy = uDye; float we = uWear * (1. - uIllustration * .67); vec3 wp = vHP;
   #ifdef HERO_INST
   kS *= vTint2.rgb; dy = vTint.a > 0. ? vTint : dy; we = vTint2.a; wp += vTint2.rgb * 7.;
   #endif
@@ -60,6 +60,14 @@ hCl = clamp(1. - hSk - hHr - hMe, 0., 1.);
   #ifdef HERO_BODY
   float hk = hHr * (1. - smoothstep(.9, 3.2, length(vViewPosition))); if (hk > .01) { float st = hStr(vHP); w = w * mix(1., .5 + st, hk * .85) + hk * .03 * st * st; } // the scan paints locks, not hairs: draw the hairs
   #endif
+  // Let the folds carry the colour of the wool. Keep the salt and grime at the hem.
+  #ifdef HERO_BODY
+  if (uIllustration > .5) {
+    float wool = hCl * smoothstep(.04, .14, c.r - max(c.g, c.b)) * smoothstep(.12, .48, vHP.y);
+    vec3 dye = mix(vec3(.21,.012,.014), vec3(.61,.052,.021), smoothstep(.04,.43,c.r));
+    w = mix(w, dye, .72 * wool);
+  }
+  #endif
   diffuseColor.rgb = w * (1. - .9 * vMat.a);
 }
 tSkinW = hSk; tSheenW = .45 * hCl + .25 * hHr; tDetK = 0.;
@@ -72,6 +80,7 @@ const GRAIN = `
 if (uAge < 0.) normal = normalize(mix(normal, nonPerturbedNormal, -uAge * .55));
 if (uAge > 0.) { vec3 on = texture2D(uOldN, uOldM.xy + vMapUv * uOldM.zw).xyz * 2. - 1.; on.y = -on.y; normal = normalize(normal + max(uAge, 0.) * 1.15 * (tbn[0] * on.x + tbn[1] * on.y)); } // furrows of an old man over his own face
 #endif
+if (uIllustration > .5) normal = normalize(mix(normal, nonPerturbedNormal, .64));
 if (hCk > 0.) { normal = normalize(mix(normal, nonPerturbedNormal, hCk * .35)); metalnessFactor *= 1. - hCk; roughnessFactor = mix(roughnessFactor, .88, hCk); }
 if (hPl > 0.) { normal = normalize(mix(normal, nonPerturbedNormal, hPl * .8)); metalnessFactor *= 1. - hPl; roughnessFactor = mix(roughnessFactor, .86, hPl); }
 { float dz = length(vViewPosition), k = 1. - smoothstep(1.2, 4.5, dz);
