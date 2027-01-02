@@ -25,6 +25,39 @@ export function calmSea() {
   }
 }
 
+// CPU counterpart of GT_SURF. Use the render clock, seabed triangles and
+// wave phases for movement, foot splashes and the three points under each hull.
+export function surfaceAt(x, z, bed = G.terrain.heightAt(x, z)) {
+  const { gtTide, uTime, wP } = G.terrain.water.material.uniforms;
+  const t = uTime.value, tide = gtTide.value, s = Math.max(0, -12 * bed);
+  const phase = t * .15 + .054 * Math.sin(x * .21 + t * .48) + .081 * Math.sin(x * .073 - z * .041 - t * .28) + s * .064;
+  const d = phase - Math.floor(phase) - .5;
+  let y = tide.z * (1 - smooth(.5, 1.5, Math.abs(x - tide.x) / tide.y)) * (1 - smooth(2, 22, s));
+  y += (.083 - .148 * Math.cos(2 * Math.PI * (phase - .09))) * (1 - smooth(1, 7, s));
+  y += .61 * (1 - smooth(0, d < 0 ? .146 : .29, Math.abs(d))) * smooth(.4, 8, s) * (1 - smooth(22, 46, s));
+  const swell = .42 * Math.sin((x * .82 + z * .57) * .115 - t * .85)
+    + .26 * Math.sin((-x * .35 + z * .94) * .19 - t * 1.15)
+    + .12 * Math.sin((x * .99 - z * .17) * .31 - t * 1.5)
+    + .07 * Math.sin((x * .5 - z * .86) * .47 - t * 1.9);
+  return y + swell * wP.value.x * (1 - smooth(95, 220, Math.hypot(x, z))) * smooth(7, 31, s);
+}
+
+function floatHull(hull, length, beam, grounded) {
+  if (!hull?.visible) return;
+  const { x, z } = hull.position, yaw = hull.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
+  const bow = surfaceAt(x + sn * length, z + cs * length), stern = surfaceAt(x - sn * length, z - cs * length);
+  const side = surfaceAt(x + cs * beam, z - sn * beam), mid = surfaceAt(x, z);
+  // Drawn up on the sand, the boats pivot about their keels until lifted clear.
+  const lift = grounded ? smooth(.01, .21, mid) : 1;
+  hull.position.y = grounded ? .10 + .67 * lift * mid : .08 + mid * .62 + (bow + stern) * .19;
+  hull.rotation.set(clamp((stern - bow) / (2 * length), -.09, .09) * lift, yaw,
+    clamp((side - mid) / beam, -.10, .10) * lift, 'YXZ');
+}
+export function floatFleet(st) {
+  floatHull(st.ship, 7, 2.4, false);
+  for (const b of st.boats || []) floatHull(b, 2.1, .65, true);
+}
+
 /** the way up, [x, z, y]: ravine, stream, log, rock step, ridge, crown */
 export const TRAIL = [[24, 10, 1.9], [18, 24, 4.2], [6, 38, 7.5], [4, 54, 10.5], [16, 66, 13], [34, 70, 15.5], [50, 74, 18.5], [60, 82, 20.5], [64, 90, 27.5], [60, 102, 31.5], [66, 116, 37], [80, 124, 43], [92, 120, 47.5], [98, 112, 48.6]];
 export const TOP = { x: 98, z: 112 };
@@ -54,7 +87,7 @@ export function height(x, z) {
 }
 export const terrain = {
   size: 440, get segments() { return [200, 288, 352][G.quality] ?? 288; }, height, palette: { base: 'jungle', sand: ['#867b69', '#b6a88c', '#dbcaab'], rock: ['#1d2624', '#394541', '#68736a'] },
-  water: { level: 0, color: '#236368', deep: '#0a2936', shallow: '#72a89d', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
+  water: { coast: shoreZ, level: 0, color: '#236368', deep: '#0a2936', shallow: '#72a89d', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
   splat(x, z, h, slope, n) {
     const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
     if (dn < 30 && h > -3 && Math.abs(x + 4) < 92) { o.sand = 1 - smooth(21, 29, dn + n * 6); o.rock = 0; o.dirt = smooth(20, 27, dn + n * 5) * 0.9; o.grass = smooth(24, 31, dn + n * 6); }
@@ -97,6 +130,9 @@ export const SPOT = {
   dead: [-14, 20.5], ruiz: [1, 17.5], fire: [-66, 14], water: [21.5, 24.5], line: [-2, 9.5], boats: [[-9, -1.2, 0.25], [2, -1.6, -0.2], [12, -1.0, 0.1]], ship: [6, -92], hut: [-6, 60], shellRocks: [[45, 1.5], [49, 3.5], [53.5, 1], [57, 4], [50.5, 6.5], [60, 2]],
 };
 export function dress(L) {
+  const surf = G.terrain.water.userData;
+  surf.update = () => floatFleet(L.state);
+  surf.surfaceAt = (x, z, bed) => bed > 1.4 ? 0 : surfaceAt(x, z, bed);
   const still = [], keep = o => { still.push(o); return o; }, put = (o, x, d, ry = 0) => { P.put(L, o, x, Z(x, d), ry); return keep(o); }, pl = (o, x, z, ry) => { P.put(L, o, x, z, ry); return keep(o); }, S = SPOT;
   for (const [x, d, ry] of [...S.shelters, ...S.sick, [S.molina[0], S.molina[1], S.molina[2]]]) { put(P.palm_shelter(), x, d, ry); put(P.bed({ kind: 'mat' }), x - 0.5, d + 0.1, ry + 0.1); }
   // what a company of eighty owns after a year

@@ -14,8 +14,10 @@ float wWave(vec2 p, float t, out vec2 g){
 // swell sets that stand up, curl white and run onto the beach. s = metres from shore
 #ifdef GT_SURF
 float wRoller(float s, float phase){
-  float a = 1. - abs(fract(phase + s * .060) - .5) * 2.;
-  return a * a * a * smoothstep(2., 11., s) * (1. - smoothstep(32., 59., s));
+  // Steep face, long back. Collapse into a thin sheet on the last few metres.
+  float d = fract(phase + s * .064) - .5;
+  float a = 1. - smoothstep(0., d < 0. ? .146 : .29, abs(d));
+  return a * smoothstep(.4, 8., s) * (1. - smoothstep(22., 46., s));
 }
 #else
 float wBreak(float s, vec2 p, float t, out float crest){
@@ -37,14 +39,15 @@ void main(){
 #else
   float D = distance(w.xz, cameraPosition.xz), fade = (1. - smoothstep(60., 260., D)) * wP.x; vec2 g; float cr;
 #ifdef GT_SURF
+  fade = wP.x * (1. - smoothstep(95., 220., length(w.xz)));
   if (max(abs(w.x), abs(w.z)) < gtI.x) {
-    float s = gtNrm(w.xz).a;
-    fade *= smoothstep(1., 12., s);
-    if (s < 59.) {
-      float phase = gtSwell(w.xz, uTime);
-      vH = gtRunup(phase) * (1. - smoothstep(.5, 6., s))
-        + .82 * wRoller(s, phase) * (1. - smoothstep(52., 160., D));
-    }
+    float gy = gtGround(w.xz);
+    float s = max(0., -gy * 12.);
+    float phase = gtSwell(w.xz, uTime);
+    fade *= smoothstep(7., 31., s);
+    vH = gtLift(w.x) * (1. - smoothstep(2., 22., s))
+       + gtRunup(phase + s * .064) * (1. - smoothstep(1., 7., s))
+       + .61 * wRoller(s, phase);
   }
   vH += wWave(w.xz, uTime, g) * fade; w.y += vH;
 #else
@@ -78,7 +81,7 @@ void main(){
   vec2 offshore = vec2(0.);
   if (inG) {
 #ifdef GT_SURF
-    vec4 bed = gtNrm(p); gy = gtGround(p); shore = bed.a;
+    vec4 bed = gtNrm(p); gy = gtGround(p); shore = max(0., -gy * 12.);
     offshore = bed.xy / max(.06, length(bed.xy));
 #else
     gy = gtGroundS(p); shore = gtNrm(p).a;
@@ -88,14 +91,15 @@ void main(){
 #ifdef GT_SURF
   // Tilt the reflections over each breaker, following the local beach slope.
   float phase = gtSwell(p, t), roller = wRoller(shore, phase) * near_;
-  float lip = fract(phase + shore * .060) - .5;
-  g *= smoothstep(-.6, 9., shore);
-  g -= offshore * roller * .32 * clamp(lip * 24., -1., 1.);
+  float lip = fract(phase + shore * .064) - .5;
+  g *= smoothstep(7., 31., shore);
+  float slope = (wRoller(shore + .17, phase) - wRoller(shore - .17, phase)) * (.61 / .34);
+  g += offshore * slope;
 #endif
 #endif
   vec2 r = wRip(p, t) * mix(.30, .95, near_) * (.45 + .55 * min(1.5, wP.x));
 #ifdef GT_SURF
-  r *= mix(.24, .86, smoothstep(0., 1.5, dep));
+  r *= mix(.15, .54, smoothstep(0., 1.5, dep));
 #endif
   vec3 N = normalize(vec3(-g.x + r.x, 1., -g.y + r.y));
   float fr = pow(1. - clamp(dot(N, V), 0., 1.), 4.) * .92 + .03; 
@@ -114,12 +118,17 @@ void main(){
 #ifdef GT_SURF
   // Reflect the cloud deck from the live sky probe, retaining the far headland profile.
   sky = mix(sky, toonSky(R, .23), .58 * smoothstep(.015, .18, R.y) * smoothstep(.0, .2, uEnvK));
-  fr *= mix(.90, .72, smoothstep(4., 60., shore));
+  fr *= mix(.72, .50, smoothstep(4., 60., shore));
+  c += wShal * L * roller * .34;
 #endif
   c = mix(c, sky, clamp(fr * 1.05, 0., .95));
   // glints: crisp little sparks strung along the sun's road
   vec3 H = normalize(uSunDir + V); float sp0 = max(dot(R, uSunDir), 0.); float tw = texture2D(gtZ, p * mat2(.083, .061, -.061, .083) + vec2(t * .016, -t * .011)).b * .30 + texture2D(gtZ, p * mat2(.17, -.11, .11, .17) - vec2(t * .021, t * .008)).b * .40 + texture2D(gtZ, p * .023 + t * .004).r * .30;
+#ifdef GT_SURF
+  c += uSunColor * (.26 * pow(sp0, 40.) + 1.4 * pow(sp0, 210.) * smoothstep(.34, .78, tw));
+#else
   c += uSunColor * (smoothstep(.955, .975, sp0 + (tw - .5) * .05) * .5 + smoothstep(.70, .76, tw + pow(sp0, 9.) * .17) * smoothstep(.6, .97, sp0) * .9);
+#endif
 #ifndef RIVER
   // light web drifting over shallows
   vec2 q = p * .105; float wa = texture2D(gtZ, q + vec2(t * .012, t * .009) + r * .02).g, wb = texture2D(gtZ, q * .83 - vec2(t * .010, -t * .013)).g; float web = 1. - smoothstep(.0, .10, min(wa, wb)); c += (wFoamC * .07 + wShal * .08) * L * web * (1. - smoothstep(3., 12., dep)) * (1. - smoothstep(30., 110., D)) * (1. - fr);
@@ -135,7 +144,7 @@ void main(){
   float edge = dep + (.5 - churn) * .20 + (.5 - flecks.r) * .033;
   float wash = 1. - smoothstep(.025, .105, edge);
   float veil = 1. - smoothstep(.08, .34, edge);
-  float curl = smoothstep(.34, .78, roller + .6 * (churn - .5));
+  float curl = smoothstep(.42, .84, roller + .9 * (churn - .5)) * (1. - smoothstep(12., 28., shore));
   float trail = smoothstep(-.02, .07, lip) * (1. - smoothstep(.07, .34, lip));
   trail *= smoothstep(1., 5., shore) * (1. - smoothstep(22., 45., shore));
   float froth = max(veil, trail) * (.72 * bubbles + .35 * smoothstep(.49, .75, churn));
@@ -174,8 +183,45 @@ function makeMat(base, w, extra, river) {
   const hi = new THREE.Color(w.color || '#25b7c4'), de = new THREE.Color(w.deep || '#0d4fa8'), sh = w.shallow ? new THREE.Color(w.shallow) : hi.clone().lerp(new THREE.Color('#a8f5e0'), 0.45);
   return new THREE.ShaderMaterial({ defines: { RECIPROCAL_PI: 0.3183098861837907, ...(river ? { RIVER: 1 } : {}) }, uniforms: toonUniforms({ ...base, wShal: { value: C(sh) }, wMid: { value: C(hi) }, wDeep: { value: C(de) }, wFoamC: { value: C(w.foamColor || '#ffffff') }, wP: { value: new THREE.Vector4(w.waves ?? 0.5, w.foam === false ? 0 : w.foam === true || w.foam == null ? 1 : w.foam, w.opacity ?? 1, extra.prof ? 1 : 0) }, wProf: { value: extra.prof }, wOut: { value: extra.out }, wOutI: { value: new THREE.Vector4(extra.outHalf || 1, 0, 0, extra.out ? 1 : 0) } }), vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: true, side: THREE.DoubleSide });
 }
+// Anchor the fine mesh to the bay. A grid following the camera used to
+// retessellate the breakers every 1.25 m, especially in long shots of the boats.
+function coastGrid(coast, extent) {
+  const axis = (lo, hi, step) => {
+    const row = [];
+    for (let i = 0; i <= (hi - lo) / step; i++) row.push(lo + i * step);
+    for (let i = 1; i <= 42; i++) {
+      const d = i * step + .043 * i * i, k = (i / 42) ** 8;
+      row.unshift(lerp(lo - d, -extent, k));
+      row.push(lerp(hi + d, extent, k));
+    }
+    return row;
+  };
+  const xs = axis(-84, 84, 1), zs = axis(-34, 14, .375), stride = xs.length;
+  const pos = new Float32Array(stride * zs.length * 3), idx = [];
+  xs.forEach((x, i) => {
+    const bend = coast(clamp(x, -84, 84)) * (1 - smooth(84, 180, Math.abs(x)));
+    zs.forEach((z, j) => {
+      const a = i + j * stride;
+      pos[a * 3] = x;
+      pos[a * 3 + 2] = z + bend * (1 - smooth(35, 135, Math.abs(z)));
+      if (i && j) idx.push(a - stride - 1, a - 1, a - stride, a - stride, a - 1, a);
+    });
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
 /** camera-following warped grid, fine near the eye, out to the horizon */
 export function buildWater(base, w, extra) {
+  if (w.coast) {
+    const m = new THREE.Mesh(coastGrid(w.coast, extra.extent), makeMat(base, w, extra, false));
+    m.name = 'water'; m.position.y = w.level; m.frustumCulled = false; m.renderOrder = 2;
+    Object.assign(m.userData, { noOutline: true, water: true, coast: true });
+    // One upper surface. Avoid double blending a crest with its own back face.
+    m.material.side = THREE.FrontSide;
+    return m;
+  }
   const n = 112, pos = new Float32Array((n + 1) * (n + 1) * 3), idx = [], ext = extra.extent, f = u => Math.sign(u) * (Math.abs(u) * 70 + Math.pow(Math.abs(u), 6) * (ext - 70));
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = (j * (n + 1) + i) * 3; pos[k] = f(i / n * 2 - 1); pos[k + 2] = f(j / n * 2 - 1); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, c, b, b, c, d); }

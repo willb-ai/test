@@ -42,8 +42,22 @@ export function balance(s = 1) {
 }
 /** ball of cotton yarn; k = how much is left (1 whole .. 0.25 the heart of it) */
 export function yarn(k = 1) {
-  const g = new THREE.Group(), c = M('#e9dfc6', { rough: 0.95 }), d = M('#c9bb98', { rough: 0.95 }), r = 0.075 * (0.45 + 0.55 * k);
-  g.add(mesh(new THREE.SphereGeometry(r, 14, 10), c)); for (let i = 0; i < 9; i++) { const t = mesh(new THREE.TorusGeometry(r * 1.01, r * 0.05, 4, 22), i % 2 ? c : d); t.rotation.set(i * 0.7, i * 1.9, i * 0.4); g.add(t); }
+  const g = new THREE.Group(), r = .067 * k;
+  const cotton = M('#f1e4ca', { rough: 1 });
+  g.add(mesh(new THREE.SphereGeometry(r, 28, 16), M('#b59b77', { rough: 1 })));
+  // Crossed skeins. The little folded corner is caught under the last winding.
+  const turns = [];
+  for (let j = 0; j < 5; j++) {
+    for (let i = -4; i <= 4; i++) {
+      const z = i * r * .078;
+      turns.push(new THREE.TorusGeometry(Math.sqrt(r * r - z * z) + j * .00065, .0025, 5, 36)
+        .translate(0, 0, z).rotateY(j * 1.9).rotateX(j * .74));
+    }
+  }
+  g.add(mesh(mergeGeometries(turns), cotton));
+  const letter = mesh(new THREE.BoxGeometry(.064, .094, .004), M('#f8edd1'), .012, .042, .045);
+  letter.rotation.set(-.60, .18, -.22);
+  g.add(letter);
   return g;
 }
 /** a steel morion upside down on three stones, something grey turning over in it */
@@ -80,21 +94,25 @@ export function createLine(z0, yAt) {
   const L = { mesh: m, z: z0, x0: null, x1: null, n: 0, cols: [], extra: [],
     get length() { return L.x0 == null ? 0 : L.x1 - L.x0; },
     /** grow the cut to reach x (only ever outward from where it started) */
-    extend(x) { if (L.x0 == null) { L.x0 = L.x1 = x; L.dir = 0; push(x); return true; } if (!L.dir) { if (Math.abs(x - L.x0) < 0.12) return false; L.dir = Math.sign(x - L.x0); } let grew = false; const STEP = 0.11; if (L.dir > 0) while (x - L.x1 >= STEP && L.n < MAX) { L.x1 += STEP; push(L.x1); grew = true; } else while (L.x0 - x >= STEP && L.n < MAX) { L.x0 -= STEP; push(L.x0); grew = true; } return grew; },
+    extend(x, z = z0) { if (L.x0 == null) { L.x0 = L.x1 = x; L.dir = 0; push(x, z); return true; } if (!L.dir) { if (Math.abs(x - L.x0) < 0.12) return false; L.dir = Math.sign(x - L.x0); } let grew = false; const STEP = .032; if (L.dir > 0) while (x - L.x1 >= STEP && L.n < MAX) { L.x1 += STEP; push(L.x1, z); grew = true; } else while (L.x0 - x >= STEP && L.n < MAX) { L.x0 -= STEP; push(L.x0, z); grew = true; } return grew; },
     /** the sea takes it: k 0..1 from the west end */
     wash(k) { const c = g.attributes.color; for (let i = 0; i < L.n; i++) { const t = L.cols[i], f = clamp((k * 1.25 - t) * 4); for (let j = 0; j < 6; j++) { const s = lerp(SEC[j][2], 0.93, f); c.setXYZ(i * 6 + j, base.r * s, base.g * s, base.b * s); pos[(i * 6 + j) * 3 + 1] = L.ys[i] + SEC[j][1] * (1 - f) * L.w[i] + 0.012; } } c.needsUpdate = true; g.attributes.position.needsUpdate = true; },
     ys: [], w: [], xs: [],
   };
-  function push(x) { const i = L.n++, w = 0.8 + 0.35 * noise2(x * 2.1, 7.7), wob = 0.018 * noise2(x * 1.3, 2.2), y = yAt(x, z0); L.ys[i] = y; L.w[i] = w; L.xs[i] = x; L.cols[i] = R(); for (let j = 0; j < 6; j++) { const k = (i * 6 + j) * 3, s = SEC[j]; pos[k] = x; pos[k + 1] = y + s[1] * w + 0.012; pos[k + 2] = z0 + wob + s[0] * w * (1 + 0.25 * noise2(x * 5 + j, 1.1)); const sh = s[2] * (0.92 + 0.12 * noise2(x * 7, j)); colr[k] = base.r * sh; colr[k + 1] = base.g * sh; colr[k + 2] = base.b * sh; } if (L.dir < 0) resort(); g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.setDrawRange(0, Math.max(0, (L.n - 1) * 30)); }
+  function push(x, z) { const i = L.n++, w = 0.47 + 0.20 * noise2(x * 2.1, 7.7), wob = 0.018 * noise2(x * 1.3, 2.2), y = yAt(x, z); L.ys[i] = y; L.w[i] = w; L.xs[i] = x; L.cols[i] = R(); for (let j = 0; j < 6; j++) { const k = (i * 6 + j) * 3, s = SEC[j]; pos[k] = x; pos[k + 1] = y + s[1] * w + 0.012; pos[k + 2] = z + wob + s[0] * w * (1 + 0.25 * noise2(x * 5 + j, 1.1)); const sh = s[2] * (0.92 + 0.12 * noise2(x * 7, j)); colr[k] = base.r * sh; colr[k + 1] = base.g * sh; colr[k + 2] = base.b * sh; } if (L.dir < 0) resort(); g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.setDrawRange(0, Math.max(0, (L.n - 1) * 30)); }
   // growing westward: keep the strip ordered by x so the ribbon never folds back
   function resort() { const n = L.n, ord = [...Array(n).keys()].sort((a, b) => L.xs[a] - L.xs[b]); if (ord.every((v, i) => v === i)) return; const p2 = pos.slice(0, n * 18), c2 = colr.slice(0, n * 18), pick = a => ord.map(i => a[i]); ord.forEach((src, dst) => { pos.set(p2.subarray(src * 18, src * 18 + 18), dst * 18); colr.set(c2.subarray(src * 18, src * 18 + 18), dst * 18); }); L.ys = pick(L.ys); L.w = pick(L.w); L.xs = pick(L.xs); L.cols = pick(L.cols); }
   return L;
 }
-/** a sheet of spent wave that creeps up the sand: set(k) 0 = at the sea, 1 = over the line */
+/** Raise the continuous sea over the cut. No second plane to clip through it. */
 export function createTide(x, zSea, zTop, w, yAt) {
-  const g = new THREE.PlaneGeometry(w, 1, 48, 10); g.rotateX(-Math.PI / 2); const base = g.attributes.position.array.slice(), m = new THREE.Mesh(g, mat({ color: '#9fb59a', rough: 0.08, transparent: true, opacity: 0.55, unique: true })); m.renderOrder = 3; m.frustumCulled = false;
-  const T = { mesh: m, k: 0, set(k, t = 0) { T.k = k; const p = g.attributes.position, reach = lerp(zSea, zTop, k); for (let i = 0; i < p.count; i++) { const bx = base[i * 3], v = base[i * 3 + 2] + 0.5, px = x + bx, lobe = 0.9 * noise2(px * 0.16, t * 0.25) + 0.35 * noise2(px * 0.6, t * 0.4 + 3), z = lerp(zSea - 2, reach + lobe, v); p.setXYZ(i, px, yAt(px, z) + 0.02 + 0.015 * v, z); } p.needsUpdate = true; } };
-  T.set(0); return T;
+  const tide = G.terrain.water.material.uniforms.gtTide.value;
+  const mesh = new THREE.Group(), rise = yAt(x, zTop) - yAt(x, zSea) + .10;
+  mesh.addEventListener('removed', () => { tide.z = 0; });
+  return { mesh, k: 0, set(k) {
+    this.k = k;
+    tide.set(x, w * .5, rise * clamp(k));
+  } };
 }
 /** thin rain thread falling from a leaf tip into a pool: marks the place to fill the helmet */
 export function dripLeaf() {

@@ -87,7 +87,7 @@ const lodScale = () => ([.62, .85, 1.2][G.quality] ?? 1) * (G.lean > 1 ? .8 : 1)
 
 /** all instances of one species variant: world data sorted by cell + one InstancedMesh per LOD */
 class Batch {
-  constructor(kind, variant, group) { this.kind = kind; this.cfg = K[kind]; this.sp = SPECIES[kind]; this.variant = variant; this.group = group; this.items = []; this.cells = []; this.mesh = []; this.dirty = true; }
+  constructor(kind, variant, group) { this.stable = !!G.terrain?.water?.userData.coast; this.kind = kind; this.cfg = K[kind]; this.sp = SPECIES[kind]; this.variant = variant; this.group = group; this.items = []; this.cells = []; this.mesh = []; this.dirty = true; }
   rebuild() {
     this.dirty = false; const it = this.items, n = it.length, map = new Map(); for (const i of it) { const k = Math.floor(i.x / CELL) + ',' + Math.floor(i.z / CELL); if (!map.has(k)) map.set(k, []); map.get(k).push(i); }
     this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.cells = []; let o = 0; const bs = geometry(this.kind, this.variant, this.sp.lods - 1).boundingSphere, R = bs.radius + bs.center.length();
@@ -101,7 +101,16 @@ class Batch {
     }
   }
   cull(cam, fr) {
-    if (this.dirty) this.rebuild(); const ms = this.mesh; if (!ms.length) return; const ls = lodScale(), d0 = this.cfg.lod[0] * ls, d1 = (this.cfg.lod[1] ?? 1e9) * ls, L = ms.length, N = this.n ||= [0, 0, 0]; N[0] = N[1] = N[2] = 0; const far = this.cfg.cull * cullScale(), D0 = d0 * d0, D1 = d1 * d1, grow = this.cfg.shadow ? 9 : 1.5;
+    if (this.dirty) this.rebuild();
+    const ms = this.mesh; if (!ms.length) return;
+    // Gallo fits in view from the ridge. Keep one silhouette per plant even
+    // during camera cuts, and use the middle canopy mesh for the heavy trees.
+    const ls = lodScale(), L = ms.length;
+    const canopy = L > 2 && this.kind !== 'palm';
+    const d0 = this.stable ? (canopy ? 0 : Infinity) : this.cfg.lod[0] * ls;
+    const d1 = this.stable ? Infinity : (this.cfg.lod[1] ?? 1e9) * ls;
+    const N = this.n ||= [0, 0, 0]; N[0] = N[1] = N[2] = 0;
+    const far = this.stable ? 1200 : this.cfg.cull * cullScale(), D0 = d0 * d0, D1 = d1 * d1, grow = this.cfg.shadow ? 9 : 1.5;
     // cells that can throw a shadow into the near map come first, then those of the far map, then the rest: each shadow pass draws only the front of the list (onBeforeShadow below)
     const near0 = this.n0 ||= [0, 0, 0], near1 = this.n1 ||= [0, 0, 0], cast = this.cfg.shadow && G.sky?.cover, cls = this.cls ||= [[], [], []]; cls[0].length = cls[1].length = cls[2].length = 0;
     for (const c of this.cells) {
@@ -134,7 +143,7 @@ export function createFlora() {
   function add(kind, x, z, { scale = 1, ry = 0, y = null, collide = false, variant = 0, tint = null, tilt = null, moss = null, stretch = 1 }, r) {
     const cfg = K[kind], b = batch(kind, variant % SPECIES[kind].variants), h = y ?? (G.terrain ? G.terrain.heightAt(x, z) : G.world ? G.world.terrainAt(x, z) : 0), lean = tilt ?? cfg.tilt; _q.setFromAxisAngle(UP, ry);
     if (lean > 0 && G.world && y == null) { G.world.normal(x, z, _n); _n.lerp(UP, 1 - lean).normalize(); _q2.setFromUnitVectors(UP, _n); _q.premultiply(_q2); }
-    _p.set(x, h - cfg.sink * scale, z); _s.set(scale, scale * stretch, scale); _m.compose(_p, _q, _s); const t = [1, 1, 1, 0]; tintOf(kind, r, tint, t); t[3] = Math.floor(cfg.cull * cullScale() * clamp(.55 + .45 * scale, .5, 2.5)) + clamp(moss ?? .5, 0, .98);
+    _p.set(x, h - cfg.sink * scale, z); _s.set(scale, scale * stretch, scale); _m.compose(_p, _q, _s); const t = [1, 1, 1, 0]; tintOf(kind, r, tint, t); t[3] = Math.floor(G.terrain?.water?.userData.coast ? 1200 : cfg.cull * cullScale() * clamp(.55 + .45 * scale, .5, 2.5)) + clamp(moss ?? .5, 0, .98);
     const it = { m: new Float32Array(_m.elements), t, x, y: h, z, s: scale }; b.items.push(it); b.dirty = dirty = true; const cols = [];
     if (collide && cfg.col && G.world) {
       if (typeof cfg.col === 'object') { if (kind === 'driftwood' || kind === 'log') { const len = (kind === 'log' ? [3.6, 2.4] : [4.6, 3.1])[variant % 2] * scale; cols.push(G.world.addBox({ x, y: h - .2, z, w: kind === 'log' ? len : .55 * scale, d: kind === 'log' ? .6 * scale : len, h: cfg.col.h * scale + .2, ry, climb: false, cam: false, tag: 'flora:' + kind })); } else cols.push(G.world.addCyl({ x, y: h - .3, z, r: cfg.col.r * scale, h: cfg.col.h * scale + .3, walk: false, cam: cfg.col.r * scale > .7, tag: 'flora:' + kind })); }

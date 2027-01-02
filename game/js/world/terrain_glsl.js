@@ -61,8 +61,13 @@ uniform highp sampler2D gtH; uniform highp sampler2D gtN; uniform sampler2D gtA,
 #ifdef GT_SURF
 // The swash reaches its highest point just after the breaker reaches shore.
 // Use the same world coordinates and phase on the water grid and exposed sand.
-float gtSwell(vec2 p, float t){ return t * .115 + TX(gtZ, p * .009).r * 1.1; }
-float gtRunup(float phase){ return .074 - .088 * cos(6.2831853 * (phase - .10)); }
+// Analytic phase keeps the lip, sand and hulls together at every mip level.
+uniform vec3 gtTide; // centre x, shoulder radius, level
+float gtLift(float x){ return gtTide.z * (1. - smoothstep(.5, 1.5, abs(x - gtTide.x) / gtTide.y)); }
+float gtSwell(vec2 p, float t){
+  return t * .15 + .054 * sin(p.x * .21 + t * .48) + .081 * sin(p.x * .073 - p.y * .041 - t * .28);
+}
+float gtRunup(float phase){ return .083 - .148 * cos(6.2831853 * (phase - .09)); }
 #endif
 float gtHt(ivec2 c){ return texelFetch(gtH, clamp(c, ivec2(0), ivec2(int(gtI.z))), 0).r; }
 // exactly the rendered triangle surface
@@ -203,13 +208,13 @@ export const GROUND_COLOR = `
 #ifdef GT_SURF
     // A narrow, moving mirror over wider bands of damp and dry sand. The
     // weather shader also darkens the ground in rain, so keep the grain here.
-    float level = P.y - wl + (z1.r - .5) * .084 + (z2.r - .5) * .032;
+    float level = P.y - wl - gtLift(P.x) + (z1.r - .5) * .084 + (z2.r - .5) * .032;
     float wet = k * (1. - smoothstep(.10, .98, level + (z0.r - .5) * .42));
     float lap = gtRunup(gtSwell(P.xz, uTime) - .09);
     float film = k * (1. - smoothstep(lap + .035, lap + .27, level));
     c *= mix(vec3(1.), vec3(.66, .69, .70), wet);
     ro = mix(mix(ro, .52, wet), .13, film);
-    G *= (1. - .27 * wet) * (1. - .83 * film);
+    G *= .57 * (1. - .46 * wet) * (1. - .83 * film);
     // At grazing angles even a thin sheet of water takes the horizon colour.
     float grazing = 1. - clamp((cameraPosition.y - P.y) / max(.01, D), 0., 1.);
     c += mix(uSkyMid, uSkyHorizon, grazing) * film * (.08 + .28 * grazing * grazing) * smoothstep(-.12, .01, level);

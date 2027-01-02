@@ -94,7 +94,7 @@ export function createTerrain(o = {}) {
   }
   // ---------------------------------------------------------------- GPU resources
   const atl = noiseAtlas(), gtH = dataTex(H, N1, N1, THREE.RedFormat, THREE.FloatType, false), gtN = dataTex(NT, N1, N1, THREE.RGBAFormat, THREE.HalfFloatType, true), gtA = dataTex(SA, sn, sn, THREE.RGBAFormat, THREE.UnsignedByteType, true, true), gtB = dataTex(SB, sn, sn, THREE.RGBAFormat, THREE.UnsignedByteType, true, true), gtG = dataTex(GM, sn, sn, THREE.RGBAFormat, THREE.UnsignedByteType, true), texs = [gtH, gtN, gtA, gtB, gtG];
-  const base = { gtH: { value: gtH }, gtN: { value: gtN }, gtA: { value: gtA }, gtB: { value: gtB }, gtG: { value: gtG }, gtZ: { value: atl.noise }, gtR: { value: atl.relief }, gtI: { value: new THREE.Vector4(half, full, n, wl ?? -1e4) }, gtP: { value: buildPalette(o.palette) }, gtWaves: { value: water ? water.waves ?? 0.5 : 0 }, ...scanUniforms() };
+  const base = { ...(water?.coast ? { gtTide: { value: new THREE.Vector3(0, 1, 0) } } : {}), gtH: { value: gtH }, gtN: { value: gtN }, gtA: { value: gtA }, gtB: { value: gtB }, gtG: { value: gtG }, gtZ: { value: atl.noise }, gtR: { value: atl.relief }, gtI: { value: new THREE.Vector4(half, full, n, wl ?? -1e4) }, gtP: { value: buildPalette(o.palette) }, gtWaves: { value: water ? water.waves ?? 0.5 : 0 }, ...scanUniforms() };
   const ground = (outer) => {
     const m = new THREE.MeshLambertMaterial(), D = (outer ? '#define GT_OUTER\n' : '') + (quality === 0 ? '#define GT_LOW\n' : ''); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gtNw, 0.)).xyz);'); }; m.customProgramCacheKey = () => 'gtground' + outer;
     return patchToon(m, { rim: 0, surf: 'none', weather: true, uniforms: { ...base }, vertexPars: D + 'varying vec3 gtW; varying vec3 gtWN;' + (outer ? 'attribute vec4 aA; attribute vec4 aB; attribute float aC; varying vec4 gtVA; varying vec4 gtVB; varying float gtVC;' : ''), vertexCode: 'gtW = (modelMatrix * vec4(transformed, 1.)).xyz; gtWN = normal;' + (outer ? 'gtVA = aA; gtVB = aB; gtVC = aC;' : ''), fragPars: D + GROUND_PARS, colorCode: GROUND_COLOR, lightCode: outer ? APRON_LIGHT : '', key: 'gt' + outer });
@@ -143,7 +143,11 @@ export function createTerrain(o = {}) {
   }
   for (const q of rivers) { const m = buildRiver(base, { color: '#3cc4cc', deep: '#1668b0', ...(water || {}) }, q.r, q.path, { prof, out: null }); group.add(m); wetMeshes.push(m); }
   /** water surface height over x,z, or null on dry ground */
-  function waterAt(x, z) { const h = heightAt(x, z); let y = wl != null && h < wl ? wl : null; for (const { path, r } of rivers) { let b = null, bd = 1e9; for (let i = 0; i < path.length; i += 2) { const p = path[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } if (b && Math.sqrt(bd) < b.w / 2 + 2 && b.y > h && (y == null || b.y > y)) y = b.y; } return y; }
+  function waterAt(x, z) {
+    const h = heightAt(x, z);
+    const surface = wmesh?.userData.surfaceAt?.(x, z, h) ?? wl;
+    let y = surface != null && h < surface ? surface : null;
+    for (const { path, r } of rivers) { let b = null, bd = 1e9; for (let i = 0; i < path.length; i += 2) { const p = path[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } if (b && Math.sqrt(bd) < b.w / 2 + 2 && b.y > h && (y == null || b.y > y)) y = b.y; } return y; }
   // ---------------------------------------------------------------- grass
   let grass = null; const GT = 8, nt = Math.ceil(full / GT), tileMax = new Float32Array(nt * nt * 3);
   const scanTiles = () => { for (let j = 0; j < nt; j++) for (let i = 0; i < nt; i++) { let m = 0, a = 1e9, b = -1e9; const x0 = Math.floor(i * GT / sc), x1 = Math.min(sn - 1, Math.ceil((i + 1) * GT / sc)), z0 = Math.floor(j * GT / sc), z1 = Math.min(sn - 1, Math.ceil((j + 1) * GT / sc)); for (let q = z0; q <= z1; q++) for (let p = x0; p <= x1; p++) m = Math.max(m, GM[(q * sn + p) * 4]); for (let q = 0; q <= 4; q++) for (let p = 0; p <= 4; p++) { const h = grid((i + p / 4) * GT - half, (j + q / 4) * GT - half); a = Math.min(a, h); b = Math.max(b, h); } tileMax.set([m > 14 ? m : 0, a, b], (j * nt + i) * 3); } };
@@ -170,7 +174,7 @@ export function createTerrain(o = {}) {
   const T = {
     group, size, half: half0, heightAt, normalAt, surfaceAt, waterAt, waterLevel: wl, clearGrass, grassAt, grass, water: wmesh, ranges, apron, cell, segments: n, rivers: rivers.map(q => q.path),
     inside: (x, z, m = 2) => Math.abs(x) < half0 - m && Math.abs(z) < half0 - m,
-    update(dt) { if (U.time.value === lastT && dt > 0) U.time.value += dt; lastT = U.time.value; grass?.update(); ranges.visible = U.fogFar.value > 420; const storm = U.fogFar.value < 1890; if (omat.transparent !== storm) for (const [m, g, o_] of [[omat, apron, -3], [rmat, ranges, -4]]) { if (!m) continue; m.transparent = storm; m.needsUpdate = true; for (const q of g.children) if (q.material === m) q.renderOrder = storm ? o_ : 0; } },
+    update(dt) { if (U.time.value === lastT && dt > 0) U.time.value += dt; lastT = U.time.value; wmesh?.userData.update?.(dt); grass?.update(); ranges.visible = U.fogFar.value > 420; const storm = U.fogFar.value < 1890; if (omat.transparent !== storm) for (const [m, g, o_] of [[omat, apron, -3], [rmat, ranges, -4]]) { if (!m) continue; m.transparent = storm; m.needsUpdate = true; for (const q of g.children) if (q.material === m) q.renderOrder = storm ? o_ : 0; } },
     dispose() { offs.forEach(f => f()); for (const m of nodes.values()) m.geometry.dispose(); nodes.clear(); for (const m of casters) m.geometry.dispose(); cmat.dispose(); for (const g of [apron, ranges]) for (const m of g.children) m.geometry.dispose(); for (const m of wetMeshes) { m.geometry.dispose(); m.material.dispose(); } grass?.dispose(); texs.forEach(t => t.dispose()); gmat.dispose(); omat.dispose(); rmat?.dispose(); fmat?.dispose(); group.clear(); },
   };
   return T;

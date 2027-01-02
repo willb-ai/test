@@ -10,8 +10,11 @@ function tile(K, k, n, hi) { // n blades; order in the list = order in which the
   const vs = hi ? 5 : 3, P = new Float32Array(n * vs * 3), A = new Float32Array(n * vs * 4), B = new Float32Array(n * vs * 4), idx = []; let o = 0;
   for (let i = 0; i < n; i++) {
     const c = cl[Math.floor(R() * nc)], a = R() * 6.283, d = Math.sqrt(R()) * k.spread * (0.7 + c[2] * 0.7), x = (c[0] + Math.cos(a) * d + T) % T, z = (c[1] + Math.sin(a) * d + T) % T, f = i / K, r = R(), lean = k.lean * (0.35 + 0.9 * d / k.spread) * (0.6 + 0.8 * R()), q = o;
+    // Each blade consumes exactly the same RNG sequence in every detail ring.
+    // A random draw per vertex regenerated the entire tile at the first switch.
+    const angle = a + (R() - 0.5) * 0.001;
     const rows = hi ? [[-1, 0], [1, 0], [-0.78, 0.45], [0.78, 0.45], [0, 1]] : [[-1, 0], [1, 0], [0, 1]];
-    for (const [s, t] of rows) { P.set([s, t, r], o * 3); A.set([x, z, f, a + (R() - 0.5) * 0.001], o * 4); B.set([lean, c[2], r, 0], o * 4); o++; }
+    for (const [s, t] of rows) { P.set([s, t, r], o * 3); A.set([x, z, f, angle], o * 4); B.set([lean, c[2], r, 0], o * 4); o++; }
     hi ? idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3, q + 2, q + 3, q + 4) : idx.push(q, q + 1, q + 2);
   }
   return { P, A, B, idx };
@@ -31,11 +34,11 @@ attribute vec4 aA; attribute vec4 aB; attribute vec3 aT; uniform vec4 gtGr, gtRr
   vec4 gm = textureLod(gtG, (p + gtI.x) / gtI.y, 0.);
   float kp = mix(1., gtFf.x, smoothstep(gtRr.x * .35, gtRr.x * .97, d)); kp = mix(kp, gtFf.y, smoothstep(gtRr.x, gtRr.y * .97, d));
   float pn = textureLod(gtZ, p * .047 + .2, 0.).r * .55 + textureLod(gtZ, p * .17, 0.).r * .45, thin = mix(1., smoothstep(.34, .60, pn), gtGr.z); // it grows in drifts, with bare earth and stones between
-  float live = smoothstep(.0, .05, kp - aA.z) * smoothstep(0., .12, gm.r * 1.12 * thin - h0) * (1. - smoothstep(gtRr.z * .62, gtRr.z * .98, d));
+  float live = smoothstep(0., min(.23, kp * .8), kp - aA.z) * smoothstep(0., .12, gm.r * 1.12 * thin - h0) * (1. - smoothstep(gtRr.z * .62, gtRr.z * .98, d));
   if (live < .02) { transformed = vec3(0., -9999., 0.); gtCr = gtCt = vec4(0.); gtGn = vec3(0., 1., 0.); }
   else {
     vec4 nn = textureLod(gtN, ((p + gtI.x) / gtI.y * gtI.z + .5) / (gtI.z + 1.), 0.); gtGn = normalize(vec3(nn.x, sqrt(max(.01, 1. - dot(nn.xy, nn.xy))), nn.y));
-    float y = gtGround(p), big = textureLod(gtZ, p * .021, 0.).r, hh = gtGr.x * (gm.g * 2.) * (.50 + .62 * h0 + .75 * step(.965, h0)) * (.50 + .95 * big) * mix(.35, 1., live) * mix(1., .62 + .5 * thin, gtGr.z), t = position.y;
+    float y = gtGround(p), big = textureLod(gtZ, p * .021, 0.).r, hh = gtGr.x * (gm.g * 2.) * (.50 + .62 * h0 + .75 * step(.965, h0)) * (.50 + .95 * big) * mix(1., .62 + .5 * thin, gtGr.z), t = position.y;
     float a = aA.w + aT.z * 1.5708; vec2 dir = vec2(cos(a), sin(a)); vec2 toC = normalize(cameraPosition.xz - p + 1e-4), sd = vec2(-dir.y, dir.x), cs = vec2(-toC.y, toC.x); if (dot(sd, cs) < 0.) sd = -sd; sd = normalize(mix(sd, cs, .62));
     float ws = length(uWind); vec2 wd = ws > .001 ? uWind / ws : vec2(1., 0.); float gust = gtGust(p), fl = sin(uTime * (3.1 + h0 * 2.2) + p.x * 1.3 + p.y * 1.7 + h0 * 6.);
     vec2 bend = dir * aB.x * (1. - .25 * big) + wd * (.10 + .24 * ws + gust * (.38 + .24 * ws)) * (.75 + .5 * h0) + (wd * .6 + sd) * fl * .055 * (.5 + ws + gust); float press = 0.;
