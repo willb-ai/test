@@ -113,8 +113,6 @@ func setup(who: String, cloak: bool = false) -> void:
 	player.playback_default_blend_time = 0.18
 	for mesh in actor.find_children("*","MeshInstance3D",true,false):
 		mesh.extra_cull_margin = 1.0
-		if mesh.name == &"reg" and who == "atahualpa_last":
-			mesh.visible = false
 		if mesh.find_blend_shape_by_name("blink") != -1:
 			_faces.append(mesh)
 		if mesh.find_blend_shape_by_name("sit") != -1:
@@ -221,3 +219,8 @@ func _process(delta: float) -> void:
 	cape.set_shader_parameter("knee_r",_joint("shinR"))
 	cape.set_shader_parameter("heel_l",_joint("footL"))
 	cape.set_shader_parameter("heel_r",_joint("footR"))
+
+func mantle_visible(enabled: bool):
+	if cape != null:
+		var n := actor.find_child("cloak0",true,false) as MeshInstance3D
+		if n: n.visible = enabled
