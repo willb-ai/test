@@ -14,10 +14,15 @@ const DAY = { time: 16.9, cloud: 0.9, deck: 0.72, cirrus: 0, bands: 0.25, sunEl:
   grade: { con: 0.3, sat: 1.1, gam: 1, exp: 1.04, bloom: 0.6, vig: 0.34, lift: 0, ds: '#0c2c34', dm: '#3a7470', dh: '#ffdca6', drown: 0.15, keep: ['red', 'gold', 'orange'], hal: 0.5 } };
 /** call with more colours before a filmed scene that should play in another hour; with none, to put the day back */
 export const palette = more => Object.assign(PRESETS.gallo, DAY, more); palette();
-/** the shared sea's breakers are one flat white shape: break them into lace, thin where the wave has spent itself */
+/** The entire beach shares one ground material. Give it the same tidal cycle as the surf. */
 export function calmSea() {
-  const w = G.terrain?.group.getObjectByName('water'), m = w?.material, tag = 'foam = clamp(foam * wP.y, 0., 1.);'; if (!m || m.userData.lace || !m.fragmentShader.includes(tag)) return; m.userData.lace = true;
-  m.fragmentShader = m.fragmentShader.replace(tag, `{ float fa = texture2D(gtZ, p * .21 + vec2(t * .012, -t * .009)).g, fb = texture2D(gtZ, p * mat2(.37, .22, -.22, .37) - t * .013).g, fc_ = texture2D(gtZ, p * .043 + t * .004).r, fd_ = texture2D(gtZ, p * mat2(.9, .5, -.5, .9)).r; float web_ = 1. - smoothstep(.02, .30, min(fa, fb * 1.15)); foam = smoothstep(.02, 1., foam) * clamp(web_ * .95 + smoothstep(.56, .80, fc_ * .7 + fd_ * .3) * .9 - .06, 0., 1.) * mix(1., .30, smoothstep(25., 130., D)) * .8; }\n  ` + tag); m.needsUpdate = true;
+  const group = G.terrain?.group;
+  for (const name of ['water', 'ground']) {
+    const m = group?.getObjectByName(name)?.material;
+    if (!m || m.defines?.GT_SURF) continue;
+    m.defines = { ...m.defines, GT_SURF: 1 };
+    m.needsUpdate = true;
+  }
 }
 
 /** the way up, [x, z, y]: ravine, stream, log, rock step, ridge, crown */
@@ -30,7 +35,7 @@ const along = (pts, x, z) => { let m = 1e9, y = 0; for (let i = 0; i < pts.lengt
 export const gorge = { x: 25, z: 68, ang: 0.34 };
 export function height(x, z) {
   const n = fbm(x / 34, z / 34, 4), n2 = noise2(x / 9, z / 9, 5), dn = z - shoreZ(x), de = 114 - x - 8 * noise2(z / 24, 1.7) - 5 * noise2(z / 9, 4.1), dw = x + 126 + 9 * noise2(z / 26, 2.3), ds = 172 - z + 10 * noise2(x / 30, 8.1), d = Math.min(dn, de, dw, ds);
-  if (d < 0) { const k = d === dn && Math.abs(x + 4) < 92 ? 0.075 : 0.34; return Math.max(-14, d * k - 0.05 * n2 * Math.min(1, -d / 6) - smooth(0, 60, -d) * 3); }
+  if (d < 0) { const k = lerp(0.075, 0.34, Math.max(smooth(74, 106, Math.abs(x + 4)), smooth(0, 25, dn - d))); return Math.max(-14, d * k - 0.05 * n2 * Math.min(1, -d / 6) - smooth(0, 60, -d) * 3); }
   // sand: a long wet slope, a berm, then a flat under the trees
   const beach = 0.066 * Math.min(d, 24) + 0.25 * smooth(15, 19, d) + 0.06 * n2 * smooth(3, 12, d);
   const inland = smooth(26, 74, dn) * smooth(0, 12, de) * smooth(0, 16, dw) * smooth(0, 26, ds);
@@ -48,8 +53,8 @@ export function height(x, z) {
   return h;
 }
 export const terrain = {
-  size: 440, get segments() { return [200, 288, 352][G.quality] ?? 288; }, height, palette: { base: 'jungle', sand: ['#77786a', '#a09f88', '#c4c1a4'], rock: ['#1d2624', '#394541', '#68736a'] },
-  water: { level: 0, color: '#24666a', deep: '#082430', shallow: '#7fb4b0', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
+  size: 440, get segments() { return [200, 288, 352][G.quality] ?? 288; }, height, palette: { base: 'jungle', sand: ['#867b69', '#b6a88c', '#dbcaab'], rock: ['#1d2624', '#394541', '#68736a'] },
+  water: { level: 0, color: '#236368', deep: '#0a2936', shallow: '#72a89d', waves: 1.15, foam: 1, foamColor: '#b4d0d2', beach: 2.1 },
   splat(x, z, h, slope, n) {
     const dt = pathDist(x, z, TRAIL), dg = pathDist(x, z, GULLY), o = {}, dn = z - shoreZ(x);
     if (dn < 30 && h > -3 && Math.abs(x + 4) < 92) { o.sand = 1 - smooth(21, 29, dn + n * 6); o.rock = 0; o.dirt = smooth(20, 27, dn + n * 5) * 0.9; o.grass = smooth(24, 31, dn + n * 6); }

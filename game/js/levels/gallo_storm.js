@@ -8,7 +8,7 @@ import { U } from '../render/materials.js';
 import IMG, { W, H } from './gallo_storm_img.js';
 
 const SHOW_V = 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }';
-const SHOW_F = `varying vec3 vD; uniform sampler2D tS, uN; uniform float uIllustration, uTime, uK, uAz, uMir, uFlash, uHaze; uniform vec3 uLit, uMid, uDark, uGlow, uLow, uBolt; uniform vec4 uCell;
+const SHOW_F = `varying vec3 vD; uniform sampler2D tS, uN; uniform float uTime, uK, uAz, uMir, uFlash, uHaze; uniform vec3 uLit, uMid, uDark, uGlow, uLow, uBolt; uniform vec4 uCell;
 void main(){
   vec3 d = normalize(vD); float el = asin(clamp(d.y, -1., 1.)); if (el < -.01) discard; el = max(el, 0.);
   float a = atan(d.x, d.z) - uAz; a = (a - 6.28318 * floor(a / 6.28318 + .5)) * uMir; float v = sqrt(el / 1.5708), u = a * .159155 + .5;
@@ -17,7 +17,6 @@ void main(){
   vec2 wb = (texture2D(uN, vec2(u * 9., v * 3.) + uTime * .0016).rg - .5) * .0042;
   vec4 s = mix(texture2D(tS, vec2(u, v) - o * f1 + o * .5 + wb), texture2D(tS, vec2(u, v) - o * f2 + o * .5 + wb), k);
   float g = texture2D(uN, vec2(u * 15. + v * 3., v * 7. - u * 4.)).b - .5; s.r = clamp(s.r * (1. + g * .36), 0., 1.); s.a = smoothstep(.02, .97, s.a);
-  s.rg = mix(s.rg, smoothstep(.18,.28,s.rg) * .28 + smoothstep(.47,.55,s.rg) * .33 + smoothstep(.76,.84,s.rg) * .39, uIllustration * .64);
   vec3 c = mix(uDark, uMid, smoothstep(.05, .75, s.g)); c = mix(c, uLow, (1. - smoothstep(.0, .30, v)) * .35); c += uLit * (pow(s.r, 2.1) * .78 + .05 * s.r); c *= .82 + .36 * s.g;
   // what goes on inside it
   vec2 q = (vec2(a, el) - uCell.xy) / uCell.zw; float in_ = exp(-dot(q, q)); c += uBolt * uFlash * in_ * (.35 + 1.3 * s.g + .8 * s.b);
@@ -44,7 +43,7 @@ export const MOODS = {
 };
 export async function createStorm() {
   const pan = load(), n = new THREE.DataTexture(noiseTile(128), 128, 128, THREE.RGBAFormat); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.minFilter = n.magFilter = THREE.LinearFilter; n.needsUpdate = true;
-  const u = { uIllustration: U.illustration, tS: { value: pan }, uN: { value: n }, uTime: { value: 0 }, uK: { value: 1 }, uAz: { value: Math.PI }, uMir: { value: 1 }, uFlash: { value: 0 }, uHaze: { value: 0.8 }, uCell: { value: new THREE.Vector4(0, 0.3, 0.25, 0.16) } }; for (const k of COL) u['u' + k[0].toUpperCase() + k.slice(1)] = { value: C('#000') };
+  const u = { tS: { value: pan }, uN: { value: n }, uTime: { value: 0 }, uK: { value: 1 }, uAz: { value: Math.PI }, uMir: { value: 1 }, uFlash: { value: 0 }, uHaze: { value: 0.8 }, uCell: { value: new THREE.Vector4(0, 0.3, 0.25, 0.16) } }; for (const k of COL) u['u' + k[0].toUpperCase() + k.slice(1)] = { value: C('#000') };
   const m = new THREE.ShaderMaterial({ vertexShader: SHOW_V, fragmentShader: SHOW_F, uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), m); mesh.frustumCulled = false; mesh.renderOrder = -50; mesh.name = 'storm';
   const R = rng(99); let cur = null, from = null, to = null, k = 1, dur = 1, next = 2, seq = [], on = false;

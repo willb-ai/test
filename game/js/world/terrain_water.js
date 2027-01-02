@@ -12,9 +12,16 @@ float wWave(vec2 p, float t, out vec2 g){
   g = c.x * vec2(.82, .57) + c.y * vec2(-.35, .94) + c.z * vec2(.99, -.17) + c.w * vec2(.5, -.86); return dot(sin(ph), am);
 }
 // swell sets that stand up, curl white and run onto the beach. s = metres from shore
+#ifdef GT_SURF
+float wRoller(float s, float phase){
+  float a = 1. - abs(fract(phase + s * .060) - .5) * 2.;
+  return a * a * a * smoothstep(2., 11., s) * (1. - smoothstep(32., 59., s));
+}
+#else
 float wBreak(float s, vec2 p, float t, out float crest){
   float n = TX(gtZ, p * .009).r, ph = s * .060 + t * .115 + n * 1.1, f = fract(ph), w = smoothstep(2., 12., s) * (1. - smoothstep(38., 64., s)); float prof = pow(1. - abs(f - .5) * 2., 3.5); crest = prof; return w * prof;
 }
+#endif
 `;
 const VERT = `#define GT_VERT
 uniform float uTime; uniform vec2 uWind;
@@ -29,8 +36,21 @@ void main(){
   vFlow = aFlow; w.y += sin(aFlow.x * 1.7 - uTime * 3.) * .03 + sin(aFlow.x * .9 + aFlow.y * 3. - uTime * 2.1) * .03;
 #else
   float D = distance(w.xz, cameraPosition.xz), fade = (1. - smoothstep(60., 260., D)) * wP.x; vec2 g; float cr;
+#ifdef GT_SURF
+  if (max(abs(w.x), abs(w.z)) < gtI.x) {
+    float s = gtNrm(w.xz).a;
+    fade *= smoothstep(1., 12., s);
+    if (s < 59.) {
+      float phase = gtSwell(w.xz, uTime);
+      vH = gtRunup(phase) * (1. - smoothstep(.5, 6., s))
+        + .82 * wRoller(s, phase) * (1. - smoothstep(52., 160., D));
+    }
+  }
+  vH += wWave(w.xz, uTime, g) * fade; w.y += vH;
+#else
   if (max(abs(w.x), abs(w.z)) < gtI.x) { float s = TX(gtN, (((w.xz + gtI.x) / gtI.y) * gtI.z + .5) / (gtI.z + 1.)).a; fade *= smoothstep(-1., 9., s); w.y += wBreak(s, w.xz, uTime, cr) * 1.15 * min(1.5, wP.x) * step(.45, wP.x) * (1. - smoothstep(60., 260., D)); }
   vH = wWave(w.xz, uTime, g) * fade; w.y += vH;
+#endif
 #endif
   vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
@@ -55,10 +75,29 @@ void main(){
   foam = smoothstep(.70 - fall * .42, .76 - fall * .40, st) * (.7 + .3 * fall); foam = max(foam, smoothstep(.86, .93, side + (s2 - .5) * .30)); dep *= 1. - .3 * st;
 #else
   bool inG = max(abs(p.x), abs(p.y)) < gtI.x; float gy;
-  if (inG) { gy = gtGroundS(p); shore = gtNrm(p).a; } else { vec2 ou = (p / wOutI.x) * .5 + .5; gy = wOutI.w > .5 && max(abs(ou.x - .5), abs(ou.y - .5)) < .495 ? texture2D(wOut, ou).r : gtI.w - 30.; shore = (gtI.w - gy) * 6.; }
-  dep = vW.y - gy; if (dep < 0.) discard; vec2 g; wWave(p, t, g); g *= wP.x * (1. - smoothstep(80., 500., D)) * 1.5; 
+  vec2 offshore = vec2(0.);
+  if (inG) {
+#ifdef GT_SURF
+    vec4 bed = gtNrm(p); gy = gtGround(p); shore = bed.a;
+    offshore = bed.xy / max(.06, length(bed.xy));
+#else
+    gy = gtGroundS(p); shore = gtNrm(p).a;
 #endif
-  vec2 r = wRip(p, t) * mix(.30, .95, near_) * (.45 + .55 * min(1.5, wP.x)); vec3 N = normalize(vec3(-g.x + r.x, 1., -g.y + r.y));
+  } else { vec2 ou = (p / wOutI.x) * .5 + .5; gy = wOutI.w > .5 && max(abs(ou.x - .5), abs(ou.y - .5)) < .495 ? texture2D(wOut, ou).r : gtI.w - 30.; shore = (gtI.w - gy) * 6.; }
+  dep = vW.y - gy; if (dep < 0.) discard; vec2 g; wWave(p, t, g); g *= wP.x * (1. - smoothstep(80., 500., D)) * 1.5;
+#ifdef GT_SURF
+  // Tilt the reflections over each breaker, following the local beach slope.
+  float phase = gtSwell(p, t), roller = wRoller(shore, phase) * near_;
+  float lip = fract(phase + shore * .060) - .5;
+  g *= smoothstep(-.6, 9., shore);
+  g -= offshore * roller * .32 * clamp(lip * 24., -1., 1.);
+#endif
+#endif
+  vec2 r = wRip(p, t) * mix(.30, .95, near_) * (.45 + .55 * min(1.5, wP.x));
+#ifdef GT_SURF
+  r *= mix(.24, .86, smoothstep(0., 1.5, dep));
+#endif
+  vec3 N = normalize(vec3(-g.x + r.x, 1., -g.y + r.y));
   float fr = pow(1. - clamp(dot(N, V), 0., 1.), 4.) * .92 + .03; 
   // body colour: three clean steps of depth
 #ifdef RIVER
@@ -71,7 +110,12 @@ void main(){
   c += wShal * L * smoothstep(.12, .75, vH) * .45 * near_;                         // light through the wave backs
   // reflected sky and the mirrored skyline of the far ranges
   vec3 R = reflect(-V, normalize(vec3(N.x * .55, N.y, N.z * .55))); R.y = abs(R.y); vec3 sky = mix(uSkyHorizon, uSkyMid, smoothstep(.0, .30, R.y)); sky = mix(sky, uSkyZenith, smoothstep(.25, .9, R.y) * .55);
-  if (wP.w > .5) { vec2 rn = normalize(R.xz); vec4 pr = texture2D(wProf, vec2(atan(rn.x, rn.y) / 6.28318 + 1., .5)); float el = R.y / max(.05, length(R.xz)); float m = smoothstep(.012, -.012, el - pr.r); sky = mix(sky, mix(uFogAerial * .62 + .02, uSkyHorizon * 1.02, smoothstep(-.03, .03, el - pr.g + r.x * .5)), m * .8); }
+  if (wP.w > .5) { vec2 rn = normalize(R.xz); vec4 pr = texture2D(wProf, vec2(atan(rn.x, rn.y) / 6.28318 + 1., .5)); float el = R.y / max(.05, length(R.xz)); float m = 1. - smoothstep(-.012, .012, el - pr.r); sky = mix(sky, mix(uFogAerial * .62 + .02, uSkyHorizon * 1.02, smoothstep(-.03, .03, el - pr.g + r.x * .5)), m * .8); }
+#ifdef GT_SURF
+  // Reflect the cloud deck from the live sky probe, retaining the far headland profile.
+  sky = mix(sky, toonSky(R, .23), .58 * smoothstep(.015, .18, R.y) * smoothstep(.0, .2, uEnvK));
+  fr *= mix(.90, .72, smoothstep(4., 60., shore));
+#endif
   c = mix(c, sky, clamp(fr * 1.05, 0., .95));
   // glints: crisp little sparks strung along the sun's road
   vec3 H = normalize(uSunDir + V); float sp0 = max(dot(R, uSunDir), 0.); float tw = texture2D(gtZ, p * mat2(.083, .061, -.061, .083) + vec2(t * .016, -t * .011)).b * .30 + texture2D(gtZ, p * mat2(.17, -.11, .11, .17) - vec2(t * .021, t * .008)).b * .40 + texture2D(gtZ, p * .023 + t * .004).r * .30;
@@ -79,6 +123,26 @@ void main(){
 #ifndef RIVER
   // light web drifting over shallows
   vec2 q = p * .105; float wa = texture2D(gtZ, q + vec2(t * .012, t * .009) + r * .02).g, wb = texture2D(gtZ, q * .83 - vec2(t * .010, -t * .013)).g; float web = 1. - smoothstep(.0, .10, min(wa, wb)); c += (wFoamC * .07 + wShal * .08) * L * web * (1. - smoothstep(3., 12., dep)) * (1. - smoothstep(30., 110., D)) * (1. - fr);
+#ifdef GT_SURF
+  // Broken, narrow leading edge. Leave a drifting web behind the receding
+  // sheet, then let the water clear between this breaker and the next.
+  vec2 drift = offshore * (.026 * sin(6.2831853 * phase)) + vec2(t * .008, -t * .011);
+  vec4 cells = texture2D(gtZ, p * .18 + drift + r * .055);
+  vec4 flecks = texture2D(gtZ, p * mat2(.39, .22, -.22, .39) + drift * 1.8);
+  float bubbles = 1. - smoothstep(.025, .30, min(cells.g, flecks.g * 1.3));
+  float swell = texture2D(gtZ, p * .044 + drift * .3).r;
+  float churn = swell * .55 + cells.r * .3 + flecks.r * .15;
+  float edge = dep + (.5 - churn) * .20 + (.5 - flecks.r) * .033;
+  float wash = 1. - smoothstep(.025, .105, edge);
+  float veil = 1. - smoothstep(.08, .34, edge);
+  float curl = smoothstep(.34, .78, roller + .6 * (churn - .5));
+  float trail = smoothstep(-.02, .07, lip) * (1. - smoothstep(.07, .34, lip));
+  trail *= smoothstep(1., 5., shore) * (1. - smoothstep(22., 45., shore));
+  float froth = max(veil, trail) * (.72 * bubbles + .35 * smoothstep(.49, .75, churn));
+  foam = max(froth, max(.74 * wash, curl) * (.5 + .46 * bubbles));
+  foam = max(foam, .36 * smoothstep(.70, 1., vH + churn - .5) * near_);
+  foam *= mix(1., .32, smoothstep(30., 130., D));
+#else
   // foam: lace at the edge, lines marching in, breakers
   float n1 = texture2D(gtZ, p * .085 + t * .006).r, n2 = texture2D(gtZ, p * mat2(.13, .07, -.07, .13) - t * .010).r, lw_ = texture2D(gtZ, p * .05).r, lace = min(texture2D(gtZ, p * mat2(.13, .08, -.08, .13) + lw_ * .6 + vec2(0., t * .01)).g, texture2D(gtZ, p * .12 - lw_ * .5).g + .12), nz = n1 * .6 + n2 * .4; float fs = 1. + smoothstep(50., 300., D) * 2.;
   float e0 = .07 + .11 * min(1.4, wP.x) * (.6 + .4 * sin(t * .55 + texture2D(gtZ, p * .013).r * 9.)); foam = smoothstep(.03 * fs, -.03, dep - e0 * (.45 + 1.1 * nz));
@@ -90,23 +154,17 @@ void main(){
   }
   float cap = smoothstep(.62, .74, vH * .9 + (nz - .5) * .9) * smoothstep(.7, 1.1, wP.x) * near_; foam = max(foam, cap * .8);
 #endif
+#endif
   foam = clamp(foam * wP.y, 0., 1.); vec3 fc = wFoamC * (uSunColor * .95 * mix(.35, 1., smoothstep(.06, .42, uSunDir.y)) * toonCloudShade(vW) + uSkyMid * .30 + .06 * uSkyHorizon); float fl_ = smoothstep(.02, .30, texture2D(gtZ, p * mat2(.15, .09, -.09, .15) + t * .008).g) * .6 + .4 * texture2D(gtZ, p * .11 - t * .004).r; fc *= mix(vec3(.72, .88, .98), vec3(1.03), mix(1., smoothstep(.25, .6, fl_), near_)); c = mix(c, fc, foam);
 #ifdef RIVER
   dep = dep * 2. + .6;
 #endif
+#ifdef GT_SURF
+  // See the bed through ankle-deep water without losing the reflected sky.
+  float a = mix(.16, .98, smoothstep(.0, 1.75, dep)) * wP.z;
+  a = max(a, max(foam, fr)) * smoothstep(0., .026, dep);
+#else
   float a = mix(.42, .97, smoothstep(.0, 2.6, dep)) * wP.z; a = max(a, fr * .95); a = max(a, foam); a *= smoothstep(.0, .05, dep + foam);
-#ifndef RIVER
-  if (uIllustration > .5) {
-    // Three broad washes, built from the moving wavefield so they stay on the sea.
-    vec3 wash = mix(vec3(.052,.58,.49), vec3(.014,.285,.36), smoothstep(.55, 1.8, dn));
-    wash = mix(wash, vec3(.013,.112,.246), smoothstep(3., 6., dn));
-    wash *= L + .19;
-    wash += sky * (.08 + .42 * fr);
-    float glint = smoothstep(.65, .73, tw + .21 * sp0) * smoothstep(.48, .98, sp0);
-    wash += uSunColor * glint * .8;
-    float white = smoothstep(.11,.32,foam) + .45 * smoothstep(.42,.58,vH) * near_;
-    c = mix(c, mix(wash, fc, min(1.,white)), .86 * (1. - uNight));
-  }
 #endif
   c = toonFog(c, vW); gl_FragColor = vec4(c, clamp(a, 0., 1.));
   #include <colorspace_fragment>
