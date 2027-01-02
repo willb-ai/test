@@ -27,6 +27,9 @@ function ensign(L, x, z, yaw) { const m = npc(L, 'ensign', 'rodelero', x, z, yaw
 function aftermath() {
   const k = [0.5, 1, 1.6][G.quality] ?? 1, n = v => v * k | 0, X = createLitterfall({ cloak: n(330), rag: n(260), sandal: n(560), feather: n(330), standard: n(26), disc: n(44) }, { shadows: G.quality > 0, fine: G.quality > 0 }); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() - 1.5) / 1.5;
   const a = W.A, bx = a.breach?.x ?? 108, bz = a.breach?.z ?? -49, WOOL = ['#5a1620', '#6b5436', '#9c9078', '#4a1018', '#7d6d52', '#a39a84', '#1f2f4f', '#26395f', '#1f2f4f'], PL_ = ['#7c1a20', '#b08a34', '#1f5a44', '#24406c', '#a9a08a', '#221d20'], pick = l => l[r() * l.length | 0];
+  // A bearer’s mantle and one sandal. Reserve their places before filling the pools.
+  X.put('cloak', -5.02, F + .015, 2.84, -.38, '#182d54', .93);
+  X.put('sandal', -5.62, F + .016, 3.59, .85, '#462819');
   const one = (x, z) => { if ((x + 5.4) ** 2 + (z - 3.2) ** 2 < 2.6 || (x + 11.6) ** 2 + (z - 7.6) ** 2 < 2) return; const q = r(), kind = q < 0.25 ? 'cloak' : q < 0.42 ? 'rag' : q < 0.74 ? 'sandal' : q < 0.955 ? 'feather' : q < 0.975 ? 'standard' : 'disc', y = F + 0.03; X.put(kind, x, y, z, r() * 6.283, kind === 'sandal' ? '#4a3220' : kind === 'feather' ? pick(PL_) : kind === 'disc' ? (r() < 0.4 ? '#b9b6ae' : '#c8913a') : kind === 'standard' ? '#6a1620' : pick(WOOL), 0.85 + r() * 0.4); if (kind === 'sandal' && r() < 0.3) X.put('sandal', x + 0.2, y, z + 0.22, r() * 6.283, '#4a3220', 1); };
   for (let i = 0, N_ = n(520); i < N_; i++) { const t = r() * 6.283, d = 3.5 + 15 * r() ** 1.7; one(1 + Math.cos(t) * d * 1.25, Math.sin(t) * d); }                    // round him: they did not leave
   for (let i = 0, N_ = n(360); i < N_; i++) { const u = r() ** 0.7; one(14 + u * 82, 2 + u * 14 + g() * (26 - 17 * u)); }                                     // toward the gate
@@ -228,7 +231,19 @@ export const REST = [
     },
     async run(L) {
       const p = G.player, Z = L.state.z, a = W.A, C = G.progress.choices || {};
-      G.audio.sfx('trumpet', { vol: 0.35, rate: 0.9 }); vista({ look: { x: -127, y: 22, z: 0 }, fov: 50, pitch: -0.1, pace: 1.8 }); await L.wait(6); follow();
+      // Give the wind the first few seconds. Stay on the same side of the axis
+      // as the last view of the men at the poles, then show how few remain.
+      await scene(L, async () => {
+        shot(L, { from: [-6.38, F + .29, 3.74], to: [-6.61, F + .31, 3.87],
+          look: [-5.39, F + .15, 3.27], fov: 29, dur: 6, handheld: .015 });
+        await L.wait(4.6);
+        shot(L, { from: [19, 3.6, -9], to: [22, 4.4, -10],
+          look: [-5.4, 2.8, 3.2], fov: 38, dur: 7, handheld: 0 });
+        await L.wait(3);
+        G.audio.sfx('trumpet', { vol: .28 });
+        await L.wait(2.5);
+      });
+      follow();
       goal(L, 'The wall', Z.her, [[58, 8], [98, 4], [102, -32]]);
       inter(L, Z.val, 'Stand with him', async () => { await say(L, S.valverde_book, { walk: true }); unlock(L, 'two_books'); }, { r: 3 });
       await L.until(() => Math.hypot(p.pos.x - Z.her.pos.x, p.pos.z - Z.her.pos.z) < 4.5);
