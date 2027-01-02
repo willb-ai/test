@@ -24,9 +24,9 @@ func begin():
 	ground_source = ANDES.new()
 	ground_source.gorge = true
 	add_child(ground_source)
-	g.light("gold")
+	g.light("storm")
 	ground_source.watch.set_shader_parameter("ignition",0.)
-	WATCH.position(g.sky,MOON,.32)
+	WATCH.position(g.sky,MOON,.24)
 	g.music("pass")
 	g.note("The Apurímac","November 1533")
 	g.flags["rescue"]=false
@@ -220,7 +220,7 @@ func _road(dt: float,use: bool):
 
 func _nightfall(dt: float):
 	rail_time+=dt
-	WATCH.between(g.sky,"gold","night",rail_time/5.,MOON)
+	WATCH.between(g.sky,"storm","night",rail_time/5.,MOON)
 	ground_source.watch.set_shader_parameter("ignition",smoothstep(.9,4.93,rail_time))
 
 func step(dt: float,use: bool):

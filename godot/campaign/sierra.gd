@@ -16,8 +16,8 @@ var warned := false
 func begin():
 	ground_source = ANDES.new()
 	add_child(ground_source)
-	g.light("dawn")
-	WATCH.position(g.sky,WATCH.NORTHWEST,.43)
+	g.light("day")
+	WATCH.position(g.sky,WATCH.NORTHWEST,.61)
 	g.music("pass")
 	g.note("The high road","October 1532")
 	courier = person("runner","inca",.42,10.,-.65)
@@ -31,7 +31,7 @@ func begin():
 
 func _runner(dt: float):
 	if relay > 103.: return
-	var dest := at(ground_source.road(relay),relay)
+	var dest := at(ground_source.road(relay)-1.38*smoothstep(93.,103.,relay),relay)
 	if walk(courier,dest,8.2,dt,.095):
 		relay += 2.5
 		if relay>103.:
@@ -76,7 +76,6 @@ func step(dt: float,use: bool):
 			if not warned and p.x>2. and p.z>28. and p.z<64.:
 				warned=true
 				g.note("Rockfall","Run and jump with Space, or skirt the broken stones.")
-			WATCH.position(g.sky,WATCH.NORTHWEST,lerpf(.43,.13,smoothstep(68.,122.,p.z)))
 			if p.z>87. and not gesture:
 				gesture=true
 				g.aim(envoy.position+Vector3.UP*1.4)
@@ -113,7 +112,7 @@ func step(dt: float,use: bool):
 			if offer(p,"Watch the valley until dark",use) or p.z>132.: _stay()
 		5:
 			var t := minf(timer/4.25,1.)
-			WATCH.between(g.sky,"dawn","night",t)
+			WATCH.between(g.sky,"day","night",t)
 			ground_source.watch.set_shader_parameter("ignition",maxf(0.,t*1.7-.55))
 			if t>=1.:
 				g.locked=false
