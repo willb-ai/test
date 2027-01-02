@@ -23,7 +23,8 @@ function prep(L, fresh, { at, yaw, night = false, army = true, riders = 0, mart 
   if (fresh) {
     X = { riders: [], vents: [], t: 0 }; G.sky.set({ reset: true, ...PRESETS.banos, ...(night ? BANOS_SKY.night : BANOS_SKY.day) }); B.setNight(night); if (night) G.sky.set(NIGHT); B.veil(0); B.populate({ night, army, guards: true, n: army ? [6000, 9500, 20000][G.quality | 0] ?? 9500 : undefined }); if (army) lane(L, night);
     G.combat?.setRules?.({ noAttack: true, invincible: true }); thin(L, at.x > 150 || !army, night);
-    const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = night ? 0 : .55; p.canAim = false; p.canLock = false; if (!night) p.dismount = () => {}; // an ambassador does not get down if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
+    const p = createPlayer({ cast: 'soto', x: at.x, z: at.z, yaw, mounted: true }); p.canClimb = false; p.coldness = night ? 0 : .55; p.canAim = false; p.canLock = false; if (!night) p.dismount = () => {}; // an ambassador does not get down
+    if (p.horse) p.horse.balk = (x, z) => X?.balk?.(x, z) || false;
     L.tick(dt => { B.update(dt); if (night) AIR.fire.value.multiplyScalar(.16); if (X) X.t += dt; lods(); if (!night && B.parts?.blade) B.parts.blade.visible = Math.abs(local(G.camera.position).x) < 3.4; }); X.H = createHandling(L); X.H.puffs.tint(night ? '#4a3626' : '#ffffff'); discoveries(L); G.audio?.ambience?.(amb);
     for (let i = 0; i < riders; i++) { const r = i >> 1, s = i % 2 ? 1 : -1, x = at.x - Math.sin(yaw) * (9 + r * 3.4) + Math.cos(yaw) * s * 1.3, z = at.z - Math.cos(yaw) * (9 + r * 3.4) - Math.sin(yaw) * s * 1.3; const a = L.ensure('jin' + i, { cast: 'jinete', faction: 'spain', x, z, yaw }); a.nonCombat = true; createMount({ id: 'jh' + i, x, z, yaw, coat: ['bay', 'chestnut', 'grey', 'dun', 'black', 'bay'][i % 6], rider: a, rideable: false }); a.follow(p, { dist: 9 + r * 3.4, side: s * 1.3, speed: 9 }); X.riders.push(a); }
     G.banos = { X, B, L }; // for tests
@@ -157,10 +158,15 @@ const ford = {
     L.tick(dt => { const h = m(); if (h && wet(h.pos)) { h.pos.x -= .62 * dt; if (Math.abs(h.v) > 1 && Math.random() < dt * 5) B.ripple(h.pos.x, h.pos.z, 1); } });
     await L.until(() => p.pos.z < -13); G.audio?.sfx?.('horse_snort', { pos: p.pos }); bark('horse', p);
     // up through the mineral terraces. Three vents breathe in turn: a hiss, then the blast. Take him up before it, or he goes sideways.
-    const c = B.path.filter(q => q.x < 178 && q.x > 112 && q.z < -30 && q.z > -95), pick = f => c[Math.floor(c.length * f)] || an.steamDeep; X.vents = [.18, .5, .8].map((f, i) => { const q = pick(f), s = i % 2 ? 1 : -1; return { x: q.x + Math.cos(q.yaw) * 5.5 * s, y: q.y, z: q.z - Math.sin(q.yaw) * 5.5 * s, ph: i * 2.9, on: 0 }; });
+    X.vents = B.vents.map(v => ({ ...v, on: 0 }));
     const PERIOD = 8.5, vp = new V3(), up = new V3(0, 1, 0);
-    L.tick(dt => { for (const v of X.vents) { const t = (X.t + v.ph) % PERIOD, was = v.on; v.on = t > 5.6 ? 1 : t > 4.4 ? .3 : 0; const d = Math.hypot(p.pos.x - v.x, p.pos.z - v.z); if (d > 70) continue;
-      if (v.on === .3 && was === 0) G.audio?.sfx?.('fire', { pos: v, vol: .5, rate: 1.8 }); if (v.on === 1 && was < 1) { G.audio?.sfx?.('splash', { pos: v, vol: .9, rate: .6 }); B.surge(.8); }
+    L.tick(dt => { for (const v of X.vents) { const t = (X.t + v.ph) % PERIOD, was = v.on; v.on = t > 5.6 ? 1 : t > 4.4 ? .3 : 0; const d = Math.hypot(p.pos.x - v.x, p.pos.z - v.z); if (d > 70 || lz() < 77) continue;
+      if (v.on === .3 && was === 0) {
+        G.audio?.sfx?.('fire', { pos: v, vol: .5, rate: 1.8 });
+        B.ripple(v.x, v.z, 1.8);
+        H.puffs.emit(vp.set(v.x, v.y, v.z), up, { size: 1.1, life: 1.5, rise: 1.5, a: .6 });
+      }
+      if (v.on === 1 && was < 1) { B.ripple(v.x, v.z, 3); G.audio?.sfx?.('splash', { pos: v, vol: .9, rate: .6 }); B.surge(.8); }
       if (v.on && Math.random() < dt * (v.on === 1 ? 26 : 5)) H.puffs.emit(vp.set(v.x + (Math.random() - .5), v.y + .3, v.z + (Math.random() - .5)), up, { size: v.on === 1 ? 1.6 : .7, life: 2.4, rise: v.on === 1 ? 5.5 : 1.4, a: .5, speed: 1.2 }); } });
     H.zone({ walk: true, walkCap: 2.4, jog: 4.6, sparks: true, settle: .06, stress: q => { let s = .012; for (const v of X.vents) if (v.on) s += v.on * .55 * smooth(17, 5, Math.hypot(q.x - v.x, q.z - v.z)); return s; } });
     H.onShy = () => bark('horse', p); L.objective('Follow the paved way up through the steam', an.gate || an.gateIn, 'A hiss, then the blast. Take him up before it');
@@ -293,7 +299,10 @@ const segD = (x, z) => { let b = 1e9; for (let i = 0; i < MARSH.length - 1; i++)
 function stones(L) {
   const g = new THREE.DodecahedronGeometry(.5, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + .16 * Math.sin(P.getX(i) * 9 + P.getZ(i) * 7); P.setXYZ(i, P.getX(i) * k, P.getY(i) * .42 * k, P.getZ(i) * k); } g.computeVertexNormals();
   const list = []; for (let i = 0; i < MARSH.length - 1; i++) { const [ax, az] = MARSH[i], [bx, bz] = MARSH[i + 1], n = Math.round(Math.hypot(bx - ax, bz - az) / 1.9); for (let j = 0; j < n; j++) for (const s of [-1, 1]) { const r = L.rng(), u = (j + r) / n, w = s * (1.5 + L.rng() * 1.1), l = Math.hypot(bx - ax, bz - az); list.push([ax + (bx - ax) * u + (bz - az) / l * w, az + (bz - az) * u - (bx - ax) / l * w, .5 + L.rng() * .9]); } }
-  const m = new THREE.InstancedMesh(g, mat({ color: '#b9b0a0', rough: .8, surf: 'stone', detail: .8 }), list.length), o = new THREE.Object3D(); list.forEach(([x, z, k], i) => { o.position.set(x, Math.max(G.world.terrainAt(x, z), .0) + .02, z); o.rotation.set(L.rng() * .4, L.rng() * 6.28, L.rng() * .4); o.scale.set(k * 1.3, k, k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.name = 'thrown'; L.addDyn(m);
+  // The largest thrown stones stand above the water on the outside of
+  // the bends, so each turn catches the light of the approaching torch.
+  for (const [x, z] of [[-91.7, 176.4], [-89.6, 186.6], [-117, 194.2], [-142, 187.1], [-140.4, 176.6]]) list.push([x, z, 1.78]);
+  const m = new THREE.InstancedMesh(g, mat({ color: '#b9b0a0', rough: .8, surf: 'stone', detail: .8 }), list.length), o = new THREE.Object3D(); list.forEach(([x, z, k], i) => { o.position.set(x, Math.max(G.world.terrainAt(x, z), .0) + .02, z); o.rotation.set(L.rng() * .4, L.rng() * 6.28, L.rng() * .4); o.scale.set(k * 1.3, k, k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = false; m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'thrown'; L.addDyn(m);
 }
 const ret = {
   id: 'return',

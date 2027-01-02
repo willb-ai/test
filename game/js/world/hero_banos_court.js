@@ -61,6 +61,25 @@ export function buildCourt({ seed = 1532 } = {}) {
   for (const s of [-1, 1]) k.at(s * A.halfW, 0, 24.5, -s * Math.PI / 2, () => { const L = 49, n = []; for (let i = 0; i < 7; i++) n.push({ x: -42 + i * 14, y: 1.5, w: 4.2, h: 8.4, t: .74, jk: 1.1 }); k.wall({ x0: -L, x1: L, h: 14, th: 3.4, b: .06, bb: .04, jn: 3, jd: .42, jg: .62, key: 'bronze', c: p => p[1] < 1.15 ? blk : mul(mix(red2, red, clamp(p[1] / 12)), 1), cin: p => mul(red2, .75), blocks: false, niches: n, backKey: 'mega', backC: bone }); k.slab('plaster', 0, 14, -1.9, L * 2, 1.1, 3.6, white, { bev: .1 }); k.slab('bronze', 0, 15.1, -1.9, L * 2 + .4, .45, 4.1, red, { bev: .06 }); });
   // ---------------------------------------------------------------- the gate: unpainted giant stone, a hole for gods with a path for one horse
   k.at(0, 0, A.front + 3, Math.PI, () => { const g = A.portal; k.wall({ x0: -45, x1: -13, h: 12, th: 4, b: .05, bb: .05, jn: 0, key: 'mega', c: bone }); k.wall({ x0: 13, x1: 45, h: 12, th: 4, b: .05, bb: .05, jn: 0, key: 'mega', c: bone }); k.wall({ x0: -13.4, x1: 13.4, h: 19.5, th: 6.5, b: .07, bb: .07, jn: 4, jd: .5, jg: .85, key: 'mega', c: bone, doors: [{ x: 0, w: g.w, h: g.h, t: .72 }] }); k.slab('mega', 0, 19.5, -3.2, 25.6, 1.6, 5.6, mul(bone, 1.03), { bev: .2 }); }); fl(-3.5, 3.5, 72.8, 81, 0, mul(bone, .8), 1.6);
+  // Two lengths of dark cochineal frame the open gate from the far bank.
+  // A folded lower edge and bands of camelid fibre remain legible in the steam.
+  for (const s of [-1, 1]) {
+    const x = s * 8.4, top = 18.86, hem = 1.9 + .15 * s, rod = A.front + 8.47;
+    k.tube('wood', [[x - 2.02, top, rod], [x + 2.02, top, rod]], .12, C('#4a2919'));
+    for (const end of [-1, 1]) {
+      const pin = x + end * 1.83;
+      k.tube('wood', [[pin, top, rod - .56], [pin, top, rod + .12]], .11, C('#4a2919'));
+      k.ball('gold', x + end * 2.02, top, rod, .16, .16, .16, C('#c9a24d'), { sides: 8, rings: 4 });
+    }
+    const cloth = (u, v) => {
+      const q = 1 - v, fold = Math.sin(u * 27 + s * q * 2.2) + .4 * Math.sin(u * 44 - q);
+      return [x + (u - .5) * 3.24 + .2 * q * q, lerp(hem + .058 * fold, top, v),
+        rod + .09 + 1.35 * q + q * (.16 * fold + .25 * Math.sin(v * Math.PI))];
+    };
+    for (const [a, b, tint] of [[0, .04, red2], [.04, .055, white], [.055, .11, red], [.11, .127, C('#c99847')], [.127, .15, red2], [.15, .165, white], [.165, 1, C('#801324')]]) {
+      k.grid('cloth', 26, b === 1 ? 10 : 1, (u, v) => cloth(u, lerp(a, b, v)), tint);
+    }
+  }
   // ---------------------------------------------------------------- four bell vaults, lime white "as snow"
   for (const [x, H] of [[-47, 25], [-64, 31], [47, 25], [64, 31]]) k.at(x, -1, -33, 0, () => { const Rb = 8.2, pr = []; for (let i = 0; i <= 26; i++) { const t = i / 26, r = t < .97 ? Rb * (Math.pow(1 - Math.pow(t, 2.3), .62) * .92 + .08 * (1 - t)) + .28 : .3; pr.push([r * (1 + .012 * Math.sin(t * 90)), t * H]); } pr.push([.34, H + .9], [.0, H + 1.1]); k.lathe('plaster', pr, p => mul(C('#fff6e4'), .80 + .2 * clamp(p[1] / H)), { sides: 56 }); k.cyl(0, 0, 0, Rb, H); });
   // the sun through the slot, falling the length of the path
