@@ -48,7 +48,13 @@ func run():
 			print("Los Reyes through final transition: ",passed)
 			for stream in g.score.get_children():
 				if stream is AudioStreamPlayer: stream.stop()
-			for i in 15: await process_frame
+			# Fixed FPS can finish before the audio thread releases the last voices.
+			for i in 10:
+				await process_frame
+				OS.delay_msec(10)
+			g.free()
+			OS.delay_msec(60)
+			await process_frame
 			quit(0 if passed else 1)
 			return
 		var c = g.chapter

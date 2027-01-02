@@ -23,6 +23,7 @@ float rear(vec3 p, vec3 top, vec3 end, float radius) {
 }
 
 varying float hem;
+varying float selvedge;
 void vertex() {
     vec3 p = VERTEX;
     // Let the heavy outer hem hang below the shoulder even at a run.
@@ -60,6 +61,7 @@ void vertex() {
     p.y = max(.017,p.y);
     NORMAL = normalize(NORMAL + vec3(-.12*wave*tail, .07*wave*tail,0.));
     VERTEX = p;
+    selvedge = 1.-smoothstep(.0,.062,min(min(UV.x,1.-UV.x),1.-UV.y));
     hem = (1.-smoothstep(.32,.63,p.y))*free_fall;
 }
 void fragment() {
@@ -70,10 +72,29 @@ void fragment() {
     vec3 crimson=mix(vec3(.155,.017,.036),vec3(.44,.036,.026),smoothstep(.17,.34,brush));
     crimson=mix(crimson,vec3(.62,.09,.048),smoothstep(.39,.51,brush));
     vec3 base=mix(crimson,vec3(.92,.517,.175),trim);
-    ALBEDO=base*(1.-.29*hem)*(.61+.39*smoothstep(.05,.34,abs(dot(NORMAL,VIEW))));
+    // Skinning normals describe the original pose. Recover the surface
+    // after the pleats settle around the moving legs.
+    vec3 cloth=cross(dFdx(VERTEX),dFdy(VERTEX));
+    cloth*=inversesqrt(max(1e-16,dot(cloth,cloth)));
+    NORMAL=normalize((dot(cloth,VIEW)<0.?-cloth:cloth)+.19*NORMAL);
+    ALBEDO=base*(1.-.29*hem)*(.75+.25*smoothstep(.05,.42,abs(dot(NORMAL,VIEW))));
     ROUGHNESS=.86-.43*trim;
     METALLIC=.48*trim;
     NORMAL_MAP=n;
     NORMAL_MAP_DEPTH=.33;
 }
-#include "res://characters/gilt.gdshaderinc"
+// Keep the narrow transmitted light on the cut edge. A kicked-up fold
+// in the middle of the back should read as heavy wool, never a gold band.
+void light() {
+    float key=dot(NORMAL,LIGHT);
+    float reflected=smoothstep(-.78,-.02,key);
+    float lit=smoothstep(-.045,.31,key);
+    float rake=smoothstep(.41,.84,key);
+    vec3 value=vec3(.066,.026,.046)+vec3(.19,.10,.15)*reflected;
+    value+=vec3(.46,.35,.29)*lit+vec3(.43,.38,.31)*rake;
+    vec3 sun=LIGHT_COLOR*ATTENUATION*.31831;
+    float back=max(0.,dot(-VIEW,LIGHT));
+    float lip=(1.-smoothstep(.0,.52,abs(dot(NORMAL,VIEW))))*selvedge;
+    DIFFUSE_LIGHT+=sun*value*.78;
+    SPECULAR_LIGHT+=sun*vec3(1.,.48,.16)*lip*(.04+.18*back);
+}
