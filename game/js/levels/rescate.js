@@ -7,6 +7,7 @@ import { G, emit } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { echo } from '../data/script/index.js';
 import * as P from '../world/props.js';
+import { play_room, play_gold, play_eclipse, play_post } from '../cinema/rescate.js';
 import * as WW from './rescate_world.js';
 import { createBoard, fromFEN, toFEN, START } from './rescate_chess.js';
 import { S, PI, V3, SK, st, fire, keep, tick, stage, caption, N, sit, stance, seat, unseat, beat, ask, use, go, optional, scene, two, close, shot, anim, pAnim, vista, follow, sfx, bark, nativeTongue, skyObj, sign, crowd, pulse } from './rescate_kit.js';
@@ -83,6 +84,8 @@ const offer = stage('offer', {
   async run(L) {
     const a = L.actor('ata'), h = L.actor('hernando'), x = L.actor('xerez'), q = L.actor('quispe_sisa'), p = G.player, r = W.VA('reach');
     await go(L, 'Go in. He has asked for you', VAULT.x, VAULT.z + 2.6, 1.8);
+    await play_room(L);
+    G.audio.music('ransom', { fade: 4 });
     await a.moveTo(r.x, r.z + 1.1, { speed: 1.2, face: PI }); anim(a, 'point'); sfx('step_stone'); await silence(L, 1.2);
     await beat(L, 'offer', 0, 2);
     const ct = n => G.ui.counter?.('resc', { label: 'Paces', value: n, max: 12 }); let n0 = 0, last = p.pos.clone(); ct(0); const off = tick(L, () => { if (p.pos.distanceTo(last) > .8) { last.copy(p.pos); ct(++n0 > 12 ? 12 : n0); } });
@@ -140,6 +143,13 @@ const rain = stage('rain', {
     await use(L, 'Plates, like planks from a box', P0(VAULT.x - 2.2, VAULT.z + 3.4), 'Put a finger through the hole', 1.9); pAnim('offer_book', { upper: true }); sfx('coin', { vol: .4 }); await beat(L, 'gold_plates');
     await go(L, 'Stand with him in the light', a.pos.x - 1.2, a.pos.z + .6, 1.5); await silence(L, 1.5);
     await scene(L, shot({ from: [VAULT.x + .2, FL + 1.3, VAULT.z + 2.6], to: [VAULT.x + .9, FL + 1.45, VAULT.z + 2.2], look: () => [a.pos.x, FL + 1.35, a.pos.z], fov: 38, dur: 14 }), () => beat(L, 'gold_talk'));
+    // Wait until the king is out of earshot before Xerez speaks.
+    await a.moveTo(VAULT.x, VAULT.z + 6, { speed: 1.6, timeout: 6 });
+    a.place(LODGE.x + 1.05, LODGE.z, Wt, FL);
+    const x = N(L, 'xerez', 'xerez', VAULT.x + 1.6, VAULT.z + 3.6, PI, { name: 'Xerez' });
+    x.face(p); p.face(x);
+    await scene(L, two(p, x), () => beat(L, 'triumph'));
+    await silence(L, 3);
     // ---- that evening
     await L.fade(true, 1); G.sky.set({ reset: true, ...SK.rain }); G.audio.ambience('rain'); a.place(LODGE.x + 1.05, LODGE.z, Wt, FL); sit(a); p.place(-118, 33.5, Wt, FL); p.resetCamera?.(Wt); caption('January 1533. The rains'); G.ui.fade(false, 1.2);
     await use(L, 'He has set out the board', P0(LODGE.x - 1.05, LODGE.z), 'Sit at the board', 1.8);
@@ -153,6 +163,8 @@ const rain = stage('rain', {
     await use(L, 'Supper is laid. Or look about his house first', P0(LODGE.x - 1.05, LODGE.z), 'Sit to supper', 1.8);
     a.place(LODGE.x + 1.05, LODGE.z, Wt, FL); sit(a); seat(LODGE.x - 1.05, LODGE.z, E); await silence(L, 1.5); anim(a, 'weep');
     await scene(L, close(a, { side: -.45, dist: 1.5 }), async () => { await beat(L, 'huascar_test'); await ask(L, 'resc_huascar'); }); unseat();
+    // Keep the depth continuous with the following January checkpoint.
+    await play_gold(L, { from: W.fill, fill: .36, black: true });
   },
 });
 
@@ -216,7 +228,9 @@ const eclipse = stage('eclipse', {
     const a = L.actor('ata'), p = G.player, q = L.actor('quispe_sisa'), o = st().opt = {}; pAnim('wake');
     await go(L, 'Something is wrong outside', -112.4, 31, 1.8);
     L.objective('Find him', a); await L.until(() => near(a.pos.x, a.pos.z, 12)); vista({ yaw: Wt, pitch: -.42, dist: 6, fov: 64 }, 7); await L.until(() => near(a.pos.x, a.pos.z, 3)); await silence(L, 1.5);
-    follow(); await scene(L, shot({ from: [a.pos.x + 3.2, FL + 1.25, a.pos.z + 2.2], to: [a.pos.x + 2.6, FL + 1.2, a.pos.z + 3], look: () => [a.pos.x - .6, FL + 2.3, a.pos.z - .4], fov: 44, dur: 16 }), () => beat(L, 'eclipse'));
+    follow();
+    await play_eclipse(L, { moon: st().moon, x: a.pos.x, z: a.pos.z, yaw: a.yaw });
+    await scene(L, shot({ from: [a.pos.x + 3.2, FL + 1.25, a.pos.z + 2.2], to: [a.pos.x + 2.6, FL + 1.2, a.pos.z + 3], look: () => [a.pos.x - .6, FL + 2.3, a.pos.z - .4], fov: 44, dur: 16 }), () => beat(L, 'eclipse'));
     const pick = await L.choice(S.choices.resc_eclipse);
     if (pick === 'shout') { st().press = true; L.objective('Shout', null); G.ui.hint?.('{interact}: shout to her', 5); for (let i = 0; i < 3; i++) { await L.until(() => { const h = G.input.pressed('interact'); if (h) G.input.consume('interact'); return h; }); pAnim('cheer', { upper: true }); sfx('shout_m', { rate: 1 - i * .06 }); sfx('crowd_roar', { vol: .3 + i * .15 }); G.director.shake?.(.08); await silence(L, .9); } st().press = false; }
     else { pAnim('pray'); sfx('pray', { vol: .5 }); await silence(L, 3); }
@@ -434,7 +448,7 @@ async function square(L) {
   G.crowd?.clear(); for (const k of ['ata', 'esc1', 'esc2', 'face1', 'face2', 'face3']) L.actor(k)?.remove(); G.sky.set({ reset: true, ...SK.stars, starShift: 20.3, stars: 1.8 }); G.audio.ambience('night_camp'); G.audio.music('lament', { fade: 6 });
   v.place(STAKE.x + 1.4, STAKE.z + 1.2, Wt, FL); stance(v, 'kneel'); try { L.addDyn(P.barrel({ open: true, r: .16, h: .3 }), STAKE.x + 2, FL, STAKE.z + .6, 0); } catch (e) { } home.x = -80; home.z = -4; p.place(-96, -5, E, FL); p.resetCamera?.(E); caption('That night'); G.ui.fade(false, 2);
   await use(L, 'Cross the square', v, 'Valverde', 2.6); stance(v, 'relaxed'); v.face?.(p); await scene(L, two(p, v, { side: 1, dist: 3 }), () => beat(L, 'valverde_after'));
-  vista({ yaw: E, pitch: -1.1, dist: 4, fov: 70 }, 7); await silence(L, 6); follow();                                                          // the llama in the sky, straight overhead
+    await play_post(L, { black: true });
 }
 
 // ================================================================= XIV. SOTO RETURNS. The moon, 4 August.

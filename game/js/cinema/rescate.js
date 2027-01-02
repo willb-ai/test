@@ -13,7 +13,12 @@ const PI = Math.PI, E = PI / 2, VX = VAULT.x, VZ = VAULT.z, V = (x, y, z) => new
 const nobody = C => { C.hide(G.actors.filter(a => a !== G.player)); if (G.player) C.hide(G.player); };
 /** a moon of our own, if the level has not put one up. az, el in degrees */
 function moon(C, az, el, deg, color) {
-  const own = C.a.moon || C.L.state?.moon; if (own?.color) return { color: (c, k) => own.color(c, k), az, el, own: true };
+  const own = C.a.moon || C.L.state?.moon; if (own?.color) {
+    // The level owns the moon. Restore its bearing on a skip as well.
+    const move = (az, el) => own.set?.({ az, el });
+    C.made.push(() => move(az, el));
+    return { color: (c, k) => own.color(c, k), az, el, move, own: true };
+  }
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: true, depthWrite: false })); m.renderOrder = -5; m.frustumCulled = false; C.prop(m, 0, 0, 0, 0); m.geometry.userData.cine = true; let a = az / 57.3, e = el / 57.3; const d = 1400; m.scale.setScalar(Math.tan(deg / 114.6) * d); C.tick(() => m.position.set(G.camera.position.x + Math.sin(a) * Math.cos(e) * d, G.camera.position.y + Math.sin(e) * d, G.camera.position.z + Math.cos(a) * Math.cos(e) * d)); return { color: (c, k = 1) => m.material.color.set(c).multiplyScalar(k), az, el, move: (A, E) => { a = A / 57.3; e = E / 57.3; } };
 }
 // ================================================================ the room
@@ -44,10 +49,10 @@ export const play_gold = scene({
     // 1. They come in by the door the light comes in by.
     C.music('ransom', 5); await C.take({ from: [VX + 5.5, FL + 0.9, VZ + 15], to: [VX + 4.6, FL + 1.0, VZ + 14], look: [VX - 1, FL + 3.1, VZ + 4], lens: 32, dur: 8, tag: 'they come in' });
     // 2. Five months. One wall. The sun goes over it every few seconds and each time there is more to look at.
-    C.grow(0.5, 15); { const t0 = C.t; C.tick(() => { const u = (C.t - t0) * 0.8, d = Math.max(0, Math.sin(u)); if (C.night || !C.sun) return; C.sun.set?.({ intensity: 3 + 34 * d, color: d > 0.45 ? '#ffe0a0' : '#ff9a50' }); }); }
+    C.grow(lerp(C.a.from, C.a.fill, .55), 15); { const t0 = C.t; C.tick(() => { const u = (C.t - t0) * 0.8, d = Math.max(0, Math.sin(u)); if (C.night || !C.sun) return; C.sun.set?.({ intensity: 3 + 18 * d, color: d > 0.45 ? '#ffe0a0' : '#ff9a50' }); }); }
     await C.take({ from: room(3.9, 1.15, 3.4), to: room(3.2, 1.55, 2.7), look: room(-3.2, 1.3, -3.4), lookTo: room(-3.0, 2.2, -3.6), lens: 28, dur: 15, free: true, tag: 'five months' });
     // 3. Close. Faces, ears of maize, a llama as long as a hand. All of it is looking somewhere.
-    C.grow(0.66, 9); await C.take({ from: room(1.6, 2.15, -0.4), to: room(-1.4, 2.2, -0.7), look: room(0.6, 1.45, -3.9), lookTo: room(-2.4, 1.5, -3.9), lens: 50, dur: 10, free: true, dof: room(-1, 1, -3.4), range: 3, tag: 'faces' });
+    C.grow(lerp(C.a.from, C.a.fill, .78), 9); await C.take({ from: room(1.6, 2.15, -0.4), to: room(-1.4, 2.2, -0.7), look: room(0.6, 1.45, -3.9), lookTo: room(-2.4, 1.5, -3.9), lens: 50, dur: 10, free: true, dof: room(-1, 1, -3.4), range: 3, tag: 'faces' });
     // 4. Night. The line on the wall, and how far there is to go. He has come to see what he costs.
     C.night = true; C.sun?.set?.({ intensity: 3.5, color: '#5ab0a0' }); C.sky({ reset: true, ...SK.night }); C.grow(C.a.fill, 10); C.silence(3); C.ata.root.visible = true; C.look(C.ata, V(...room(-1.2, 4.4, -4.6)));
     await C.take({ from: room(2.8, 0.55, 3.8), to: room(2.3, 0.6, 3.3), look: room(-2.2, 3.0, -2.6), lens: 30, dur: 12, free: true, tag: 'what he costs' });
@@ -73,7 +78,7 @@ export const play_eclipse = scene({
     C.sfx('crowd_roar', { vol: 0.35, rate: 1.2 }); C.sfx('drum', { vol: 0.5 }); await C.take({ from: [x + 19, FL + 2.6, z - 12], to: [x + 21, FL + 3.0, z - 8], look: [x + 50, FL + 1.1, z + 2], lens: 42, dur: 8, tag: 'everyone' });
     await C.take({ from: at(C.w, 0.9, 1.25, 1.2), to: at(C.w, 0.8, 1.1, 1.25), look: C.w, lens: 70, dur: 5, dof: C.w, frame: [-0.2, 0.06], fill: 1.7, fillColor: '#ffab74', tag: 'a woman' });
     // 3. And there is an emptiness in the crowd, and he is standing in it, and the moon is over him, and he is looking at the ground.
-    C.amb(null); C.m.move?.(258, 36); C.sky({ ambI: 2.6, exposure: 1.5 }); const red = C.light({ x: x + 1.2, y: FL + 2.4, z: z + 2.2 }, { color: '#d8502a', intensity: 26, range: 9 }); await C.take({ from: [x + 3.1, FL + 0.28, z + 1.0], to: [x + 2.4, FL + 0.3, z + 0.75], look: [x - 40, FL + 28, z - 3], lens: 24, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
+    C.amb(null); C.m.move?.(252, 36); C.sky({ ambI: 2.6, exposure: 1.5 }); const red = C.light({ x: x + 1.2, y: FL + 2.4, z: z + 2.2 }, { color: '#d8502a', intensity: 26, range: 9 }); await C.take({ from: [x + 3.1, FL + 0.28, z + 1.0], to: [x + 2.4, FL + 0.3, z + 0.75], look: [x - 40, FL + 25, z - 13], lens: 24, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
     // 4. He knows what it means. He does not say so until he is asked.
     C.m.move?.(270, 47); C.sky({ ambI: 1.5, exposure: 1.2 }); red?.set?.({ intensity: 6 });
     C.look(a, V(x - 4, FL + 0.6, z + 2)); C.shot({ from: at(a, 0.55, 1.5, 1.25), to: at(a, 0.45, 1.2, 1.32), look: a, lens: 78, dur: 12, ease: 'settle', free: true, dof: a, frame: [0.18, 0.08], fill: 0.8, fillColor: '#ff8a5a', tag: 'he knows' }); await C.wait(6.5); C.look(a, V(x - 300, 320, z)); await C.wait(5);
