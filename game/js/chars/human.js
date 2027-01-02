@@ -47,8 +47,17 @@ function translate(s) {
 const hatOf = v => v == null ? null : typeof v === 'string' ? HAT[v] || v : v;
 
 // ------------------------------------------------------------------ the door
+const companies = new Map();
 export function createHuman(spec = {}) {
-  const s = typeof spec === 'string' ? { person: spec } : spec, id = partOf(s); let h = null;
+  const source = typeof spec === 'string' ? { person: spec } : spec, id = partOf(source);
+  // Give the kit picker and the fallback scan the same recruit. Ordinary actors
+  // have no explicit seed, so previously they always skipped the sewn wardrobe.
+  let s = source, h = null;
+  if (ROLES[id]?.squad && s.seed == null) {
+    const seed = (companies.get(id) || 0) + 1;
+    companies.set(id, seed);
+    s = { ...s, seed };
+  }
   if (SAPA[id]) h = sapaFor(id, s);
   else if (kitOf(id, s.seed) && s.heroId !== null) { h = createKit(id, translate({ ...s, person: id })); if (h) { const set = h.setHat; h.setHat = k => set(hatOf(k)); } }
   if (!h && ROLES[id] && !s.outfit && s.heroId !== null) h = createFrom(id, s.seed, s);
