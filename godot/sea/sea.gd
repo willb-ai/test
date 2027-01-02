@@ -11,6 +11,7 @@ const SHIPS := {
 	"longboat": preload("res://sea/longboat.glb"),
 	"caravel": preload("res://sea/caravel.glb")
 }
+const WOOD := preload("res://sea/timber.gdshader")
 const CLOTH := preload("res://sea/sail.gdshader")
 const OCEAN := preload("res://sea/ocean.gdshader")
 const RIPPLE := preload("res://sea/wash.png")
@@ -35,6 +36,7 @@ var _escort: Node3D
 var _follower: Node3D
 var _collisions := {}
 var _cloths := {}
+var _timbers := {}
 var _surge := 0.0
 var _velocity := 0.0
 var _reef_time := 0.
@@ -123,6 +125,9 @@ func height_at(x: float,z: float) -> float:
 		+.037*sin(.34*z-.27*x-2.1*t))
 	return (.69*energy*breaker+lapping*(1.-smoothstep(.3,6.,s))+deep*offshore)*(1.-smoothstep(340.,600.,s))
 
+func light(direction: Vector3):
+	_material.set_shader_parameter("sun",direction.normalized())
+
 func watch_feet(player: Node3D) -> void:
 	_walker = player
 	_last_step = _walker.global_position
@@ -145,12 +150,24 @@ func spawn_boat(kind: String, at: Vector3, yaw: float = 0.) -> Node3D:
 		paint.vertex_color_use_as_albedo = true
 		var is_flag := part.name.begins_with("flag")
 		if not is_flag and not part.name.begins_with("sail"):
+			if not _timbers.has(paint):
+				var timber := ShaderMaterial.new()
+				timber.shader = WOOD
+				timber.set_shader_parameter("grain",paint.albedo_texture)
+				timber.set_shader_parameter("scanned",paint.albedo_texture!=null)
+				timber.set_shader_parameter("salt",RIPPLE)
+				timber.set_shader_parameter("hull",part.name=="tex_hull")
+				timber.set_shader_parameter("gilded",part.name in ["gold","steel"])
+				timber.set_shader_parameter("lamp",part.name=="glow")
+				_timbers[paint] = timber
+			part.material_override = _timbers[paint]
 			continue
 		if not _cloths.has(paint):
 			var shader := ShaderMaterial.new()
 			shader.shader = CLOTH
 			shader.set_shader_parameter("weave",paint.albedo_texture)
 			shader.set_shader_parameter("pennant",is_flag)
+			shader.set_shader_parameter("salt",RIPPLE)
 			_cloths[paint] = shader
 		part.material_override = _cloths[paint]
 		if not is_flag and kind == "balsa" and not _canvas:
@@ -177,11 +194,17 @@ func _float_hull(boat: Node3D,dt: float) -> void:
 	var right := height_at(p.x+half_width*fz,p.z-half_width*fx)
 	var left := height_at(p.x-half_width*fz,p.z+half_width*fx)
 	var center := height_at(p.x,p.z)
+	# Match the visible silhouettes with water contact and reflected shade.
+	var envelope := Vector4(p.x,p.z,fx,fz)
+	if ship:_material.set_shader_parameter("caravel",envelope)
+	if boat_small:_material.set_shader_parameter("dinghy",envelope)
+	if boat==_escort:_material.set_shader_parameter("port",envelope)
+	if boat==_follower:_material.set_shader_parameter("starboard",envelope)
 	var rest := ((bow+aft)*.48+(right+left)*.52+center)/3.
 	if not ship:
 		rest = maxf(rest,maxf(center-.14,maxf(bow,aft)-.31))
 		if boat_small:
-			rest = maxf(rest,.19+.08*(p.z-shore_z(p.x)))
+			rest = maxf(rest,.29+.08*(p.z-shore_z(p.x)))
 	var rate := 1.-exp(-dt*(3.5 if ship else 13.))
 	var sway := .67 if ship else .9
 	var heel := _rudder*.031+_surge*.005 if boat==vessel else 0.
@@ -319,6 +342,8 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 	_escort.position.z = lerpf(START,END-2.,lead)
 	_follower.position.x = 36.+6.*cos(trail*9.)
 	_follower.position.z = lerpf(START,END,trail)
+	_escort.rotation.y = PI+atan(.1597*cos(lead*7.))
+	_follower.rotation.y = PI+atan(.2053*sin(trail*9.))
 	_material.set_shader_parameter("hull",Vector4(p.x,p.z,sin(_heading),-cos(_heading)))
 	_material.set_shader_parameter("speed",_velocity)
 	# Offset the chase camera enough to see the channel past the sail. The

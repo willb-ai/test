@@ -10,11 +10,11 @@ func _ready():
 	_city()
 	_copse()
 	finish()
-	ridge(Vector2(-196,-185),1.32,248.,64.,47.,3)
+	ridge(Vector2(-196,-185),1.32,248.,64.,26.,3)
 	ridge(Vector2(217,-193),1.12,289.,105.,68.,21)
-	ridge(Vector2(-113,-488),-.44,222.,63.,65.,131)
-	ridge(Vector2(98,-516),.46,201.,85.,105.,63)
-	ridge(Vector2(-85,-677),.21,414.,134.,192.,874)
+	ridge(Vector2(-113,-488),-.44,222.,63.,38.,131)
+	ridge(Vector2(98,-516),.46,201.,85.,77.,63)
+	ridge(Vector2(-85,-677),.21,414.,134.,97.,874)
 
 func _slope(x: float,z: float) -> Vector4:
 	var d := COAST-z

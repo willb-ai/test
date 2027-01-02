@@ -31,8 +31,13 @@ func begin():
 	add_child(ground_source)
 	sea = PACIFIC.new()
 	sea.manual = true
+	var west := Vector3(-.63,.178,-.76).normalized()
+	g.sky.wind = west
+	g.sky.sun.look_at(-west)
+	g.sky.sky_mat.set_shader_parameter("sun",west)
 	sea.landing_z = TUMBES.COAST
 	add_child(sea)
+	sea.light(west)
 	sea.crossing_finished.connect(_land)
 	sea.callout.connect(_call)
 	sea.wave_impact.connect(func(): g.sfx("splash"))
@@ -57,6 +62,7 @@ func _land():
 	await g.fade(1.,.43)
 	if not is_inside_tree(): return
 	g.light("dawn")
+	sea.light(g.sky.wind)
 	g.music("lament")
 	g.note("Tumbes","The next morning")
 	g.locked = false

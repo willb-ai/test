@@ -91,4 +91,8 @@ func run():
 		print("predicted stop ",c.shortfall," m")
 		ok = ok and g.flags.get("halt","")==("short" if rough else "fringe")
 	print("PASS " if ok else "FAIL ",args," stage ",c.stage," ",g.mode," ",g.flags)
+	# Let the dummy audio thread release outstanding footsteps before shutdown.
+	for player in g.score.get_children():
+		if player is AudioStreamPlayer:player.stop()
+	for i in 10:await process_frame
 	quit(0 if ok else 1)
