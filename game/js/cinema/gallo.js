@@ -22,20 +22,20 @@ function stayers(C) {
 }
 // ================================================================ the place
 export const play_island = scene({
-  id: 'island', level: 'gallo', len: 44, demo: { stage: 'wake' },
+  id: 'island', level: 'gallo', len: 28, demo: { stage: 'wake' },
   setup(C) { C.sky({ reset: true, ...PRESETS.gallo, weather: 'clear', deck: 0.9, sunEl: 5, exposure: 1.12, ambI: 1.3, fogFar: 1500, wind: 2 }); C.silence(0.5); C.amb('sea'); C.emit('splash', { x: 60, y: 0.2, z: shoreZ(60) - 2 }, { rate: 2 }); },
   async run(C) {
     // 1. From the water, where nobody is. Rock, rain, a strip of sand, and behind it a wall of green with no door in it.
-    await C.take({ from: [-118, 1.1, -138], to: [-96, 1.5, -132], look: [30, 15, 60], lookTo: [22, 13, 60], lens: 38, dur: 11, hand: 1.6, tag: 'from the water' });
+    await C.take({ from: [-115, 1.3, -137], to: [-96, 1.5, -132], look: [30, 15, 60], lookTo: [22, 13, 60], lens: 38, dur: 7, hand: 1.6, tag: 'from the water' });
     C.sky({ weather: 'rain', exposure: 1.3, ambI: 1.6 });
     // 2. Crosses. There are nine; the sand has room for more.
-    { const x = -78; await C.take({ from: low(x + 4.5, Z(x + 4.5, 18.5), 0.5), to: low(x + 2.6, Z(x + 2.6, 18.5), 0.55), look: [x - 4.5, gy(x - 4, Z(x - 4, 21)) + 0.8, Z(x - 4, 21)], lens: 45, dur: 7, dof: [x, 3, Z(x, 21)], range: 3, tag: 'nine' }); }
+    { const x = -78; await C.take({ from: low(x + 4.5, Z(x + 4.5, 18.5), 0.5), to: low(x + 2.6, Z(x + 2.6, 18.5), 0.55), look: [x - 4.5, gy(x - 4, Z(x - 4, 21)) + 0.8, Z(x - 4, 21)], lens: 45, dur: 4.5, dof: [x, 3, Z(x, 21)], range: 3, tag: 'nine' }); }
     // 3. The camp of eighty men, asleep or trying.
     { const s = SPOT.shelters; [[-39.5, 20.5, -1.2, 'sit', 'rodelero'], [-36.8, 21.4, 2.6, 'sit', 'sailor'], [-35.2, 19.6, -2.6, 'crouch', 'jinete'], [-31.6, 21.2, 2.2, 'sit', 'settler'], [-29.4, 20.2, -2.9, 'sit', 'piquero'], [-27.5, 21.8, 2.9, 'relaxed', 'rodelero']].forEach(([x, d, yaw, stance, c], i) => C.cast('camp' + i, c, x, Z(x, d), yaw, { stance, hold: null, off: null, mood: 'grief', human: { seed: 30 + i, hat: null } })); C.fire({ x: -37.6, y: gy(-37.6, Z(-37.6, 20)) + 0.05, z: Z(-37.6, 20) }, { size: 0.7, light: true });
-      await C.take({ from: low(-43, Z(-43, 14.5), 1.0), to: low(-34, Z(-34, 14), 1.05), look: low(-37, Z(-37, 21), 0.75), lookTo: low(-28, Z(-28, 21), 0.8), lens: 40, dur: 10, tag: 'camp' }); void s; }
+      await C.take({ from: low(-43, Z(-43, 14.5), 1.0), to: low(-34, Z(-34, 14), 1.05), look: low(-37, Z(-37, 21), 0.75), lookTo: low(-28, Z(-28, 21), 0.8), lens: 40, dur: 6.5, tag: 'camp' }); void s; }
     C.sky({ weather: 'clear', deck: 0.9, exposure: 1.12, ambI: 1.35 });
     // 4. Up through the rain: how small a piece of sand it is, and how large a thing stands behind it.
-    await C.take({ from: [-14, 7, -58], to: [-30, 74, -196], look: [-8, 3, 12], lookTo: [40, 14, 60], lens: 30, dur: 15, ease: 'heavy', free: true, tag: 'how small' });
+    await C.take({ from: [-14, 7, -58], to: [-30, 61, -167], look: [-8, 3, 12], lookTo: [40, 14, 60], lens: 30, dur: 10, ease: 'heavy', free: true, tag: 'how small' });
   },
   end(C) { C.a.onEnd?.(C); },
 });

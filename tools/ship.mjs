@@ -22,6 +22,8 @@ export function collect() {
 }
 function batches(files) { const o = []; let b = null; for (const x of files) { if (x.n > MAXB) throw new Error('over the batch limit by itself: ' + x.f); if (!b || b.files.length >= MAXN || b.bytes + x.n > MAXB) o.push(b = { files: [], bytes: 0 }); b.files.push(x.f); b.bytes += x.n; } return o; }
 const perf = (args, t) => spawnSync('node', [path.join(HERE, 'perf.mjs'), ...args], { encoding: 'utf8', timeout: t, maxBuffer: 1e8 });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run();
+async function run() {
 if (A.lists) { // one level at a time, each in its own browser
   const P = path.join(GAME, 'js/core/preload_list.js'), old = await import(P + '?' + Date.now()), M = { ...old.MATERIALS }, F = { ...old.FILES }, tmp = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'ship-')), 'l.json');
   const requested = A.levels ? A.levels.split(',') : ALL;
@@ -45,4 +47,5 @@ if (A.lists) { // one level at a time, each in its own browser
   const { files, left, bad } = collect(), B = batches(files), tot = files.reduce((a, x) => a + x.n, 0); if (bad.length) { console.log('MISSING IMPORTS', bad); process.exit(2); }
   console.log(`${files.length} files, ${MB(tot)} MB, ${B.length} batches`); B.forEach((b, i) => console.log(`  batch ${i + 1}: ${b.files.length} files, ${MB(b.bytes)} MB`)); const g = {}; for (const x of files) { const k = x.f.split('/').slice(0, 2).join('/'); g[k] = (g[k] || 0) + x.n; } console.log('  ' + Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k} ${MB(n)}`).join('  ')); console.log('left out', left.length, 'files,', MB(left.reduce((a, f) => a + fs.statSync(path.join(GAME, f)).size, 0)), 'MB:', left.join(' '));
   if (A.out) { const D = path.resolve(A.out), G2 = path.join(D, 'game'); if (fs.existsSync(G2)) { console.log('refusing to write over', G2); process.exit(3); } for (const x of files) { const t = path.join(G2, x.f); fs.mkdirSync(path.dirname(t), { recursive: true }); fs.copyFileSync(path.join(GAME, x.f), t); } fs.writeFileSync(path.join(D, 'ship.json'), JSON.stringify({ count: files.length, bytes: tot, batches: B }, null, 1)); console.log('copied to', D); }
+}
 }
