@@ -139,6 +139,12 @@ func run():
 	check(island.stage==15,"Fire")
 	print("Gallo walked from landing to fire, ",frames/60.0," s")
 	for player in g.score.get_children():
-		if player is AudioStreamPlayer:player.stop()
+		if player is AudioStreamPlayer:
+			player.stop()
+			player.stream=null
+	for stream in island.find_children("*","AudioStreamPlayer3D",true,false):
+		stream.stop()
+		stream.stream=null
+	OS.delay_msec(85)
 	for i in 10:await process_frame
 	quit(1 if failed else 0)

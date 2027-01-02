@@ -69,6 +69,11 @@ func _land(x:float,z:float) -> Vector4:
 		var r := ((p-SPRING)*Vector2(.78,1.15)).length()
 		var shore_y := POOL_Y+.145-.455*(1.-smoothstep(1.48,3.11,r+small*.32))
 		land = lerpf(land,shore_y,1.-smoothstep(3.52,12.46,r))
+		# Keep the upper bank walkable. The natural shelf has a steep lip
+		# around z=52 where the two terrain profiles meet.
+		if z>46. and z<57.:
+			var grade := 7.34+.534*(z-46.)
+			land = lerpf(land,grade,(1.-smoothstep(1.68,4.5,spring_distance(p)))*smoothstep(46.,49.,z)*(1.-smoothstep(54.,57.,z)))
 		cover *= smoothstep(2.6,4.8,r)
 		exposure *= .47+.53*smoothstep(.34,3.54,r)
 	# Ground scorching and soft occlusion beneath the encampment.
@@ -175,6 +180,8 @@ func _ravine():
 		if o.x>34.:anchor=5.5
 		var p := place("cliff_rock1",o.x,o.z,.14,o.y,ground(o.x,o.z)-anchor)
 		post(p,2.54*o.y,5.9*o.y)
+	for lip in [Vector3(35.62,11.84,43.52),Vector3(35.68,11.98,44.67)]:
+		place("moss_rock1",lip.x,lip.z,1.06,1.31,ground(lip.x,lip.z)-lip.y)
 	for i in 30:
 		var a := TAU*i/30.
 		var pt := SPRING+Vector2(cos(a)*4.3,sin(a)*2.89)

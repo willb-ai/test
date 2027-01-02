@@ -17,11 +17,12 @@ void fragment(){
 		float f=texture(water,UV*vec2(1.27,.73)-vec2(0.,t*1.27)).r;
 		float g=texture(water,UV*vec2(2.9,.19)-vec2(.04*t,.84*t)).g;
 		float holes=(.5-abs(UV.x-.5))*.59 + f*.38+g-.40;
-		ALPHA=step(.0,holes);
-		ALPHA_SCISSOR_THRESHOLD=.45;
-		ALBEDO=mix(vec3(.22,.36,.34),vec3(.81,.88,.86),smoothstep(.29,.91,f+g));
-		BACKLIGHT=ALBEDO*.6;
-		ROUGHNESS=.27;
+		ALPHA=smoothstep(-.04,.39,holes)*(.52+.38*fract(UV.x*7.));
+		ALBEDO=mix(vec3(.22,.36,.34),vec3(.81,.88,.86),smoothstep(.58,1.32,f+g));
+		BACKLIGHT=ALBEDO*.12;
+		EMISSION=vec3(.043,.076,.065);
+		ROUGHNESS=.49;
+		SPECULAR=.16;
 	} else {
 		vec2 p=pos.xz;
 		float spread=length(p-vec2(32.36,44.));
@@ -38,6 +39,6 @@ void fragment(){
 		ROUGHNESS=.18;
 		SPECULAR=.77;
 		ALPHA=1.;
-		ALPHA_SCISSOR_THRESHOLD=.45;
+		EMISSION=pool*.24+foam*vec3(.24,.3,.28);
 	}
 }

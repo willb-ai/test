@@ -81,6 +81,32 @@ func _falls():
 	stream.pitch_scale=1.85
 	add_child(stream)
 	stream.play()
+	var mist := CPUParticles3D.new()
+	mist.position=stream.position
+	var drop := SphereMesh.new()
+	drop.radial_segments=6
+	drop.rings=3
+	drop.radius=.024
+	drop.height=.061
+	mist.mesh=drop
+	var bead := StandardMaterial3D.new()
+	bead.albedo_color=Color(.74,.94,1.,.54)
+	bead.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	bead.roughness=.29
+	mist.mesh.material=bead
+	mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE
+	mist.emission_sphere_radius=.45
+	mist.direction=Vector3(-.58,1.,.04)
+	mist.spread=46.
+	mist.amount=100
+	mist.lifetime=.64
+	mist.initial_velocity_min=1.2
+	mist.initial_velocity_max=3.8
+	mist.preprocess=.86
+	mist.scale_amount_min=.38
+	mist.scale_amount_max=1.26
+	add_child(mist)
 
 func _span(a: Vector3,b: Vector3,radius: float,material: Material)->MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -115,7 +141,6 @@ func _hoist():
 	sack.mesh=land.MODELS.get_meta("sack")
 	sack.material_override=land._materials.camp
 	sack.position=high-Vector3.UP*1.24
-	land.post(chapter.at(24.65,42.3),.38,.56)
 	add_child(sack)
 	from=sack.position
 
@@ -199,7 +224,7 @@ func tick(dt: float,use: bool)->bool:
 	if not underway and q.distance_to(ISLAND.SPRING)<8.7:
 		underway=true
 		chapter.line("Pizarro","Somebody’s hung a sack above the spring. Out of reach of the rats.")
-		g.aim(from)
+		if chapter.stage==1:g.aim(from)
 	if _claim(use,p):return true
 	if chapter.stage==5:
 		if not tired and p.z<65. and p.z>54.:
