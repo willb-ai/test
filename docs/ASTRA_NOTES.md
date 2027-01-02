@@ -2,6 +2,24 @@
 
 Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The game stays private. No public preview, release or deployment has been made.
 
+## Private playtest · start on the island
+
+Run `node tools/serve.mjs` and open `http://localhost:8168`. Choose Begin. Press E to stand, use WASD to walk, move the mouse to look and press E to interact. Esc pauses. Leave Guidance off on a first visit.
+
+- The [shore](refs/shots/astra/discovery/coastline.png) keeps the original rendering and score. Shallows, advancing foam and the dark band of wet sand now move together. Rain no longer cuts long streaks across faces. The red cloak picks up dirt and water at the hem. Moved a weapon rack that crossed the opening shot.
+- Shortened the opening film. Short button taps survive between frames. Standing up, gathering during conversation, catching up to Candía, reaching the fire and changing direction while scoring the sand all have recovery paths.
+- At the lookout, the camera can turn freely. Catch the sail yourself and Pizarro points it out. Stay facing the mountains and the lookout helps. Giving him the last crab changes his timing and what he says. There is no targeting reticle or failure timer.
+- In [July](refs/shots/astra/discovery/july.png), watch where the men look. The light lies toward Cusco. Xerez reported a fiery sign. Its interpretation as a comet is uncertain. The Lima chessboard conversation is invented. It draws on Titu Cusi’s account of a white horse and Black defenders on a church roof and Pedro Pizarro’s recollection of the fire going out on its own. The earlier Saint James entry leaves the siege for later. [Sources and search terms](research/15-signs-and-legends.md) stay outside play.
+- The portable build bundles the existing campaign, fonts, audio, models and credits into a local HTML file. Install the build dependency once with `npm install --prefix /tmp/pack168 esbuild@0.25.12` and run `NODE_PATH=/tmp/pack168/node_modules node tools/offline.mjs /tmp/168.html`. Keep generated builds outside Git. Saves depend on browser storage and can be lost when the file moves.
+
+### Playtest scope
+
+- All 14 Node tests passed. With the server running, `node tools/campaign.mjs gallo --walk --lookout` reached the fire by both routes and completed the chapter with movement and action inputs, choosing to carry Jarén. The three separate lookout checks start at the summit, including a checkpoint retry. Sighting took 8.4 seconds when waiting, 6.5 after sharing and 3.8 with camera input. These are simulation times. The live walk uses accelerated dialogue.
+- All 14 Rescate and seven Lima checkpoints loaded in Chromium. The July scene was captured after approaching the watch. At noon in Lima, the table interaction returns the king and the conversation releases control. The sala now has cedar trim, woven furnishings, table settings and window light.
+
+- The standalone HTML ran on loopback in Chromium. The test clicked Begin, ran the opening, waited at the wake prompt, pressed E, walked and paused. The music worker started. No other network resources were requested. An additional run with the rendering loop active reached walking. Automated runs use accelerated time. The managed browser blocked direct file navigation, so opening the ZIP from Finder and persistent saves across launches still need a Mac check.
+- Check the approach to Ruiz and the climb with a first-time player. The automated walk knows the route. Check the visibility of the sail against the storm at different display sizes. Check the July light for banding, the Lima conversation at normal speed and transitions on a continuous save. Later chapters have less coverage than the island. The software renderer here cannot measure performance on a MacBook Air.
+
 ## Finding the way
 
 For a first visit, leave Guidance off. The opening should give you a reason to leave the surf without telling you where the expedition ends.
@@ -12,15 +30,9 @@ For a first visit, leave Guidance off. The opening should give you a reason to l
 - In the Sierra there is a choice of roads. A runner can take you up a new 213 m track to look back at the column. The envoy can lead the walk through camp or take a cue from you. The account of the ride at the baths comes after the ride.
 - At the last ridge an encounter among the fields can draw your eye to the pillars. The crest trigger now spans the actual road. The sky clears above the valley at the crossing. The interior views can wait until the player gets there.
 
-## Gallo lighting study
-
-[Compare the same frame](refs/shots/astra/discovery/compare.html) · [Original](refs/shots/astra/discovery/coastbefore.png) · [Painted](refs/shots/astra/discovery/coastpaint.png)
-
-Use `node tools/serve.mjs` and open `http://localhost:8168/?look=paint` to try the optional treatment. The normal address keeps the cinematic lighting. To go directly to the beach use `http://localhost:8168/?level=gallo&stage=forage&look=paint`. The study is confined to Gallo and keeps the same engine, geometry, characters, performances and music. It softens small surface detail, groups sun and shade into broader shapes, cools distant rock, simplifies the waves and brings out the scarlet wool. There is no extra full-screen pass.
-
 ### Review and remaining work
 
-- `node --test tools/*.test.mjs` covers discovery, save handling and earlier campaign regressions. `node tools/campaign.mjs gallo --paint --shots=/tmp/island` makes the comparison with a fixed camera and one simulation state. The pictures use Chromium software rendering at quality 0 and 1024 × 576.
+- `node --test tools/*.test.mjs` covers discovery, save handling and earlier campaign regressions. `node tools/campaign.mjs gallo --shots=/tmp/island` captures the coast at 1024 × 576 and quality 0. The earlier [lighting study](refs/shots/astra/discovery/compare.html) is archived only.
 - `node tools/campaign.mjs gallo puna sierra cusco --walk` loaded all 39 checkpoint starts and walked both routes to the fire with virtual inputs. It advances dialogue automatically. Also tested the menus and the ridge crossing separately in Chromium. The comparison slider, keyboard controls and buttons worked at widths of 375 and 1280 pixels.
 - Ask a new player at normal speed whether Candía is easy to follow without guidance, whether the conches and runner are distinguishable in the mix, and whether they notice the upper track. Walk the complete new route through Tumbes, including the shortcut, and check the high trail for collisions. The scripted checks do not cover all of that.
 - Compare faces in close-up, the water in motion, foliage silhouettes and the transition into night before considering a wider art change. The directional lighting alone cannot unify every model or costume. Profile sustained frame time on the target MacBook Air in Safari and Chrome. No hardware performance claim comes from this test.
