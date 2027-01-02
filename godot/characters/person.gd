@@ -240,6 +240,19 @@ func _wear(item: String):
 	cap.scale = Vector3(size,1.0,size)
 	cap.material_override = _gilding()
 
+var carrying := false
+var movement := preload("res://characters/kinetics.gd").new()
+var _expression := {}
+var _next_blink := 0.
+var _breath := 0.
+var _motion_time := 0.
+
+# Target is the shaft, not the wrist. Blend reach in and out from the
+# standing pose; the carrying hand takes over as the actor stands.
+func reach(target: Vector3,weight: float):
+	movement.reach_point=target
+	movement.reach_weight=clampf(weight,0.,1.)
+
 func play(clip: String, blend: float = 0.2) -> void:
 	if _line_steel and not clip.begins_with("furrow_"):
 		_line_steel.hide()
@@ -247,8 +260,19 @@ func play(clip: String, blend: float = 0.2) -> void:
 		return
 	if not player.has_animation(clip):
 		clip = "idle"
+	var matched := current in movement.GAITS and clip in movement.GAITS and player.is_playing()
+	if matched:
+		movement.stride_phase = player.current_animation_position / player.current_animation_length
 	player.speed_scale = 1.0
-	player.play(_idle_name if clip == "idle" else clip, blend if not current.is_empty() else 0.0)
+	var key := _idle_name if clip == "idle" else clip
+	if key in ["idle","watch","rest","talk","wounded","read","kneel"]:
+		player.speed_scale = .91+fmod(_clock*.082,.17)
+	player.play(key, blend if not current.is_empty() else 0.0)
+	if matched:
+		player.seek(movement.stride_phase*player.current_animation_length)
+	elif clip in ["walk","run","sprint"]:
+		# Begin with weight already over the supporting foot.
+		player.seek((.18 if clip=="walk" else .11)*player.current_animation_length)
 	current = clip
 	if _pommel:
 		_pommel.visible = _sheath.visible and not clip.begins_with("furrow_")
@@ -286,12 +310,38 @@ func motion(speed: float, sprint: bool = false) -> void:
 	if _line_steel: _line_steel.hide()
 	_velocity = absf(speed)
 	var clip := "idle"
-	if _velocity > 0.1:
-		clip = "walk" if _velocity < 2.65 else ("sprint" if sprint or _velocity >= 6.1 else "run")
-	play(clip)
+	# Hysteresis prevents toggling clips at every change of incline. The
+	# run is already a long stride. Only break into a sprint at real speed.
+	if _velocity > (.08 if current in movement.GAITS else .15):
+		var running := _velocity > (2.23 if current in ["run","sprint"] else 2.46)
+		var fast := _velocity > ((5.31 if sprint else 5.67) if current=="sprint" else (5.72 if sprint else 6.14))
+		clip = "sprint" if fast else ("run" if running else "walk")
+	var blend := .115 if current in movement.GAITS else .126
+	if current in ["jump","fall"]:blend=.084
+	elif current in ["kneel","sit","wounded","sleep"]:blend=.48
+	play(clip,blend)
 	if clip != "idle":
 		var stride := 1.55 if clip == "walk" else (7.1 if clip == "sprint" else 4.75)
-		player.speed_scale = clampf(_velocity * 1.7 / (height * stride), 0.48, 1.55)
+		player.speed_scale = clampf(_velocity * 1.7 / (height * stride), .24, 1.64)
+
+# The controller supplies real motion AFTER move_and_slide. An interrupted
+# jump, a ledge or a slope all use the actual point of ground contact.
+func travel(speed: float,sprint: bool,body: CharacterBody3D,dt: float):
+	if not body.is_on_floor():
+		movement.airborne+=dt
+		movement.fall_speed=maxf(movement.fall_speed,-body.velocity.y)
+		if body.velocity.y>1. or movement.airborne>.082:
+			_velocity=speed
+			play("jump" if body.velocity.y>-.65 else "fall",.115)
+			return
+	else:
+		movement.normal=body.get_floor_normal()
+		if movement.airborne>.105:
+			movement.lift=clampf(movement.fall_speed*.021,.03,.192)
+			_motion_time=0.
+		movement.airborne=0.
+		movement.fall_speed=0.
+	motion(speed,sprint)
 
 func mount(side: String = "R") -> Node3D:
 	if not _hands.has(side):
@@ -312,6 +362,10 @@ func speak(duration: float) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_motion_time += delta
+	var q := clampf(_motion_time/.31,0.,1.)
+	movement.settle=movement.lift*6.75*q*(1.-q)*(1.-q)
+	movement.apply(self,delta)
 	if _line_steel and _line_steel.visible: _guide_point()
 	if _robe:
 		var sitting := current in ["sit","throne","row"]
@@ -327,20 +381,23 @@ func _process(delta: float) -> void:
 				rig.set_bone_pose_rotation(i,rig.get_bone_pose_rotation(i).slerp(pose,w))
 	if not _faces.is_empty():
 		_speaking = maxf(0.0,_speaking-delta)
-		var t := fmod(_clock,4.92)
+		if _clock>_next_blink+.18:_next_blink=_clock+2.1+2.9*fmod(_clock*4.168,1.)
+		var t := _clock-_next_blink
 		var closed := current in ["sleep","drop"]
-		var blink := 1.0 if closed else 1.0-smoothstep(0.0,0.104,absf(t-2.0))
+		var blink := 1.0 if closed else smoothstep(-.057,.0,t)*(1.-smoothstep(.01,.148,t))
 		var furrow := current in ["wounded","limp","shoulder_lean","run","sprint","threshold","sword"]
 		var brow := move_toward(_brow,0.74 if furrow else 0.06,delta*2.0)
 		var talking := current == "talk" or _speaking > 0.0
-		var mouth := (0.32+0.2*sin(_clock*24.)+0.1*sin(_clock*39.)) if talking else 0.0
+		_breath=move_toward(_breath,1. if talking else 0.,delta*10.)
+		var mouth := _breath*(.38+.26*sin(_clock*26.)+.116*sin(_clock*38.)) * smoothstep(-1.,-.4,cos(_clock*5.57))
 		if blink != _blink or brow != _brow or mouth != _mouth:
 			for mesh in _faces:
-				mesh.set_blend_shape_value(0,blink)
-				var n := mesh.get_blend_shape_count()
-				if n == 3:
-					mesh.set_blend_shape_value(1,mouth)
-				mesh.set_blend_shape_value(n-1,brow)
+				if not _expression.has(mesh):
+					_expression[mesh]=[mesh.find_blend_shape_by_name("blink"),mesh.find_blend_shape_by_name("speak"),mesh.find_blend_shape_by_name("brow")]
+				var channels: Array=_expression[mesh]
+				if channels[0]>=0:mesh.set_blend_shape_value(channels[0],blink)
+				if channels[1]>=0:mesh.set_blend_shape_value(channels[1],mouth)
+				if channels[2]>=0:mesh.set_blend_shape_value(channels[2],brow)
 			_blink = blink
 			_brow = brow
 			_mouth = mouth
@@ -349,7 +406,7 @@ func _process(delta: float) -> void:
 		_frog.rotation = Vector3(.297,0.,.665) * pivot
 	if cape == null:
 		return
-	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint","furrow_l","furrow_r"] else 0.0
+	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint","jump","fall","furrow_l","furrow_r"] else 0.0
 	_air = lerpf(_air,flow,1.0-exp(-4.3*delta))
 	var turn := wrapf(rotation.y-_last_yaw,-PI,PI) / maxf(delta,.001)
 	_last_yaw = rotation.y
