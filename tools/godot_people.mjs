@@ -56,13 +56,25 @@ for(const [hand,dir] of [['R',-1],['L',1]]){
   },(p,t,c)=>{p[I[other]+2]+=.169*Math.sin(c.phase*Math.PI*2-dir);});
 }
 
+// A bearer braces the litter with one hand, letting the free arm move.
+// Two sides, each with a matching stationary and loaded walking cycle.
+for(const [hand,dir] of [['R',-1],['L',1]]){
+  const other=hand==='R'?'L':'R';
+  gesture('pole'+hand,{
+    s:[.06,-dir*.035,dir*.025],c:[-.04,0,dir*.024],n:[.055,0,dir*.08],
+    [hand]:[.244,1.439,.24],[hand+'s']:1,[hand+'d']:[0,.06,1],
+    [hand+'e']:[.56,-.84,.12],[hand+'f']:[-.18,.91,0],
+    [other]:[.247,.89,.128],[other+'e']:[.33,-.42,-.87],
+  },(p,t,c)=>{p[I[other]+2]+=.133*Math.sin(c.phase*Math.PI*2-dir);});
+}
+
 function pack(body) {
   const bones = body.skeleton.bones;
   const nodes = bones.map(b => {
     const children = b.children.map(c=>bones.indexOf(c)).filter(i=>i>=0);
     return {name:b.name,translation:b.position.toArray(),...(children.length?{children}:{})};
   });
-  const scene = {nodes:[0]};
+  const scene = {nodes:bones.length?[0]:[]};
   const gl = { asset:{version:'2.0',generator:'168 / rig bake'},nodes,skins:[],scenes:[scene],scene:0,
     arrays:undefined,buffers:[],bufferViews:[],accessors:[],meshes:[],materials:[] };
   let bytes = 0;
@@ -80,17 +92,19 @@ function pack(body) {
     }
     return gl.accessors.push(d)-1;
   }
-  gl.skins.push({name:'Skin',skeleton:0,joints:bones.map((_,i)=>i),inverseBindMatrices:accessor(new Float32Array(body.skeleton.boneInverses.flatMap(m=>m.elements)),'MAT4')});
+  if(bones.length)gl.skins.push({name:'Skin',skeleton:0,joints:bones.map((_,i)=>i),inverseBindMatrices:accessor(new Float32Array(body.skeleton.boneInverses.flatMap(m=>m.elements)),'MAT4')});
+  if(!bones.length)delete gl.skins;
   function mesh(name, g, color=null) {
     const {position:p,normal:n,skinWeight:w,skinIndex:j,uv}=g.attributes, count=p.count;
     const norm=new Float32Array(count*3),weights=new Float32Array(count*4),tex=new Float32Array(count*2);
     for(let i=0;i<count;i++) {
       norm.set([n.getX(i),n.getY(i),n.getZ(i)],3*i);
       if(uv) tex.set([uv.getX(i),uv.getY(i)],2*i);
-      weights.set([w.getX(i),w.getY(i),w.getZ(i),w.getW(i)],4*i);
+      if(bones.length)weights.set([w.getX(i),w.getY(i),w.getZ(i),w.getW(i)],4*i);
     }
     const attributes={POSITION:accessor(p.array,'VEC3',true),NORMAL:accessor(norm,'VEC3'),
-      TEXCOORD_0:accessor(tex,'VEC2'),JOINTS_0:accessor(j.array,'VEC4'),WEIGHTS_0:accessor(weights,'VEC4')};
+      TEXCOORD_0:accessor(tex,'VEC2')};
+    if (bones.length) Object.assign(attributes,{JOINTS_0:accessor(j.array,'VEC4'),WEIGHTS_0:accessor(weights,'VEC4')});
     if(color)attributes.COLOR_0=accessor(color,'VEC3');
     const material=gl.materials.push({name,doubleSided:true})-1;
     const primitive={attributes,indices:accessor(g.index.array,'SCALAR'),material};
@@ -109,7 +123,7 @@ function pack(body) {
       }
     }
     const mesh=gl.meshes.push(geom)-1;
-    scene.nodes.push(nodes.push({name,skin:0,mesh})-1);
+    scene.nodes.push(nodes.push({name,skin:bones.length?0:undefined,mesh})-1);
   }
   function clip(name, frames, duration) {
     const times=accessor(Float32Array.from(frames,(_,i)=>duration*i/(frames.length-1)),'SCALAR',true);
@@ -151,6 +165,8 @@ const anims=[
   ['threshold','die_cross',11.5],['throne','sit_throne',6,0,3.2],['salute','salute',2.4],
   ['jump','jump',.54],['fall','fall',1.1],['land','land',.6],['sword','light1',.72],['hit','hit',.56],
   ['furrow_r','furrowR',0,3.6],['furrow_l','furrowL',0,3.6],
+  ['bear_l','poleL',0,1.55],['bear_r','poleR',0,1.55],
+  ['prop_l','poleL',3.75,0,.2],['prop_r','poleR',3.75,0,.2],
 ];
 function bake(data,H) {
   for(const [name,clip,dur,v=0,start=0,stance='relaxed'] of anims){
@@ -171,7 +187,7 @@ function bake(data,H) {
       tick(i===0?1e-5:dt);
       for(const side of 'LR')for(const finger of ['ix','md','rg','pk']){
         const grip=side==='R'&&['blade','sword','parry','thrust','block'].includes(name)
-                     || name==='furrow_'+side.toLowerCase();
+                     || ['furrow_','bear_','prop_'].some(action=>name===action+side.toLowerCase());
         const amount=grip?1:.25;
         for(let j=1;j<4;j++)h.bones[finger+j+side].rotation.z=(side==='L'?-1:1)*amount*(j===2?1.4:.82);
       }
@@ -203,6 +219,20 @@ function sapaMesh(H,name) {
   });
   return g;
 }
+// Rigid headpieces from the original sewn wardrobe share a bone offset.
+if(!process.argv.includes('--horse')){
+  await loadHmz('human');
+  const {shapeOf}=await load('body/shape'),{clothGeo}=await load('body/cloth');
+  const wardrobe=pack({skeleton:{bones:[]}}),shape=shapeOf({});
+  for(const name of ['hat_black','hat_straw','flatcap_plume','cap_wool','burgonet','bonete']){
+    const asset=await loadHmz('g_'+name);
+    const g=clothGeo(shape,[{name,asset,opts:{}}],0);
+    g.translate(0,-1.55,0);
+    wardrobe.mesh(name,g,g.attributes.color.array.map(c=>Math.min(1,Math.max(0,c))));
+  }
+  await wardrobe.save('wardrobe');
+}
+if(process.argv.includes('--wardrobe'))process.exit(0);
 if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto','guard','valverde','sapa']){
   const sapa=id==='sapa',prefix=sapa?'':'hero/';
   const H=await loadHmz(prefix+id),body=createBody(H,H.joints,1.7),data=pack(body);

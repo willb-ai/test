@@ -6,13 +6,16 @@ var shapes={}
 
 static func patina(tint: String) -> ShaderMaterial:
 	if materials.has(tint): return materials[tint]
-	var metal := tint.begins_with("f") or tint.begins_with("d")
-	var cloth := tint in ["a72925","941723","a11f16","ae2222"]
+	var silver := tint == "c2bcbc"
+	var metal := tint.begins_with("f") or tint.begins_with("d") or tint in ["e5af4b","c99752"] or silver
+	var cloth := tint in ["a72925","941723","a11f16","ae2222","94231c","b3261d"]
 	var light := tint in ["ffbc55","ffe6ae","ffebae","fff3b8"]
 	var mat := ShaderMaterial.new()
 	mat.shader = HAMMERED
 	var pigment := Color(tint)
-	if not light:
+	if silver:
+		pigment = Color("b1b7c4")
+	elif not light:
 		pigment = pigment * (Color("d5ad8c") if metal else Color("ad9692"))
 	mat.set_shader_parameter("tint",pigment)
 	mat.set_shader_parameter("atlas",load("res://city/%s_c.webp"%("gold" if metal else ("linen" if cloth else "wood"))))

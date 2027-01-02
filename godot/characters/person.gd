@@ -24,7 +24,25 @@ const ROLES = {
 	"atahualpa_captive": ["sapa", 1.74, "e2c89b"],
 	"atahualpa_last": ["sapa", 1.74, "dfd3bf"],
 }
+# The Sapa Inca's hand and cloak corrections sit on top of the shared rig.
+# His lap is higher than a soldier's when the embroidered outer robe folds.
+const SEATED = {
+	"upperArmL":Vector3(-.42,0,.22), "upperArmR":Vector3(-.42,0,-.22),
+	"foreArmL":Vector3(-.62,-1.2,-.05), "foreArmR":Vector3(-.62,1.2,.05),
+	"handL":Vector3(-.45,0,0), "handR":Vector3(-.45,0,0),
+	"skirtF":Vector3.ZERO, "skirtB":Vector3.ZERO,
+	"cloak1":Vector3.ZERO, "cloak2":Vector3.ZERO, "cloak3":Vector3.ZERO,
+}
 const LOOPS = ["idle","rest","watch","throne","walk","run","sprint","kneel","read","point","talk","wounded","sleep","sit","row","ride","limp","shoulder_help","shoulder_lean","fall"]
+const HATS := {"tafur":"flatcap_plume","ruiz":"hat_straw","candia":"burgonet","sailor":"cap_wool","scribe":"bonete","judge":"hat_black"}
+const HEADS := [Vector3(1.05,.96,1.04),Vector3(.95,1.04,1.03),Vector3(.985,.98,.98),
+	Vector3(1.07,.99,1.015),Vector3(1.02,.94,1.02),Vector3(.93,1.045,.95),
+	Vector3(1.05,1.04,1.02),Vector3(.97,.97,1.035)]
+const PORTRAITS := {"tafur":1,"ruiz":2,"candia":4,"jaren":5,"interpreter":6,"scribe":3}
+const FACES := ["f1ddc6","ffe8db","e4d4bc","f8d8ba","dcc8ba","ffe4d1","fee8cd","f9dac7"]
+const JACKETS := ["99493e","495951","a6825a","745267","444d68","9a6439","866743","708478"]
+static var _caps := {}
+static var _next_costume := 0
 static var _library: AnimationLibrary
 static var _fabrics: Dictionary = {}
 static var _models: Dictionary = {}
@@ -45,6 +63,7 @@ var _last_yaw := 0.0
 var _clock := 0.0
 var _upright := 1.0
 var _hands := {}
+var _variant := 0
 var _faces: Array[MeshInstance3D] = []
 var _robe: MeshInstance3D
 var _robe_weight := 0.0
@@ -58,8 +77,9 @@ static func _model(id: String) -> Node3D:
 		_models[id] = load("res://characters/%s.glb" % id)
 	return _models[id].instantiate()
 
-static func _fabric(id: String, surface: String, tint: String) -> Material:
-	var key := id + surface + tint
+static func _fabric(id: String, surface: String, tint: String, fabric: String, face_id: int) -> Material:
+	var face := surface in ["face", "teeth"]
+	var key := id + surface + (str(face_id) if face else tint + fabric)
 	if _fabrics.has(key):
 		return _fabrics[key]
 	if surface == "reg":
@@ -76,16 +96,19 @@ static func _fabric(id: String, surface: String, tint: String) -> Material:
 		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.17
 		return mat
-	var face := surface in ["face", "teeth"]
 	var path := "res://characters/" + id + ("_f_" if face else "_b_")
 	var cloth := ShaderMaterial.new()
 	cloth.shader = PIGMENT
 	cloth.set_shader_parameter("base",load(path+"col.webp"))
 	cloth.set_shader_parameter("detail",load(path+"nrm.webp"))
 	cloth.set_shader_parameter("orm",load(path+"orm.webp"))
-	cloth.set_shader_parameter("dye",Color("fff2df" if face else tint))
+	var skin_dye: String = FACES[face_id] if face_id>=0 else "fff2df"
+	cloth.set_shader_parameter("dye",Color(skin_dye if face else tint))
 	cloth.set_shader_parameter("skin",1.0 if face else 0.0)
 	cloth.set_shader_parameter("metal",0.0 if face else (0.26 if id == "sapa" else .69))
+	if fabric and surface == "body":
+		cloth.set_shader_parameter("livery",Color(fabric))
+		cloth.set_shader_parameter("wool",1.0)
 	_fabrics[key] = cloth
 	return cloth
 
@@ -93,16 +116,30 @@ func setup(who: String, cloak: bool = false) -> void:
 	role = who
 	var data: Array = ROLES.get(role, ROLES.sailor)
 	height = data[1]
+	var fabric := ""
+	var face_id: int = PORTRAITS.get(role,-1)
+	if role == "inca":
+		face_id = _next_costume%8
+		_next_costume += 1
+	if role in ["sailor","soldier","guard"]:
+		_variant = _next_costume%8
+		_next_costume += 1
+		face_id = _variant
+		height += .023*(_variant-3)
+		fabric = JACKETS[_variant]
 	var id: String = data[0]
 	actor = _model(id)
 	add_child(actor)
 	actor.scale = Vector3.ONE * height / 1.70
+	if fabric: actor.scale.x *= .93+.019*_variant
 	rig = actor.get_node("Skeleton3D")
+	if face_id >= 0:
+		rig.set_bone_pose_scale(rig.find_bone("head"),HEADS[face_id])
 	player = actor.get_node_or_null("AnimationPlayer")
 	if not _library:
 		var source := actor if player else _model("pizarro")
 		_library = source.get_node("AnimationPlayer").get_animation_library("")
-		for clip in LOOPS + ["furrow_l","furrow_r"]:
+		for clip in LOOPS + ["furrow_l","furrow_r","bear_l","bear_r","prop_l","prop_r"]:
 			if _library.has_animation(clip):
 				_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		if source != actor:
@@ -127,10 +164,12 @@ func setup(who: String, cloak: bool = false) -> void:
 				cape.set_shader_parameter("weave",load("res://characters/pizarro_c_nrm.webp"))
 				mesh.material_override = cape
 		else:
-			mesh.material_override = _fabric(id, str(mesh.name),data[2])
+			mesh.material_override = _fabric(id, str(mesh.name),data[2],fabric,face_id)
 			if mesh.name in [&"rim",&"eyes",&"teeth"]:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mesh.visibility_range_end = 19.0
+	if HATS.has(role):
+		_wear(HATS[role] if role != "sailor" else ["cap_wool","hat_black","bonete","hat_straw"][_variant%4])
 	_clock = float(get_instance_id() % 103) / 17.0
 	if who != "pizarro":
 		_idle_name = ["idle","watch","rest"][absi(get_instance_id()) % 3]
@@ -139,6 +178,30 @@ func setup(who: String, cloak: bool = false) -> void:
 		player.seek(fmod(_clock,5.5),true)
 	set_process(cape != null or _robe != null or not _faces.is_empty())
 	process_priority = 10
+
+func _wear(item: String):
+	if _caps.is_empty():
+		var sample := _model("wardrobe")
+		for mesh in sample.find_children("*","MeshInstance3D",true,false):
+			_caps[str(mesh.name)] = mesh.mesh
+		sample.free()
+	var anchor := BoneAttachment3D.new()
+	rig.add_child(anchor)
+	anchor.bone_name = "head"
+	var cap := MeshInstance3D.new()
+	cap.mesh = _caps[item]
+	anchor.add_child(cap)
+	cap.position = Vector3(0.,-.002,-.013)
+	var size := 1.14 if item=="cap_wool" else 1.06
+	cap.scale = Vector3(size,1.0,size)
+	var textile := StandardMaterial3D.new()
+	textile.vertex_color_use_as_albedo = true
+	textile.cull_mode = BaseMaterial3D.CULL_DISABLED
+	textile.roughness = .82
+	if item=="burgonet":
+		textile.metallic = .54
+		textile.roughness = .39
+	cap.material_override = textile
 
 func play(clip: String, blend: float = 0.2) -> void:
 	if _line_steel and not clip.begins_with("furrow_"):
@@ -150,6 +213,12 @@ func play(clip: String, blend: float = 0.2) -> void:
 	player.speed_scale = 1.0
 	player.play(_idle_name if clip == "idle" else clip, blend if not current.is_empty() else 0.0)
 	current = clip
+
+func bear(speed: float):
+	var side := "l" if position.x*cos(rotation.y) < 0.0 else "r"
+	var moving := absf(speed) > .05
+	play(("bear_" if moving else "prop_")+side,.16 if current.begins_with("bear_") or current.begins_with("prop_") else .0)
+	player.speed_scale = clampf(absf(speed)/1.55,.34,1.65) if moving else 1.0
 
 func draw_line(side: float, moving: bool):
 	var clip := "furrow_l" if side>0 else "furrow_r"
@@ -211,6 +280,12 @@ func _process(delta: float) -> void:
 		if w != _robe_weight:
 			_robe_weight = w
 			_robe.set_blend_shape_value(0,w)
+		if current == "throne":
+			for joint in SEATED:
+				var i := rig.find_bone(joint)
+				if i<0: continue
+				var pose := Quaternion(Basis.from_euler(SEATED[joint],EULER_ORDER_XYZ))
+				rig.set_bone_pose_rotation(i,rig.get_bone_pose_rotation(i).slerp(pose,w))
 	if not _faces.is_empty():
 		_speaking = maxf(0.0,_speaking-delta)
 		var t := fmod(_clock,4.92)
