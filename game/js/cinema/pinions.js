@@ -101,11 +101,11 @@ function plumage() {
         const scale = (.33+.67*sin(PI*.86*t))*Math.sqrt(1-pow(t,5.4));
         const w = width*(scale+.008)/hypot(vx,vy);
         const bow = sin(PI*t);
-        const depth = p.z + .053*rank + .041*bow + (.014+.034*rand(seed+4))*t*t;
+        const depth = p.z + .064*rank+.068*pow(u,4)*Math.min(rank,1) + .041*bow + (.024+.011*rand(seed+4))*t*t;
         for(const x of row){
           const k = pos.length/3;
           const roll = Math.abs(x);
-          pos.push(p.x-vy*w*x,p.y+vx*w*x,depth+width*scale*(.45-.48*roll-.19*x));
+          pos.push(p.x-vy*w*x,p.y+vx*w*x,depth+width*scale*(.42-.48*roll-.27*x));
           uv.push(x,t);
           detail.push(value,steps*1.54,eye?1:0);
           if(j && x!==-1) indices.push(k-6,k-1,k,k-6,k,k-5);
