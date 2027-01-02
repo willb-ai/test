@@ -132,7 +132,9 @@ void main(){
   if (fxLow > 0.) p.y = roof + pow(s0.y, 2.2) * fxLow + .02; float gone = p.y < roof - .05 ? 1. : 0.;
   vec3 e = abs(p - c - fxO) / (fxBox * .5); float al = (1. - smoothstep(.72, 1., max(e.x, e.z))) * (fxLow > 0. ? 1. : 1. - smoothstep(.85, 1., e.y));
   vec3 toC = c - p; float D = length(toC); toC /= max(D, .01); float sz = fxSize.x * mix(1., q2 * 1.5 + .3, fxSize.z); if (fxMode > .5 && sz < .2) { float mn = D * .0025; al *= pow(min(1., sz / mn), .45); sz = max(sz, mn); } vec3 X = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Y = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), R, U_;
-  if (fxMode < .5) { U_ = normalize(v); R = normalize(cross(U_, toC)) * max(sz, D * .0010); U_ *= fxSize.y * (.6 + .8 * q); al *= smoothstep(.4, 2., D); }
+  if (fxMode < .5) { U_ = normalize(v); R = normalize(cross(U_, toC)) * max(sz, D * .0010); // Cap the nearest streaks in screen space so they don't cross a face like wires.
+    U_ *= min(fxSize.y * (.6 + .8 * q), .035 * D);
+    al *= smoothstep(.65, 2.6, D) * (.58 + .42 * q2); }
   else if (fxMode > 1.5) { float a = fxSpin * fxNow * (.6 + q) + s0.x * 40., b = fxSpin * .6 * fxNow * (.5 + q2) + s0.z * 40.; vec3 h = vec3(cos(b), 0., sin(b)); R = h * sz; U_ = vec3(-h.z * cos(a), sin(a), h.x * cos(a)) * sz * fxSize.y; al *= smoothstep(.3, .9, D); }
   else { float a = s0.x * 6.28 + fxSpin * fxNow * (q - .5), cs = cos(a), sn = sin(a); R = (X * cs + Y * sn) * sz; U_ = (Y * cs - X * sn) * sz * fxSize.y; if (fxMode > .9) al *= smoothstep(.3, .6 + sz * 1.3, D); if (sz > 1.) al *= smoothstep(-.15, .55, (p.y - roof) / (sz * fxSize.y)); }
   if (gone > .5 || al <= 0. || s0.w > fxFill) { gl_Position = vec4(2., 2., 2., 1.); return; }

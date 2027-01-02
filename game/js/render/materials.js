@@ -1,5 +1,5 @@
 // The look of the whole game: one physically based lighting model shared by every mesh. See docs/ENGINE.md and DIRECTION "LOOK V2".
-// Optional Gallo light study via ?look=paint. Normal builds compile a constant zero.
+// ("toon" in names is historical; nothing here is cel shaded any more.)
 //
 // mat(opts)            cached material (MeshLambertMaterial underneath, so every three.js feature still works)
 // patchToon(m, opts)   give any LIT three material (Lambert/Phong/Standard/Toon) the same light, sky reflection, micro surface and fog
@@ -14,7 +14,6 @@ export { tex };
 const v3 = (r, g, b) => ({ value: new THREE.Vector3(r, g, b) }), col = h => ({ value: new THREE.Color(h) });
 // ---------------------------------------------------------------- shared uniforms
 const noiseTex = makeNoise();
-const painted = new URLSearchParams(globalThis.location?.search).get('look') === 'paint';
 export const U = {
   time: { value: 0 }, wind: { value: new THREE.Vector2(1, 0.3) },   // wind: direction * strength (xz)
   sunDir: v3(0.5, 0.7, 0.4), sunColor: col('#fff3dc'),              // world direction TO the light, linear colour incl. intensity
@@ -22,12 +21,12 @@ export const U = {
   fogColor: col('#bfe4fb'), fogAerial: col('#6fb2ee'), fogNear: { value: 60 }, fogFar: { value: 2600 }, fogHeight: { value: 0 }, fogMax: { value: 1 }, // fogHeight>0: valley mist up to that y
   shadowTint: col('#6f78d8'), cloudShadow: { value: 0.35 }, cloudOff: { value: new THREE.Vector2() },
   player: v3(0, -999, 0), ink: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, noise: { value: noiseTex },
-  flash: { value: 0 }, illustration: { value: 0 },
+  flash: { value: 0 },
   // LOOK V2. env: small cube of the sky (mips = roughness), envK its strength; glowDir/ambGlow: horizontal sun-side fill; bounce: light thrown up by the ground
   env: { value: null }, envK: { value: 1 }, ambGlow: col('#000'), bounce: col('#000'), dust: { value: new THREE.Vector3(0, 30, 0) }, // dust: density per metre, scale height, base y
   shadowFit: { value: new THREE.Vector4(52, 528, 480, 1364) }, sunSoft: { value: 0.03 }, person: { value: 1 }, // person: strength of the fill that follows people (pipeline raises it in drowned grades); metres covered / depth range of both cascades; sun angular radius for penumbrae
 };
-const SHARED = ['illustration', 'time', 'wind', 'sunDir', 'sunColor', 'skyZenith', 'skyMid', 'skyHorizon', 'skyGlow', 'skyGround', 'fogColor', 'fogAerial', 'fogNear', 'fogFar', 'fogHeight', 'fogMax', 'shadowTint', 'cloudShadow', 'cloudOff', 'player', 'ink', 'night', 'wet', 'snow', 'noise', 'env', 'envK', 'ambGlow', 'bounce', 'dust', 'shadowFit', 'sunSoft', 'person'];
+const SHARED = ['time', 'wind', 'sunDir', 'sunColor', 'skyZenith', 'skyMid', 'skyHorizon', 'skyGlow', 'skyGround', 'fogColor', 'fogAerial', 'fogNear', 'fogFar', 'fogHeight', 'fogMax', 'shadowTint', 'cloudShadow', 'cloudOff', 'player', 'ink', 'night', 'wet', 'snow', 'noise', 'env', 'envK', 'ambGlow', 'bounce', 'dust', 'shadowFit', 'sunSoft', 'person'];
 const uname = k => 'u' + k[0].toUpperCase() + k.slice(1);
 /** uniforms object for a ShaderMaterial that uses GLSL.* : {...toonUniforms(), mine:{value}} */
 export function toonUniforms(extra = {}) { const o = {}; for (const k of SHARED) o[uname(k)] = U[k]; return Object.assign(o, extra); }
@@ -41,13 +40,9 @@ function makeNoise() {
 }
 // ---------------------------------------------------------------- GLSL library
 const DECL = `
-${painted ? 'uniform float uIllustration;' : 'const float uIllustration = 0.;'}
 uniform float uTime, uFogNear, uFogFar, uFogHeight, uFogMax, uCloudShadow, uInk, uNight, uWet, uSnow, uEnvK, uSunSoft, uPerson;
 uniform vec2 uWind, uCloudOff; uniform vec3 uSunDir, uSunColor, uSkyZenith, uSkyMid, uSkyHorizon, uSkyGlow, uSkyGround, uFogColor, uFogAerial, uShadowTint, uPlayer, uAmbGlow, uBounce, uDust; uniform vec4 uShadowFit; uniform sampler2D uNoise; uniform samplerCube uEnv;
 `;
-export function updateIllustration() {
-  U.illustration.value = painted && G.L?.def?.meta?.id === 'gallo' ? 1 : 0;
-}
 export const GLSL = {
   uniforms: DECL,
   // toonRamp(N.L) is now plain Lambert; toonBand stays a soft threshold
@@ -160,7 +155,6 @@ tAO *= mix(1., texture2D(aoMap, vAoMapUv).r, aoMapIntensity);
 #endif
 #ifdef TOON_DETAIL
 {
-  tDetK *= 1. - .82 * uIllustration;
   vec3 P = vTDP * uDet.x, W = pow(abs(normalize(vTDN + 1e-4)), vec3(5.)); W /= W.x + W.y + W.z; vec3 dx = dFdx(vTDP), dy = dFdy(vTDP), g = vec3(0.), g1;
   float px = log2(max(1e-4, max(length(dx), length(dy)) * uDet.x * 256.)), k = uDet.y * uDetK * tDetK, fA = 1. - smoothstep(10., 34., tDist), fB = 1. - smoothstep(70., 190., tDist); vec4 q = vec4(.5);
   #if TOON_Q > 0
@@ -185,12 +179,9 @@ tAO *= mix(1., texture2D(aoMap, vAoMapUv).r, aoMapIntensity);
 {
   float wn = texture2D(uNoise, tWP.xz * .11).r;
   float sn = smoothstep(.35, .6, tWN.y * .9 + (wn - .5) * .5) * uSnow; tAlb = mix(tAlb, vec3(.80, .86, .94), sn); tRough = mix(tRough, .7, sn);
-  float we = uWet * (1. - .64 * uIllustration) * (1. - .35 * wn); tAlb *= 1. - .38 * we; tRough = mix(tRough, .16 + .3 * wn, we * (.45 + .55 * clamp(tWN.y, 0., 1.)) * .85); if (tWN.y > .8) tN = normalize(mix(tN, tGN, we * .7));
+  float we = uWet * (1. - .35 * wn); tAlb *= 1. - .38 * we; tRough = mix(tRough, .16 + .3 * wn, we * (.45 + .55 * clamp(tWN.y, 0., 1.)) * .85); if (tWN.y > .8) tN = normalize(mix(tN, tGN, we * .7));
 }
 #endif
-// Keep the silhouette and suppress small highlights inside the painted planes.
-if (uIllustration > .5) tN = normalize(mix(tN, tGN, .68));
-tRough = mix(tRough, .62, .48 * uIllustration);
 tWN = (vec4(tN, 0.) * viewMatrix).xyz;
 float tNup = dot(tN, tUp), tNV = clamp(dot(tN, tV), 0., 1.);
 { vec3 nx = dFdx(tN), ny = dFdy(tN); float kv = min(.22, .35 * (dot(nx, nx) + dot(ny, ny))); float a_ = tRough * tRough; tRough = sqrt(sqrt(clamp(a_ * a_ + kv, 0., 1.))); if (!(tRough >= 0.)) tRough = uRough; } // calm sparkle
@@ -233,9 +224,6 @@ vec3 tDir = vec3(0.), tSunL = tUp, tSunC = vec3(0.), tPt = vec3(0.), tPtSpec = v
       #ifndef TOON_NOSHADOW
       tS *= toonCloudShade( tWP );
       #endif
-      // Two soft breaks give a readable terminator on faces without a black contour.
-      tR = mix(tR, .55 * smoothstep(.03, .17, tNL) + .42 * smoothstep(.66, .81, tNL), .78 * uIllustration);
-      tS = mix(tS, .14 + .86 * smoothstep(.22, .64, tS), .6 * uIllustration);
       tSunL = directionalLights[ i ].direction; tSunC = tC; tShadow = tS; tLit = tR * tS; tNL0 = tNL;
       tDir += tC * tLit;
     #else
@@ -340,16 +328,6 @@ vec3 tRv = reflect( -tV, tN ), tRw = ( vec4( tRv, 0. ) * viewMatrix ).xyz; float
   float tBack = clamp( dot( -tV, tSunL ), 0., 1. ), tRim = pow( tFres, 4. ) * uRim * tBack * tBack * ( 1. - smoothstep( .7, .97, tNup ) ); tOut += tSunC * tRim * mix( .1, 1., tShadow ) * ( .25 + .75 * tAlb ) * 2.2;
 }
 #endif
-if (uIllustration > .5) {
-  // Cool reflected light in the shade. Reserve the warm paper edge for the sunlit side.
-  float day = 1. - uNight;
-  vec3 fill = vec3(.105, .148, .205) * (1. - .76 * tLit);
-  float edge = smoothstep(.65, .95, tFres) * smoothstep(-.25, .32, tNL0);
-  tOut += day * (fill * tAlb + edge * tSunC * .28 * tShadow);
-  tOut = mix(vec3(dot(tOut, vec3(.26,.63,.11))), tOut, 1.13);
-  float mist = smoothstep(12., 245., tDist) * day;
-  tOut = mix(max(tOut, 0.), vec3(.17, .38, .53), .36 * mist);
-}
 tSunPart = clamp( tSunPart / max( dot( tOut, vec3( .33 ) ), 1e-4 ), 0., 1. );
 `;
 const WIND = `

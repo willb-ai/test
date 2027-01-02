@@ -1,6 +1,6 @@
 // Run against node tools/serve.mjs. With no arguments, enter every checkpoint.
 // node tools/campaign.mjs vilcaconga rescate cusco --films --shots=/tmp/shots
-// gallo --walk checks both opening routes. Add --paint --shots=/tmp/island for a matched pair.
+// gallo --walk checks both opening routes. Use --shots=/tmp/island to capture the coast.
 // --films runs seven scenes on matching sets and reaches the eighth through
 // actual riding and trumpet inputs. --only=answer,eclipse filters saved stills.
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ try {
     await p.evaluate(async () => { await document.fonts.ready; __t.render(); });
     await p.screenshot({ path: shots + '/' + name + '.png' });
   }
-  await p.goto('http://localhost:8168/?test=1&q=0&pack=0&level=' + levels[0] + (args.includes('--paint') ? '&look=paint' : ''));
+  await p.goto('http://localhost:8168/?test=1&q=0&pack=0&level=' + levels[0]);
   await p.waitForFunction(() => window.__G?.ready || window.__G?.lastError);
   for (const level of levels) {
     const stages = await p.evaluate(async level => {
@@ -55,17 +55,12 @@ try {
       }, i);
       console.log(level, i, id, result);
       if (!['play','cutscene','menu','dialogue'].includes(result)) fail('Unexpected stage state', result);
-      if (level === 'gallo' && id === 'forage' && args.includes('--paint')) {
+      if (level === 'gallo' && id === 'forage' && shots) {
         await p.evaluate(async () => {
           __G.player.resetCamera(2.16, .15);
           await __t.run(.15, .05);
-          const { U } = await import('/js/render/materials.js');
-          if (!U.illustration.value) throw Error('Study disabled');
-          U.illustration.value = 0;
         });
-        await capture('coastbefore');
-        await p.evaluate(async () => { (await import('/js/render/materials.js')).U.illustration.value = 1; });
-        await capture('coastpaint');
+        await capture('coast');
       }
       if (level === 'gallo' && i === 0 && args.includes('--walk')) await (await import('./island.mjs')).island(p);
       if (level === 'cusco' && i === 4) await capture('haukaypata');
