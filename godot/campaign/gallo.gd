@@ -511,18 +511,22 @@ func _cross(dt:float,use:bool):
 		g.aim(jar.position)
 		line("Jarén","Captain! I want to come, but my leg won’t hold me.")
 		holds=true
-	if offer(jar.position,"Help Jarén across",use,2.6):
+	# Both radii overlap at the far edge. Give the smaller target priority,
+	# including on the frame the player taps the prompt.
+	var behind:=at(q.x,5.1)
+	if near(behind,1.25):
+		if offer(behind,"Draw the line behind him",use,1.25):
+			ground_source.beach.set_shader_parameter("second_line",true)
+			g.sfx("steel")
+			g.flags["jaren"]="line"
+			_leave()
+	elif offer(jar.position,"Help Jarén across",use,2.6):
 		g.locked=true
 		start_pos=g.player.position
 		partner=jar.position
 		g.player.velocity=Vector3.ZERO
 		g.hero.motion(1.6)
 		change(13)
-	elif offer(at(q.x,5.1),"Draw the line behind him",use,1.25):
-		ground_source.beach.set_shader_parameter("second_line",true)
-		g.sfx("steel")
-		g.flags["jaren"]="line"
-		_leave()
 	elif timer>7. and not reminded and not near(jar.position,2.6):
 		g.note("Jarén","Help him across or draw a new line behind him.")
 		g.aim(jar.position)
