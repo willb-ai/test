@@ -64,7 +64,7 @@ export function createAnimator(h) {
     const accel = (speed - lastV) / dt; lastV = speed; lean += (clamp(accel * 0.028, -0.2, 0.22) - lean) * dampK(7, dt); bank += (clamp((yawRate + turn) * speed * 0.016, -0.3, 0.3) - bank) * dampK(7, dt);
     // ---- base: stance + breathing
     const target = stancePose(stance, clsR, clsL), kb = dampK(S.raw ? 7 : 9, dt); if (!init) copy(base, target); else for (let i = 0; i < N; i++) base[i] += (target[i] - base[i]) * kb;
-    copy(P, base); if (stance === 'sit') P[1] += seat - 0.45; breathe(P, stance, time, seed, speed, clsR); idle.apply(P, dt, stance === 'relaxed' && speed < 0.15 && grounded && !(clip && !clip.ending) && !look ? 1 : stance === 'relaxed' && speed < 0.15 && grounded && look && !(clip && !clip.ending) ? 0.8 : 0, clsR === 'none', clsL === 'none');
+    copy(P, base); if (stance === 'sit') P[1] += seat - 0.45; breathe(P, stance, time, seed, speed, clsR, api.saddle); idle.apply(P, dt, stance === 'relaxed' && speed < 0.15 && grounded && !(clip && !clip.ending) && !look ? 1 : stance === 'relaxed' && speed < 0.15 && grounded && look && !(clip && !clip.ending) ? 0.8 : 0, clsR === 'none', clsL === 'none');
     climbPh += (Math.abs(lv.y) + Math.abs(lv.x) * 0.8 + (real < 0.02 && Math.abs(lv.y) < 0.02 ? gSpeed : 0)) * dt / 1.05; if (stance === 'climb') climbCycle(P, climbPh % 1, clamp(lv.x)); else if (stance === 'swim') swimCycle(P, time, speed);
     // ---- locomotion
     const moving = !S.raw && speed > 0.22; W += ((moving ? 1 : 0) - W) * dampK(moving ? 11 : 9, dt); moveMix += ((moving ? 1 : 0) - moveMix) * dampK(moving ? 16 : 30, dt); const side = Math.abs(dir.x), ga = gait(Math.max(0.25, speed), side);
@@ -74,6 +74,19 @@ export function createAnimator(h) {
       locomotion(L, phase, { v: Math.max(0.25, speed), dx: dir.x, dz: dir.z, lean, bank, armedR: clsR === 'none' ? null : clsR, armedL: clsL === 'none' ? null : clsL, low: S.low || 0, wide: S.wide || 0, limp: !!D?.limp, gun: clsR === 'gun' }); const arm = Math.max(S.arm ?? 1, stance === 'combat' ? sstep(3.6, 5.4, speed) * 0.9 : 0);
       for (let i = 0; i < N; i++) { const g = GROUP_OF[i]; let w = W; if (g === 'R' || g === 'L' || g === 'g' || g === 'sh') w *= arm; else if (i === 4 || i === 7 || i === 10) { if (arm < 1) { L[i] = L[i] + base[i] * (1 - arm) * 0.75; } } else if (i === 13 && arm < 1) L[i] += base[i] * (1 - arm) * 0.75; else if (i === 3 || i === 6 || i === 9 || i === 12) L[i] += base[i] * 0.8 * (arm < 1 ? 1 : 0); else if (g === 'fR' || g === 'fL') w = moveMix; P[i] += (L[i] - P[i]) * w; }
       if (arm < 1) { const bob = L[1] - (-0.02 - (S.low || 0)); P[I.R + 1] += bob * -0.5 * W; P[I.L + 1] += bob * -0.5 * W; P[I.R + 2] += Math.cos(phase * PI2 * 2) * 0.008 * W; }
+    }
+    // Valverde carries his cross and book in front of the heavy habit.
+    // The ordinary backswing would pull a sleeve through the mantle.
+    if (h.hero === 'valverde' && stance === 'relaxed') {
+      const swing = .022 * Math.sin(phase * PI2) * W;
+      for (const i of [I.R, I.L]) {
+        const side = i === I.R ? -1 : 1, occupied = !!(side < 0 ? refR : refL);
+        P[i] = occupied ? .205 : .25;
+        P[i + 1] = (occupied ? 1.14 : 1.03) + side * swing + .006 * Math.sin(time * 1.5);
+        P[i + 2] = (occupied ? .335 : .285) - side * swing;
+        P[i + 9] = .13; P[i + 10] = -.92; P[i + 11] = .08;
+        if (occupied) { P[i + 3] = .045; P[i + 4] = 1; P[i + 5] = .06; }
+      }
     }
     // ---- airborne
     const inAir = !grounded && !S.air; air += ((inAir ? 1 : 0) - air) * dampK(inAir ? 14 : 20, dt); if (inAir) { vyAir = Math.min(vyAir, lv.y); idleT = 0; } else if (!wasGround) { const hard = clamp(-vyAir / 9, 0, 1.6); sq.v -= 2.4 * hard; vyAir = 0; } wasGround = !inAir;

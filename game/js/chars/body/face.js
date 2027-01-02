@@ -9,14 +9,34 @@ export const VISEME = { A: { jaw: .17, stretch: .06 }, E: { jaw: .07, stretch: .
 const SEQ = ['A', 'M', 'E', 'O', 'A', 'F', 'E', 'M', 'O', 'E', 'A', 'E'];
 /** returns an object with update(dt) writing into weights[] (order of names) and out {jaw, gx, gy, lid} */
 export function createFace(names, seed = 1, rest = null) {
-  const I = Object.fromEntries(names.map((n, i) => [n, i])), w = new Array(names.length).fill(0), cur = new Float32Array(names.length + 1), tgt = new Float32Array(names.length + 1), J = names.length; let t = seed * 1.7, ex = 'neutral', talk = 0, blink = 0, bt = 1 + (seed * .731 % 1) * 3, gh = 0, r = seed * 7919 % 2147483647 || 1; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, gz = [0, 0], g = [0, 0];
+  const I = Object.fromEntries(names.map((n, i) => [n, i])), w = new Array(names.length).fill(0), cur = new Float32Array(names.length + 1), tgt = new Float32Array(names.length + 1), J = names.length; let t = seed * 1.7, ex = 'neutral', elapsed = 0, talk = 0, blink = 0, bt = 1 + (seed * .731 % 1) * 3, gh = 0, r = seed * 7919 % 2147483647 || 1; const R = () => (r = (r * 16807) % 2147483647) / 2147483647, gz = [0, 0], g = [0, 0];
   const add = (o, k) => { for (const n in o) tgt[n === 'jaw' ? J : I[n]] += o[n] * k; };
   return {
     weights: w, out: { jaw: 0, gx: 0, gy: 0, lid: 0 }, auto: true, calm: false, lead: null,
-    set(n) { ex = EXPR[n] ? n : 'neutral'; }, get name() { return ex; }, talk(s) { talk = s; }, blink() { blink = 1; }, gaze(x, y, h = 2) { gz[0] = x; gz[1] = y; gh = h; },
+    set(n) { const next = EXPR[n] ? n : 'neutral'; if (next !== ex) elapsed = 0; ex = next; }, get name() { return ex; }, talk(s) { talk = s; }, blink() { blink = 1; }, gaze(x, y, h = 2) { gz[0] = x; gz[1] = y; gh = h; },
     update(dt) {
       t += dt; tgt.fill(0); if (rest) add(rest, 1); add(EXPR[ex], 1);
-      if (talk > 0) { talk -= dt; const p = t * 8.3, i = Math.floor(p), f = p - i, e = Math.min(1, talk * 5) * (.55 + .45 * Math.sin(t * 2.3) ** 2), a = f * f * (3 - 2 * f); add(VISEME[SEQ[(i * 7 + seed) % 12]], (1 - a) * e); add(VISEME[SEQ[((i + 1) * 7 + seed) % 12]], a * e); }
+      elapsed += dt;
+      // The first wince passes. The jaw stays tight until the actor recovers.
+      if (ex === 'pain') {
+        const wince = Math.exp(-elapsed * 6);
+        add({ blinkL: .90, blinkR: .75, flare: .48, jaw: .05 }, wince);
+      } else if (ex === 'sorrow') {
+        const swallow = Math.sin(Math.min(1, elapsed / 1.45) * Math.PI);
+        add({ neck: .32, press: .23, blinkL: .21, blinkR: .18 }, swallow * swallow);
+      }
+      if (talk > 0) {
+        const p = t * 8.3, i = Math.floor(p), f = p - i, a = f * f * (3 - 2 * f);
+        const e = Math.min(1, talk * 5) * (.62 + .38 * Math.sin(t * 2.3) ** 2);
+        // Release the resting lip press for vowels. A closed consonant has
+        // to be able to shut even a frightened speaker's mouth.
+        const start = SEQ[(i * 7 + seed) % SEQ.length], end = SEQ[((i + 1) * 7 + seed) % SEQ.length];
+        const closed = (start === 'M' ? 1 - a : 0) + (end === 'M' ? a : 0);
+        tgt[I.press] *= 1 - e;
+        tgt[J] *= 1 - closed;
+        add(VISEME[start], (1 - a) * e); add(VISEME[end], a * e);
+        talk -= dt;
+      }
       const K = 1 - Math.exp(-11 * dt), K2 = 1 - Math.exp(-22 * dt); for (let i = 0; i <= J; i++) cur[i] += (tgt[i] - cur[i]) * (talk > 0 ? K2 : K);
       if (this.auto && (bt -= dt) < 0) { blink = 1; bt = (this.calm ? 5 : 2.4) + R() * 3.5; } if (blink > 0) blink = Math.max(0, blink - dt * 6.5); const b = blink > 0 ? Math.min(1, 1.25 * (1 - Math.abs(blink * 2 - 1))) : 0;
       if (gh > 0) gh -= dt; else if (this.auto && R() < dt * (this.calm ? .15 : .7)) { gz[0] = (R() - .5) * (this.calm ? .06 : .24); gz[1] = (R() - .5) * .08; }

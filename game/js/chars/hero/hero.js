@@ -47,7 +47,7 @@ export function createHero(spec = {}) {
       h.anim.update(dt); if (flashT > 0 && (flashT -= dt) <= 0) setFlash('#000', 0);
       root.getWorldPosition(V3); const cam = G.camera, d = cam ? V3.distanceTo(cam.position) * Math.tan((cam.fov || 50) * Math.PI / 360) / .52 : 5, ck = spec.crowd ? .6 : 1, lim = (G.quality === 0 ? [5, 12, 30] : [6.5, 16, 40]).map(v => v * ck), q = h.forceLod ?? (d < lim[0] ? 0 : d < lim[1] ? 1 : d < lim[2] ? 2 : 3); if (q !== lod && (lod < 0 || q < lod || h.forceLod != null || d > lim[lod] * 1.1)) setLod(q);
       if (lod < 2) { const c = lod === 0 && d < 2.6; if (c !== near) { near = c; for (const m of meshes) if (m.name !== 'eyes') m.castShadow = m.name === 'shadow' ? !c : c; } }
-      body.solve(); if (lod > 1) return; if (lod) { B.jaw.rotation.x = 0; } face.lead = h.anim.idle || null; const o = face.update(dt), K = 1 - Math.exp(-14 * dt); B.jaw.rotation.x = lod ? 0 : o.jaw;
+      body.solve(); if (lod > 1) return; if (lod) { B.jaw.rotation.x = 0; } face.lead = h.anim.idle || null; const o = face.update(dt), K = 1 - Math.exp(-14 * dt); B.jaw.rotation.x = lod ? 0 : o.jaw; B.jaw.position.z = B.jaw.userData.rest.z + B.jaw.rotation.x * .006 * k;
       for (const S of 'LR') {
         const sg = S === 'L' ? 1 : -1; B['eye' + S].rotation.set(-o.gy, o.gx, 0); grip[S] += (gripT[S] - grip[S]) * K; const g = grip[S], r = 1 - g; let i = 0;
         for (const f of ['ix', 'md', 'rg', 'pk']) { const n = i++, j = FJ[(n + (S === 'L' ? 4 : 0) + seed * 3) % 8], c = r * (.13 + .065 * n + j * .07); B[f + '1' + S].rotation.set(r * (.045 - .035 * n), 0, -sg * (c + g * (1.02 + .05 * n))); B[f + '2' + S].rotation.z = -sg * (r * (.36 + .07 * n + j * .12) + g * 1.42); B[f + '3' + S].rotation.z = -sg * (r * (.20 + .03 * n) + g * .85); }

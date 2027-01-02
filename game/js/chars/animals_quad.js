@@ -94,7 +94,7 @@ export class Quad {
   // ---- contract odds and ends so Actors can wear an animal
   equip() { return null; } setHat() { } expression(n) { this.mood = n; } setVisible(b) { this.root.visible = b; } headPos(o = new THREE.Vector3()) { return this.bones.head.getWorldPosition(o); } setAuto() { }
   flash(c = '#ffffff') { this.flashT = .09; this.mesh.material = (FLASH ||= {})[c] ||= mat({ color: c, emissive: c, emissiveIntensity: .7, skinned: true }); }
-  dispose() { this.disposed = true; this.root.parent?.remove(this.root); this.mesh.skeleton.dispose(); }
+  dispose() { if (this.rider) this.carry(null); this.disposed = true; this.root.parent?.remove(this.root); this.mesh.skeleton.dispose(); }
   update(dt) {
     if (this.disposed) return; if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.mesh.material = this.mat;
     let dist = 0; if (G.camera) dist = G.camera.position.distanceTo(this.root.parent === G.scene || !this.root.parent ? this.root.position : this.root.getWorldPosition(V1)) / this.S; this.acc += dt; this.camDist = dist; if (dist > 70 && (this._sk2 = (this._sk2 || 0) + 1) % (dist > 160 ? 5 : 2)) return; dt = Math.min(.1, this.acc); this.acc = 0; if (dt <= 0) return; this.dt = dt; this.t += dt;
@@ -145,10 +145,25 @@ export class Quad {
       for (let q = 0; q < 11; q++) { sI = (lo + hi) * .5; a1 = sI * cf3[0]; a2 = sI * cf3[1] + f2; a3 = sI * cf3[2] + f3; const c1 = cos(a1), s1 = sin(a1), c2 = cos(a2), s2 = sin(a2), c3 = cos(a3), s3 = sin(a3); Y = V[0][0] * c1 - V[0][1] * s1 + V[1][0] * c2 - V[1][1] * s2 + V[2][0] * c3 - V[2][1] * s3; Z = V[0][0] * s1 + V[0][1] * c1 + V[1][0] * s2 + V[1][1] * c2 + V[2][0] * s3 + V[2][1] * c3; Y * Y + Z * Z > want * want ? lo = sI : hi = sI; }
       const A = wrapPi(Math.atan2(dz, dy) - Math.atan2(Z, Y)); a1 += A; a2 += A; a3 += A; const bn = c.bn; bn[1].rotation.x = a1 - As; if (!fr) bn[1].rotation.z = -P.roll * .8 * (1 - L.b); bn[2].rotation.x = a2 - a1; bn[3].rotation.x = a3 - a2; bn[4].rotation.x = pa - a3; bn[5].rotation.x = ha - pa;
     }
-    this.soft(dt, P, v, ph, e0); if (this.seat) this.carry(P); this.extra?.(dt, P, v);
+    this.soft(dt, P, v, ph, e0); if (this.seat) this.carry(P, cb, ph); this.extra?.(dt, P, v);
   }
   /** Actors only inherit yaw from their anchor; lean the rider with the back so a rearing horse keeps its man in the saddle */
-  carry(P) { let r = null; for (const a of G.actors) if (a.anchor === this.seat) { r = a; break; } if (this.rider && this.rider !== r) { const o = this.rider.root.rotation; o.x = o.z = 0; } this.rider = r; if (r) { const o = r.root.rotation; o.order = 'YXZ'; o.x = clamp(P.pitch * (P.pitch < 0 ? .5 : .35), -.55, .35); o.z = P.roll * .8; } }
+  carry(P, bob, phase) {
+    let r = null;
+    if (P) for (const a of G.actors) if (a.anchor === this.seat || (a.state === 'ride' && a.horse?.seat === this.seat)) { r = a; break; }
+    if (this.rider && this.rider !== r) {
+      const o = this.rider.root.rotation; o.x = o.z = 0;
+      this.rider.anim.saddle = null;
+    }
+    this.rider = r;
+    if (!r) return;
+    const o = r.root.rotation;
+    o.order = 'YXZ'; o.x = clamp(P.pitch * (P.pitch < 0 ? .5 : .35), -.55, .35); o.z = P.roll * .8;
+    // The seat already moves with the horse. Pass the actual stride to the
+    // rider so his hips can absorb it and his hands can stay on the reins.
+    const saddle = r.anim.saddle ||= {};
+    saddle.bob = bob * this.mv; saddle.phase = phase; saddle.speed = Math.abs(this.sp);
+  }
   /** hoof strikes: dust, sound hook */
   steps(op, v, g) { const np = this.phase; for (let i = 0; i < 4; i++) { const a = g.ph[i], x = op <= np ? a > op && a <= np : a > op || a <= np; if (!x || this.air > .3) continue; this.onStep?.(i, v); if (this.dust && v > 5.5 && this.camDist < 45) { const s = G.terrain?.surfaceAt?.(this.root.position.x, this.root.position.z); if (s !== 'water') this.puff(i, v > 9 ? 2 : 1); else this.fx('splash', this.chain[i].bn[5].getWorldPosition(new THREE.Vector3()), 4, 1); } } }
   /** springs: tail, mane, ears, lids, stirrups */

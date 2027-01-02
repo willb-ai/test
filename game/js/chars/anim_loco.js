@@ -44,15 +44,22 @@ export const STANCES = { relaxed: { arm: 1 }, combat: { arm: 0.3, low: 0.045, wi
 const cache = new Map();
 export function stancePose(name, c, o) { const k = name + c + o; if (!cache.has(k)) cache.set(k, pose(S[name](c, o))); return cache.get(k); }
 /** Breathing and idle life: every stance breathes differently. Adds to P. */
-export function breathe(P, st, t, seed, sp, cls) {
+export function breathe(P, st, t, seed, sp, cls, saddle) {
   const still = 1 - sstep(0.2, 1.5, sp);
   if (st === 'relaxed' || st === 'sit' || st === 'carry' || st === 'litter') { const b = Math.sin(t * 1.5 + seed), sway = Math.sin(t * 0.37 + seed * 3) + 0.5 * Math.sin(t * 0.61 + seed), a = st === 'litter' ? 1.4 : 1; P[I.c] -= 0.016 * b * a; P[I.s] -= 0.006 * b; P[I.sh] += 0.022 * b * a; P[I.R + 1] += 0.006 * b * (1 - P[I.Rs]); P[I.L + 1] += 0.006 * b; if (st === 'relaxed') { P[0] += 0.016 * sway * still; P[I.hr + 2] += 0.012 * sway * still; P[I.s + 2] -= 0.018 * sway * still; } P[I.n + 1] += 0.09 * Math.sin(t * 0.29 + seed * 5) * still; P[I.n] += 0.02 * Math.sin(t * 0.43 + seed * 2) * still; }
   else if (st === 'combat' || st === 'shield' || st === 'crouch') { const b = Math.sin(t * 2.5 + seed), b2 = Math.sin(t * 2.5 + seed - 0.7), c = Math.sin(t * 1.25 + seed); P[1] -= (0.012 + 0.008 * b) * still; P[0] += 0.012 * c * still; P[I.c] -= 0.022 * b; P[I.sh] += 0.03 * b; P[I.R + 1] += 0.014 * b2; P[I.R] += 0.008 * c; if (st !== 'shield') P[I.L + 1] += 0.012 * b2; if (cls === 'sword' || cls === 'pole') { P[I.Rd] += 0.05 * Math.sin(t * 1.7 + seed); P[I.Rd + 1] += 0.05 * b2; } }
   else if (st === 'aim') { const b = Math.sin(t * 1.1 + seed); P[I.c] -= 0.007 * b; P[I.R + 1] += 0.004 * b; P[I.Rd + 1] += 0.006 * b; }
   else if (st === 'kneel') { const b = Math.sin(t * 1.3 + seed); P[I.c] -= 0.016 * b; P[I.sh] += 0.02 * b; }
   else if (st === 'ride') {
-    const f = clamp(sp / 9), ph = t * PI2 * (sp < 2.2 ? 0.9 : sp < 5 ? 1.5 : 1.75), a = sp < 0.3 ? 0 : sp < 2.2 ? 0.014 : sp < 5 ? 0.032 : 0.045, s = Math.sin(ph); // sit the walk, post the trot, stand forward in the gallop
-    P[1] += a * (1 + s) + 0.05 * f; P[2] += 0.02 * f + a * 0.5 * Math.cos(ph); P[I.hr] += 0.26 * f + a * Math.cos(ph) * 1.6; P[I.s] += 0.1 * f - a * s; P[I.n] -= 0.3 * f + a * Math.cos(ph) * 1.2; P[0] += sp > 0.3 && sp < 2.2 ? 0.014 * Math.sin(ph / 2) : 0; P[I.R + 1] += a * 0.5 * Math.cos(ph); P[I.L + 2] += a * 0.7 * Math.cos(ph) + 0.05 * f; P[I.c] -= 0.014 * Math.sin(t * 1.5 + seed);
+    sp = saddle?.speed ?? sp;
+    const f = clamp(sp / 9), ph = PI2 * (saddle?.phase ?? t * (sp < 2.2 ? .9 : sp < 5 ? 1.5 : 1.75));
+    const a = .009 * sstep(.1, 1.6, sp) + .016 * sstep(1.6, 3.8, sp) + .012 * sstep(4, 8, sp);
+    const rise = a * (saddle?.bob ?? Math.sin(ph)), rock = a * Math.cos(ph);
+    P[1] += a + rise + .035 * f; P[2] += .02 * f + rock * .5;
+    P[I.hr] += .26 * f + rock * 1.6; P[I.s] += .1 * f - rise; P[I.n] -= .30 * f + rock * 1.2;
+    P[0] += .014 * Math.sin(ph) * sstep(.1, 1, sp) * (1 - sstep(1.6, 3, sp));
+    P[I.R + 1] -= rise * .7; P[I.L + 1] -= rise * .7;
+    P[I.L + 2] += rock * .7 + .05 * f; P[I.c] -= .014 * Math.sin(t * 1.5 + seed);
   }
 }
 /** Swim and climb are driven by distance travelled. ph advances with motion. */
