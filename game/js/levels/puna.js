@@ -494,8 +494,22 @@ export default {
         const garden = leadThroughTown(L, f, path);
         L.objective('Walk with Felipillo', f);
         vista({ yaw: T.yaw(PI), pitch: .08, dist: 5.4, fov: 64, hold: 3, ease: 1.7 });
-        await L.until(() => near(p.pos, om.pos, 10) && near(f.pos, om.pos, 3.5));
-        garden(); f.face(om); om.face(f); L.objective('');
+        // A shortcut through the ruins can leave the interpreter on the wrong side
+        // of a wall. After a short wait by the coals, cut to the conversation.
+        let waited = 0;
+        await L.until(() => {
+          if (!near(p.pos, om.pos, 10)) { waited = 0; return false; }
+          waited += G.dt;
+          return near(f.pos, om.pos, 3.5) || waited >= 7;
+        });
+        garden();
+        if (!near(f.pos, om.pos, 3.5)) {
+          const last = path[path.length - 1];
+          await L.fade(true, .35);
+          f.place(last.x, last.z, T.yaw(-PI / 2));
+          await L.fade(false, .45);
+        }
+        f.face(om); om.face(f); L.objective('');
         L.cutscene(true); L.cam.twoShot(f, om, { dist: 3.4, side: -1, dur: 12 }); await L.say(...S.the_name);
         // The news is already travelling. The same shell calls on the next road.
         G.audio.sfx('pututu', { pos: T.W(27, -39, 4), vol: .55 });
