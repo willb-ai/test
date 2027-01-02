@@ -7,7 +7,9 @@
 import { G, on, emit, clamp } from '../core/ctx.js';
 import { LEVELS } from '../levels/index.js';
 import { h, nav, item, slider, picker, toggle, hints, menusCss, sfx, roman, wait } from './menus_kit.js';
-import { poster, posterLocked, HUES } from './menus_art.js';
+import { playable, revealed, chapterLabel } from './discovery.js';
+import { voyagePlate } from './voyage.js';
+import { poster, HUES } from './menus_art.js';
 import { buildMap } from './map.js';
 import { buildCodexBook as buildCodex } from './codex_book.js';
 
@@ -31,7 +33,7 @@ export function applySettings(only) {
   } catch (e) { console.warn('settings', e); } if (only) G.progress?.save?.();
 }
 setTimeout(function first(n = 0) { G.progress && G.input && G.audio ? applySettings() : n < 40 && setTimeout(first, 100, n + 1); }, 0);
-const open = i => !!get('unlockAll') || i <= (G.progress?.unlocked ?? 0) || i === 0;
+
 
 // ------------------------------------------------------------------------------------------------ plumbing
 const isEl = x => x && x.nodeType === 1;
@@ -64,7 +66,7 @@ function settingsPage(host) {
       sec('Hand', slider('Look speed', get('sens'), v => set('sens', v), { min: 0.3, max: 2.5, step: 0.1, show: v => v.toFixed(1) }), toggle('Invert vertical look', get('invertY'), v => set('invertY', v))),
       sec('Campaign', picker('Hardship', [['peon', 'Peón', 'Blows land softer. For the story and the road'], ['hidalgo', 'Hidalgo', 'As it was meant to be played'], ['conquistador', 'Conquistador', 'Three men with maces will kill you']], get('difficulty'), v => set('difficulty', v)),
         toggle('Show me the way', get('guide'), v => set('guide', v ? 1 : 0), ['The world shows you', 'Aims, markers and compass on screen']),
-        toggle('All chapters open', get('unlockAll'), v => set('unlockAll', v), ['Chapters open as you reach them', 'Play them in any order'])));
+        toggle('All chapters open', get('unlockAll'), v => set('unlockAll', v), ['Turn on to reveal all titles and artwork', 'Show all chapters and play in any order'])));
     const ex = h('p.m-subs', 'We are a hundred and sixty-eight. Say it quietly.'); ex.style.setProperty('--subs', SUBS[get('subs')]); b.firstChild.append(ex);
   }, { title: 'Settings', hint: [['adjust', 'Change']] });
 }
@@ -83,9 +85,20 @@ function chaptersPage(host, { first } = {}) {
   return page(host, '.m-chap', (b, p) => {
     const P = G.progress, at = first ?? clamp(P?.last?.level ?? P?.unlocked ?? 0, 0, 8), strip = h('div.m-strip');
     LEVELS.forEach((L, i) => {
-      const ok = open(i), r = P?.results?.[i], cv = h('canvas.m-plate'), src = ok ? poster(L.id) : posterLocked(L.id); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
-      const c = h('button.m-slit' + (ok ? '' : '.shut'), { 'data-f': true, 'data-first': i === at, 'aria-label': ok ? `Chapter ${L.num}, ${L.title}` : `Chapter ${L.num}, not yet reached`, style: `--hue:${HUES[L.id]}`, onclick: () => { if (!c.classList.contains('is-on')) return p.nav.focus(c); if (!ok) return sfx('ui_back'); sfx('ui_ok'); p.close(i); } },
-        cv, h('b.m-num', L.num), h('div.m-cap', ok ? [h('h2', L.title), h('p.m-when', `${L.place}. ${L.date}`), h('p', CARD[L.id]), h('p.m-verb', BRIDLE[L.id]), r ? h('p.m-res', `Finished in ${clock(r.time)}${r.deaths ? `, falling ${r.deaths === 1 ? 'once' : r.deaths + ' times'}` : ', never once falling'}`) : null, h('span.m-go', r ? 'Play again' : i === P?.last?.level && P.last.stage ? 'From the beginning' : 'Begin')] : [h('h2', 'Not yet'), h('p', 'You have not come this far.')]));
+      if (!playable(P, i)) return;
+      const known = revealed(P, i), r = P?.results?.[i], cv = h('canvas.m-plate');
+      const src = known ? poster(L.id) : voyagePlate(innerWidth > innerHeight ? 1440 : 900, 1000);
+      cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
+      const start = i === P?.last?.level && P.last.stage ? 'From the beginning' : 'Begin';
+      const c = h('button.m-slit', {
+        'data-f': true, 'data-first': i === at, 'aria-label': chapterLabel(P, i),
+        style: `--hue:${known ? HUES[L.id] : '#e8b961'}`,
+        onclick: () => { if (!c.classList.contains('is-on')) return p.nav.focus(c); sfx('ui_ok'); p.close(i); }
+      }, cv, h('b.m-num', L.num), h('div.m-cap',
+        h('h2', known ? L.title : chapterLabel(P, i)),
+        known ? [h('p.m-when', `${L.place}. ${L.date}`), h('p', CARD[L.id]), h('p.m-verb', BRIDLE[L.id])] : null,
+        r ? h('p.m-res', `Finished in ${clock(r.time)}${r.deaths ? `, falling ${r.deaths === 1 ? 'once' : r.deaths + ' times'}` : ', never once falling'}`) : null,
+        h('span.m-go', r ? 'Play again' : start)));
       strip.append(c);
     }); b.append(strip);
     return { key: k => { if (k === 'up' || k === 'down') { if (innerWidth > innerHeight) return true; } if (k === 'prev' || k === 'next') { p.nav.go(k === 'next' ? (innerWidth > innerHeight ? 'right' : 'down') : innerWidth > innerHeight ? 'left' : 'up'); return true; } return false; } };
@@ -120,7 +133,7 @@ async function title(el, done) {
   const sub = async name => { if (busy) return; busy = true; root.classList.add('under'); face.setAttribute('inert', ''); n.focus(null); const v = await show(el, name); G.audio?.music?.('title', { fade: 2 }); face.removeAttribute('inert'); root.classList.remove('under'); busy = false; build(name); if (name === 'chapters' && Number.isInteger(v)) leave({ action: 'chapter', index: v }); };
   const fresh = async () => { const P = G.progress; if (P?.hasSave?.()) { busy = true; face.setAttribute('inert', ''); const ok = await ask(el, 'Begin again?', 'The campaign you have will be written over: pages, renown, and the men’s trust in you.', 'Begin again'); face.removeAttribute('inert'); busy = false; if (!ok) return n.refresh(); } P?.reset?.(); leave({ action: 'new', index: 0 }); };
   function build(keep) {
-    const P = G.progress, l = P?.last, L = l && LEVELS[l.level], it = []; if (L) it.push(['continue', item('Continue', () => leave({ action: 'continue', index: l.level, stage: l.stage }), { first: !keep, sub: `${L.num}. ${L.title}` })]);
+    const P = G.progress, l = P?.last, L = l && LEVELS[l.level], it = []; if (L) it.push(['continue', item('Continue', () => leave({ action: 'continue', index: l.level, stage: l.stage }), { first: !keep, sub: chapterLabel(P, l.level) })]);
     it.push(['new', item(P?.hasSave?.() ? 'New campaign' : 'Begin', fresh, { first: !keep && !L })], ['chapters', item('Chapters', () => sub('chapters'))], ['codex', item('The Codex', () => sub('codex'))], ['settings', item('Settings', () => sub('settings'))], ['controls', item('Controls', () => sub('controls'))], ['credits', item('Credits', () => sub('credits'))]);
     menu.replaceChildren(...it.map(x => x[1])); menu.classList.toggle('two', true); tag.textContent = P?.finished ? 'The campaign is finished. The Codex stays open.' : ''; const k = it.find(x => x[0] === keep)?.[1]; if (n) { n.cur = null; n.focus(k || it[0][1], true); }
   }
@@ -137,7 +150,7 @@ function pause(el, done) {
   const sub = async name => { if (busy) return; busy = true; root.classList.add('under'); left.setAttribute('inert', ''); await show(el, name); left.removeAttribute('inert'); root.classList.remove('under'); busy = false; n.refresh(); };
   const sure = async (a, b, c, v, run) => { if (busy) return; busy = true; left.setAttribute('inert', ''); const ok = await ask(el, a, b, c, 'Stay'); left.removeAttribute('inert'); busy = false; if (!ok) return n.refresh(); out(v); setTimeout(run, 30); };
   const found = P?.codex?.size || 0;
-  left.append(L ? h('header.m-where', h('b', L.num), h('div', h('h1', L.title), h('p', L.place))) : h('header.m-where', h('h1', 'Halt')),
+  left.append(L ? h('header.m-where', h('b', L.num), h('div', h('h1', revealed(P, G.RUN.index) ? L.title : L.place), revealed(P, G.RUN.index) ? h('p', L.place) : null)) : h('header.m-where', h('h1', 'Halt')),
     h('nav.m-list', { 'aria-label': 'Pause' }, item('Go on', () => out('resume'), { first: true }), item('Map', () => sub('map')), item('The Codex', () => sub('codex'), { sub: found ? `${found} ${found === 1 ? 'leaf' : 'leaves'}` : '' }), item('The Company', () => sub('party')), item('What you have learned', () => sub('skills'), { sub: P?.free ? `${P.free} renown` : '' }), item('Settings', () => sub('settings')), item('Controls', () => sub('controls')),
       h('hr'), item('Begin this passage again', () => sure('Begin this passage again?', 'You return to where it opened. What you have found stays found.', 'Begin it again', 'restart', () => G.RUN.startStage(G.RUN.stage))), item('Leave for the title', () => sure('Leave for the title?', 'You will come back to the start of this passage.', 'Leave', 'title', () => G.RUN.toTitle()))));
   right.append(...[goal && h('section', h('h3', 'To do'), h('p', goal)), feast && h('section', h('h3', feast.label || 'Today'), h('p', feast.name), feast.text && h('p.m-dim', feast.text)), P && h('section.m-purse', h('div', h('b', (P.oro || 0).toLocaleString('en')), h('span', 'gold pesos')), h('div', h('b', (P.fama || 0).toLocaleString('en')), h('span', 'renown')))].filter(Boolean));

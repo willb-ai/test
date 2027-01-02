@@ -1,6 +1,7 @@
 // The title vista: one old man, a cross and a banner on the lip of a mountain, the sun going down into the Cajamarca valley,
 // and an army's tents lighting up below him to the horizon. Built from the game's own systems; dispose() leaves nothing behind.
 import * as THREE from 'three';
+import { revealed } from './discovery.js';
 import { G, clamp, lerp, smooth, damp } from '../core/ctx.js';
 import { fbm, ridged } from '../core/noise.js';
 
@@ -56,7 +57,7 @@ export async function createTitleScene() {
     h.root.position.set(-x, gy(-x, -z), -z); h.root.rotation.y = 2.35 - Math.PI; grp.add(h.root); h.anim?.setLocomotion?.(0, 0, true); S.horse = h;
   });
   await breathe();
-  await soft('army', async () => {
+  if (revealed(G.progress, 2)) await soft('army', async () => {
     const C = G.crowd, k = [0.5, 0.68, 0.85][q] ?? 0.85, area = { x: 60, z: 560, w: 560, d: 760, blocks: [9, 10], gap: 15, dx: 6.4, dz: 8.6, yaw: Math.PI, jitter: 0.22 };
     C.add({ kind: 'tent_row', count: Math.round(5200 * k), area, drill: 0.4 });
     C.add({ kind: 'inca_army', count: Math.round(3000 * k), area: { x: 60, z: 540, w: 540, d: 740, jitter: 0.5 }, anim: 'idle', torches: 0.1, jitter: 0.5, drill: 0.15, banners: 90 });

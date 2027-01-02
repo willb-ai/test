@@ -1,6 +1,8 @@
 // The Codex as one bound book. Openings: picture on the left leaf, the secretary's hand on the right, a plain reading at the side.
 //   buildCodexBook(el, done, {openId, all})   drawFolio(ctx,w,h,id,{progress,side,crop})   demo(G, query)
 // Keys: left/right turn, up/down read, Enter or Space look closer, T table, R draw again, Esc or N close. Pad: LB/RB, A, B, Y, sticks.
+import { LEVELS } from '../levels/index.js';
+import { revealed } from './discovery.js';
 import { G, clamp } from '../core/ctx.js';
 import { leaf, drawFolio, uncache } from './codex_folio.js';
 import { paper } from './codex_ink.js';
@@ -17,11 +19,21 @@ const rich = t => curl(t).split('~').map((x, i) => i & 1 ? h('s', null, x) : x);
 const calm = () => G.progress?.settings?.reducedMotion || G.progress?.settings?.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const owned = () => { const c = G.progress?.codex; return !c ? [] : c instanceof Set ? [...c] : Array.isArray(c) ? c : []; };
 /** is this leaf drawn yet? */
-export const isOpen = id => FREE.has(id) || (k => owned().some(o => k.has(leafId(o)) || k.has(o)))(new Set(keysFor(id)));
+export const isOpen = id => id === 'endnote' ? !!G.progress?.finished : FREE.has(id) || (k => owned().some(o => k.has(leafId(o)) || k.has(o)))(new Set(keysFor(id)));
+
+// Assemble the book before drawing anything, including the table, paper bleed and catchwords.
+export function bookContents(all = false, openId = null) {
+  const open = id => all || isOpen(id);
+  const extra = [...new Set(owned().map(leafId))].filter(id => !FOLIOS[id]);
+  const seq = [...ORDER.slice(0, -1), ...extra, ORDER.at(-1)];
+  const want = openId && leafId(openId);
+  if (want && open(want) && !seq.includes(want)) seq.splice(seq.length - 1, 0, want);
+  return { open, want, seq: all || G.progress?.finished ? seq : seq.filter(open) };
+}
 
 export function buildCodexBook(el, done, { id = null, openId = id, all = false } = {}) {
-  const open = id => all || isOpen(id), extra = [...new Set(owned().map(leafId))].filter(i => !FOLIOS[i]), last = ORDER[ORDER.length - 1], seq = [...ORDER.slice(0, -1), ...extra, last];
-  const want = openId && leafId(openId); if (want && !seq.includes(want)) seq.splice(seq.length - 1, 0, want);
+  const { open, want, seq } = bookContents(all, openId);
+  const part = f => f.lv === 'front' || all || revealed(G.progress, LEVELS.findIndex(l => l.id === f.lv)) ? f.lv : 'more';
   const cv = h('canvas', { 'aria-hidden': true }), g = cv.getContext('2d'), stage = h('div.cxb-stage', { role: 'img', tabindex: 0 }, cv), read = h('article.cxb-read', { tabindex: 0, 'aria-live': 'polite' }), no = h('span.cxb-no');
   const bPrev = h('button', { onclick: () => turn(-1) }, 'Back'), bNext = h('button', { onclick: () => turn(1) }, 'Turn'), bZoom = h('button', { onclick: () => zoomTo(z > 1 ? 1 : 2.4) }, 'Look closer'), bTab = h('button', { onclick: () => table() }, 'Contents');
   const root = h('section.cxb', { 'aria-label': 'The Codex', tabindex: -1 }, stage, read, h('nav.cxb-bar', null, bPrev, no, bNext, bZoom, bTab), h('button.cxb-x', { onclick: () => close() }, 'Close'));
@@ -31,7 +43,7 @@ export function buildCodexBook(el, done, { id = null, openId = id, all = false }
   const res = () => { const q = geo().w * dpr * (z > 1 ? z : 1); return Math.max(240, Math.min(1900, Math.ceil(q / 40) * 40)); };
   // ---- leaves. The cheap size is always made first; the sharp one follows when nothing moves
   const mine = new Map(), put = (k, c) => { mine.delete(k); mine.set(k, c); let px2 = 0; for (const v of mine.values()) px2 += v.width * v.height; for (const [a, v] of mine) { if (px2 < 26e6 || mine.size < 5) break; px2 -= v.width * v.height; mine.delete(a); } return c; };
-  const get = (i, s, w) => { const id = seq[i]; if (id === undefined) return back(w); const o = open(id), k = [id, s, o, w].join(); if (mine.has(k)) return put(k, mine.get(k)); return put(k, leaf(id, s, w, { open: o, into: mk(w, Math.round(w * R)), p: 1 })); };
+  const get = (i, s, w) => { const id = seq[i]; if (id === undefined) return back(w); const o = open(id), k = [id, s, o, w].join(); if (mine.has(k)) return put(k, mine.get(k)); return put(k, leaf(id, s, w, { order: seq, open: o, into: mk(w, Math.round(w * R)), p: 1 })); };
   const best = (i, s, w) => { const id = seq[i], o = open(id); let b = null; for (const [k, c] of mine) { const a = k.split(','); if (a[0] === String(id) && a[1] === s && a[2] === String(o) && (!b || Math.abs(c.width - w) < Math.abs(b.width - w))) b = c; } return b; };
   const mk = (w, hh) => Object.assign(document.createElement('canvas'), { width: w, height: hh }); let BACK; const back = w => BACK ||= (c => { c.getContext('2d').drawImage(paper(c.width, c.height, 'r', 0), 0, 0); return c; })(mk(480, Math.round(480 * R)));
   const show = (i, s) => { const w = qz ? Math.min(res(), 760) : res(); const b = best(i, s, res()); return b && (qz || b.width >= res()) ? b : get(i, s, w); };
@@ -60,22 +72,26 @@ export function buildCodexBook(el, done, { id = null, openId = id, all = false }
     if (dead || fl || tab) return; if (ink) stopInk(); const one = !two(); let to = at, s = side; if (one) { s += d; if (s > 1) { s = 0; to++; } else if (s < 0) { s = 1; to--; } } else to += d; if (to < 0 || to >= seq.length) { sfx('ui_back'); return; } go(to, d, s);
   }
   function go(to, d = Math.sign(to - at) || 1, s = 0) {
-    if (z > 1) { z = 1; px = py = 0; root.classList.remove('near'); bZoom.textContent = 'Look closer'; } qz = 1; clearTimeout(soft); const a = [at, side ? 'r' : 'v'], b = [to, s ? 'r' : 'v'], from = at; const end = () => { fl = null; const same = at === to; at = to; side = s; store.last = seq[at]; store.save(); if (!same || !read.firstChild) text(); arrive(); }; sfx('page');
+    if (z > 1) { z = 1; px = py = 0; root.classList.remove('near'); bZoom.textContent = 'Look closer'; } qz = 1; clearTimeout(soft); const a = [at, side ? 'r' : 'v'], b = [to, s ? 'r' : 'v'], from = at; const end = () => { fl = null; const same = at === to; at = to; side = s; store.last = seq[at]; store.save(); if (!same || !read.firstChild) text(); else buttons(); arrive(); }; sfx('page');
     if (calm() || to === at && two()) return end(); fl = { from, to, d, e: 0, a, b }; for (const q of two() ? [[to, 'v'], [to, 'r']] : [b]) show(...q); let t0 = 0; const T = G.test ? 60 : 720, step = t => { if (dead || !fl) return; t0 ||= t; const k = clamp((t - t0) / T); fl.e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); if (k >= 1) return end(); draw(); raf = requestAnimationFrame(step); }; cancelAnimationFrame(raf); raf = requestAnimationFrame(step);
   }
   /** a new leaf is drawn while you watch: line first, then colour; the writing follows the picture */
   function arrive() { const id = seq[at]; if (open(id) && !store.seen.has(id)) { store.seen.add(id); store.save(); if (!calm() && !G.test) return inking(); } draw(); settle(); }
   function inking(hold) {
-    const id = seq[at], w = Math.min(res(), 860), hh = Math.round(w * R), c = { v: mk(w, hh), r: mk(w, hh) }; ink = { c, t: 0 }; const T = 5.2; let t0 = 0, n = 0; const f = k => { const a = clamp(k / .78), b = clamp((k - .3) / .7); if (two() || !side) leaf(id, 'v', w, { into: c.v, p: Math.min(a, .9999) }); if (two() && (n++ & 1 || k === 0 || hold != null) || side) leaf(id, 'r', w, { into: c.r, p: Math.min(two() ? b : a, .9999) }); draw(); };
+    const id = seq[at], w = Math.min(res(), 860), hh = Math.round(w * R), c = { v: mk(w, hh), r: mk(w, hh) }; ink = { c, t: 0 }; const T = 5.2; let t0 = 0, n = 0; const f = k => { const a = clamp(k / .78), b = clamp((k - .3) / .7); if (two() || !side) leaf(id, 'v', w, { order: seq, into: c.v, p: Math.min(a, .9999) }); if (two() && (n++ & 1 || k === 0 || hold != null) || side) leaf(id, 'r', w, { order: seq, into: c.r, p: Math.min(two() ? b : a, .9999) }); draw(); };
     if (hold != null) return f(hold); sfx('quill'); const step = t => { if (dead || !ink) return; t0 ||= t; const k = (t - t0) / 1000 / T; if (k >= 1) return stopInk(); f(k); raf = requestAnimationFrame(step); }; f(0); raf = requestAnimationFrame(step);
   }
   function stopInk() { cancelAnimationFrame(raf); ink = null; draw(); settle(); }
 
   // ---- the plain reading
+  function buttons() {
+    bPrev.disabled = at === 0 && (two() || side === 0);
+    bNext.disabled = at === seq.length - 1 && (two() || side === 1);
+  }
   function text() {
-    const id = seq[at], f = folioFor(id), o = open(id), n = at + 1; no.textContent = `${n} of ${seq.length}`; bPrev.disabled = at === 0; bNext.disabled = at === seq.length - 1; stage.setAttribute('aria-label', o ? `Leaf ${n}: ${f.t}. A drawing with writing, and a page of script.` : `Leaf ${n}: blank`); read.replaceChildren(); read.scrollTop = 0;
-    if (!o) { read.append(h('div.cxb-pl', null, PARTS[f.lv] || ''), h('h2', null, 'Not drawn yet'), h('p', null, 'The sheet has been pricked and ruled, and someone has left room for a picture. It will be drawn when you have seen what belongs here.')); return; }
-    read.append(h('div.cxb-pl', null, f.pl || PARTS[f.lv] || ''), h('h2', null, rich(f.t))); if (f.puzzle) read.append(square()); if (f.en) read.append(h('p.cxb-en', null, rich(f.en))); if (f.fact) read.append(h('p', { style: 'margin-top:14px' }, rich(f.fact)));
+    const id = seq[at], f = folioFor(id), o = open(id), n = at + 1; no.textContent = `${n} of ${seq.length}`; buttons(); stage.setAttribute('aria-label', o ? `Leaf ${n}: ${f.t}. A drawing with writing, and a page of script.` : `Leaf ${n}: blank`); read.replaceChildren(); read.scrollTop = 0;
+    if (!o) { read.append(h('div.cxb-pl', null, PARTS[part(f)] || ''), h('h2', null, 'Not drawn yet'), h('p', null, 'The sheet has been pricked and ruled, and someone has left room for a picture. It will be drawn when you have seen what belongs here.')); return; }
+    read.append(h('div.cxb-pl', null, f.pl || PARTS[part(f)] || ''), h('h2', null, rich(f.t))); if (f.puzzle) read.append(square()); if (f.en) read.append(h('p.cxb-en', null, rich(f.en))); if (f.fact) read.append(h('p', { style: 'margin-top:14px' }, rich(f.fact)));
     if (f.m?.length && !f.made) read.append(h('ul.cxb-mg', null, f.m.map(m => h('li.' + m.h, null, h('small', null, HAND[m.h]), rich(m.en)))));
     if (f.r) { if (id === 'endnote') read.append(h('dl', null, f.r.map(t => { const i = t.indexOf(':'), a = t.slice(0, i); return [h('dt', null, a[0] + a.slice(1).toLowerCase()), h('dd', null, rich(t.slice(i + 2)))]; }))); else read.append(h('dl', null, [['What it was', f.r[0]], ['What it meant to the Inca world', f.r[1]], ['What the Spaniards took it for', f.r[2]]].map(([a, b]) => [h('dt', null, a), h('dd', { 'aria-label': b ? null : 'Left blank. Nobody knows.' }, rich(b))]))); }
     if (f.src) read.append(h('p.cxb-src', null, rich(f.src)));
@@ -88,7 +104,7 @@ export function buildCodexBook(el, done, { id = null, openId = id, all = false }
     for (let i = 0; i < 25; i++) cells.push(h('button', { onclick: () => { if (!won) { sel = i; paint(); } } })); box.append(h('div.cxb-g', null, cells), h('div.cxb-k', null, [...'MICUST'].map(c => h('button', { onclick: () => type(c), 'aria-label': 'Write ' + c }, c)), h('button', { onclick: () => type(' ') }, 'Rub out')), note); note.textContent = won ? 'The four springs answer.' : 'Choose an empty place. The blue places must carry the same letter.'; box._type = type; paint(); queueMicrotask(() => root._sq = box); return box;
   }
   function table() {
-    if (tab) { tab.remove(); tab = null; root.focus(); return; } const parts = {}; seq.forEach((id, i) => { const f = folioFor(id); (parts[id === 'endnote' ? 'end' : f.lv || 'more'] ||= []).push([id, i, f]); }); const NM = { ...PARTS, more: 'Other leaves', end: 'The end' };
+    if (tab) { tab.remove(); tab = null; root.focus(); return; } const parts = {}; seq.forEach((id, i) => { const f = folioFor(id); (parts[id === 'endnote' ? 'end' : part(f) || 'more'] ||= []).push([id, i, f]); }); const NM = { ...PARTS, more: 'Other leaves', end: 'The end' };
     tab = h('div.cxb-tab', { role: 'dialog', 'aria-label': 'Contents' }, h('header', null, h('h2', null, 'Contents'), h('button', { onclick: () => table() }, 'Back to the book')), h('div.cxb-cols', null, Object.entries(parts).map(([p, L]) => h('section' + (L.length > 12 ? '.long' : ''), null, h('h3', null, NM[p]), L.map(([id, i, f]) => { const o = open(id); return h('button' + (o ? '' : '.no') + (i === at ? '.on' : '') + (o && !store.seen.has(id) ? '.new' : ''), { onclick: () => { table(); if (i !== at) go(i); } }, h('i', null, String(i + 1)), o ? f.t : 'not drawn yet'); }))))); root.append(tab); (tab.querySelector('.on') || tab.querySelector('button')).focus({ preventScroll: false });
   }
 
@@ -109,10 +125,10 @@ export function buildCodexBook(el, done, { id = null, openId = id, all = false }
     const v = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], PageUp: [0, -4], PageDown: [0, 4] }[k]; if (z > 1) { px -= v[0] * 80; py -= v[1] * 80; lim(); return kick(); } if (v[0]) { if (!e.repeat) turn(v[0]); } else read.scrollBy({ top: v[1] * 90, behavior: calm() ? 'auto' : 'smooth' });
   };
   let pad = [], pr = 0; const pads = () => { if (dead) return; pr = requestAnimationFrame(pads); const p = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!p) return; const b = p.buttons.map(x => x.pressed), hit = i => b[i] && !pad[i]; if (pad.length) { if (tab) { if (hit(1) || hit(3)) table(); else if (hit(12) || hit(13)) { const q = [...tab.querySelectorAll('button')], i = q.indexOf(document.activeElement); q[clamp(i + (b[13] ? 1 : -1), 0, q.length - 1)].focus(); } else if (hit(0)) document.activeElement?.click?.(); } else { if (hit(5) || hit(15)) turn(1); else if (hit(4) || hit(14)) turn(-1); else if (hit(0)) zoomTo(z > 1 ? 1 : 2.4); else if (hit(3)) table(); else if (hit(1)) { pad = b; return z > 1 ? zoomTo(1) : close(); } const [lx = 0, ly = 0, , ry = 0] = p.axes; if (z > 1 && Math.hypot(lx, ly) > .2) { px -= lx * 14; py -= ly * 14; lim(); kick(); } if (Math.abs(ry) > .2) read.scrollTop += ry * 13; } } pad = b; };
-  const size = () => { W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); const a = Math.round(W * dpr), b = Math.round(H * dpr); if (!W) return; if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; } lim(); if (!ink && !fl) { draw(); settle(); } }; const ro = new ResizeObserver(size);
+  const size = () => { W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); const a = Math.round(W * dpr), b = Math.round(H * dpr); if (!W) return; buttons(); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; } lim(); if (!ink && !fl) { draw(); settle(); } }; const ro = new ResizeObserver(size);
   function close() { if (dead) return; dead = true; cancelAnimationFrame(raf); cancelAnimationFrame(pr); clearTimeout(soft); clearTimeout(stage._t); ro.disconnect(); removeEventListener('keydown', key, true); mine.clear(); sfx('ui_back'); root.remove(); done?.(); }
   addEventListener('keydown', key, true); root.style.visibility = 'hidden'; el.append(root); const ready = Promise.all([css(), document.fonts?.ready]).then(() => { if (dead) return; root.style.visibility = ''; text(); W = stage.clientWidth; H = stage.clientHeight; size(); ro.observe(stage); root.focus(); arrive(); pr = requestAnimationFrame(pads); });
-  return { root, close, turn, go: id => go(seq.indexOf(leafId(id))), zoomTo, table, ready, hold: k => { inking(k); }, flip: (k, d = 1) => { fl = { from: at, to: at + d, d, e: k, a: [at, side ? 'r' : 'v'], b: two() ? [at + d, 'v'] : side ? [at + d, 'v'] : [at, 'r'] }; draw(); }, get id() { return seq[at]; } };
+  return { root, close, turn, go: id => { const i = seq.indexOf(leafId(id)); if (i >= 0) go(i); }, zoomTo, table, ready, hold: k => { inking(k); }, flip: (k, d = 1) => { fl = { from: at, to: at + d, d, e: k, a: [at, side ? 'r' : 'v'], b: two() ? [at + d, 'v'] : side ? [at + d, 'v'] : [at, 'r'] }; draw(); }, get id() { return seq[at]; } };
 }
 
 /** ?demo=ui/codex_book&id=raft [&all=0] [&p=.5 half drawn] [&flip=.4 mid turn] [&zoom=2.4] [&tab=1] [&side=r] [&sheet=1&from=0&n=24&w=300] */

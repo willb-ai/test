@@ -28,8 +28,8 @@ const split2 = t => { const w = t.replace(/·/g, ' ').split(/\s+/); let i = 1, L
 function corner(P, n, side) { const r = rng(n * 7 + 3), x = side === 'v' ? 62 : 938, al = side === 'v' ? 'l' : 'r'; P.say(String(n), x, 74, 30, { al, col: I.sec }); if (r() < .2) { const X = side === 'v' ? x + 74 : x - 74; P.say(String(n + 1 + (r() * 3 | 0)), X, 66, 22, { al, col: I.thin }); P.line([[X - (side === 'v' ? 4 : 44), 64], [X + (side === 'v' ? 42 : 2), 52]], { w: 2.4 }); } }
 
 /** the prose leaf (recto, at our right) */
-export function prose(f) {
-  const P = new Page(f.id + 'r'), n = num(f.id), i = ORDER.indexOf(f.id), nx = FOLIOS[ORDER[i + 1]]; P.col = I.sec; corner(P, n, 'r');
+export function prose(f, next = ORDER[ORDER.indexOf(f.id) + 1]) {
+  const P = new Page(f.id + 'r'), n = num(f.id), nx = FOLIOS[next]; P.col = I.sec; corner(P, n, 'r');
   if (f.bareText) { P.scrape(box(1, 1, 1, 1)); ART[f.bareText]?.(P, f); corner(P, n, 'r'); return P; }
   const mx = 120, width = f.m?.some(m => m.at !== 'foot') ? 600 : 780; if (f.head2 !== ' ') P.cap(f.head2 || 'CAPITVLO ' + ROM(n).toUpperCase(), 487, 122, 25, { al: 'c', w: 3.4 });
   let y = P.block(f.es, mx, 232, width, 27, { steps: [52, 37, 37], lead: 2.12, strike: f.strike ? (ln, x0, x1, yy, s) => { (P._cuts ||= []).push([x0, x1, yy, s]); } : null }) + 30;
@@ -53,14 +53,15 @@ export function blank(f, side) { const P = new Page(f.id + side + 'b'), L = []; 
 // ------------------------------------------------------------------------------------------------ caches
 const PG = new Map(), BK = new Map(), LV = new Map(); const cap = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
 const live = f => f.dyn ? f.dyn(G.progress) : '';
-export function page(id, side, open = true) { const f = folioFor(id), k = [id, side, open ? 1 : 0, live(f)].join('|'); if (!PG.has(k)) { PG.set(k, open ? side === 'v' ? picture(f) : prose(f) : blank(f, side)); cap(PG, 40); } return [PG.get(k), k]; }
-export function baked(id, side, w, open) { const [P, k] = page(id, side, open), h = Math.round(w * H / W), q = k + '|' + w; if (!BK.has(q)) { BK.set(q, bake(P, w, h)); cap(BK, 14); } else { const b = BK.get(q); BK.delete(q); BK.set(q, b); } return BK.get(q); }
+export function page(id, side, open = true, next = side === 'r' ? ORDER[ORDER.indexOf(leafId(id)) + 1] : null) { const f = folioFor(id), k = [id, side, open ? 1 : 0, live(f), next].join('|'); if (!PG.has(k)) { PG.set(k, open ? side === 'v' ? picture(f) : prose(f, next) : blank(f, side)); cap(PG, 40); } return [PG.get(k), k]; }
+export function baked(id, side, w, open, next) { const [P, k] = page(id, side, open, next), h = Math.round(w * H / W), q = k + '|' + w; if (!BK.has(q)) { BK.set(q, bake(P, w, h)); cap(BK, 14); } else { const b = BK.get(q); BK.delete(q); BK.set(q, b); } return BK.get(q); }
 export const uncache = id => { for (const m of [PG, BK, LV]) for (const k of m.keys()) if (k.startsWith(id + '|')) m.delete(k); };
 /** a finished leaf with paper under it. p < 1 gives an unfinished one and is not cached */
-export function leaf(id, side, w, { open = true, p = 1, into } = {}) {
-  const h = Math.round(w * H / W), k = [id, side, open ? 1 : 0, live(folioFor(id)), w].join('|'); if (p >= 1 && !into && LV.has(k)) { const c = LV.get(k); LV.delete(k); LV.set(k, c); return c; }
-  const c = into || Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; if (!c._base || c._bk !== k) { const b = document.createElement('canvas'); b.width = w; b.height = h; const q = b.getContext('2d'); q.drawImage(paper(w, h, side, num(id)), 0, 0); const i = ORDER.indexOf(leafId(id)), o = side === 'v' ? ORDER[i - 1] : ORDER[i + 1]; if (o && open) bleed(q, showThrough(o, side === 'v' ? 'r' : 'v', w), side === 'v' ? .1 : .17); c._base = b; c._bk = k; }
-  g.drawImage(c._base, 0, 0); lay(g, baked(id, side, w, open), p, c._s ||= {}); if (p >= 1 && !into) { c._base = null; c._s = null; LV.set(k, c); cap(LV, 16); } return c;
+export function leaf(id, side, w, { open = true, p = 1, into, order = ORDER } = {}) {
+  const i = order.indexOf(leafId(id)), neighbour = i < 0 ? null : order[i + (side === 'v' ? -1 : 1)] ?? null;
+  const h = Math.round(w * H / W), k = [id, side, open ? 1 : 0, live(folioFor(id)), w, neighbour].join('|'); if (p >= 1 && !into && LV.has(k)) { const c = LV.get(k); LV.delete(k); LV.set(k, c); return c; }
+  const c = into || Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; if (!c._base || c._bk !== k) { const b = document.createElement('canvas'); b.width = w; b.height = h; const q = b.getContext('2d'); q.drawImage(paper(w, h, side, num(id)), 0, 0); if (neighbour && open && FOLIOS[neighbour]) bleed(q, showThrough(neighbour, side === 'v' ? 'r' : 'v', w), side === 'v' ? .1 : .17); c._base = b; c._bk = k; }
+  g.drawImage(c._base, 0, 0); lay(g, baked(id, side, w, open, side === 'r' ? neighbour : undefined), p, c._s ||= {}); if (p >= 1 && !into) { c._base = null; c._s = null; LV.set(k, c); cap(LV, 16); } return c;
 }
 const ST = new Map(); function showThrough(id, side, w) { const k = id + side; if (!ST.has(k)) { const f = folioFor(id), P = new Page(k + 't'); if (side === 'v' && !f.bare) { const T = f.title.replace(/[/]/g, ' '); P.cap(f.head || '', 487, 150, 38, { al: 'c', w: 5.4 }); P.cap(T, 487, 290, 84, { al: 'c', fit: 840, w: 14 }); } else for (let i = 0; i < 12; i++) P.ticks([[120, 250 + i * 60, 700, 250 + i * 60]], 7, .3); ST.set(k, bake(P, 360, 509)); cap(ST, 50); } return ST.get(k); }
 
