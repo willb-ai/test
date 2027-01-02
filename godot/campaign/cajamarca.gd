@@ -165,7 +165,7 @@ func step(dt:float,use:bool):
 			if d.length()>.001:h.rotation.y=atan2(d.x,d.z)
 			h.motion(d.length()/dt)
 			if t>.01 and t<1. and floori(charge*5)!=floori((charge-dt)*5) and absf(h.position.z-p.z)<11.:
-				g.score.effect("step",-10)
+				g.score.step_sound("hoof",-10)
 	if stage<=2:
 		g.player.position.z=minf(g.player.position.z,z-3.2)
 		if p.z>-5.:g.player.position.x=clampf(p.x,-3.55,3.55)

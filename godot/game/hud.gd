@@ -147,7 +147,10 @@ func _draw():
 	elif mode=="choice":
 		draw_texture_rect(bottom_shade,Rect2(0,h*.15,w,h*.85),false)
 		var yy=h-88-g.answers.size()*61
-		text(TYPE,g.question,w*.1,yy,37,GOLD)
+		if g.portrait.name:
+			text(FACE,g.portrait.name,w*.1,yy-51,37,GOLD)
+		var size_pt=mini(37,floori(37.*w*.81/maxf(1.,TYPE.get_string_size(g.question,HORIZONTAL_ALIGNMENT_LEFT,-1,37).x)))
+		text(TYPE,g.question,w*.1,yy,size_pt,PAPER)
 		for i in g.answers.size():
 			btn(str(i+1)+"     "+g.answers[i],w*.1,yy+70+i*61,i)
 	elif mode in ["play","talk"]:

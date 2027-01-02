@@ -7,6 +7,7 @@ const paths = ["gallo","puna","sierra","banos","cajamarca","rescate","vilcaconga
 const places = ["I   Isla del Gallo","II   The crossing","III   The high road","IV   The baths","V   Cajamarca","VI   The room","VII   Vilcaconga","VIII   Cuzco","IX   Los Reyes"]
 const STORE = "user://expedition.cfg"
 var player := CharacterBody3D.new()
+var portrait=preload("res://game/portrait.gd").new()
 var hero
 var sky := preload("res://game/heavens.gd").new()
 var hud := preload("res://game/hud.gd").new()
@@ -139,6 +140,7 @@ func show_title():
 	fade(0,.65)
 
 func _process(dt):
+	if mode=="choice":portrait.track(self,dt)
 	if quality==1 and not title_view and mode=="play":
 		perf_tick+=dt
 		perf_frames+=1
@@ -208,12 +210,16 @@ func _line():
 	elif is_instance_valid(chapter) and "cast" in chapter:
 		for key in chapter.cast:
 			var speaker=chapter.cast[key]
-			if is_instance_valid(speaker) and speaker.has_method("speak") and (by.to_lower().ends_with(str(key)) or by.to_lower().ends_with(speaker.role)):
+			if is_instance_valid(speaker) and speaker.has_method("speak") and (by.to_lower().ends_with(str(key).to_lower()) or by.to_lower().ends_with(speaker.role)):
 				speaker.speak(text_time-.5)
 				break
 	if mode=="talk" and chapter.has_method("frame_line"):
 		chapter.frame_line(by,queue.size())
 	ignore_click=.15
+func converse(actor,display_name:String,q:String,options:Array,when:Callable):
+	portrait.begin(self,actor,display_name)
+	choice(q,options,when)
+
 func choice(q: String,options: Array,when: Callable):
 	queue=[]
 	words=""
@@ -230,6 +236,7 @@ func fade(to: float,duration: float):
 	await veil_tween.finished
 
 func reset_controls():
+	portrait.finish(self)
 	locked=false
 	speed_scale=1.
 	custom_camera=false
@@ -352,6 +359,7 @@ func set_mode(to: String):
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if mode in ["play","talk"] else Input.MOUSE_MODE_VISIBLE
 func activate(id):
 	if mode=="choice":
+		portrait.finish(self)
 		var cb=callback
 		callback=Callable()
 		set_mode("play")
@@ -483,4 +491,6 @@ func _move(dt):
 		foot+=movement*dt
 		if foot>(1.5 if sprint else 1.16):
 			foot=0
-			score.effect("step",-22)
+			if index==0 and player.position.z<21.:
+				score.step_sound("sand",-18. if sprint else -21.)
+			else:score.effect("step",-22)

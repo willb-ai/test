@@ -50,3 +50,9 @@ func effect(key: String, db := -7.0):
 func quiet():
 	mute = not mute
 	AudioServer.set_bus_mute(0,mute)
+
+var variation:={}
+func step_sound(kind:String,db:float):
+	var next=(int(variation.get(kind,0))+randi_range(1,2))%3
+	variation[kind]=next
+	effect(kind+str(next),db)

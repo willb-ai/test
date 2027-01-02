@@ -130,7 +130,8 @@ func _move_ride(dt: float, steer: float):
 	beats += speed*dt/(2.14 if speed<6. else 2.88)
 	if beats>=1.:
 		beats = fmod(beats,1.)
-		g.score.effect("splash" if wet else "step",-16.)
+		if wet:g.score.effect("splash",-16.)
+		else:g.score.step_sound("hoof",-16.)
 	g.player.position = horse.position
 	var v := Vector2(x,z)
 	if g.trail.is_empty() or g.trail.back().distance_to(v)>2.:

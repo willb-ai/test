@@ -105,7 +105,7 @@ func step(dt: float,use: bool):
 						envoy.play("talk")
 						arrived=true
 					if offer(envoy.position,"Answer Atahualpa’s envoy",use,4.):
-						g.choice("How many should my lord expect for supper?",["“All of us. A hundred and sixty-eight.”","“There are more behind.”"],_count)
+						g.converse(envoy,"Ciquinchara","“How many should my lord expect for supper?”",["“All of us. A hundred and sixty-eight.”","“There are more behind.”"],_count)
 						return
 				elif p.z<0. or ground_source.trail_distance(p.x,p.z)>8.:
 					if offer(p,"Look for the road",use):

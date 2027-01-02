@@ -129,7 +129,7 @@ func _ride(dt: float,controls: Vector2):
 	hoof+=pace*dt
 	if hoof>1.83:
 		hoof=0.
-		g.sfx("step")
+		g.score.step_sound("hoof",-13.)
 	_ride_lens(dt)
 
 func _ride_lens(dt: float,snap := false):

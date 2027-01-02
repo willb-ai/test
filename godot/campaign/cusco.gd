@@ -327,7 +327,7 @@ func step(dt: float,use: bool):
 			face(manco,p,dt)
 			if offer(manco.position,"Speak to Manco",use,3.75) or p.z> -66.:
 				guessed=false
-				g.choice("“Once I have my city back, you’ll go home with your gold?”",
+				g.converse(manco,"Manco Inca","“Once I have my city back, you’ll go home with your gold?”",
 					["“When you’re settled.”","“No, Manco.”"],_answer)
 		1:_descent(dt,use)
 		2:_lantern_road(dt,use)

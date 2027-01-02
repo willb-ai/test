@@ -123,6 +123,7 @@ func update(dt:float)->bool:
 			if not g.hero.carrying:
 				g.hero.carrying=true
 				g.sfx("splash")
+				g.score.effect("canvas",-14.)
 			var t=smoothstep(.58,1.24,pickup)
 			g.hero.reach(hold,1.-smoothstep(.58,1.12,pickup))
 			finish_pose()

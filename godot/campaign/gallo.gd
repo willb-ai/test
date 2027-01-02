@@ -17,7 +17,7 @@ var ship
 var people: Array = []
 var trail_index := 0
 var path := []
-var scrape := CPUParticles3D.new()
+var scrape:CPUParticles3D
 var boarded := {}
 var settling := {}
 var pennon
@@ -76,7 +76,7 @@ func begin():
 	recovery.setup(self)
 	pennon.wet(1.)
 	g.note("Isla del Gallo","August 1527     ·     Thirteen months from home")
-	g.say("Ruiz","A gun, out at sea! Quick, the flag! Don’t let the tide take it.")
+	g.say("Ruiz","A gun, out at sea! Get the flag. We can signal from the headland.")
 	for pt in Island.ROUTE: path.append(at(pt.x,pt.y))
 	for i in 12:
 		var a=TAU*i/12.
@@ -85,6 +85,7 @@ func begin():
 	add_child(strand)
 	strand.setup(self)
 	add_child(preload("res://world/traces.gd").new())
+	add_child(preload("res://world/shorebirds.gd").new())
 	g.hero.rig.skeleton_updated.connect(_grip)
 
 func _grip():
@@ -144,7 +145,7 @@ func step(dt: float,use: bool):
 				face(molina,p)
 				molina.play("point")
 				g.sfx("thunder")
-				g.choice("One ear of maize left. The lookout hasn’t eaten in two days.",["Take the last ration up to him.","Leave it with the sick."],_ration)
+				g.converse(molina,"Alonso de Molina","“Our lookout heard a gun. He hasn’t eaten in two days.”",["Take him the last ear of maize.","Leave it here for the sick."],_ration)
 			elif offer(guide.position,"Ask the pilot",use,2.4):
 				line("Ruiz","By the little pot, Captain.  That’s Molina, the one from Úbeda.")
 				g.aim(molina.position+Vector3.UP)
@@ -282,7 +283,7 @@ func _ration(share:int):
 func _point_out():
 	learned=true
 	molina.play("point")
-	line("Ruiz","Molina heard it too. He’s waving at you, in yellow by the last fire.")
+	line("Ruiz","Molina’s calling you. Yellow coat, by the cooking pot.")
 	g.aim(molina.position+Vector3.UP)
 
 func _search():
@@ -333,6 +334,7 @@ func _sight(dt:float,use:bool):
 				pennon.position=at(61.,85.)
 				pennon.rotation=Vector3(0.,.28,0.)
 				pennon.wet(.08)
+				g.score.effect("canvas",-12.)
 			else:
 				g.sfx("thunder")
 				_flare(lookout.position+Vector3.UP)
@@ -426,7 +428,7 @@ func end_shot():
 	g.cam.fov=55.
 func _speech(which: int):
 	g.flags["speech"]=which
-	line("Pizarro","Panamá is behind you. If you want to see what lies south, cross my line.")
+	line("Pizarro","There’s the boat. Go home with my blessing." if which==0 else "Panamá is behind you. South, with me.")
 	g.aim(at(0,CUT))
 	touched=false
 	change(8)
@@ -436,7 +438,8 @@ func _cut(dt:float,use:bool):
 	var target=at((lead_x+side*swath)*.62,CUT-1.,1.05)
 	g.cam.position=g.cam.position.lerp(target+Vector3(3.65,1.07,8.2),1.-exp(-dt*5.))
 	g.cam.look_at(target)
-	if not scrape.mesh:
+	if not scrape:
+		scrape=CPUParticles3D.new()
 		# Dirt thrown from the actual moving point. Leave the line cut into
 		# the sand material even when the blade is sheathed.
 		var chip=SphereMesh.new()
@@ -468,7 +471,7 @@ func _cut(dt:float,use:bool):
 		g.player.position=at(lead_x+side*swath,CUT+.6)
 		scrape.position=at(lead_x+side*swath,CUT,.025)
 		ground_source.beach.set_shader_parameter("furrow",Vector4(lead_x,CUT,side,swath))
-		if floori(old)!=floori(swath): g.score.effect("step",-17)
+		if floori(old)!=floori(swath): g.score.effect("scrape",-16)
 	if swath>=10.99:
 		scrape.emitting=false
 		g.locked=false
@@ -476,13 +479,16 @@ func _cut(dt:float,use:bool):
 		g.yaw=0.
 		g.pitch=.26
 		g.hero.motion(0.)
-		line("Pizarro","This side, with me.")
+		line("Pizarro","If you stay, step over the line." if g.flags.get("speech",1)==0 else "This side, with me.")
 		change(11)
 
 func _cross(dt:float,use:bool):
 	var jar=people[12]
 	for i in 12:
-		if timer>i*.42+.4:
+		# An open release leaves a silence. A direct challenge draws Ruiz first.
+		var willing:bool=g.flags.get("speech",1)==1
+		var order=i if willing else (i+10)%12
+		if timer>order*(.42 if willing else .33)+(.4 if willing else 1.63):
 			var a=people[i]
 			var x=-6.+i*1.02
 			if walk(a,at(x,12.15+cos(i)*.85),1.55+(i%3)*.45,dt):

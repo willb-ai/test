@@ -227,7 +227,7 @@ func _intercept():
 	runner.motion(0.)
 	face(runner,g.player.position)
 	g.aim(runner.position+Vector3.UP)
-	g.choice("The runner clutches a bundle of knotted cords.",[
+	g.converse(runner,"The runner","He holds out a bundle of knotted cords.",[
 		"Ask who burned the city.",
 		"Ask how many of us he counted."
 	],_answer)
