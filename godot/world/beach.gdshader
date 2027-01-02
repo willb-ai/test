@@ -1,0 +1,49 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D damp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ripples : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D leaf_litter : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D pebbles : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cliff : source_color, filter_linear_mipmap, repeat_enable;
+varying vec3 pos;
+varying vec3 ground_normal;
+varying vec3 splat;
+
+void vertex() {
+	pos = VERTEX;
+	ground_normal = NORMAL;
+	splat = COLOR.rgb;
+}
+
+void fragment() {
+	vec2 p = pos.xz;
+	float slope = 1.0 - ground_normal.y;
+	vec2 grain = vec2(0.89*p.x + 0.46*p.y, 0.89*p.y - 0.46*p.x);
+	vec3 washed = texture(damp,grain*.092).rgb;
+	float patchiness = texture(grass, p * .034).r - (OUTPUT_IS_SRGB ? .6 : .33);
+	float edge = pos.y + patchiness * .09;
+	float wet = 1.0 - smoothstep(.33, .63, edge);
+	float moist = 1.0 - smoothstep(.51, 1.04, edge);
+	vec3 beach = texture(sand,p * vec2(.173,.288)).rgb;
+	beach *= 1.0 + patchiness * .36;
+	beach = mix(beach, washed * vec3(1.23,1.22,1.28), .27*moist + .57*wet);
+	vec3 scrub = texture(grass,p*.216).rgb * vec3(.90,.91,.65);
+	vec3 jungle = texture(leaf_litter,grain*.212).rgb * vec3(.82,.98,.68);
+	vec3 ground = mix(scrub, jungle, splat.b);
+	float greenery = smoothstep(.08, .94, splat.r + patchiness * 1.45);
+	vec3 c = mix(beach,ground,greenery);
+	vec3 grit = texture(pebbles,grain*.53).rgb;
+	c = mix(c,grit, .50*smoothstep(.12,.29,patchiness)*(1.0-wet));
+	vec3 rock = texture(cliff,vec2(p.x+p.y*.75,pos.y+p.y*.2)*.082).rgb;
+	c = mix(c,rock,smoothstep(.13,.38,slope + .2*patchiness));
+	ALBEDO = c * splat.g * .83;
+	ROUGHNESS = mix(.93,.11,wet);
+	SPECULAR = .21+.43*wet;
+	vec2 n = texture(ripples,p*vec2(.173,.288)).rg*2.0-1.0;
+	// Keep the mirror in the last few inches broken by the sand underneath.
+	vec3 perturb = vec3(n.x,0.,n.y);
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*perturb*mix(.22,.075,wet));
+}
