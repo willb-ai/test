@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { LEVELS } from '../game/js/levels/index.js';
-import { arrival, chapterLabel, journey, playable, revealed } from '../game/js/ui/discovery.js';
+import { arrival, chapterLabel, journey, playable, previewChapters, revealed } from '../game/js/ui/discovery.js';
 
 // Mirror the game's import map for the book's global progress context.
 registerHooks({ resolve(id, context, next) {
@@ -63,4 +63,12 @@ test('the book grows with discoveries and ignores stale links to hidden pages', 
   assert.equal(bookContents().open('endnote'), true);
   G.progress = { codex: [] };
   assert.deepEqual(bookContents().seq, ['title']);
+});
+
+test('inspecting chapter art in a demo cannot change the saved campaign', () => {
+  const p = { settings: { unlockAll: false } };
+  previewChapters(p);
+  assert.equal(available(p).length, LEVELS.length);
+  assert.equal(p.settings.unlockAll, false);
+  assert.deepEqual(available(JSON.parse(JSON.stringify(p))), [0]);
 });

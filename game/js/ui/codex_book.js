@@ -105,7 +105,9 @@ export function buildCodexBook(el, done, { id = null, openId = id, all = false }
   }
   function table() {
     if (tab) { tab.remove(); tab = null; root.focus(); return; } const parts = {}; seq.forEach((id, i) => { const f = folioFor(id); (parts[id === 'endnote' ? 'end' : part(f) || 'more'] ||= []).push([id, i, f]); }); const NM = { ...PARTS, more: 'Other leaves', end: 'The end' };
-    tab = h('div.cxb-tab', { role: 'dialog', 'aria-label': 'Contents' }, h('header', null, h('h2', null, 'Contents'), h('button', { onclick: () => table() }, 'Back to the book')), h('div.cxb-cols', null, Object.entries(parts).map(([p, L]) => h('section' + (L.length > 12 ? '.long' : ''), null, h('h3', null, NM[p]), L.map(([id, i, f]) => { const o = open(id); return h('button' + (o ? '' : '.no') + (i === at ? '.on' : '') + (o && !store.seen.has(id) ? '.new' : ''), { onclick: () => { table(); if (i !== at) go(i); } }, h('i', null, String(i + 1)), o ? f.t : 'not drawn yet'); }))))); root.append(tab); (tab.querySelector('.on') || tab.querySelector('button')).focus({ preventScroll: false });
+    tab = h('div.cxb-tab', { role: 'dialog', 'aria-label': 'Contents' }, h('header', null, h('h2', null, 'Contents'), h('button', { onclick: () => table() }, 'Back to the book')),
+      seq.length === 1 ? h('p', null, 'As you travel, the people you meet and the things you find will fill these pages.') : null,
+      h('div.cxb-cols', null, Object.entries(parts).map(([p, L]) => h('section' + (L.length > 12 ? '.long' : ''), null, h('h3', null, NM[p]), L.map(([id, i, f]) => { const o = open(id); return h('button' + (o ? '' : '.no') + (i === at ? '.on' : '') + (o && !store.seen.has(id) ? '.new' : ''), { onclick: () => { table(); if (i !== at) go(i); } }, h('i', null, String(i + 1)), o ? f.t : 'not drawn yet'); }))))); root.append(tab); (tab.querySelector('.on') || tab.querySelector('button')).focus({ preventScroll: false });
   }
 
   // ---- hands

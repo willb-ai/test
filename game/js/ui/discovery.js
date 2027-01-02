@@ -1,8 +1,12 @@
 // A checkpoint opens a chapter for play. Only a result opens its illustrations and account.
 import { LEVELS } from '../levels/index.js';
 
+// The menu inspection URL must never change the player's saved settings.
+const previews = new WeakSet();
+export function previewChapters(progress) { previews.add(progress); }
+
 export function revealed(progress, i) {
-  return !!(progress?.settings?.unlockAll || progress?.results?.[i]);
+  return previews.has(progress) || !!(progress?.settings?.unlockAll || progress?.results?.[i]);
 }
 
 export function playable(progress, i) {

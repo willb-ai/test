@@ -7,7 +7,7 @@
 import { G, on, emit, clamp } from '../core/ctx.js';
 import { LEVELS } from '../levels/index.js';
 import { h, nav, item, slider, picker, toggle, hints, menusCss, sfx, roman, wait } from './menus_kit.js';
-import { playable, revealed, chapterLabel } from './discovery.js';
+import { playable, revealed, chapterLabel, previewChapters } from './discovery.js';
 import { voyagePlate } from './voyage.js';
 import { poster, HUES } from './menus_art.js';
 import { buildMap } from './map.js';
@@ -160,7 +160,7 @@ export const buildPause = adapt(pause);
 
 /** ?demo=ui/menus&screen=title|pause|map|codex|settings|controls|chapters|party|skills&all=1 */
 export async function demo(GG, q) {
-  const s = q.get('screen') || 'title', host = h('div', { style: 'position:absolute;inset:0;pointer-events:auto;z-index:20' }); G.ui.el.append(host); if (q.get('all')) S().unlockAll = true;
+  const s = q.get('screen') || 'title', host = h('div', { style: 'position:absolute;inset:0;pointer-events:auto;z-index:20' }); G.ui.el.append(host); if (q.get('all') === '1') previewChapters(GG.progress);
   if (s === 'title') { G.mode = 'title'; return buildTitle(host, v => { console.log('title done', JSON.stringify(v)); host.remove(); }); }
   if (s === 'pause') return buildPause(host, v => { console.log('pause done', v); host.remove(); }); buildScreens(s, host, v => { console.log('closed', s, v); host.remove(); });
 }
