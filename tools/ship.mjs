@@ -24,8 +24,20 @@ function batches(files) { const o = []; let b = null; for (const x of files) { i
 const perf = (args, t) => spawnSync('node', [path.join(HERE, 'perf.mjs'), ...args], { encoding: 'utf8', timeout: t, maxBuffer: 1e8 });
 if (A.lists) { // one level at a time, each in its own browser
   const P = path.join(GAME, 'js/core/preload_list.js'), old = await import(P + '?' + Date.now()), M = { ...old.MATERIALS }, F = { ...old.FILES }, tmp = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'ship-')), 'l.json');
-  for (const id of A.levels ? A.levels.split(',') : ALL) { const r = perf(['--levels', id, '--stages', 'first', '--top', '0', '--q', '2', '--size', '480x270', '--out', tmp], 580000); if (!fs.existsSync(tmp)) { console.log(id, 'FAILED', (r.stderr || '').slice(0, 300)); continue; } const d = JSON.parse(fs.readFileSync(tmp))[id]; fs.rmSync(tmp); M[id] = d.mats.sort(); F[id] = [...new Set(d.net.map(e => e[0].replace(/^\//, '')))].filter(f => f !== 'index.html').sort(); console.log(id, M[id].length, 'scans', F[id].length, 'files'); }
-  const ids = ALL.filter(i => F[i]), common = ids.length ? F[ids[0]].filter(f => ids.every(i => F[i].includes(f))) : []; for (const i of ids) F[i] = F[i].filter(f => !common.includes(f)); // what all share is already here when a level starts
+  const requested = A.levels ? A.levels.split(',') : ALL;
+  for (const id of requested) {
+    // Profile a cold level. Reading the previous list would keep obsolete downloads forever.
+    const r = perf(['--levels', id, '--stages', 'first', '--preload', '0', '--pack', '0', '--top', '0', '--q', '2', '--size', '480x270', '--out', tmp], 580000);
+    if (r.status !== 0 || !fs.existsSync(tmp)) {
+      console.error(id, 'FAILED, keeping previous preload lists', (r.stderr || r.stdout || 'timeout').slice(-600));
+      process.exit(1);
+    }
+    const d = JSON.parse(fs.readFileSync(tmp))[id]; fs.rmSync(tmp);
+    M[id] = d.mats.sort();
+    F[id] = [...new Set(d.netFinal.map(e => e[0].replace(/^\//, '')))].filter(f => f !== 'index.html').sort();
+    console.log(id, M[id].length, 'scans', F[id].length, 'files');
+  }
+  const ids = ALL.filter(i => F[i]), common = ids.length > 1 ? F[ids[0]].filter(f => ids.every(i => F[i].includes(f))) : []; for (const i of ids) F[i] = F[i].filter(f => !common.includes(f)); // what all share is already here when a level starts
   fs.writeFileSync(P, `// Written by tools/ship.mjs --lists 1: what each level asks for. MATERIALS: scans of world/matlib.js. FILES: what it downloads beyond what every level shares, relative to index.html.\nexport const MATERIALS = ${JSON.stringify(M)};\nexport const FILES = ${JSON.stringify(F)};\n`); console.log('wrote', P);
 } else if (A.verify) {
   let fail = 0; for (const id of A.levels ? A.levels.split(',') : ALL) { const r = perf(['--root', path.join(path.resolve(A.verify), 'game'), '--levels', id, '--stages', A.stages || 'first', '--top', '0', '--size', '480x270'], 580000), bad = /MISSING FILES.*|ERRORS.*|Target crashed/.exec(r.stdout + r.stderr), ok = r.status === 0 && !bad && /GPU/.test(r.stdout); if (!ok) fail++; console.log(id.padEnd(12), ok ? 'ok  ' : 'FAIL', ok ? /ready.*files/.exec(r.stdout)?.[0] || '' : bad?.[0] || (r.stderr || 'timeout').slice(0, 300)); } process.exit(fail ? 1 : 0);
