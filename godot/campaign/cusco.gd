@@ -4,6 +4,7 @@ extends "res://campaign/chapter.gd"
 const CAPITAL = preload("res://world/carmenca.gd")
 const WATCH = preload("res://world/watch.gd")
 const HEARTH = preload("res://world/hearth.gd")
+const WITNESS = preload("res://game/witness.gd")
 const VISTA := Vector3(-.19,0,.982)
 const RUN := [Vector2(-3.5,33.),Vector2(.4,38.2),Vector2(.2,44.),Vector2(-.65,53.),Vector2(-1.93,57.4)]
 var manco
@@ -26,7 +27,7 @@ var delay := 0.
 var found := false
 var waiting := 0.
 var flames: Array[Node3D]=[]
-var witness
+var witness: WITNESS
 var dusk := 0.
 
 func begin():
@@ -271,11 +272,16 @@ func _siege():
 	g.locked=true
 	g.custom_camera=true
 	g.player.visible=false
-	g.music("lament")
+	g.music("silence")
+	g.score.mix("air","fire",-12.)
 	g.light("night")
-	WATCH.position(g.sky,Vector3(-.81,0,.59),.41)
+	WATCH.position(g.sky,Vector3(-.81,0,.59),.65)
 	for a in cast.values():a.visible=false
 	ground_source.seats.visible=false
+	# The street kitchen smoke sprites read as black specks against the sky.
+	# At night only the smoke rising from the burning roof remains.
+	for child in ground_source.get_children():
+		if child is CPUParticles3D:child.visible=false
 	for i in 3:
 		var rescuer=person("defender"+str(i),"sailor",-22.,22.+4.16*i,PI,"kneel")
 		rescuer.position.y=8.61
@@ -288,29 +294,44 @@ func _siege():
 		f.position=p
 		f.light(2.43,flames.size()+172)
 		flames.append(f)
-	if ResourceLoader.exists("res://game/witness.gd"):
-		witness=load("res://game/witness.gd").new()
-		add_child(witness)
-		witness.position=Vector3(-67.,37.,56.)
-		witness.rotation.y=2.18
-		witness.scale=Vector3.ONE*1.56
+	witness=WITNESS.new()
+	add_child(witness)
+	witness.position=Vector3(-69.,59.,59.)
+	witness.look_at(Vector3(1.,3.,12.),Vector3.UP,true)
+	witness.scale=Vector3.ONE*1.88
 	g.fade(0.,.68)
 	line("Pedro Pizarro","I saw the roof catch fire. Then the flames went out.")
 	change(6)
 
 func _memory(dt: float,use: bool):
+	var before:=dusk
 	dusk+=dt
-	g.cam.position=Vector3(5.-dusk*.49,2.6+dusk*.16,12.)
-	var lift := smoothstep(.62,6.3,dusk)
-	g.cam.look_at(Vector3(-23.,7.+lift*10.,30.))
-	if dusk>3.6 and not guessed:
-		guessed=true
+	# The two accounts have the roof to themselves. Follow the last spark
+	# up to the wheel. Let the city back into frame as the clouds close.
+	var lift:=smoothstep(4.1,10.7,dusk)
+	var draw_back:=smoothstep(12.,18.6,dusk)
+	var eye:=Vector3(-6.,4.9,15.5).lerp(Vector3(4.,2.4,9.),smoothstep(.0,17.,dusk))
+	g.cam.position=eye
+	g.cam.fov=41.+16.*draw_back
+	var roof:=(Vector3(-22.,8.9,26.)-eye).normalized()
+	var source:=(witness.position-eye).normalized()
+	g.cam.look_at(eye+roof.slerp(source,lift-.64*draw_back))
+	witness.reveal=smoothstep(5.75,10.4,dusk)*(1.-smoothstep(15.,19.3,dusk))
+	var gold:=smoothstep(.3,.96,witness.reveal)
+	g.sky.sun.light_energy=.43+1.35*gold
+	g.sky.sun.light_color=Color("a4c7ff").lerp(Color("ffdb96"),gold)
+	if before<3.6 and dusk>=3.6:
 		line("Titu Cusi","My father’s men saw Black men on the roof, beating out every flame.")
+	if before<5.2 and dusk>=5.2:
+		g.score.mix("air","silence",-26.)
+	if before<8.4 and dusk>=8.4:
+		g.score.effect("bell",-11.)
+		g.music("lament")
 	for i in flames.size():
-		var d := 1.-smoothstep(3.+i*.32,6.6+i*.3,dusk)
+		var d := 1.-smoothstep(2.6+i*.24,5.1+i*.22,dusk)
 		flames[i].scale=Vector3.ONE*maxf(.002,d)
 		if d<=.002:flames[i].visible=false
-	if (use and dusk>2.) or dusk>10.4:g.complete()
+	if (use and dusk>2.) or dusk>19.4:g.complete()
 
 func step(dt: float,use: bool):
 	var p: Vector3=g.player.position
