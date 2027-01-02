@@ -30,7 +30,31 @@ const mmss = s => s >= 3600 ? `${s / 3600 | 0} h ${String((s % 3600) / 60 | 0).p
 export function createCards(low, high, hooks) {
   let live = null; // the one timed card on stage
   /** show a timed card in `low`; confirm hurries it once it has been read */
-  function card(node, dur) { if (auto()) return Promise.resolve(); live?.(); return new Promise(res => { let gone = false; low.append(node); void node.offsetWidth; node.classList.add('on'); const out = () => { if (gone) return; gone = true; off(); live = null; node.classList.remove('on'); node.classList.add('out'); clock.after(.7, () => node.remove()); res(); }, off = clock.after(dur, out); live = out; }); }
+  function card(node, dur) {
+    if (auto()) return Promise.resolve();
+    live?.();
+    return new Promise(res => {
+      let gone = false, release;
+      low.append(node); void node.offsetWidth; node.classList.add('on');
+      const out = () => {
+        if (gone) return;
+        gone = true; off(); release?.(); live = null;
+        node.style.pointerEvents = 'none'; node.classList.remove('on'); node.classList.add('out');
+        clock.after(.7, () => node.remove()); res();
+      };
+      const off = clock.after(dur, out); live = out;
+      if (node.classList.contains('chapter')) {
+        // The name and date take two seconds to arrive. After that the reader can turn the page.
+        const controls = { confirm: out, grace: 2, canvasClick: true };
+        release = focus.push(controls);
+        node.style.pointerEvents = 'auto';
+        node.onpointerdown = e => {
+          e.preventDefault();
+          if (focus.top === controls && controls.age >= controls.grace) out();
+        };
+      }
+    });
+  }
   function screen(node, h = {}) { high.append(node); void node.offsetWidth; node.classList.add('on'); const rel = focus.push({ grace: .5, ...h }); hooks.modal(true); G.input.unlockPointer(); return () => { rel(); hooks.modal(false); node.classList.remove('on'); clock.after(.6, () => node.remove()); }; }
   const btn = (t, fn, cls = '') => el('button.btn' + cls, { type: 'button', onclick: fn }, el('span', t));
   const screens = new Set(); let found = [], showing = false, load = null, loadId = null;
@@ -49,6 +73,7 @@ export function createCards(low, high, hooks) {
     /** a held shot and a name. Combat holds the shot; this is the name. */
     champion({ actor, name, title, quote } = {}) { if (auto()) return Promise.resolve(); const w = whois(actor), own = actor && !G.director.active && actor.pos; if (own) G.director.closeup(actor, { dist: 2.6, side: .9, dur: 3.2, push: .35, fov: 34 }); const q = typeof quote === 'object' ? quote?.text : quote; return card(el('div.champ', el('i'), el('div', el('small', title || actor?.title || w.title || ''), el('h1', el('span', name || w.name)), q ? el('p', q) : null)), q ? 3.4 : 2.9).then(() => { if (own) G.director.release(); }); },
     codexCard(id) { if (auto()) return; found.push(id); nextFound(); },
+    get loadingActive() { return !!load; },
     loading(meta, pct = 0) {
       if (!meta) { if (load) { const n = load; load = null; loadId = null; n.classList.add('out'); clock.after(.9, () => n.remove()); } return; }
       if (loadId !== meta.id) {
@@ -63,9 +88,10 @@ export function createCards(low, high, hooks) {
           { style: { '--hue': known ? HUE[meta.id]?.[1] || '#ffc72c' : '#e8b961' } },
           el('div.ld-art', known ? posterArt(meta.id, w, h) : voyagePlate(w, h)), heading,
           known && (G.progress?.finished || G.progress?.settings?.unlockAll) ? el('p.ld-tip', ...fmt(TIPS[(hashTip++) % TIPS.length])) : null,
-          el('div.ld-bar', el('i')));
+          el('div.ld-bar', { role: 'progressbar', 'aria-label': 'Loading chapter' }, el('i')));
         high.append(load);
       }
+      load.querySelector('.ld-bar').setAttribute('aria-valuenow', Math.round(100 * clamp(pct)));
       load.querySelector('.ld-bar i').style.transform = `scaleX(${clamp(pct)})`;
     },
     /** the leaf at the end of a mission: what happened, what is argued over, what is ours */

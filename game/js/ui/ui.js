@@ -24,9 +24,15 @@ export function createUI(root) {
     bark: (w, t, d) => hud.bark(w, t, d), setObjective: (t, s) => hud.setObjective(t, s), marker: t => hud.marker(t), toast: (t, o) => hud.toast(t, o || {}), prompt: l => hud.prompt(talking && !walking ? null : l), counter: (i, o) => hud.counter(i, o), bossBar: a => hud.bossBar(a), timer: (s, l) => hud.timer(s, l), hint: (t, d) => hud.hint(t, d),
     letterbox(v) { if (v === boxed) return; boxed = v; root.classList.toggle('boxed', v); },
     /** resolves when the picture is fully hidden / fully back */
-    fade(black, dur = .8) { shade = black ? 1 : 0; lFade.style.transitionDuration = dur + 's'; lFade.classList.toggle('on', !!black); return dur > 0 && !auto() ? clock.wait(dur) : Promise.resolve(); },
+    fade(black, dur = .8, realtime = false) { shade = black ? 1 : 0; lFade.style.transitionDuration = dur + 's'; lFade.classList.toggle('on', !!black); if (!dur || auto()) return Promise.resolve();
+      return realtime && !G.test ? new Promise(resolve => setTimeout(resolve, dur * 1000)) : clock.wait(dur); },
     get faded() { return shade > 0; },
     loading(meta, pct) { cards.loading(meta, pct); },
+    get coversWorld() { return cards.loadingActive || talk.inDark; },
+    loadFailed() {
+      G.input.clear(); G.input.unlockPointer();
+      return list('.pse', [el('h2', 'The chapter could not open.')], ['Try again', 'Return to title']);
+    },
     dialogue: (l, o) => talk.dialogue(l, o), choice: o => talk.choice(o), interlude: l => talk.interlude(l),
     chapter: m => cards.chapter(m), vista: (n, o) => cards.vista(n, o), levelUp: o => cards.levelUp(o), champion: o => cards.champion(o), codexCard: id => cards.codexCard(id), chronicle: d => cards.chronicle(d), gameOver: d => cards.gameOver(d), credits: () => cards.credits(),
     /** build(el, done) fills a full-screen panel; resolves with done(value). Game mode is the caller's business. */

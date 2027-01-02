@@ -128,10 +128,18 @@ const LOGO = () => h('header.m-logo', h('h1', { 'aria-label': '168' }, h('span',
 async function title(el, done) {
   const root = h('div.mm.m-title'), shade = h('div.m-shade'), veil = h('div.m-veil'), menu = h('nav.m-list', { 'aria-label': 'Main menu' }), tag = h('p.m-tag'), face = h('div.m-face', LOGO(), menu, tag); root.append(shade, face, veil); el.append(root);
   let scene = null, gone = false, n = null, busy = false; G.mode = 'title'; G.input?.unlockPointer?.(); G.audio?.ambience?.('puna_wind'); G.audio?.music?.('title', { fade: 3 }); await menusCss(); if (G.test) root.classList.add('quick');
-  import('./title_scene.js').then(async m => { const seen = G.ui?._titleSeen; if (gone) return; scene = await m.createTitleScene(); if (gone) return scene.dispose(); if (seen) scene.skipIntro(); if (G.ui) G.ui._titleSeen = true; root.classList.add('lit'); }).catch(e => { console.error('title scene', e); root.classList.add('lit', 'flat'); });
-  const leave = async r => { if (gone || busy) return; busy = true; n.off(); root.classList.add('leaving'); sfx('ui_ok'); G.audio?.music?.(null, { fade: 1.5 }); await (G.ui?.fade?.(true, G.test ? 0 : 1.1)); gone = true; scene?.dispose(); root.remove(); done(r); setTimeout(() => G.RUN.load(r.index, r.stage || 0).catch(e => { console.error('load', e); G.lastError = String(e.stack || e); }), 0); };
+  const sceneReady = import('./title_scene.js').then(async m => { const seen = G.ui?._titleSeen; if (gone) return; scene = await m.createTitleScene(); if (gone) return scene.dispose(); if (seen) scene.skipIntro(); if (G.ui) G.ui._titleSeen = true; root.classList.add('lit'); }).catch(e => { console.error('title scene', e); root.classList.add('lit', 'flat'); });
+  const leave = async r => {
+    if (gone || busy) return;
+    busy = true; n.off(); face.setAttribute('inert', ''); root.classList.add('leaving');
+    sfx('ui_ok'); G.audio?.music?.(null, { fade: 1.5 });
+    // An early Enter can beat the scene imports. Dispose the title before it can clear a live level.
+    await Promise.all([sceneReady, G.ui.fade(true, G.test ? 0 : 1.1, true)]);
+    gone = true; scene?.dispose(); root.remove(); done(r);
+    setTimeout(() => G.RUN.load(r.index, r.stage || 0).catch(e => { console.error('load', e); G.lastError = String(e.stack || e); }), 0);
+  };
   const sub = async name => { if (busy) return; busy = true; root.classList.add('under'); face.setAttribute('inert', ''); n.focus(null); const v = await show(el, name); G.audio?.music?.('title', { fade: 2 }); face.removeAttribute('inert'); root.classList.remove('under'); busy = false; build(name); if (name === 'chapters' && Number.isInteger(v)) leave({ action: 'chapter', index: v }); };
-  const fresh = async () => { const P = G.progress; if (P?.hasSave?.()) { busy = true; face.setAttribute('inert', ''); const ok = await ask(el, 'Begin again?', 'The campaign you have will be written over: pages, renown, and the men’s trust in you.', 'Begin again'); face.removeAttribute('inert'); busy = false; if (!ok) return n.refresh(); } P?.reset?.(); leave({ action: 'new', index: 0 }); };
+  const fresh = async () => { if (busy || gone) return; const P = G.progress; if (P?.hasSave?.()) { busy = true; face.setAttribute('inert', ''); const ok = await ask(el, 'Begin again?', 'The campaign you have will be written over: pages, renown, and the men’s trust in you.', 'Begin again'); face.removeAttribute('inert'); busy = false; if (!ok) return n.refresh(); } P?.reset?.(); leave({ action: 'new', index: 0 }); };
   function build(keep) {
     const P = G.progress, l = P?.last, L = l && LEVELS[l.level], it = []; if (L) it.push(['continue', item('Continue', () => leave({ action: 'continue', index: l.level, stage: l.stage }), { first: !keep, sub: chapterLabel(P, l.level) })]);
     it.push(['new', item(P?.hasSave?.() ? 'New campaign' : 'Begin', fresh, { first: !keep && !L })], ['chapters', item('Chapters', () => sub('chapters'))], ['codex', item('The Codex', () => sub('codex'))], ['settings', item('Settings', () => sub('settings'))], ['controls', item('Controls', () => sub('controls'))], ['credits', item('Credits', () => sub('credits'))]);

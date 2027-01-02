@@ -52,7 +52,25 @@ export function createHud(root) {
     bark(who, text, dur) { const w = whois(who), life = dur ?? clamp(1.5 + text.length * .055, 2.2, 7), foe = typeof who === 'object' && G.player && who.faction && who.faction !== 'neutral' && who.faction !== G.player.faction, b = el('p.bark' + (foe ? '.foe' : ''), w.name ? el('b', w.name) : null, el('span', text)); while (barks.children.length > 1) barks.firstChild.remove(); barks.append(b); requestAnimationFrame(() => b.classList.add('on')); clock.after(life, () => { b.classList.remove('on'); clock.after(.4, () => b.remove()); }, 'bark'); return b; },
     clearBarks() { clock.clear('bark'); barks.replaceChildren(); },
     /** one line of instruction, centre low, with key caps: "Hold {block} to raise the shield" */
-    hint(text, dur = 6) { api._hint?.(); if (!text) return () => {}; if (!guide()) { if (seenKeys.has(text)) return () => {}; seenKeys.add(text); } const h = el('div.hint', ...fmt(text)); H.append(h); requestAnimationFrame(() => h.classList.add('on')); const out = () => { h.classList.remove('on'); clock.after(.4, () => h.remove()); if (api._hint === out) api._hint = null; c(); }, c = dur ? clock.after(dur, out) : () => {}; return api._hint = out; },
+    hint(text, dur = 6) {
+      // A prompt with no timeout belongs to a live interaction, even on a replay.
+      if (text && dur > 0 && !guide()) {
+        if (seenKeys.has(text)) return () => {};
+        seenKeys.add(text);
+      }
+      api._hint?.();
+      if (!text) return () => {};
+      const h = el('div.hint', { role: 'status' }, ...fmt(text));
+      H.append(h);
+      const out = () => {
+        if (api._hint !== out) return;
+        api._hint = null; cancel(); h.classList.remove('on'); clock.after(.4, () => h.remove());
+      };
+      const cancel = dur ? clock.after(dur, out) : () => {};
+      api._hint = out;
+      requestAnimationFrame(() => { if (api._hint === out) h.classList.add('on'); });
+      return out;
+    },
     reset() { api.setObjective(''); obj.replaceChildren(); target = null; api.prompt(null); cnt.forEach(c => c.remove()); cnt.clear(); api.bossBar(null); api.timer(null); api.clearBarks(); api._hint?.(); fight = false; hurtA = 0; seen = feSeen = 0; lastHp = null; },
     resize() { const r = comp.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cw = r.width || 420; ch = 34; cv.width = cw * d; cv.height = ch * d; cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cx.setTransform(d, 0, 0, d, 0, 0); lastKey = ''; },
     update(dt, show) {

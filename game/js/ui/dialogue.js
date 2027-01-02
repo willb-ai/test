@@ -50,9 +50,12 @@ export function createDialogue(root, hooks) {
   }
   let closeDark = null;
   return {
-    dialogue, choice, interlude, get active() { return !!cur; }, get choosing() { return !!pick; },
+    dialogue, choice, interlude, get inDark() { return !!closeDark; }, get active() { return !!cur; }, get choosing() { return !!pick; },
     update(dt) {
-      const c = cur; if (!c) return; if (!c.full) { if ((c.pause -= dt) > 0) return; const from = Math.floor(c.n); c.n = Math.min(c.text.length, c.n + RATE * dt); for (let k = from; k < Math.floor(c.n); k++) { const q = PAUSE[c.text[k]]; if (q && k < c.text.length - 1 && /[\s"”]/.test(c.text[k + 1] || '')) { c.n = k + 1; c.pause = q; break; } } paint(c); return; }
+      // Walking lines belong to the paused world. Advancing here would reclassify
+      // the next line as a menu dialogue and give it focus beneath the open book.
+      const c = cur; if (!c || (c.walk && G.paused)) return;
+      if (!c.full) { if ((c.pause -= dt) > 0) return; const from = Math.floor(c.n); c.n = Math.min(c.text.length, c.n + RATE * dt); for (let k = from; k < Math.floor(c.n); k++) { const q = PAUSE[c.text[k]]; if (q && k < c.text.length - 1 && /[\s"”]/.test(c.text[k + 1] || '')) { c.n = k + 1; c.pause = q; break; } } paint(c); return; }
       c.hold += dt; if (c.walk) { if (c.hold > dwell(c.text) * .62 || (c.hold > .25 && G.input.pressed('skip'))) step(); } else if (c.lines[c.i].auto && c.hold > c.lines[c.i].auto) step();
     },
     reset() { end(); closeChoice(); closeDark?.(); last = ''; },

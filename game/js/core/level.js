@@ -67,15 +67,65 @@ function disposeLook(...roots) {
 export const RUN = {
   index: -1, stage: 0, def: null, busy: false,
   async load(i, stage = 0) {
-    RUN.busy = true; await G.ui.fade(true, G.test ? 0 : 0.6); RUN.unload(); const meta = LEVELS[i], wish = G.pipeline.wish; if (wish != null && G.progress.settings.quality == null && wish < G.quality) G.pipeline.setQuality(wish); G.pipeline.wish = null; RUN.index = i; G.mode = 'cutscene'; G.ui.loading(meta, 0.05);
-    keepMaterials(MATERIALS[meta.id] || []); const mats = preloadMaterials(MATERIALS[meta.id] || []); const def = (await meta.load()).default; RUN.def = G.level = def; def.meta = meta; G.sky.set(def.sky || {}); G.terrain = null;
-    const L = G.L = new LevelCtx(def); await frame(); if (def.terrain) { const { createTerrain } = await import('../world/terrain.js'); G.terrain = createTerrain(def.terrain); L.group.add(G.terrain.group); } G.ui.loading(meta, 0.5); await frame();
-    { const { preloadLevel } = await import('../chars/human.js'); await preloadLevel(meta.id, k => G.ui.loading(meta, 0.5 + 0.3 * k)); } await mats; await def.build(L); G.ui.loading(meta, 0.9); await materialsIdle(); await frame(); sweepTextures(G.scene); if (!G.test) { await G.pipeline.warm(); ahead(i); } G.ui.loading(null); L.score.start = G.time; emit('level-loaded', meta); RUN.startStage(typeof stage === 'string' ? def.stages.findIndex(s => s.id === stage) : stage); RUN.busy = false;
+    if (RUN.busy) return;
+    RUN.busy = true;
+    const meta = LEVELS[i];
+    let scans = 0, people = 0, land = 0, loading = true;
+    const report = () => {
+      if (loading) G.ui.loading(meta, .05 + .25 * scans + .3 * people + .2 * land);
+    };
+    try {
+      if (!meta) throw new RangeError('Unknown chapter');
+      // Direct links run before the game clock starts. The title has already faded out.
+      if (!G.ui.faded) await G.ui.fade(true, G.test || !G.ready ? 0 : .6, true);
+      RUN.unload();
+      const wish = G.pipeline.wish;
+      if (wish != null && G.progress.settings.quality == null && wish < G.quality) G.pipeline.setQuality(wish);
+      G.pipeline.wish = null; RUN.index = i; G.mode = 'cutscene'; G.input.clear();
+      report();
+      const ids = MATERIALS[meta.id] || [];
+      keepMaterials(ids);
+      // Characters and textures don't need a completed terrain. Let all three start together.
+      const prepareWorld = async () => {
+        const def = (await meta.load()).default;
+        RUN.def = G.level = def; def.meta = meta; G.sky.set(def.sky || {}); G.terrain = null;
+        const L = G.L = new LevelCtx(def);
+        await frame();
+        if (def.terrain) {
+          const { createTerrain } = await import('../world/terrain.js');
+          G.terrain = createTerrain(def.terrain); L.group.add(G.terrain.group);
+        }
+        land = 1; report(); return L;
+      };
+      const prepared = await Promise.allSettled([
+        prepareWorld(),
+        preloadMaterials(ids, k => { scans = k; report(); }),
+        import('../chars/human.js').then(m => m.preloadLevel(meta.id, k => { people = k; report(); }))
+      ]);
+      // Don't leave an in-flight terrain builder mutating a retry or the title after a failed fetch.
+      const failed = prepared.find(result => result.status === 'rejected');
+      if (failed) throw failed.reason;
+      const L = prepared[0].value;
+      await frame(); await RUN.def.build(L); G.ui.loading(meta, .9);
+      await materialsIdle(); await frame(); sweepTextures(G.scene);
+      if (!G.test) { G.ui.loading(meta, .95); await frame(); await G.pipeline.warm(); ahead(i); }
+      G.ui.loading(meta, 1); G.ui.loading(null); L.score.start = G.time; emit('level-loaded', meta);
+      const index = typeof stage === 'string' ? RUN.def.stages.findIndex(s => s.id === stage) : stage;
+      RUN.startStage(RUN.def.stages[index] ? index : 0);
+    } catch (error) {
+      G.ui.loading(null);
+      if (G.test) throw error;
+      loadFailure(error, i, stage);
+    } finally {
+      loading = false; RUN.busy = false;
+    }
   },
   async startStage(s) {
     const L = G.L, def = RUN.def; L.teardownStage(); await Promise.resolve(); const tk = L.token; let fresh = true; G.input.clear();
     try { for (RUN.stage = s; RUN.stage < def.stages.length; RUN.stage++) { const st = def.stages[RUN.stage]; G.progress.checkpoint(RUN.index, RUN.stage); emit('stage', st.id); await st.enter?.(L, { fresh }); if (fresh) sweepTextures(G.scene); if (!G.player) console.error('stage did not create a player', st.id); if (fresh) { G.player?.resetCamera?.(); G.ui.fade(false, 0.8); } fresh = false; if (G.mode === 'cutscene' && !G.director.active) G.mode = 'play'; await st.run(L); if (tk !== L.token) throw CANCEL; } }
-    catch (e) { if (e === CANCEL || tk !== L.token) return; console.error('stage error', def.stages[RUN.stage]?.id, e); G.lastError = String(e.stack || e); return; }
+    catch (e) { if (e === CANCEL || tk !== L.token) return; if (!G.test) loadFailure(e, RUN.index, RUN.stage);
+      else { console.error('stage error', def.stages[RUN.stage]?.id, e); G.lastError = String(e.stack || e); }
+      return; }
     RUN.complete();
   },
   async complete() {
@@ -84,8 +134,16 @@ export const RUN = {
   },
   async fail(reason, quote) { G.timeScale = 0.35; setTimeout(() => { G.timeScale = 1; }, 900); G.mode = 'menu'; G.input.unlockPointer(); const r = await G.ui.gameOver({ reason, quote }); if (r === 'quit') return RUN.toTitle(); await G.ui.fade(true, G.test ? 0 : 0.5); RUN.startStage(RUN.stage); },
   unload() { const L = G.L; if (!L) return; L.teardownStage(); disposeLook(L.group, L.dyn); disposeTree(L.group); G.scene.remove(L.group, L.dyn); G.terrain?.dispose?.(); G.terrain = null; G.world.clear(); G.flora.clear(); G.L = null; G.level = null; },
-  async toTitle() { await G.ui.fade(true, G.test ? 0 : 0.6); RUN.unload(); G.mode = 'title'; await G.ui.title(); },
+  async toTitle() { if (!G.ui.faded) await G.ui.fade(true, G.test ? 0 : 0.6, true); RUN.unload(); G.mode = 'title'; await G.ui.title(); },
 };
+function loadFailure(error, i, stage) {
+  console.error('chapter', error); G.lastError = String(error?.stack || error);
+  G.mode = 'menu'; G.ui.fade(true, 0); RUN.unload();
+  G.ui.loadFailed().then(choice => {
+    if (choice === 0 && LEVELS[i]) return RUN.load(i, stage);
+    return RUN.toTitle();
+  });
+}
 const frame = () => G.test ? Promise.resolve() : new Promise(r => requestAnimationFrame(() => r()));
 // ---- the next chapter comes down the line while this one is played: one file at a time, quietly, into the browser's own cache
 let aheadOf = -1;
