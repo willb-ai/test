@@ -3,6 +3,7 @@
 //   createPlazaCrowd() returns the same thing behind the small interface levels/cajamarca_crowd.js defines (stand, lane, panic, closeUp, recoil, press, breach, show).
 // Files: plaza_sim_core.js (the simulation, deterministic, no THREE) | plaza_sim_fx.js (figures through chars/crowd.js, dust, debris, worn ground) | this (API, hooks, demo).
 import * as THREE from 'three';
+import { lordLitter } from '../world/lord_litter.js';
 import { G, emit, clamp } from '../core/ctx.js';
 import { createCore, ST, ROLE, PLAZA, BREACH, plazaHalf, passable } from './plaza_sim_core.js';
 import { createFigures, createDust, createDebris, createWear, FIGURES } from './plaza_sim_fx.js';
@@ -33,12 +34,42 @@ export function createPlazaSim(o = {}) {
   let core = null; core = createCore({ n, seed: o.seed, solid, litterSlots: slots, carry: o.carry, lethality: o.lethality, strainMin: o.strainMin, strainLimit: o.autoBreach === false ? 1e9 : o.strainLimit, breachDelay: o.breachDelay, bearerGrit: o.bearerGrit, enterFiles: o.enterFiles, minCarriers: o.minCarriers, smallSlots, doors: o.doors, patience: o.patience, emit: (t, d) => onCore(t, d) });
   const fig = createFigures(core, T, { kinds: o.kinds, floor: F }), dust = o.dust === false ? null : createDust(core, T, {}), debris = o.debris === false ? null : createDebris(core, T, { floor: F, shadows: o.debrisShadows }), wear = o.wear === false ? null : createWear(core, T, { floor: F });
   // the lords' litters (small, ours) and the Inca's (yours, or none)
-  const drive = lit && o.driveLitter !== false, lift = o.litterLift ?? 0, small = []; if (o.lordLitters !== false) import('../world/inca.js').then(I => { for (let k = 1; k < 3; k++) { const m = I.litter({ grand: false }); m.position.y = PARK; G.scene.add(m); small[k] = m; } }).catch(() => { });
-  const PARK = -9000; let tip = 0;
+  const drive = lit && o.driveLitter !== false, lift = o.litterLift ?? 0, small = [], lords = [];
+  const PARK = -9000, seat = new THREE.Vector3(); let tip = 0;
+  if (o.lordLitters !== false) for (const k of [1, 2]) {
+    const m = small[k] = lordLitter(k); m.position.y = PARK; G.scene.add(m);
+    lords[k] = G.crowd.add({ kind: 'inca_noble', anim: 'sit', livery: k === 1 ? 'court' : 'court_dark',
+      weapon: 'none', crown: 0, spools: 1, seed: 1532 + k, ground: F, positions: [{ x: 0, y: PARK, z: 0 }] });
+  }
+  function showLords(on) {
+    small.forEach((m, k) => { m.visible = on; lords[k].setVisible(on); });
+  }
   function placeLitters(dt) {
-    for (let k = 0; k < core.litters.length; k++) { const L = core.litters[k], m = k ? small[k] : drive ? lit : null; if (!m) continue; if (L.x > 300) { if (k) m.position.y = PARK; continue; } if (k) { const c = G.camera.position; m.getObjectByName('litter-lod')?.userData && (m.getObjectByName('litter-lod').userData.force = Math.hypot(m.position.x - c.x, m.position.z - c.z) * Math.tan(G.camera.fov * Math.PI / 360) > 20 ? 2 : 1); } const w = toW(L.x, L.z); let roll = L.roll * .25, drop = L.sag * (k ? 1.25 : .5);
-      if (!k && L.down) { tip = Math.min(1, tip + dt / 2.6); const e = tip * tip * (3 - 2 * tip); roll = -.98 * e; drop = -.56 * e + L.sag * .5 * (1 - e); } else if (k && L.down) roll = .5 * L.sag;
-      if (!k) roll += sim.lean * (1 - tip); m.position.set(w.x, w.y + (k ? .40 : lift) - drop, w.z); m.rotation.set(0, L.yaw + T.ry, roll, 'YXZ'); }
+    for (let k = 0; k < core.litters.length; k++) {
+      const L = core.litters[k], m = k ? small[k] : drive ? lit : null;
+      if (!m) continue;
+      if (L.x > 300) {
+        if (k) { m.position.y = PARK; lords[k].set(0, { y: PARK }); }
+        continue;
+      }
+      const w = toW(L.x, L.z);
+      let roll = L.roll * .25, drop = L.sag * .5;
+      if (k) {
+        // The downhill pole settles on the paving as its last bearers give way.
+        if (L.down) roll = (k === 1 ? .46 : -.36) * L.sag;
+        const floor = .065 + .72 * Math.abs(Math.sin(roll));
+        m.position.set(w.x, w.y + 1.42 + (floor - 1.42) * L.sag, w.z);
+        m.rotation.set(0, L.yaw + T.ry, roll, 'YXZ');
+        // As the men let go, each passenger spills off the low side of his own litter.
+        const slip = L.down ? THREE.MathUtils.smoothstep(L.sag, .18, .84) : 0;
+        m.localToWorld(seat.set(-Math.sign(roll) * 1.42 * slip, .32, -.13));
+        seat.y = THREE.MathUtils.lerp(seat.y, w.y, slip);
+        lords[k].set(0, { x: seat.x, y: seat.y, z: seat.z, yaw: m.rotation.y, anim: slip > .42 ? 'fall' : 'sit' });
+        continue;
+      }
+      if (L.down) { tip = Math.min(1, tip + dt / 2.6); const e = tip * tip * (3 - 2 * tip); roll = -.98 * e; drop = -.56 * e + L.sag * .5 * (1 - e); }
+      roll += sim.lean * (1 - tip); m.position.set(w.x, w.y + lift - drop, w.z); m.rotation.set(0, L.yaw + T.ry, roll, 'YXZ');
+    }
   }
   function onCore(type, d) {
     if (type === 'signal') { fig.flinch(d.x, d.z); }
@@ -100,8 +131,9 @@ export function createPlazaSim(o = {}) {
     until(type, past = true) { return past && beats[type] != null ? Promise.resolve({ type }) : new Promise(r => { const off = sim.on(type, e => { off(); r(e); }); }); },
     stats() { const k = core.count(), r = G.renderer.info.render; return { n, phase: core.phase, t: +core.t.toFixed(2), simMs: +ms.toFixed(3), simMsMax: +msMax.toFixed(2), writeMs: +msW.toFixed(3), standing: k[ST.STAND], entering: k[ST.ENTER], running: k[ST.PANIC] + k[ST.OUT], fallen: k[ST.FALLEN], down: k[ST.DEAD], helping: k[ST.HELP], atLitter: k[ST.HOLD] + k[ST.TOSLOT], bearers: core.LM.carriers, escaped: core.counts.escaped, inside: core.inside, strain: +core.strain.toFixed(1), load: +core.load.toFixed(1), breached: core.breached, helped: core.counts.helped, crushed: core.counts.crushed, trampled: core.counts.trampled, ridden: core.counts.ridden, debris: debris?.count || 0, calls: r.calls, tris: r.triangles }; },
     hash: () => core.hash(),
-    setVisible(b) { fig.setVisible(b); for (const m of [dust?.mesh, debris?.mesh, wear?.mesh, ...small]) if (m) m.visible = b; return sim; },
-    dispose() { if (dead) return; dead = true; fig.dispose(); dust?.dispose(); debris?.dispose(); wear?.dispose(); for (const m of small) m?.parent?.remove(m); if (G.plaza === sim) G.plaza = null; },
+    showLords,
+    setVisible(b) { fig.setVisible(b); showLords(b); for (const m of [dust?.mesh, debris?.mesh, wear?.mesh]) if (m) m.visible = b; return sim; },
+    dispose() { if (dead) return; dead = true; fig.dispose(); dust?.dispose(); debris?.dispose(); wear?.dispose(); small.forEach((m, k) => { lords[k].remove(); m.removeFromParent(); m.children.forEach(c => c.geometry.dispose()); }); if (G.plaza === sim) G.plaza = null; },
   };
   G.plaza = sim; return sim;
 }
@@ -123,7 +155,7 @@ export function createPlazaCrowd(o = {}) {
     /** the song stops */
     hush() { sim.core.hush(); gaze({ x: 1, z: 0 }); },
     /** draw only some of them: 'front' (all who walk before the litter and those under it), null all */
-    only(w) { const R = sim.ROLE; sim.figures.groups.forEach((g, i) => { const s = sim.core.squads[i]; if (s) g.setVisible(!w || s.role !== R.REAR && s.role !== R.LORD); }); sim.small?.forEach?.(m => { if (m) m.visible = !w; }); },
+    only(w) { const R = sim.ROLE; sim.figures.groups.forEach((g, i) => { const s = sim.core.squads[i]; if (s) g.setVisible(!w || s.role !== R.REAR && s.role !== R.LORD); }); sim.showLords(!w); },
     show(on) { sim.setVisible(on); if (o.litter) o.litter.visible = on; }, setVisible(on) { C.show(on); },
     lane() { return { close() { } }; },                  // the axis is already an open street from the west halls to the litter
     /** the gun. from: {x, z} where it stands */
