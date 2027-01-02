@@ -59,8 +59,18 @@ func run():
 	tap(KEY_E)
 	await advance(12)
 	check(g.mode=="choice","ration")
+	check(g.portrait.actor==island.molina and g.portrait.name=="Alonso de Molina","speaker")
+	var head=island.molina.rig.to_global(island.molina._joint("head"))
+	check(g.cam.is_position_in_frustum(head),"Molina out of view")
+	var frame=g.cam.unproject_position(head)/root.get_visible_rect().size
+	check(frame.x>.12 and frame.x<.88 and frame.y>.08 and frame.y<.6,"Molina behind subtitles")
+	if flag:
+		var staff=island.recovery
+		check(g.hero.carrying and staff.pickup<0.,"incomplete lift")
+		check(staff.grip().distance_to(staff.hand.global_position)<.025,"staff left the palm")
 	tap(KEY_1 if flag else KEY_2)
 	await advance(20)
+	check(not g.portrait.name and not is_instance_valid(g.portrait.bounce),"portrait did not close")
 	await walk(-25,12)
 	await walk(0,11)
 	if spring:
