@@ -30,13 +30,13 @@ func _ready():
 	for side in [-1.,1.]:
 		ridge(Vector2(196.*side,140),1.57,395.,87.,97.,601+int(side))
 		ridge(Vector2(284.*side,178),1.53,475.,146.,134.,811+int(side))
-	ridge(Vector2(0,361),.08,325.,85.,56.,39)
-	ridge(Vector2(0,492),.04,580.,149.,115.,698)
+	ridge(Vector2(0,361),.08,325.,85.,34.,39)
+	ridge(Vector2(0,492),.04,580.,149.,70.,698)
 	# The old rotated 383 m ridge ran through the spawn point. Keep
 	# the entire inner shoulder behind the furthest reachable camera.
 	ridge(Vector2(0,-108),.02,320.,68.,38.,461)
 	ridge(Vector2(34,-252),.12,465.,113.,163.,866)
-	ridge(Vector2(-44,654),-.1,681.,202.,247.,214)
+	ridge(Vector2(-44,654),-.1,681.,202.,132.,214)
 	if not gorge:TAMBO.foothills(self,false)
 
 func road(z: float,shortcut := false) -> float:
@@ -160,12 +160,29 @@ func _host():
 			if gorge:
 				x += 1.8*rand(-1.,1.)
 				z+= 19.+rand(-1.,1.)*4.2
+			if not gorge:
+				# Leave avenues and a winding open valley between households.
+				x+=sin(z*.12+floorf(i/6.)*.8)*2.8
+				z+=sin(x*.085+row*.24)*2.2
+				if row%6==5 or i%8==0 or absf(x-13.*sin(z*.063))<7.:continue
 			if absf(x-10.*sin(z*.083)) < 3.8 or rand(0.,1.)<.14:continue
 			var pos := Vector3(x,ground(x,z),z)
 			tents.append(Transform3D(Basis(Vector3.UP,rand(-.34,.34)),pos+Vector3.UP*.48))
 			lights.append(Transform3D(Basis(),pos+Vector3(1.75,1.85 if gorge else .83,-.76)))
 	if not gorge:
-		var tent := TAMBO.shelters(tents,3.6,2.91)
+		var tent := TAMBO.shelters(tents,3.53,2.63)
+		# Pick out the procession along the high track in the foreground.
+		var pilgrims=preload("res://sea/ranks.gd").new()
+		add_child(pilgrims)
+		for i in 96:
+			var z:=147.+float(i)*1.44
+			var x:float=13.*sin(z*.063)*smoothstep(147.,175.,z)
+			for j in [-1.,1.]:
+				var spot:=Vector3(x+j*1.07+rand(-.3,.3),0.,z+rand(-.23,.23))
+				spot.y=ground(spot.x,spot.z)
+				pilgrims.soldier(spot,PI+rand(-.18,.18),rand(.9,1.06),Color("c98871"))
+				if i%5==0 and j>0.:lights.append(Transform3D(Basis(),spot+Vector3(.31,1.84,0)))
+		pilgrims.finish()
 		batch_mesh(tents,tent,TAMBO.cotton())
 	var flash := QuadMesh.new()
 	flash.size = Vector2(1.92,1.92) if gorge else Vector2(2.4,2.4)

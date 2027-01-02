@@ -12,6 +12,12 @@ var gesture := false
 var eaten := false
 var camp := false
 var warned := false
+var sign
+var pass_lens: Transform3D
+var watch_pan:=0.
+var heard:=false
+var observed:=false
+const GAZE=preload("res://game/witness.gd")
 
 func begin():
 	for key in ["relay","count","maize","believed","pass"]:
@@ -116,26 +122,80 @@ func step(dt: float,use: bool):
 				g.aim(at(0,209.,1.))
 				change(3)
 		3:
-			if timer>1. and not g.words:
+			if timer>.34 and not g.words:
 				line("Pizarro","All those white roofs. I thought it was snow.")
 				change(4)
-			if p.z>132.: _stay()
+			if p.z>128.: _stay()
 		4:
-			if offer(p,"Watch the valley until dark",use) or p.z>132.: _stay()
-		5:
-			var t := minf(timer/4.25,1.)
-			WATCH.between(g.sky,"day","night",t)
-			ground_source.watch.set_shader_parameter("ignition",maxf(0.,t*1.7-.55))
-			if t>=1.:
-				g.locked=false
-				line("Pizarro","Close up the line. Three abreast. Walk the horses.")
-				change(6)
+			if p.z>128. or timer>5. or use: _stay()
+		5:_vigil(dt)
 		6:
 			if p.z>138. or offer(p,"Lead the column down",use): g.complete()
 
 func _stay():
 	g.locked=true
+	g.custom_camera=true
+	g.player.velocity=Vector3.ZERO
 	g.hero.play("watch")
-	g.aim(at(0,209.,2.))
+	g.hero.rotation.y=0.
+	g.focus_time=0.
+	g.note_time=0.
+	g.queue.clear()
+	if g.by!="Pizarro":
+		g.words=""
+		line("Pizarro","All those white roofs. I thought it was snow.")
 	g.music("silence")
+	g.score.mix("air","wind",-19.)
+	pass_lens=g.cam.transform
+	sign=GAZE.new()
+	sign.glimpse=true
+	add_child(sign)
+	sign.position=Vector3(-59.,77.,339.)
+	sign.look_at(g.cam.position,Vector3.UP,true)
+	sign.scale=Vector3.ONE*3.23
 	change(5)
+
+func _vigil(dt:float):
+	# First the white field, then the moving shadow over the pass. The
+	# near row lights first. Watchfires carry the eye up the valley.
+	var day:=smoothstep(.35,4.8,timer)
+	var night:=smoothstep(4.8,10.6,timer)
+	if timer<4.8:
+		WATCH.between(g.sky,"day","gold",day)
+	else:
+		WATCH.between(g.sky,"gold","night",night)
+	g.sky.current="day" if timer<2.6 else ("gold" if timer<8.8 else "night")
+	ground_source.watch.set_shader_parameter("ignition",smoothstep(5.9,11.9,timer))
+	var pan:=float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
+	watch_pan=clampf(watch_pan+pan*dt*.48,-.48,.48)
+	var sweep:=smoothstep(0.,10.6,timer)
+	var from:Vector3=g.player.position
+	var eye:=from+Vector3(2.7-8.4*sweep,2.67+4.7*sweep,-7.8+4.8*sweep)
+	var low:=smoothstep(4.7,10.4,timer)
+	var target:=Vector3(-13.-24.*day+42.*low,32.+14.*day-32.*low,258.)
+	var frame:=Transform3D(Basis(),eye).looking_at(target)
+	frame.basis=frame.basis.rotated(Vector3.UP,watch_pan)
+	var exit_frame:=Transform3D(Basis(),from+Vector3.UP*1.48)
+	var direction:=Vector3(sin(watch_pan)*cos(.27),-sin(.27),cos(watch_pan)*cos(.27))
+	exit_frame.origin+=-direction*g.follow_dist+direction.cross(Vector3.UP)*.48
+	exit_frame=exit_frame.looking_at(exit_frame.origin+direction)
+	g.cam.transform=pass_lens.interpolate_with(frame,smoothstep(0.,2.15,timer)).interpolate_with(exit_frame,smoothstep(9.7,11.9,timer))
+	g.cam.fov=55.-12.*sin(PI*sweep)
+	sign.reveal=smoothstep(2.4,4.8,timer)*(1.-smoothstep(5.6,8.2,timer))
+	if timer>2.68 and not heard:
+		heard=true
+		g.score.effect("rift",-10.)
+	if timer>10.5 and not observed:
+		observed=true
+		g.music("lament")
+		line("Soto","They’ve lit another hundred fires beyond the river.")
+	if timer>11.9:
+		sign.queue_free()
+		g.yaw=watch_pan
+		g.pitch=.27
+		g.cam.fov=55.
+		g.locked=false
+		g.custom_camera=false
+		g.smooth_y=from.y
+		g.hero.motion(0.)
+		change(6)
