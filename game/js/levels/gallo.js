@@ -86,12 +86,12 @@ function seat(L, ids) {
   let n = 0.7; L.tick(dt => { n -= dt; if (n > 0) return; const v = new V3(); for (const id of ids) { const a = L.actor(id), h = a?.human?.bones?.hips; if (!h) continue; h.getWorldPosition(v); const g = gy(v.x, v.z), d = clamp(v.y - g - 0.06, 0.24, 0.62); const m = L.addDyn(B.stump(d), v.x - Math.sin(a.yaw) * 0.06, g, v.z - Math.cos(a.yaw) * 0.06, a.yaw); m.scale.x = 0.9 + (a.pos.x * 7 % 1 + 1) % 1 * 0.3; } return false; });
 }
 let hungerT = 0;
-function mutter(L, kind = 'hunger', ids = ['sleeper', 'tender', 'fire3', 'sick3']) { const list = S.barks[kind]; let i = 0; hungerT = 14; L.tick(dt => { hungerT -= dt; if (hungerT > 0 || G.mode !== 'play' || G.ui.busy) return; const p = G.player; for (const id of ids) { const a = L.actor(id); if (a && Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 7) { bark(a, list[i++ % list.length], 4.5); hungerT = 34; break; } } }); }
+function mutter(L, kind = 'hunger', ids = ['sleeper', 'tender', 'fire3', 'sick3']) { const list = S.barks[kind]; let i = 0; hungerT = 14; L.tick(dt => { hungerT -= dt; if (L.state.memory || hungerT > 0 || G.mode !== 'play' || G.ui.busy) return; const p = G.player; for (const id of ids) { const a = L.actor(id); if (a && Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 7) { bark(a, list[i++ % list.length], 4.5); hungerT = 34; break; } } }); }
 
 // ---------------------------------------------------------------- the raft remembered (optional; begun by sitting with Ruiz)
 function buildRaft(L) {
-  // deck of canes at 0.86, open from the hut door (z -1.6) to its forward edge (z 3.1); the bare logs run on to the bow
-  const g = new THREE.Group(); g.add(P.balsa_raft({ sail: true })); const Y = 0.86, put = (o, x, z, ry = 0, y = Y) => { o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+  // Leave the stern open for the player camera. Deck of canes at 0.86, from the scales (z -1.6) to its forward edge (z 3.1); the bare logs run on to the bow
+  const g = new THREE.Group(); g.add(P.balsa_raft({ sail: true, hut: false, cargo: false })); const Y = 0.86, put = (o, x, z, ry = 0, y = Y) => { o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
   const cloth = put(B.bale('#c8202c'), -1.25, 2.1, 0.2); put(B.bale('#1f5fae', 0.7), -1.45, 1.35, -0.3); put(B.bale('#e0a81e', 0.74), -1.3, 1.75, 1.2, Y + 0.36); put(B.bale('#7a1f6a', 0.66), 1.45, 0.1, 1.5);
   const heap = put(B.shellHeap(30, 0.46), 0.35, 2.45), lid = put(B.bale('#d8cdb0', 0.98), 0.35, 2.45, 0.3, Y + 0.3); lid.scale.set(1, 0.35, 1.9);
   put(B.shellHeap(22, 0.4), 1.25, 2.75, 1); put(B.shellHeap(24, 0.42), -0.55, 2.8, 2); put(B.shellHeap(20, 0.38), 0.2, 4.1, 2, 0.5); put(B.shellHeap(20, 0.38), -0.9, 4.6, 0.5, 0.5); put(P.basket({ fill: 'cotton' }), 1.6, 1.2);
@@ -101,24 +101,50 @@ function buildRaft(L) {
 async function raftMemory(L) {
   const p = G.player, raft = L.state.raft, u = raft.userData, home = { x: p.pos.x, z: p.pos.z, yaw: p.yaw }, was = L.state.skyKey || 'camp'; L.state.memory = true; G.ui.setObjective(''); G.ui.marker(null);
   await L.fade(true, 0.5); sky('memory'); G.audio.ambience('sea'); G.audio.music(null, { fade: 0.5 }); raft.visible = true; u.lid.visible = true; u.bal.visible = true; u.lid.position.set(0.35, u.Y + 0.3, 2.45); u.lid.rotation.z = 0;
-  raft.updateWorldMatrix(true, true); const wp = (x, y, z) => raft.localToWorld(new V3(x, y, z)), s = wp(0.2, u.Y, 0.9); p.place(s.x, s.z, raft.rotation.y + PI, s.y); p.setPlatform(raft, { w: 4.2, d: 4.7, z: 0.75, y: u.Y, rail: true }); p.stow?.(true); p.resetCamera(raft.rotation.y + PI, 0.16);
+  raft.updateWorldMatrix(true, true); const wp = (x, y, z) => raft.localToWorld(new V3(x, y, z)), s = wp(0.2, u.Y, 1.15); p.place(s.x, s.z, raft.rotation.y, s.y); p.setPlatform(raft, { w: 4.2, d: 4.7, z: 0.75, y: u.Y, rail: true }); p.stow?.(true); p.resetCamera(raft.rotation.y + 0.24, 0.49);
   // three of the raft's people, who do not leave it, and say nothing to him; and the pilot who took it
   const crew = [[-1.3, 5.3, PI - 0.3, 'tallan', 31], [0.1, 6.1, PI, 'tallan', 32], [1.2, 5.2, PI + 0.4, 'commoner_f', 33]].map(([x, z, ry, cast, seed], i) => { const q = wp(x, 0.52, z), a = L.ensure('raft' + i, { cast, x: q.x, z: q.z, y: q.y, yaw: raft.rotation.y + ry, faction: 'neutral', ...bare, human: { seed } }); a.noGravity = true; a.ghost = true; a.place(q.x, q.z, raft.rotation.y + ry, q.y); return a; });
   let t = 0; const bob = L.tick(dt => { t += dt; raft.position.y = 0.05 * Math.sin(t * 0.9); raft.rotation.z = 0.012 * Math.sin(t * 0.7); raft.rotation.x = 0.01 * Math.sin(t * 0.53 + 1); for (const a of crew) a.anim.lookAt?.(p); });
   await L.fade(false, 1.2);
-  let seen = 0; const look = (x, z, label, fn) => L.interact(wp(x, u.Y + 0.4, z), label, async () => { await fn(); seen++; }, { r: 1.5 });
+  // You can go straight to the scales. The cargo is there for the curious.
+  const deck = [];
+  let examining = false, took = false;
+  const look = (x, z, label, fn) => {
+    const h = L.interact(wp(x, u.Y + 0.4, z), label, async () => {
+      if (examining) return;
+      examining = true;
+      h.remove();
+      await fn();
+      examining = false;
+    }, { r: 1.65, once: false });
+    deck.push(h);
+  };
   look(-1.25, 2.1, 'Turn back the cloth', async () => { p.anim.play('land'); await L.wait(0.5); G.audio.sfx('page'); const c = u.cloth; let k = 0; L.tick(dt => { k = Math.min(1, k + dt * 1.6); c.children.forEach((m, i) => { m.position.x = i * 0.3 * k; m.rotation.y = i * 0.12 * k; }); return k < 1; }); });
-  look(0.35, 2.45, 'Lift the mat', async () => { p.anim.play('land'); await L.wait(0.5); G.audio.sfx('page'); let k = 0; L.tick(dt => { k = Math.min(1, k + dt * 1.5); u.lid.position.y = u.Y + 0.3 + k * 0.1; u.lid.position.x = 0.35 + k * 0.95; u.lid.rotation.z = -k * 0.5; return k < 1; }); await L.wait(0.8); L.unlock('mullu'); });
-  await L.until(() => seen >= 2);
-  let took = false; L.interact(wp(-0.75, u.Y + 0.3, -1.15), 'Take up the balance', async () => { p.anim.play('land'); await L.wait(0.5); took = true; }, { r: 1.6 }); await L.until(() => took);
+  look(0.35, 2.45, 'Lift the mat', async () => { p.anim.play('land'); await L.wait(0.5); G.audio.sfx('page'); let k = 0; L.tick(dt => { k = Math.min(1, k + dt * 1.5); u.lid.position.y = u.Y + 0.3 + k * 0.1; u.lid.position.x = 0.35 + k * 0.95; u.lid.rotation.z = -k * 0.5; return k < 1; }); await L.wait(0.8); L.unlock('mullu');
+    G.progress.choices.gallo_shell = 'mat';
+    bark(p, 'A whole cargo of them.', 3);
+   });
+  look(-0.75, -1.15, 'Take up the balance', async () => {
+    p.anim.play('land');
+    await L.wait(0.5);
+    took = true;
+  });
+  const swing = L.tick(() => { u.bal.userData.beam.rotation.z = 0.1 * Math.sin(t * 2); });
+  bg(async () => {
+    await L.wait(9);
+    if (!took && !examining) bark(L.actor('ruiz'), 'There, beside the chest. See the little pans?', 5);
+  });
+  await L.until(() => took);
+  swing();
+  deck.forEach(h => h.remove());
   // he holds it up: two pans the size of thumbnails, against all that sea
   const hand = new V3(); u.bal.visible = false; const b2 = L.addDyn(B.balance(1.25), 0, 0, 0); const hold = L.tick(() => { p.human.headPos?.(hand); b2.position.set(p.pos.x + Math.sin(p.yaw) * 0.42, (hand.y || p.pos.y + 1.6) - 0.32, p.pos.z + Math.cos(p.yaw) * 0.42); b2.rotation.y = p.yaw + 1.2; b2.userData.beam.rotation.z = 0.12 * Math.sin(G.time * 1.3); });
   p.freeze(true); p.yaw = raft.rotation.y - 0.5; p.human.setExpression?.('closed'); G.audio.sfx('coin'); { const f = new V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), c = p.pos.clone().addScaledVector(f, 1.75).add(new V3(f.z * 0.75, 1.52, -f.x * 0.75)); await L.guard(p.setCameraMode('fixed', { pos: c.toArray(), look: b2, track: 0, fov: 30, cut: true })); } await L.wait(3.2); L.unlock('raft');
-  await L.fade(true, 0.6); hold(); bob(); b2.removeFromParent(); for (const a of crew) a.remove(); p.setPlatform(null); p.freeze(false); p.stow?.(false); raft.visible = false; sky(was); ambience(was); p.place(home.x, home.z, home.yaw); p.setCameraMode('follow', { cut: true }); p.resetCamera(home.yaw); L.state.memory = false; await L.fade(false, 0.8);
+  await L.fade(true, 0.6); hold(); bob(); b2.removeFromParent(); for (const a of crew) a.remove(); p.setPlatform(null); p.freeze(false); p.stow?.(false); raft.visible = false; sky(was); ambience(was); p.place(home.x, home.z, home.yaw); p.setCameraMode('follow', { cut: true }); p.resetCamera(home.yaw); G.audio.music('beach', { fade: 2 }); await L.fade(false, 0.8);
 }
 const ambience = k => { G.audio.ambience(k === 'climb' || k === 'top' ? 'jungle' : k === 'wake' ? 'rain' : 'sea'); };
 /** a stage begun afresh cuts to its light; one walked into from the last finds the light already changing */
-const begin = (L, k, music, fresh = true) => { if (fresh && G.mode === 'menu') G.mode = 'cutscene'; /* a retry after a death arrives in 'menu': the runner only turns 'cutscene' back to play */ L.tick(dt => L.state.storm?.update(dt)); if (fresh || auto()) sky(k); else if (L.state.skyKey !== k) bg(() => skyTo(k, k === 'climb' ? 7 : 12)); L.state.skyKey = k; ambience(k); if (music !== undefined) G.audio.music(music, { fade: 3 }); };
+const begin = (L, k, music, fresh = true) => { if (fresh && G.mode === 'menu') G.mode = 'cutscene'; /* a retry after a death arrives in 'menu': the runner only turns 'cutscene' back to play */ if (fresh) L.tick(dt => L.state.storm?.update(dt)); if (fresh || auto()) sky(k); else if (L.state.skyKey !== k) bg(() => skyTo(k, k === 'climb' ? 7 : 12)); L.state.skyKey = k; ambience(k); if (music !== undefined) G.audio.music(music, { fade: 3 }); };
 
 // ---------------------------------------------------------------- the ship, the boats, the men who go
 function fleet(L, { far = false, rowers = false } = {}) {
@@ -147,75 +173,151 @@ export default {
       enter(L, { fresh }) { begin(L, 'wake', null, fresh); const [x, d] = SPOT.wake; if (fresh) { createPlayer({ cast: 'pizarro_1527', x, z: Z(x, d), yaw: -2.4 }); life(L); } camp(L); },
       async run(L) {
         const p = G.player, [x, d] = SPOT.wake, z = Z(x, d); p.stow?.(true); cloak(p, false); p.anim.play('sleep', { loop: true }); p.act('sleep', 1e6, NOP);
-        const crab = createAnimal('crab'); wander(crab, { x: x + 1.5, z: z - 2.2, r: 1.2 }); crab.root.position.set(x + 1.5, gy(x + 1.5, z - 2.2), z - 2.2);
+        const crab = L.state.wakeCrab = createAnimal('crab'); wander(crab, { x: x + 1.5, z: z - 2.2, r: 1.2 }); crab.root.position.set(x + 1.5, gy(x + 1.5, z - 2.2), z - 2.2);
         const wakeCam = () => p.setCameraMode('fixed', { pos: [x + 2.6, gy(x + 2.6, z - 3.6) + 0.22, z - 3.6], look: [x - 0.4, gy(x, z) + 0.5, z + 0.6], track: 0, fov: 38, cut: true }); wakeCam();
         if (!heardInterlude && !auto()) { heardInterlude = true; await L.guard(G.ui.interlude(INTERLUDES.gallo)); await L.guard(G.ui.chapter(L.def.meta)); L.state.storm.set('evening'); await play_island(L, { land: { x, z, yaw: -2.4 } }); sky('wake'); G.audio.ambience('rain'); p.anim.play('sleep', { loop: true }); p.act('sleep', 1e6, NOP); wakeCam(); }
         G.ui.hint?.('{interact}  Get up', 7);
         if (!auto()) await L.until(() => G.input.pressed('interact') || G.input.pressed('jump') || Math.hypot(G.input.move.x, G.input.move.y) > 0.4); G.ui.hint?.('', 0.01);
         p.anim.play('wake'); p.act('wake', 2.4, NOP); p.setCameraMode('follow', { ease: 3 }); await L.wait(2.4); p.stow?.(false); cloak(p, true);
         const rib = L.actor('ribera'); await L.guard(Promise.race([rib.moveTo(x + 1.8, z + 1.2, { speed: 1.5 }), L.wait(9)])); rib.face(p); await say(L, S.wake);
-        L.objective('Find something to eat', at(14, 4)); rib.moveTo(SPOT.dead[0] + 0.7, Z(SPOT.dead[0], SPOT.dead[1] - 1.6), { speed: 1.2 }).then(() => pose(rib, 'kneel_pray'));
-        await L.until(() => dn(p.pos) < 8.5 && p.pos.x > -12);
+        rib.moveTo(SPOT.dead[0] + 0.7, Z(SPOT.dead[0], SPOT.dead[1] - 1.6), { speed: 1.2 }).then(() => pose(rib, 'kneel_pray'));
       },
     },
     // ============================================================ 2. FORAGE: crabs on the wet sand, shells on the rocks, rain off the leaves
     {
       id: 'forage',
-      enter(L, { fresh }) { begin(L, 'forage', 'beach', fresh); if (fresh) { const q = at(-4, 7); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: 1.6 }); life(L); camp(L); } const q = at(-8, 9); man(L, 'candia', q.x, q.z, 1.5, { move: fresh }); },
+      enter(L, { fresh }) { begin(L, 'forage', 'beach', fresh); if (fresh) { L.state.wakeCrab = null; const q = at(-4, 7); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: 1.6 }); life(L); camp(L); } const q = at(-8, 9); man(L, 'candia', q.x, q.z, 1.5, { move: fresh }); },
       async run(L) {
-        const p = G.player, can = L.actor('candia'), st = { crab: 0, shell: 0, water: 0 }, NEED = { crab: 4, shell: 3, water: 1 }, total = () => Math.min(st.crab, 4) + Math.min(st.shell, 3) + (st.water >= 1 ? 1 : 0);
+        const p = G.player, can = L.actor('candia');
+        const st = L.state.forage = { crab: 0, shell: 0, water: 0 };
         const basket = P.basket({ fill: 'fish' }); basket.scale.setScalar(0.9); can.root.add(basket); basket.position.set(-0.42, 0.78, 0.18); can.follow(p, { dist: 2.6, side: -1.6, speed: 4.2 });
-        const hud = () => G.ui.counter('pot', { label: 'For the pot', value: total(), max: 8 }); hud(); L.objective('Gather food', null, 'Crabs on the wet sand.  Shells on the east rocks.  Rain off the leaves.');
+        L.objective('Find something to eat', at(-7, 4), 'Or see how the men have fared');
+        const harvest = [];
+        let busy = false;
+        function gather(target, label, r, fn) {
+          harvest.push(L.interact(target, label, async () => {
+            if (busy) return;
+            busy = true;
+            try { await fn(); } finally { busy = false; }
+          }, { r, once: false }));
+        }
         // crabs: they feel running feet and go under; walk, and they only sidle
-        const crabs = []; for (let i = 0; i < 8; i++) { const x = -4 + i * 6 + (i % 2) * 2, d = 1.2 + (i * 1.7) % 5, c = createAnimal('crab'); wander(c, { x, z: Z(x, d), r: 4.5 }); c.root.position.set(x, gy(x, Z(x, d)), Z(x, d)); crabs.push({ c, hide: 0 }); }
-        const near = { position: new V3(0, -99, 0) }; let told = false; L.state.crabs = crabs; L.state.forage = st;
-        L.tick(dt => { let b = null, bd = 1.5; const v = Math.hypot(p.vel.x, p.vel.z); for (const k of crabs) { if (k.got) continue; const q = k.c.root.position, d = Math.hypot(q.x - p.pos.x, q.z - p.pos.z); if (k.hide > 0) { k.hide -= dt; if (k.hide <= 0 && d > 3) { k.c.root.visible = true; G.fx.burst('sand', q, { n: 4 }); } else if (k.hide <= 0) k.hide = 0.5; continue; } if (v > 5.2 && d < 4.2) { k.hide = 5; k.c.root.visible = false; G.fx.burst('sand', q, { n: 9 }); G.audio.sfx('step_sand', { pos: q, rate: 1.6 }); if (!told) { told = true; G.ui.hint?.('They feel running feet.', 5); } continue; } if (d < bd) { bd = d; b = k; } } near.k = b; if (b) near.position.copy(b.c.root.position); else near.position.set(0, -99, 0); });
-        L.interact(near, 'Catch', async () => { const k = near.k; if (!k || k.got) return; k.got = true; await act(L, 'land', 0.45); k.c.root.visible = false; k.c.dead = true; G.fx.burst('sand', k.c.root.position, { n: 6 }); G.audio.sfx('splash', { vol: 0.4, rate: 1.5 }); st.crab++; hud(); if (st.crab === 2) bg(async () => { await L.wait(0.6); await say(L, S.candia_crabs); }); if (st.crab === NEED.crab && st.shell < NEED.shell) bg(async () => { await L.wait(1.2); bark(p, S.barks.pizarro[2], 4); G.ui.marker(at(51, 3)); }); }, { r: 1.5, once: false });
+        const crabs = [];
+        if (L.state.wakeCrab && !L.state.wakeCrab.dead) crabs.push({ c: L.state.wakeCrab, hide: 0 });
+        for (let i = -2; i < 8; i++) { const x = -4 + i * 6 + (i % 2) * 2, d = 1.2 + Math.abs(i * 1.7) % 5, c = createAnimal('crab'); wander(c, { x, z: Z(x, d), r: 4.5 }); c.root.position.set(x, gy(x, Z(x, d)), Z(x, d)); crabs.push({ c, hide: 0 }); }
+        const near = { position: new V3(0, -99, 0) }; let told = false; L.state.crabs = crabs;
+        const hide = L.tick(dt => { let b = null, bd = 1.65; const v = Math.hypot(p.vel.x, p.vel.z); for (const k of crabs) { if (k.got) continue; const q = k.c.root.position, d = Math.hypot(q.x - p.pos.x, q.z - p.pos.z); if (k.hide > 0) { k.hide -= dt; if (k.hide <= 0 && d > 3) { k.c.root.visible = true; G.fx.burst('sand', q, { n: 4 }); } else if (k.hide <= 0) k.hide = 0.5; continue; } if (v > 5.2 && d < 4.2) { k.hide = 5; k.c.root.visible = false; G.fx.burst('sand', q, { n: 9 }); G.audio.sfx('step_sand', { pos: q, rate: 1.6 }); if (!told) { told = true; G.ui.hint?.('They feel running feet.', 5); } continue; } if (d < bd) { bd = d; b = k; } } near.k = b; if (b) near.position.copy(b.c.root.position); else near.position.set(0, -99, 0); });
+        gather(near, 'Catch', 1.65, async () => { const k = near.k; if (!k || k.got) return; k.got = true; await act(L, 'land', 0.45); k.c.root.visible = false; k.c.dead = true; G.fx.burst('sand', k.c.root.position, { n: 6 }); G.audio.sfx('splash', { vol: 0.4, rate: 1.5 }); st.crab++; });
         // shellfish: a knife between shell and rock
-        for (const [x, d] of SPOT.shellRocks) { const zz = Z(x, d), y = Math.max(gy(x, zz), 0.1), m = B.shellClump(10); const rock = G.flora.place('rock', x, zz - 0.5, { scale: 0.9, collide: false }); void rock; L.addDyn(m, x, y + 0.06, zz); L.interact(m, 'Pry loose', async () => { await act(L, 'land', 0.8); G.audio.sfx('stone_hit', { vol: 0.5 }); G.fx.burst('stone', m.position, { n: 5 }); m.removeFromParent(); st.shell++; hud(); }, { r: 1.7 }); }
+        for (const [x, d] of SPOT.shellRocks) { const zz = Z(x, d), y = Math.max(gy(x, zz), 0.1), m = B.shellClump(10); const rock = G.flora.place('rock', x, zz - 0.5, { scale: 0.9, collide: false }); void rock; L.addDyn(m, x, y + 0.06, zz); gather(m, 'Pry loose', 1.7, async () => { await act(L, 'land', 0.8); G.audio.sfx('stone_hit', { vol: 0.5 }); G.fx.burst('stone', m.position, { n: 5 }); m.removeFromParent(); st.shell++; }); }
         // rainwater: stand where the leaf lets go of it
-        const dp = L.state.drip; let wet = 0, sp = 0; L.tick(dt => { sp -= dt; if (sp < 0) { sp = 0.22; G.fx.burst('splash', { x: dp.x, y: gy(dp.x, dp.z) + 0.05, z: dp.z }, { n: 2 }); } if (st.water >= 1) return; if (Math.hypot(p.pos.x - dp.x, p.pos.z - dp.z) < 1.0) { wet += dt; G.ui.prompt?.('Filling the skin'); if (wet > 0.2 && sp === 0.22) G.audio.sfx('splash', { vol: 0.25, rate: 1.8 }); if (wet >= 3) { st.water = 1; hud(); G.audio.sfx('heal', { vol: 0.5 }); } } });
-        bg(async () => { await L.until(() => st.crab >= NEED.crab && st.shell >= NEED.shell && st.water < 1); await L.wait(1.5); G.ui.marker({ x: dp.x, y: gy(dp.x, dp.z), z: dp.z }); });
-        await L.until(() => st.crab >= NEED.crab && st.shell >= NEED.shell && st.water >= 1);
-        G.ui.counter('pot', null); G.ui.marker(null); G.ui.setObjective(''); await L.wait(0.8);
+        const dp = L.state.drip;
+        gather(dp, 'Fill the skin', 2, async () => {
+          await act(L, 'land', 1);
+          G.audio.sfx('splash', { vol: 0.5 });
+          st.water++;
+        });
+
+        // The men have been foraging since before he woke. A catch or a visit
+        // to either end of camp brings Candía over with the last of it.
+        const visiting = () => ['ruiz', 'sick1', 'sick2', 'sick3', 'molina', 'sailor'].some(id => {
+          const q = L.actor(id).pos;
+          return Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 5;
+        });
+        await L.until(() => !busy && (st.crab || st.shell || st.water || visiting()));
+        harvest.forEach(h => h.remove());
+        hide();
+        for (const k of crabs) if (!k.got) k.c.root.visible = true;
+        L.objective('');
+        await L.guard(Promise.race([L.until(() => can.pos.distanceTo(p.pos) < 4), L.wait(5)]));
+        if (st.crab) await say(L, S.candia_crabs);
         const pick = await L.choice(S.choices.gallo_crab); L.state.crab = pick;
         if (pick === 'self') { await act(L, 'eat', 2.2); await say(L, S.gallo_crab__self); }
-        can.follow(null); can.moveTo(SPOT.shelters[2][0] + 3, Z(SPOT.shelters[2][0], 18.5), { speed: 1.7 }).then(() => basket.removeFromParent());
-        L.objective('See to the sick', at(SPOT.sick[1][0], SPOT.sick[1][1] - 2)); await L.until(() => p.pos.x < -14);
+        await say(L, S.candia_shell);
+        can.stop();
+        // Cross the sand in sight of the player. He can be ignored or overtaken.
+        bg(async () => {
+          const r = L.actor('ruiz').pos;
+          await can.moveTo(r.x - 1.6, r.z - 1.5, { speed: 2.7, timeout: 32 });
+          can.face(p);
+          await L.wait(8);
+          await can.moveTo(SPOT.shelters[2][0] + 3, Z(SPOT.shelters[2][0], 18.5), { speed: 1.7 });
+          basket.removeFromParent();
+        });
       },
     },
     // ============================================================ 3. CAMP: water, a hand, a word. Molina's soup. Ruiz's shell.
     {
       id: 'camp',
-      enter(L, { fresh }) { begin(L, 'camp', 'beach', fresh); if (fresh) { const q = at(-12, 13); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: -1.5 }); life(L); camp(L); } },
+      enter(L, { fresh }) { begin(L, 'camp', 'beach', fresh); if (fresh) { const q = at(-5, 13); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: 1.05 }); life(L); camp(L); } },
       async run(L) {
-        const p = G.player, crabPick = L.state.crab ?? G.progress.choices?.gallo_crab; let done = 0; mutter(L, 'hunger'); L.objective('See to the sick', at(SPOT.sick[1][0], SPOT.sick[1][1] - 2), 'Three men need you');
+        const p = G.player, crabPick = L.state.crab ?? G.progress.choices?.gallo_crab; let helped = false, occupied = false;
+        mutter(L, 'hunger');
+        L.state.memory = false;
+        // Walking dialogue leaves input live. Keep one visit from cutting
+        // another short, and retire unused prompts when the fire falls quiet.
+        const visits = [];
+        function visit(a, label, fn, { r }) {
+          const h = L.interact(a, label, async () => {
+            if (occupied) return;
+            occupied = true;
+            h.remove();
+            try { await fn(); } finally { occupied = false; }
+          }, { r, once: false });
+          visits.push(h);
+        }
         const s1 = L.actor('sick1'), s2 = L.actor('sick2'), s3 = L.actor('sick3'), tender = L.actor('tender'), mol = L.actor('molina');
-        L.interact(s1, 'Give him water', async () => { await act(L, 'land', 0.7); G.audio.sfx('splash', { vol: 0.3, rate: 1.4 }); s1.anim.play('drink'); await L.wait(1.6); pose(s1, 'sleep'); done++; }, { r: 2 });
-        L.interact(s2, 'Look at him', async () => { p.face?.(s2); bark(p, S.barks.pizarro[1], 3.5); await L.wait(0.8); await L.guard(Promise.race([tender.moveTo(s2.pos.x + 0.7, s2.pos.z - 0.5, { speed: 1.4 }), L.wait(4)])); pose(tender, 'kneel_pray', {}); s2.yaw += 0.9; pose(s2, 'wounded'); await L.wait(1.4); done++; }, { r: 2 });
-        L.interact(s3, 'Get him on his feet', async () => { bark(p, S.barks.pizarro[0], 3.5); await L.wait(0.9); s3.anim.play('wake'); await L.wait(2.2); s3.anim.stop?.(0.3); s3.moveTo(SPOT.fire[0] + 2.4, Z(SPOT.fire[0], SPOT.fire[1] - 1.4), { speed: 1.0 }); done++; }, { r: 2 });
+        visit(s1, 'Give him water', async () => { await act(L, 'land', 0.7); G.audio.sfx('splash', { vol: 0.3, rate: 1.4 }); s1.anim.play('drink'); await L.wait(1.6); pose(s1, 'sleep'); helped = true; }, { r: 2 });
+        visit(s2, 'Look at him', async () => { p.face?.(s2); bark(p, S.barks.pizarro[1], 3.5); await L.wait(0.8); await L.guard(Promise.race([tender.moveTo(s2.pos.x + 0.7, s2.pos.z - 0.5, { speed: 1.4 }), L.wait(4)])); pose(tender, 'kneel_pray', {}); s2.yaw += 0.9; pose(s2, 'wounded'); await L.wait(1.4); helped = true; }, { r: 2 });
+        visit(s3, 'Get him on his feet', async () => { bark(p, S.barks.pizarro[0], 3.5); await L.wait(0.9); s3.anim.play('wake'); await L.wait(2.2); s3.anim.stop?.(0.3); s3.moveTo(SPOT.fire[0] + 2.4, Z(SPOT.fire[0], SPOT.fire[1] - 1.4), { speed: 1.0 }); helped = true; }, { r: 2 });
         // optional: Molina and the hide that is trying to become soup
         const pot = L.addDyn(B.helmetPot(), SPOT.molina[0] + 1.4, null, Z(SPOT.molina[0] + 1.4, SPOT.molina[1] - 1.8)); pot.position.y += 0.18; const steam = G.fx.emitter('steam', pot.position.clone().setY(pot.position.y + 0.4), { rate: 5, size: 0.5 });
-        L.interact(mol, 'Sit with Molina', async () => { mol.anim.play('wake'); mol.anim.setStance?.('sit'); await act(L, 'land', 0.5); if (crabPick === 'sick') { await say(L, S.gallo_crab__sick); mol.anim.play('eat'); await L.wait(1.5); } await say(L, S.sick_shelter); }, { r: 2.2 });
+        visit(mol, 'Sit with Molina', async () => { mol.anim.play('wake'); mol.anim.setStance?.('sit'); await act(L, 'land', 0.5); if (crabPick === 'sick') { await say(L, S.gallo_crab__sick); mol.anim.play('eat'); await L.wait(1.5); } await say(L, S.sick_shelter); helped = true; }, { r: 2.2 });
         // optional: Ruiz, a red shell, and what was on the raft
         const ruiz = L.actor('ruiz'), shell = L.addDyn(B.spondylus(0.13), ruiz.pos.x + 0.6, ruiz.pos.y + 0.56, ruiz.pos.z + 0.1), bal = L.addDyn(B.balance(1.1), ruiz.pos.x + 0.95, ruiz.pos.y + 0.5, ruiz.pos.z + 0.1); shell.rotation.z = 0.3;
-        L.interact(ruiz, 'Sit with Ruiz', async () => { ruiz.face(p); await say(L, S.ruiz_shell.slice(0, 2)); await raftMemory(L); await say(L, S.ruiz_shell.slice(2)); L.objective(done >= 3 ? 'Go to the fire under the rocks' : 'See to the sick', done >= 3 ? at(SPOT.fire[0] + 6, SPOT.fire[1]) : at(SPOT.sick[1][0], SPOT.sick[1][1] - 2)); }, { r: 2.4 }); void bal;
-        await L.until(() => done >= 3 && !L.state.memory);
-        // the light goes; somebody down the beach has a tune
-        bg(() => skyTo('fire', auto() ? 0.2 : 40)); G.audio.music('lament', { fade: 6 }); L.objective('Go to the fire under the rocks', at(SPOT.fire[0] + 6, SPOT.fire[1])); steam.rate = 3;
-        await L.until(() => !L.state.memory && p.pos.x < SPOT.fire[0] + 26);
+        const sick = () => L.objective('See to the sick', s3.pos, 'Under the palm shelters');
+        const fire = at(...SPOT.fire);
+        const atFire = () => Math.hypot(p.pos.x - fire.x, p.pos.z - fire.z);
+        L.objective('See to the sick', s3.pos, 'Or ask Ruiz about the shell');
+        visit(ruiz, 'Ask about the shell', async () => {
+          L.state.memory = true;
+          ruiz.face(p);
+          await say(L, S.ruiz_shell.slice(0, 2));
+          await raftMemory(L);
+          await say(L, S.ruiz_shell.slice(2));
+          L.state.memory = false;
+          if (helped) {
+            L.objective('Go to the fire under the rocks', fire);
+            G.audio.music('lament', { fade: 2 });
+            sky('fire');
+          } else {
+            sick();
+            bark(ruiz, 'Molina’s awake. I heard him coughing under the palms.', 5);
+          }
+        }, { r: 3 });
+        // A player who hears the men singing can walk directly to them.
+        await L.until(() => !occupied && (helped || atFire() < 16));
+        const f = { x: fire.x, y: gy(fire.x, fire.z) + 0.15, z: fire.z };
+        L.state.flame = G.fx.fire(f, { size: 1.3, light: true });
+        bg(() => skyTo('fire', auto() ? 0.2 : 40));
+        G.audio.music('lament', { fade: 6 });
+        L.objective('Go to the fire under the rocks', fire);
+        if (atFire() > 16) bark(tender, 'Hear them singing down by the rocks?', 4);
+        steam.rate = 3;
+        await L.until(() => !occupied && atFire() < 10);
+        visits.forEach(h => h.remove());
       },
     },
     // ============================================================ 4. FIRE: a tune stops dead when he walks into the light
     {
       id: 'fire',
-      enter(L, { fresh }) { if (fresh) { begin(L, 'fire', 'lament'); const q = at(SPOT.fire[0] + 24, 13); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: -1.55 }); life(L); camp(L); } else begin(L, 'fire', undefined, false); const f = SPOT.fire, fz = Z(f[0], f[1]); L.state.flame = G.fx.fire({ x: f[0], y: gy(f[0], fz) + 0.15, z: fz }, { size: 1.3, light: true }); },
+      enter(L, { fresh }) { if (fresh) { begin(L, 'fire', 'lament'); const q = at(SPOT.fire[0] + 24, 13); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: -1.55 }); life(L); camp(L); } else { begin(L, 'fire', undefined, false); return; } const f = SPOT.fire, fz = Z(f[0], f[1]); L.state.flame = G.fx.fire({ x: f[0], y: gy(f[0], fz) + 0.15, z: fz }, { size: 1.3, light: true }); },
       async run(L) {
         const p = G.player, f = SPOT.fire, fz = Z(f[0], f[1]), singers = ['sailor', 'sailor_2', 'fire3', 'fire4'].map(id => L.actor(id)); for (const a of singers) pose(a, 'talk_calm');
         L.objective('Go to the fire under the rocks', { x: f[0], y: gy(f[0], fz), z: fz });
         await L.until(() => Math.hypot(p.pos.x - f[0], p.pos.z - fz) < 8.5);
         G.audio.music(null, { fade: 0.15 }); for (const a of singers) { a.anim.stop?.(0.15); a.anim.lookAt?.(p); } G.ui.setObjective(''); G.ui.marker(null); await L.wait(1.6);
-        await L.until(() => Math.hypot(p.pos.x - f[0], p.pos.z - fz) < 6); await say(L, S.fire_hush); await L.wait(1.2);
+        await L.until(() => Math.hypot(p.pos.x - f[0], p.pos.z - fz) < 6); await say(L, S.fire_hush); await L.wait(1.2); await say(L, S.over_the_fire);
         for (const a of singers) a.anim.lookAt?.(null); const ruiz = L.actor('ruiz'); ruiz.anim.setStance?.('relaxed'); ruiz.follow(p, { dist: 3, side: 1.2, speed: 4.4 });
         L.objective('Climb to the lookout', { x: TRAIL[1][0], y: TRAIL[1][2], z: TRAIL[1][1] }, 'Nobody has relieved him since yesterday'); await L.until(() => p.pos.x > f[0] + 30);
       },

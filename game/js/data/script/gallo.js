@@ -14,6 +14,11 @@ export default {
     ['candia', "On Crete my mother would throw these back. She would say, he is not finished yet.", { mood: 'smirk' }],
     ['pizarro', "We will finish him.", { mood: 'neutral' }],
   ],
+  candia_shell: [
+    ['candia', "I had to fish a shell out of the pot for Ruiz.", { mood: 'smirk' }],
+    ['pizarro', "Was there anything in it?", { mood: 'neutral' }],
+    ['candia', "No. He says it's worth more than my gun. Come and see.", { mood: 'neutral' }],
+  ],
   // Sick shelter, a dried cowhide boiling in a helmet. OPTIONAL. PLANT: Molina and the laughing (pays off in puna).
   sick_shelter: [
     ['molina', "Look, it is trying to become soup.", { mood: 'smirk' }],
@@ -21,8 +26,9 @@ export default {
   ],
   // OPTIONAL. Ruiz turns over a red spiny shell and a toy-sized balance. PLANT: what is precious here is not what you think.
   ruiz_shell: [
-    ['ruiz', "You saw what was on that raft. Crowns, mirrors, emeralds. I asked what they were going to buy with it.", { mood: 'neutral' }],
-    ['ruiz', "These. They were paying gold for shells.", { mood: 'smirk' }],
+    ['ruiz', "Careful of the spines.", { mood: 'neutral' }],
+    ['ruiz', "Do you remember the raft I took last year?", { mood: 'smirk' }],
+    ['ruiz', "All that gold. They were going north to buy shells with it.", { mood: 'neutral' }],
     ['pizarro', "And this was to weigh the gold.", { mood: 'closed' }],
     ['ruiz', "So somebody checks. I have thought about that more than about the crowns.", { mood: 'stern' }],
   ],
@@ -31,6 +37,11 @@ export default {
     ['sailor', "It was nothing, Captain. An old song.", { mood: 'fear' }],
     ['pizarro', "I know most of the old ones.", { mood: 'closed' }],
     ['sailor_2', "We had forgotten how it goes.", { mood: 'fear' }],
+  ],
+  over_the_fire: [
+    ['sailor', "Is somebody going up? The boy on the lookout was due down yesterday.", { mood: 'neutral' }],
+    ['pizarro', "I'll go. Which way?", { mood: 'neutral' }],
+    ['sailor', "Back past the shelters. Where the water comes down through the trees.", { mood: 'neutral' }],
   ],
   // Climb to the lookout. NOBODY SPEAKS. The green wall of a continent, lightning far inside it. Five seconds. Then something on the sea.
   lookout_sail: [
@@ -117,7 +128,7 @@ export default {
     ['pizarro', "...el carnicero.", { mood: 'closed' }],
   ],
   choices: {
-    gallo_crab: { id: 'gallo_crab', prompt: "There is one crab over.", options: [
+    gallo_crab: { id: 'gallo_crab', prompt: "One crab left in Candía’s basket.", options: [
       { id: 'sick', text: "Take it to the sick", hint: "Molina has stopped asking." },
       { id: 'lookout', text: "Take it up to the lookout", hint: "He has been alone since yesterday." },
       { id: 'self', text: "Eat it", hint: "You have to be able to stand." } ] },
@@ -144,7 +155,7 @@ export default {
     title: "The Line in the Sand",
     happened: "In 1527 a starving company on the Isla del Gallo was given leave to go home, and almost all of them went. Thirteen stayed; the Crown's contract of 1529 names each of them. Cieza records the soldiers' verse, and the story that it reached Panama hidden in a ball of cotton yarn meant for the governor's wife.",
     disputed: "The line. Xerez, Cieza, Zárate and Pedro Pizarro say nothing of it. Garcilaso, Ruiz Naharro and Montesinos do, two generations and more afterwards. The long wait for rescue took place on a second island, Gorgona. That he kept pigs as a boy is an old story nobody can prove.",
-    invented: "The conversations, the poet's confession, and Pizarro carrying the yarn to the boat himself. Tafur's Caesar. His words at the line follow the sense of the speech printed by Montesinos.",
+    invented: "The conversations, Candía fishing a shell out of the pot, the poet's confession, and Pizarro carrying the yarn to the boat himself. Tafur's Caesar. His words at the line follow the sense of the speech printed by Montesinos.",
     sources: ["docs/research/01, sections 1, 4-6", "Cieza de León, Crónica del Perú III", "Xerez, 1534", "Garcilaso, Historia general del Perú, 1617", "Capitulación de Toledo, 1529"],
     quote: { text: "¡Ah, señor gobernador: miradlo bien por entero, allá va el recogedor y acá queda el carnicero!", by: "Soldiers' verse from Gallo, in Cieza de León" },
   },
