@@ -44,6 +44,18 @@ gesture('row', {L:[.14,1,.35],R:[.14,1,.35],Lf:[-.1,.3,1],Rf:[-.1,.3,1]},(p,t) =
   for (const i of [I.L,I.R]) { p[i+2]=.336+.124*c;p[i+1]=1.07+.095*Math.sin(phase); }
 });
 
+// Both approaches to the beach line. The low hand leads slightly ahead
+// of the knee; at run time the tip stays in the same furrow in the sand.
+for(const [hand,dir] of [['R',-1],['L',1]]){
+  const other=hand==='R'?'L':'R';
+  gesture('furrow'+hand,{
+    s:[.11,dir*.08,-dir*.13],c:[.07,dir*.12,-dir*.06],n:[.19,dir*.18,dir*.065],
+    [hand]:[.375,.899,.179],[hand+'s']:1,[hand+'d']:[.25,-.95,-.2],
+    [hand+'e']:[.76,.17,-.46],[hand+'f']:[-.22,.03,.76],
+    [other]:[.27,.97,.21],[other+'e']:[.75,-.32,-.69],
+  },(p,t,c)=>{p[I[other]+2]+=.169*Math.sin(c.phase*Math.PI*2-dir);});
+}
+
 function pack(body) {
   const bones = body.skeleton.bones;
   const nodes = bones.map(b => {
@@ -138,6 +150,7 @@ const anims=[
   ['block','block',.5],['parry','parry',.48],['thrust','thrust',.82],['drop','death2',1.5],
   ['threshold','die_cross',11.5],['throne','sit_throne',6,0,3.2],['salute','salute',2.4],
   ['jump','jump',.54],['fall','fall',1.1],['land','land',.6],['sword','light1',.72],['hit','hit',.56],
+  ['furrow_r','furrowR',0,3.6],['furrow_l','furrowL',0,3.6],
 ];
 function bake(data,H) {
   for(const [name,clip,dur,v=0,start=0,stance='relaxed'] of anims){
@@ -157,7 +170,9 @@ function bake(data,H) {
     for(let i=0;i<=count;i++){
       tick(i===0?1e-5:dt);
       for(const side of 'LR')for(const finger of ['ix','md','rg','pk']){
-        const amount=side==='R'&&['blade','sword','parry','thrust','block'].includes(name)?1:.25;
+        const grip=side==='R'&&['blade','sword','parry','thrust','block'].includes(name)
+                     || name==='furrow_'+side.toLowerCase();
+        const amount=grip?1:.25;
         for(let j=1;j<4;j++)h.bones[finger+j+side].rotation.z=(side==='L'?-1:1)*amount*(j===2?1.4:.82);
       }
       frames.push(h.skeleton.bones.map(b=>({rotation:b.quaternion.toArray(),translation:b.position.toArray()})));

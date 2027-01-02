@@ -388,13 +388,8 @@ func _detail(parent: Node3D,p: Vector3,sz: Vector3,dye: String) -> MeshInstance3
 	return m
 
 func _sword(socket: Node3D) -> Node3D:
-	var weapon := Node3D.new()
+	var weapon := preload("res://characters/rapier.gd").new()
 	socket.add_child(weapon)
-	_detail(weapon,Vector3.ZERO,Vector3(.027,.028,.21),BEAM)
-	_detail(weapon,Vector3(0,0,.085),Vector3(.235,.035,.022),BRASS)
-	_detail(weapon,Vector3(0,0,-.098),Vector3(.04,.044,.038),BRASS)
-	_detail(weapon,Vector3(0,0,.522),Vector3(.036,.008,.872),"bfccd6")
-	_detail(weapon,Vector3(0,0,.32),Vector3(.013,.012,.452),"8994a1")
 	return weapon
 
 func _solid(p: Vector3,sz: Vector3):

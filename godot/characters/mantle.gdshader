@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled;
 
 uniform sampler2D wool : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D weave : hint_normal, filter_linear_mipmap;
@@ -25,11 +25,17 @@ float rear(vec3 p, vec3 top, vec3 end, float radius) {
 varying float hem;
 void vertex() {
     vec3 p = VERTEX;
+    // Let the heavy outer hem hang below the shoulder even at a run.
+    float weight = smoothstep(.46,1.26,-p.z)*free_fall;
+    float drop = min(.36*weight,max(0.,p.y-.19));
+    p.y -= drop;
+    p.z += .76*drop;
     float fall = (1. - smoothstep(.27,1.32,p.y)) * free_fall;
     float tail = fall * fall;
-    float wave = sin(clock * 3.6 + p.y * 7.5 + p.x * 6.);
-    p.z -= (.045 + air*.16) * fall;
-    p.x += (trail + wave*.017) * tail;
+    float swell = sin(clock*1.74 + p.y*4.1);
+    float wave = .71*sin(clock * 3.6 + p.y * 7.5 + p.x * 6.) + .29*swell;
+    p.z -= (.058 + air*.142) * fall;
+    p.x += (trail + wave*.037 + swell*.063) * tail;
     p.z += (.025 + .052 * air) * wave * tail;
     p.y += (.012 + .033 * air) * sin(clock * 4.2 + p.x * 15.) * tail;
     vec3 l = pelvis + vec3(.09,-.036,0.);
@@ -39,18 +45,22 @@ void vertex() {
     float need = max(0.,p.z-behind);
     p.z -= need * free_fall;
     p.y += need * .24 * free_fall;
-    p.y = max(.017, p.y);
+    if (free_fall < .98 && p.y < .1) {
+        p.z -= max(0.,.1-p.y)*.55;
+    }
+    p.y = max(.017,p.y);
     NORMAL = normalize(NORMAL + vec3(-.12*wave*tail, .07*wave*tail,0.));
     VERTEX = p;
     hem = (1.-smoothstep(.32,.63,p.y))*free_fall;
 }
 void fragment() {
     vec3 original = texture(wool, UV).rgb;
-    vec3 dye = vec3(.39,.018,.012) * (.55 + dot(original,vec3(.45,.4,.15))*1.65);
-    ALBEDO = mix(original, dye, .52) * (1. - .24*hem);
+    vec3 dye = vec3(.36,.019,.015) * (.55 + dot(original,vec3(.45,.4,.15))*1.65);
+    ALBEDO = mix(original, dye, .75) * (1. - .24*hem);
     ROUGHNESS = .86 - .1*hem;
     NORMAL_MAP = texture(weave,UV).rgb;
     NORMAL_MAP_DEPTH = .68;
-    RIM = .17;
-    RIM_TINT = .85;
+
 }
+
+#include "res://characters/gilt.gdshaderinc"

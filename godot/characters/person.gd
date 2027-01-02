@@ -2,7 +2,9 @@ extends Node3D
 ## All performers share a 1.70 metre rig and face local +Z. The actor owns
 ## the world transform; animations stay in place so the ground stays fixed.
 
+const RAPIER = preload("res://characters/rapier.gd")
 const MANTLE = preload("res://characters/mantle.gdshader")
+const PIGMENT = preload("res://characters/pigment.gdshader")
 const ROLES = {
 	"pizarro": ["pizarro", 1.79, "ffffff"],
 	"molina": ["soldier", 1.72, "ffdf9d"],
@@ -34,6 +36,8 @@ var cape: ShaderMaterial
 var height: float
 var current := ""
 var _idle_name := "idle"
+var _line_steel: Node3D
+var _grip: Node3D
 var _velocity := 0.0
 var _air := 0.0
 var _trail := 0.0
@@ -54,40 +58,36 @@ static func _model(id: String) -> Node3D:
 		_models[id] = load("res://characters/%s.glb" % id)
 	return _models[id].instantiate()
 
-static func _fabric(id: String, surface: String, tint: String) -> StandardMaterial3D:
+static func _fabric(id: String, surface: String, tint: String) -> Material:
 	var key := id + surface + tint
 	if _fabrics.has(key):
 		return _fabrics[key]
-	var mat := StandardMaterial3D.new()
-	_fabrics[key] = mat
 	if surface == "reg":
+		var mat := StandardMaterial3D.new()
+		_fabrics[key] = mat
 		mat.vertex_color_use_as_albedo = true
 		mat.metallic = 0.39
 		mat.roughness = 0.38
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return mat
 	if surface == "eyes":
+		var mat := StandardMaterial3D.new()
+		_fabrics[key] = mat
 		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.17
 		return mat
 	var face := surface in ["face", "teeth"]
 	var path := "res://characters/" + id + ("_f_" if face else "_b_")
-	mat.albedo_texture = load(path + "col.webp")
-	mat.albedo_color = Color("fff7f1" if face else tint)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.normal_enabled = true
-	mat.normal_texture = load(path + "nrm.webp")
-	mat.normal_scale = 0.63 if face else 0.84
-	mat.roughness_texture = load(path + "orm.webp")
-	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	mat.metallic_texture = mat.roughness_texture
-	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	mat.metallic = 0.0 if face else (0.24 if id == "sapa" else 0.65)
-	mat.rim_enabled = true
-	mat.rim = 0.12 if face else 0.17
-	mat.rim_tint = 0.78
-	return mat
+	var cloth := ShaderMaterial.new()
+	cloth.shader = PIGMENT
+	cloth.set_shader_parameter("base",load(path+"col.webp"))
+	cloth.set_shader_parameter("detail",load(path+"nrm.webp"))
+	cloth.set_shader_parameter("orm",load(path+"orm.webp"))
+	cloth.set_shader_parameter("dye",Color("fff2df" if face else tint))
+	cloth.set_shader_parameter("skin",1.0 if face else 0.0)
+	cloth.set_shader_parameter("metal",0.0 if face else (0.26 if id == "sapa" else .69))
+	_fabrics[key] = cloth
+	return cloth
 
 func setup(who: String, cloak: bool = false) -> void:
 	role = who
@@ -102,8 +102,9 @@ func setup(who: String, cloak: bool = false) -> void:
 	if not _library:
 		var source := actor if player else _model("pizarro")
 		_library = source.get_node("AnimationPlayer").get_animation_library("")
-		for clip in LOOPS:
-			_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		for clip in LOOPS + ["furrow_l","furrow_r"]:
+			if _library.has_animation(clip):
+				_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		if source != actor:
 			source.free()
 	if not player:
@@ -140,6 +141,8 @@ func setup(who: String, cloak: bool = false) -> void:
 	process_priority = 10
 
 func play(clip: String, blend: float = 0.2) -> void:
+	if _line_steel and not clip.begins_with("furrow_"):
+		_line_steel.hide()
 	if current == clip and player.is_playing():
 		return
 	if not player.has_animation(clip):
@@ -148,7 +151,31 @@ func play(clip: String, blend: float = 0.2) -> void:
 	player.play(_idle_name if clip == "idle" else clip, blend if not current.is_empty() else 0.0)
 	current = clip
 
+func draw_line(side: float, moving: bool):
+	var clip := "furrow_l" if side>0 else "furrow_r"
+	if not _line_steel:
+		_line_steel = RAPIER.new()
+		add_child(_line_steel)
+	_grip = mount("L" if side>0 else "R")
+	_line_steel.visible = true
+	rotation.y = side*PI*.5
+	if current != clip:
+		play(clip,.15 if moving else 0.0)
+		player.advance(.001)
+		_guide_point()
+	player.speed_scale = 1.7/height if moving else 0.
+	_velocity = 3.6 if moving else 0.
+
+func _guide_point():
+	var palm := _grip.global_position
+	var path := global_position + Vector3(0.,-.007,-.60) - palm
+	if path.length_squared() < .01: return
+	var up := Vector3.RIGHT if absf(path.normalized().x)<.88 else Vector3.BACK
+	var orient := Basis.looking_at(path,up,true)
+	_line_steel.global_transform = Transform3D(orient.scaled_local(Vector3(1.,1.,path.length())),palm)
+
 func motion(speed: float, sprint: bool = false) -> void:
+	if _line_steel: _line_steel.hide()
 	_velocity = absf(speed)
 	var clip := "idle"
 	if _velocity > 0.1:
@@ -177,6 +204,7 @@ func speak(duration: float) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if _line_steel and _line_steel.visible: _guide_point()
 	if _robe:
 		var sitting := current in ["sit","throne","row"]
 		var w := move_toward(_robe_weight,1.0 if sitting else 0.0,delta*4.0)
@@ -204,7 +232,7 @@ func _process(delta: float) -> void:
 			_mouth = mouth
 	if cape == null:
 		return
-	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint"] else 0.0
+	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint","furrow_l","furrow_r"] else 0.0
 	_air = lerpf(_air,flow,1.0-exp(-4.3*delta))
 	var turn := wrapf(rotation.y-_last_yaw,-PI,PI) / maxf(delta,.001)
 	_last_yaw = rotation.y
