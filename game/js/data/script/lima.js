@@ -89,6 +89,16 @@ export default {
     ['Velázquez', "Your Lordship may be easy. While I have this in my hand, nobody in this city will dare.", { mood: 'smirk' }],
     ['pizarro', "Then don't put it down.", { mood: 'smirk' }],
   ],
+  // The two reports were written down later. Here they circulate by word of mouth.
+  // Neither man was a witness to the siege. Leave the rider a question.
+  white_horse: [
+    ["The cook's man", "A white horse. The men who held the fortress at Cusco said one came through the gate first.", { mood: 'neutral' }],
+    ['pizarro', "Santiago?", { mood: 'neutral' }],
+    ["The cook's man", "They spoke of the horse, sir.", { mood: 'neutral' }],
+    ['pizarro', "Five years ago now. My cousin Pedro saw the church roof catch. The fire went out of itself. A miracle.", { mood: 'neutral' }],
+    ["The cook's man", "I heard Black men kept it from catching. Up on the thatch, with the arrows coming in.", { mood: 'neutral' }],
+    ["The cook's man", "Did Pedro see them?", { mood: 'neutral' }],
+  ],
   // Leave the player alone in the sala for as long as he wants. Flies. A knife on a plate. The board. Through the window, an empty white square. Then, far off:
   square_cry: [
     ['(from the square)', "¡Viva el Rey! ¡Mueran tiranos!", { mood: 'shout' }],
@@ -239,9 +249,9 @@ export default {
   chronicle: {
     title: "The Cross",
     happened: "On Sunday 26 June 1541, warned by nearly everyone, Francisco Pizarro heard Mass at home. About midday the men of Chile crossed the open square shouting. The door that should have held them was opened. With his half-brother Martín de Alcántara, two pages and a few others he defended an inner doorway, his cuirass half laced, until Juan de Rada pushed one of his own men onto his sword. Wounded in the throat, he called for confession, made a cross, kissed it, and died. Juan de Barbarán and his wife buried him in haste and paid for the candles.",
-    disputed: "The hour, the number of attackers, and the manner of the cross: Pedro Pizarro has him make it with his hand, Zárate on the floor. That he traced it in his own blood is a later embellishment. Whether he knew in time of Almagro's execution. For most of a century the city showed visitors a mummy as his; it was someone else. A skull in a lead box, found in 1977, is now generally accepted.",
-    invented: "The old woman, the chessboard, the child's questions, the line on the floor, the inscription over the door, though its words are those granted with his arms. The conversation in the dark is ours.",
-    sources: ["docs/research/06", "docs/research/04, sections 1, 10", "docs/research/10, section 7", "docs/research/11, section 2", "docs/research/12, section 7", "Cieza de León, Guerra de Chupas", "Zárate, 1555", "Gómara, 1552", "Pedro Pizarro, 1571", "docs/research/14_new_rome"],
+    disputed: "The hour, the number of attackers, and the manner of the cross: Pedro Pizarro has him make it with his hand, Zárate on the floor. That he traced it in his own blood is a later embellishment. Whether he knew in time of Almagro's execution. For most of a century the city showed visitors a mummy as his; it was someone else. A skull in a lead box, found in 1977, is now generally accepted. Of the siege of Cusco in 1536, Pedro Pizarro wrote that he saw the church fire go out of itself. Titu Cusi credited Black men defending the roof under fire. He also recorded a story of a white horse first into the fortress. Later devotion named the rider Santiago.",
+    invented: "The old woman, the chessboard, the exchange with the cook’s man, the child's questions, the line on the floor, the inscription over the door, though its words are those granted with his arms. The conversation in the dark is ours.",
+    sources: ["docs/research/06", "docs/research/05, siege of Cusco", "Titu Cusi Yupanqui, 1570", "docs/research/04, sections 1, 10", "docs/research/10, section 7", "docs/research/11, section 2", "docs/research/12, section 7", "Cieza de León, Guerra de Chupas", "Zárate, 1555", "Gómara, 1552", "Pedro Pizarro, 1571", "docs/research/14_new_rome"],
     quote: { text: "Dios también cansará de sufriros y vendrán otros que os midan como medistes", by: "An Andean noblewoman to fray Domingo de Santo Tomás, in Cieza de León. God will tire of suffering you too, and others will come who will measure you as you measured." },
   },
 };

@@ -16,6 +16,42 @@ function roll(a, dur = 3.4) { let t = 0; const q = new THREE.Quaternion(), ax = 
 /** over the parapet, in no order */
 async function over(L, a, x) { await path(L, a, [[clamp(a.pos.x, -1, 1), -1.2], [x, .2], [x, .9]], { speed: 4.2, max: 6 }); if (a.removed) return; anim(a, 'vault'); a.ghost = true; a.noGravity = true; let t = 0; const y0 = a.pos.y, z0 = a.pos.z; a.control = dt => { t += dt; a.pos.z = z0 + t * 3.2; a.pos.y = Math.max(.05, y0 + 2.6 * t - 9 * t * t); }; await L.wait(1.1); sfx('hit_flesh', { pos: a.pos, vol: .4 }); await L.wait(1); a.remove(); }
 
+// The pieces keep their position from Cajamarca. Push in on the white knight
+// at f3, then come back to the two men beside the table.
+async function putKingBack(L, p) {
+  const { x, z } = A.board, y = F1 + .775, c = L.actor('cook');
+  p.face(A.board);
+  anim(p, 'beckon', { upper: true });
+  await scene(L, () => shot([x + .35, y + .52, z + .44], [x - .08, y + .03, z + .08], 35, { handheld: 0 }), async () => {
+    await L.wait(.5);
+    const king = st().board.king;
+    if (king) {
+      king.visible = true;
+      let t = 0;
+      await L.until(() => {
+        t = Math.min(1, t + G.dt / .38);
+        king.position.y = .19 * (1 - t) ** 2;
+        return t === 1;
+      });
+    }
+    sfx('step_wood', { vol: .5, rate: 1.9 });
+    await L.wait(1.3);
+    shot([x + .05, y + .17, z + .48], [x - .1125, y + .05, z + .1125], 27,
+      { to: [x - .06, y + .13, z + .4], dur: 7, handheld: 0 });
+    await L.say(...S.white_horse.slice(0, 2));
+    c.face(p);
+    p.face(c);
+    two(c, p, { dist: 2.5, side: p.pos.z > c.pos.z ? 1 : -1 });
+    await L.say(...S.white_horse.slice(2, 4));
+    close(c, { dist: 1.28, side: -.58, dur: 9 });
+    await L.say(S.white_horse[4]);
+    await L.wait(.7);
+    await L.say(S.white_horse[5]);
+    await L.wait(.8);
+    c.face(A.board);
+  });
+}
+
 export const noon = [
   // ============================================================ 4. NOON. The sala, the board, the knife on the plate, the white square
   stage('noon', {
@@ -24,7 +60,7 @@ export const noon = [
       const b = await chess(L, A.board.x, F1 + .775, A.board.z, { king: false }); st().board = b; st().put = false;
       N(L, 'velazquez', 'xerez', [2.1, F1, -8.6, -.2], { name: 'Velázquez', weapon: '', offhand: '', human: { hat: 'flatcap', outfit: [['gown', { c: '#22202a' }], ['shirt', { c: '#efe6d2' }], ['hose', { c: '#1c1a20' }], ['shoes', { c: '#1c1410' }]] } }); const rod = new THREE.Mesh(new THREE.CylinderGeometry(.011, .014, 1.1, 8), mat({ color: '#e8dcc0', surf: 'wood', rough: .5 })); hang(L.actor('velazquez'), 'handR', rod, 0, -.06, .1).rotation.x = .2; st().rod = rod;
       N(L, 'chaves', 'molina', [-1.3, F1, -9.3, .6], { name: 'Francisco de Chaves', human: { seed: 7, hat: null }, weapon: '', offhand: '' }); alcantara(L, [3.2, F1, -13.9, -E]); N(L, 'page', 'page', [6.2, F1, -9.6, -E]);
-      [['g1', 'settler', 2.9, -11.7, E], ['g2', 'settler_f', 6.9, -12.6, -E], ['g3', 'settler', -2.6, -13.6, 2], ['g4', 'settler', -3.6, -14.3, .8], ['g5', 'friar', 6.9, -8.3, -E]].forEach(([id, c, x, z, y], i) => N(L, id, c, [x, F1, z, y], { weapon: '', human: { seed: 11 + i } })); cook(L, [7.6, F1, -14.6, -E]);
+      [['g1', 'settler', 2.9, -11.7, E], ['g2', 'settler_f', 6.9, -12.6, -E], ['g3', 'settler', -2.6, -13.6, 2], ['g4', 'settler', -3.6, -14.3, .8], ['g5', 'friar', 6.9, -8.3, -E]].forEach(([id, c, x, z, y], i) => N(L, id, c, [x, F1, z, y], { weapon: '', human: { seed: 11 + i } })); cook(L, [A.board.x - 1, F1, A.board.z - .65, 1], { weapon: '', offhand: '' });
       const K = new THREE.Group(), pl = new THREE.Mesh(new THREE.CylinderGeometry(.15, .1, .02, 28), mat({ color: '#c9c6bd', rough: .25, metal: .8 })), kn = new THREE.Mesh(new THREE.BoxGeometry(.022, .008, .26), mat({ color: '#9a9aa0', rough: .2, metal: 1 })); kn.position.set(.02, .018, .01); kn.rotation.y = .7; K.add(pl, kn); L.addDyn(K, 4.5, F1 + .79, -9.1); st().knife = { x: 4.5, y: F1, z: -9.1, pos: null };
       keep(G.fx.ambient('motes', { amount: .5 })); beam(.5); bounce(1, .8);
     },
@@ -33,11 +69,22 @@ export const noon = [
       await scene(L, () => two(p, v, { dist: 3 }), () => L.say(...S.judge));
       // the room empties toward the food and the shade. He has it to himself
       bg(() => Promise.all([path(L, v, [[.6, -4], [0, -1], [6.8, .2]]), path(L, gs[0], [[1.4, -4], [0, -1], [8.4, .4]]), path(L, gs[1], [[2.2, -5], [.4, -1], [9.8, .2]]), path(L, gs[2], [[-1, -4], [0, -1], [-7.4, .2]]), path(L, gs[3], [[-1.4, -4], [-.4, -1], [-9, .5]]), path(L, gs[4], [[2, -4], [.3, -.6], [-5.4, .6]]), path(L, pg, [[1, -4], [0, 1], [0, 13], [1.6, 20]], { speed: 1.8 }), path(L, ch, [[-3, -11], [-4.4, -4.6]]), path(L, al, [[1.4, -15.2], [.8, -17.4]])]));
-      // what there is to do in an empty room
-      let out = false, t = 0, used = 0; optional(L, { x: A.board.x, y: F1, z: A.board.z }, 'Put the king back', async () => { p.face({ x: A.board.x, z: A.board.z }); anim(p, 'beckon', { upper: true }); await L.wait(.5); if (st().board.king) st().board.king.visible = true; sfx('ui_ok', { vol: .2, rate: .6 }); sfx('step_wood', { vol: .5, rate: 1.9 }); used++; await scene(L, () => shot([A.board.x + .75, F1 + 1.2, A.board.z + .5], [A.board.x, F1 + .8, A.board.z], 30, { to: [A.board.x + .68, F1 + 1.14, A.board.z + .5], dur: 7 }), () => L.wait(4.5)); }, 1.8);
-      optional(L, { x: 4.1, y: F1, z: -9.1 }, 'The knife', async () => { used++; sfx('hit_metal', { vol: .12, rate: 2.2 }); await scene(L, () => shot([4.0, F1 + 1.15, -8.55], [4.5, F1 + .8, -9.1], 28, { to: [4.06, F1 + 1.1, -8.6], dur: 6 }), () => L.wait(3.4)); }, 1.5);
-      const look = x => optional(L, { x, y: F1, z: -3.9 }, 'Look out', async () => { out = true; used++; await scene(L, () => shot([x * .9, F1 + 2.0, -4.3], [x * .2, 3.5, 60], 40, { to: [x * .9, F1 + 2.02, -3.9], dur: 9 }), () => L.wait(5)); }, 1.4); look(-5.9); look(5.9); let fl = 0;
-      await L.until(() => { t += G.dt; if ((fl -= G.dt) < 0) { fl = 5 + L.rng() * 7; sfx('bird', { vol: .12, rate: .9 }); } if (p.pos.z > -3.6 && t > 9) out = true; return out && (used || t > 14) && G.mode === 'play' || t > (G.test ? 9 : 140); });
+      // These small things belong to the quiet room. No countdown runs over
+      // the men's conversation, and no prompt survives the cry in the square.
+      let out = false, t = 0, used = 0, fl = 0;
+      const board = optional(L, A.board, 'Put the king back', async () => { used++; await putKingBack(L, p); }, 1.8);
+      const knife = optional(L, { x: 4.1, y: F1, z: -9.1 }, 'The knife', async () => { used++; sfx('hit_metal', { vol: .12, rate: 2.2 }); await scene(L, () => shot([4.0, F1 + 1.15, -8.55], [4.5, F1 + .8, -9.1], 28, { to: [4.06, F1 + 1.1, -8.6], dur: 6 }), () => L.wait(3.4)); }, 1.5);
+      const look = x => optional(L, { x, y: F1, z: -3.9 }, 'Look out', async () => { out = true; used++; await scene(L, () => shot([x * .9, F1 + 2.0, -4.3], [x * .2, 3.5, 60], 40, { to: [x * .9, F1 + 2.02, -3.9], dur: 9 }), () => L.wait(5)); }, 1.4);
+      const visits = [board, knife, look(-5.9), look(5.9)];
+      await L.until(() => {
+        if (G.mode !== 'play') return false;
+        t += G.dt;
+        if ((fl -= G.dt) < 0) { fl = 5 + L.rng() * 7; sfx('bird', { vol: .12, rate: .9 }); }
+        if (p.pos.z > -3.6 && t > 9) out = true;
+        const done = (out && (used || t > 14)) || t > (G.test ? 9 : 140);
+        if (done) visits.forEach(h => h.remove());
+        return done;
+      });
       await L.wait(1.6);
       // ---- across three hundred paces of open ground
       sfx('shout_m', { vol: .35, rate: .9 }); await L.say(...S.square_cry); await L.wait(1.2);
