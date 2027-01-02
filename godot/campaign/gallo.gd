@@ -382,14 +382,25 @@ func _leave():
 	change(14)
 
 func _depart(dt:float,use:bool):
+	var oars=boat.get_node("Oars")
 	for a in [captain,guide]:
-		var seat:Vector3=boat.position+Vector3(0,.45,.85 if a==captain else -.52)
+		var slot:=0 if a==captain else 1
+		if slot in oars.crew:continue
+		var seat:Vector3=boat.to_global(oars.seat(slot))
+		var side:float=1. if slot==0 else -1.
+		var edge:=seat+Vector3(side*1.16,0,.24)
 		if not a in boarded:
-			if walk(a,seat,2.7,dt,.51):boarded[a]=true
-		if a in boarded:
-			a.position=a.position.move_toward(seat,dt*3.3)
-			a.play("kneel")
-	if boarded.size()==2:
+			if walk(a,edge,2.7,dt,.21):
+				boarded[a]=[a.position,0.]
+				a.motion(1.52)
+			continue
+		boarded[a][1]+=dt
+		var t:=clampf(boarded[a][1]/.91,0.,1.)
+		var origin:Vector3=boarded[a][0]
+		a.position=origin.lerp(seat,smoothstep(.0,1.,t))+Vector3.UP*(.74*sin(PI*t))
+		a.rotation.y=lerp_angle(a.rotation.y,boat.rotation.y,dt*6.)
+		if t>=1.:oars.man(slot,a)
+	if oars.crew.size()==2:
 		boat.position.z-=dt*2.3
 		ship.position.z-=dt*4.
 	for i in range(1,13):

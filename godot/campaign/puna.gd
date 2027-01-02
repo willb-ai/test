@@ -22,7 +22,7 @@ var timer_hint := 0.
 var sail_count := 0.
 
 func begin():
-	g.light("sunset")
+	g.light("day")
 	g.music("shore")
 	g.locked = true
 	g.custom_camera = true
@@ -31,13 +31,25 @@ func begin():
 	add_child(ground_source)
 	sea = PACIFIC.new()
 	sea.manual = true
-	var west := Vector3(-.63,.178,-.76).normalized()
+	var west := Vector3(-.58,.231,-.798).normalized()
 	g.sky.wind = west
 	g.sky.sun.look_at(-west)
 	g.sky.sky_mat.set_shader_parameter("sun",west)
+	g.sky.sky_mat.set_shader_parameter("high",Color("193256"))
+	g.sky.sky_mat.set_shader_parameter("belt",Color("61849c"))
+	g.sky.sky_mat.set_shader_parameter("horizon",Color("bfcdcf"))
+	g.sky.sky_mat.set_shader_parameter("beam",Color("e1f3ff"))
+	g.sky.sky_mat.set_shader_parameter("disc",.046)
+	g.sky.sky_mat.set_shader_parameter("overcast",.59)
+	g.sky.sun.light_color = Color("f6f1dc")
+	g.sky.sun.light_energy = 1.89
+	g.sky.environment.ambient_light_color = Color("91aabf")
+	g.sky.environment.fog_light_color = Color("99b6c9")
+	g.sky.environment.fog_density = .003
+	_light_bank()
 	sea.landing_z = TUMBES.COAST
 	add_child(sea)
-	sea.light(west)
+	sea.light(west,.91)
 	sea.crossing_finished.connect(_land)
 	sea.callout.connect(_call)
 	sea.wave_impact.connect(func(): g.sfx("splash"))
@@ -61,8 +73,8 @@ func _land():
 	g.flags["rig"] = care
 	await g.fade(1.,.43)
 	if not is_inside_tree(): return
-	g.light("dawn")
-	sea.light(g.sky.wind)
+	g.light("mist")
+	sea.light(g.sky.wind,.74)
 	g.music("lament")
 	g.note("Tumbes","The next morning")
 	g.locked = false
@@ -226,3 +238,23 @@ func _voyage(dt: float):
 	if z< -246. and rig==3:
 		rig = 4
 		line("Felipillo","No fishing boats. There should be fifty out here.")
+
+
+func _light_bank():
+	var plane := QuadMesh.new()
+	plane.size = Vector2.ONE
+	for bank in [Vector3(-11.,-188.,.23),Vector3(41.,-318.,.24),Vector3(-57.,-384.,.18)]:
+		var sheet := MeshInstance3D.new()
+		sheet.mesh = plane
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var haze := ShaderMaterial.new()
+		haze.shader = preload("res://sea/shafts.gdshader")
+		haze.render_priority = 1
+		haze.set_shader_parameter("air",preload("res://sea/wash.png"))
+		haze.set_shader_parameter("phase",absf(bank.x)*.0068)
+		haze.set_shader_parameter("strength",bank.z)
+		sheet.material_override = haze
+		# Shear the planes to fan out from the bright notch in the cloud.
+		var shape := Basis(Vector3(161.,0.,0.),Vector3(-74.,76.,0.),Vector3.BACK)
+		sheet.transform = Transform3D(shape,Vector3(bank.x,35.,bank.y))
+		add_child(sheet)

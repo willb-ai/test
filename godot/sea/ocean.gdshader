@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_always, fog_disabled;
 
 uniform sampler2D ripples : repeat_enable, filter_linear_mipmap;
 uniform float clock;
+uniform float silver = .0;
 uniform float landing_z = -8000.;
 uniform vec3 sun = vec3(-0.85, 0.17, -0.49);
 uniform vec4 hull = vec4(0.0, -2000.0, 0.0, -1.0); // xz, direction
@@ -17,7 +18,7 @@ uniform vec3 reef_b;
 uniform vec3 reef_c;
 varying vec3 point;
 varying vec3 swell_normal;
-varying vec4 breaking; // breaker, wash, shore distance, lip
+varying vec4 breaking; // breaker, wash, shore distance, backwash
 varying vec2 run;
 
 float shore(float x) {
@@ -43,7 +44,10 @@ float surface(vec2 p, out vec4 f) {
 		+.135*sin(.214*p.y-.106*p.x-1.52*t+.7)
 		+.078*sin(.29*p.x+.119*p.y-1.75*t)
 		+.037*sin(.34*p.y-.27*p.x-2.1*t);
-	f = vec4(breaker, wash, s, lip);
+	// Compute the foam tail before interpolation. Interpolating a
+	// repeating phase would paint a straight seam across every trough.
+	float tail = smoothstep(.008,.105,lip)*(1.-smoothstep(.11,.34,lip));
+	f = vec4(breaker, wash, s, tail);
 	return (.69*energy*breaker + lapping*(1.0-smoothstep(.3,6.0,s))
 		+ deep*sea)*(1.0-smoothstep(340.0,600.0,s));
 }
@@ -113,6 +117,7 @@ void fragment(){
 	float sunward = max(.0,dot(normalize(sun),ref));
 	float glow = pow(sunward,9.0);
 	vec3 horizon = mix(vec3(.62,.68,.73),vec3(1.,.69,.39),.17+.8*glow);
+	horizon = mix(horizon,vec3(.69,.78,.86)+.14*glow,silver);
 	vec3 sky = mix(horizon,vec3(.32,.43,.56),smoothstep(.0,.39,sky_elev));
 	vec3 water = mix(vec3(.31,.57,.53),vec3(.069,.235,.269),smoothstep(.2,3.1,depth));
 	water = mix(water,vec3(.037,.139,.198),smoothstep(3.0,10.0,depth));
@@ -128,12 +133,12 @@ void fragment(){
 	col = mix(col,horizon,.59*smoothstep(30.,180.,distance_m));
 	float gloss = pow(sunward,64.0)*.38+smoothstep(.985,.9997,sunward)*1.13;
 	gloss *= (.61+.82*glint.a)*(1.-.9*hull_shadow);
-	col += vec3(1.,.665,.32)*(gloss+.052*glow);
+	col += mix(vec3(1.,.665,.32),vec3(.92,.96,1.),silver)*(gloss+.052*glow);
 	float churn = (a.a*.4+b.a*.22+c.a*.38)-.5;
 	float lace = 1.0-smoothstep(.015,.37,min(a.b,b.b*1.5)+.53*churn);
 	float front = smoothstep(.32,.82,breaking.x+churn*.84);
 	float wash = 1.0-smoothstep(.015,.185,depth+churn*.31);
-	float trail = smoothstep(.008,.105,breaking.w)*(1.-smoothstep(.11,.34,breaking.w));
+	float trail = breaking.w;
 	trail *= smoothstep(0.,3.,s)*(1.-smoothstep(11.,19.,s));
 	float caps = smoothstep(.36,.58,point.y+churn*.63)*smoothstep(20.,40.,s);
 	float foam = max(max(front,wash),max(trail*.78,caps*.8));

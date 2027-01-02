@@ -23,6 +23,7 @@ void fragment() {
 	vec4 patina = texture(salt,uv*vec2(.037,.15));
 	vec3 stain = scanned ? texture(grain,UV).rgb : vec3(1.);
 	vec3 c = tint*stain;
+	c *= 1.-.34*smoothstep(.26,.56,c.r-c.g);
 	if(hull) c *= vec3(1.29,.94,.72);
 	float weather = .84+.09*wood.a+.19*patina.a;
 	float grit = smoothstep(.56,.77,.47*wood.a+.53*patina.a);

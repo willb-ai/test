@@ -125,7 +125,8 @@ func height_at(x: float,z: float) -> float:
 		+.037*sin(.34*z-.27*x-2.1*t))
 	return (.69*energy*breaker+lapping*(1.-smoothstep(.3,6.,s))+deep*offshore)*(1.-smoothstep(340.,600.,s))
 
-func light(direction: Vector3):
+func light(direction: Vector3,cool := 0.):
+	_material.set_shader_parameter("silver",cool)
 	_material.set_shader_parameter("sun",direction.normalized())
 
 func watch_feet(player: Node3D) -> void:
@@ -141,6 +142,10 @@ func spawn_boat(kind: String, at: Vector3, yaw: float = 0.) -> Node3D:
 	var model: Node3D = SHIPS[kind].instantiate()
 	boat.add_child(model)
 	boat.set_meta("kind",kind)
+	if kind=="longboat":
+		var crew := preload("res://sea/oars.gd").new()
+		crew.name = "Oars"
+		boat.add_child(crew)
 	# Reuse one material per type of sail across the flotilla.
 	for node in model.find_children("*","MeshInstance3D",true,false):
 		var part: MeshInstance3D = node
