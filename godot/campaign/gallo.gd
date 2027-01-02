@@ -11,7 +11,6 @@ var molina
 var lookout
 var captain
 var return_lens:=Transform3D.IDENTITY
-var cargo
 var boat
 var ship
 var people: Array = []
@@ -227,13 +226,11 @@ func step(dt: float,use: bool):
 				g.hero.rotation.y=atan2(captain.position.x-p.x,captain.position.z-p.z)
 				g.player.velocity=Vector3.ZERO
 				return_lens=g.cam.transform
-				cargo.show()
-				captain.play("read")
-				g.talk([["Juan Tafur","I’ve come from Panamá to take your men home."],["Juan Tafur","A man here hid a plea for rescue in this ball of cotton."],["Juan Tafur","He calls you a butcher, Pizarro. He says you’ve left them here to starve."]])
+				captain.play("watch")
+				g.talk([["Juan Tafur","I’ve come from Panamá to take your men home."],["Juan Tafur","Your men smuggled a letter out in a ball of cotton. They begged us to come."],["Juan Tafur","They call you the butcher, Pizarro. How many have you buried?"]])
 				change(7)
 			elif timer>6 and not called: g.aim(captain.position); called=true
 		7:
-			cargo.hide()
 			captain.play("idle")
 			g.choice("The men are watching you.",["“Go home. No man owes me his life.”","“I’m going south. Who comes with me?”"],_speech)
 		8:
@@ -376,29 +373,6 @@ func _rank(i:int) -> Vector3:
 
 func _land():
 	captain=person("tafur","tafur",5.5,3.1,-.6)
-	# Yarn travels with the hand, including turns and gesture blends.
-	cargo=MeshInstance3D.new()
-	var m=SphereMesh.new()
-	m.radius=.098
-	m.height=.20
-	var wool=StandardMaterial3D.new()
-	wool.albedo_color=Color("d3ac78")
-	wool.roughness=1.
-	m.material=wool
-	cargo.mesh=m
-	captain.mount("R").add_child(cargo)
-	cargo.position=Vector3(0,-.03,.068)
-	for i in 5:
-		var knot=MeshInstance3D.new()
-		var t=TorusMesh.new()
-		t.inner_radius=.096
-		t.outer_radius=.106
-		knot.mesh=t
-		var cord=StandardMaterial3D.new()
-		cord.albedo_color=Color("725231")
-		knot.material_override=cord
-		cargo.add_child(knot)
-		knot.rotation=Vector3(i*.56,i*.37,.8)
 	# When the signal is sounded the company emerges from the shelters,
 	# while Tafur and the first guard are still out at sea, rowing in.
 	for i in CAST.size():
@@ -408,7 +382,6 @@ func _land():
 	var oars=boat.get_node("Oars")
 	oars.man(0,captain)
 	oars.man(1,people[3])
-	cargo.hide()
 	called=false
 
 func _landing(dt:float):
@@ -444,7 +417,7 @@ func frame_line(who:String,left:int):
 	if who!="Juan Tafur":return
 	var v=Vector3(sin(captain.rotation.y),0.,cos(captain.rotation.y))
 	var side_axis=v.cross(Vector3.UP)
-	var focus=captain.position+Vector3.UP*(1.25 if left else 1.49)
+	var focus=captain.position+Vector3.UP*(1.46 if left else 1.49)
 	g.cam.position=focus+v*(2.35 if left else 1.52)+side_axis*1.13+Vector3.UP*.10
 	g.cam.look_at(focus-side_axis*.18)
 	g.cam.fov=38.

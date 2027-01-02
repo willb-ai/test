@@ -258,4 +258,6 @@ void fragment(){
 	col = mix(col,horizon,smoothstep(56.,660.,distance_m)*.84);
 	ALBEDO = OUTPUT_IS_SRGB ? col : pow(max(col,vec3(.0)),vec3(2.2));
 	ALPHA = smoothstep(-.002,.024,depth)*clamp(.08+.82*smoothstep(.0,.92,depth)+.72*fresnel+foam,.0,1.);
+	// Transparent shallows must not write depth over the spray and the flag.
+	if (ALPHA < .012) { discard; }
 }

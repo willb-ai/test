@@ -16,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 tile = texture(atlas, UV);
+	vec4 tile = texture(atlas, UV, -.35);
 	ALBEDO = tile.rgb * pigment * variance * .78;
 	ALPHA = tile.a;
 	ALPHA_SCISSOR_THRESHOLD = .34;

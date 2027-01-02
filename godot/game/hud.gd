@@ -9,6 +9,7 @@ const INK = Color("261623")
 const PAPER = Color("fff0cd")
 const GOLD = Color("ecc078")
 const ATLAS = preload("res://game/chart.gd")
+const BEARING = preload("res://game/bearing.gd")
 var g
 var buttons := []
 var top_shade := GradientTexture2D.new()
@@ -154,6 +155,7 @@ func _draw():
 		for i in g.answers.size():
 			btn(str(i+1)+"     "+g.answers[i],w*.1,yy+70+i*61,i)
 	elif mode in ["play","talk"]:
+		if mode=="play" and g.index==0: BEARING.draw(self,g)
 		if g.note_time>0:
 			var c=Color(PAPER,minf(1,g.note_time*1.6))
 			draw_texture_rect(top_shade,Rect2(0,0,w,181),false,Color(1,1,1,.65*c.a))
