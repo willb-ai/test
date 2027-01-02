@@ -383,11 +383,47 @@ export default {
         stopStorm(); stopLead(); catchUp();
         // AWE: the green wall of a continent, lightning far inside it. Five seconds and no one says a word.
         G.ui.setObjective(''); G.ui.marker(null); ruiz.follow(null); ruiz.moveTo(TOP.x + 1.5, TOP.z + 2.2, { speed: 1.5, face: PI / 2 }); bg(() => skyTo('top', auto() ? 0.2 : 5)); G.audio.stinger('vista');
-        p.setCameraMode('vista', { yaw: PI / 2 - 0.12, pitch: 0.02, dist: 8.5, fov: 72, height: 2.4, pace: 2.2, ease: 4.5 }); await L.wait(3); G.sky.lightning?.(); await L.wait(3.5); G.sky.lightning?.(); await L.wait(2.5);
-        // then something on the sea
-        const ship = L.state.ship; ship.visible = true; ship.position.set(70, 0, -560); ship.rotation.y = 0.15; let sv = 5.5; const stopSail = L.tick(dt => { ship.position.z += sv * dt; ship.position.x -= sv * 0.1 * dt; if (ship.position.z > -150) sv = damp(sv, 0, 0.5, dt); });
-        p.setCameraMode('vista', { look: ship, pitch: 0.1, dist: 7, fov: 40, height: 2.2, pace: 2.2, ease: 4 }); ruiz.face({ x: 70, z: -560 }); await L.wait(4.5); await say(L, S.lookout_sail); await L.wait(2);
-        if ((L.state.crab ?? G.progress.choices?.gallo_crab) === 'lookout') { look.face(p); await L.wait(0.5); await L.say([look, S.gallo_crab__lookout[0][1], S.gallo_crab__lookout[0][2]]); }
+        // Free orbit. A player scanning past the headland can catch the sail
+        // before anyone speaks. Let the watch do the work if we look inland.
+        L.state.sawSailFirst = undefined;
+        const fed = (L.state.crab ?? G.progress.choices?.gallo_crab) === 'lookout';
+        p.setCameraMode('vista', { yaw: PI / 2 - .12, pitch: .02, dist: 8.5, fov: 72, height: 2.4, pace: 2.2, ease: 2.8, orbit: 0 });
+        const ship = L.state.ship;
+        ship.position.set(70, 0, -560);
+        ship.rotation.y = .15;
+        ship.visible = true;
+        let sv = 5.5;
+        const stopSail = L.tick(dt => {
+          ship.position.z += sv * dt;
+          ship.position.x -= sv * .1 * dt;
+          if (ship.position.z > -150) sv = damp(sv, 0, .5, dt);
+        });
+        let elapsed = 0, seen = 0, flashed = false, pointed = false;
+        await L.until(() => {
+          elapsed += G.dt;
+          if (!flashed && elapsed >= 2.9) { flashed = true; G.sky.lightning?.(); }
+          const bearing = Math.atan2(ship.position.x - p.pos.x, ship.position.z - p.pos.z);
+          const looking = Math.cos(p.cam.viewYaw - bearing) > .985 && Math.abs(p.cam.viewPitch - .06) < .17;
+          seen = looking && elapsed > 2.8 ? seen + G.dt : 0;
+          if (seen >= .36) return true;
+          if (!pointed && elapsed >= (fed ? 4.3 : 6.4)) {
+            pointed = true;
+            look.face(ship.position);
+            pose(look, 'point', { loop: false });
+            if (fed) bark(look, S.barks.lookout[2], 3);
+          }
+          return elapsed >= (fed ? 6.6 : 8.5) || p.pos.y < 43;
+        });
+        const first = seen >= .36 && !pointed;
+        L.state.sawSailFirst = first;
+        ruiz.face(ship.position);
+        look.face(ship.position);
+        if (first) { p.face(ship.position); pose(p, 'point', { loop: false }); }
+        p.setCameraMode('vista', { look: ship, pitch: .085, dist: 6, side: 1.65, fov: 34, pace: 2.2, ease: first ? 1.7 : 3.4 });
+        await L.wait(first ? 1.9 : 3.8);
+        await say(L, first ? S.lookout_first : S.lookout_sail);
+        await L.wait(1.3);
+        if (fed) { look.face(p); await L.wait(0.5); await L.say([look, S.gallo_crab__lookout[0][1], S.gallo_crab__lookout[0][2]]); }
         stopSail(); bark(look, S.barks.lookout[1], 5); L.unlock('gorgona'); p.setCameraMode('follow', { ease: 2.5 });
       },
     },

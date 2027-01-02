@@ -44,6 +44,10 @@ export default {
     ['sailor', "Back past the shelters. Where the water comes down through the trees.", { mood: 'neutral' }],
   ],
   // Climb to the lookout. NOBODY SPEAKS. The green wall of a continent, lightning far inside it. Five seconds. Then something on the sea.
+  lookout_first: [
+    ['pizarro', "There. Below the rain.", { mood: 'neutral' }],
+    ['ruiz', "I see it. She's running before the wind.", { mood: 'neutral' }],
+  ],
   lookout_sail: [
     ['ruiz', "Driftwood.", { mood: 'closed' }],
     ['pizarro', "It is turning white.", { mood: 'neutral' }],
@@ -147,7 +151,7 @@ export default {
   barks: {
     hunger: ["I dreamed of bread. Not even good bread.", "Two ears. I eat one and look at the other.", "Is it Sunday? It feels like Sunday."],
     rain: ["Listen. No. It was only breathing in.", "My boots have sprouted."],
-    lookout: ["Nothing. Yesterday also.", "You can smell it from up here. Earth, and something sweet."],
+    lookout: ["Nothing. Yesterday also.", "You can smell it from up here. Earth, and something sweet.", "Captain. Off the point."],
     leaving: ["Don't look at him. Just get in.", "He isn't asking us to stay. I wish he would ask.", "A bed. Mother of God. A bed."],
     pizarro: ["Up. You are only tired.", "Turn him on his side.", "We will try the rocks."],
   },

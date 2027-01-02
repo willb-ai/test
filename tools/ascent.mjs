@@ -99,3 +99,36 @@ export async function ascent(page, { branch = 'Carry him over', reverse = false 
     }
   }, { branch, reverse });
 }
+
+// Run from the climb checkpoint. Place the party on the summit for each
+// retry, then use camera input only. Leave the third view ready to capture.
+export async function lookout(page) {
+  return page.evaluate(async () => {
+    const G = __G, t = __t, times = [], savedAuto = G.test.auto;
+    try {
+      for (const route of ['wait', 'share', 'scan']) {
+        if (times.length) { G.mode = 'play'; G.RUN.startStage(4); await t.settle(); }
+        G.test.auto = true;
+        await t.run(1, .05);
+        const p = G.player, s = G.L.state;
+        s.crab = route === 'share' ? 'lookout' : 'sick';
+        p.place(96, 111, 1.6, 48.6);
+        for (let i = 0; i < 16 && !s.ship?.visible; i++) await t.run(.2, .05);
+        if (!s.ship?.visible) throw Error('No sail off the point');
+        const start = G.time;
+        G.test.auto = route !== 'scan';
+        await t.run(3, .05);
+        if (route === 'scan') {
+          for (let i = 0; i < 8; i++) { G.input.addLook(-150, 0); await t.run(.05, .05); }
+        }
+        for (let i = 0; i < 69 && s.sawSailFirst === undefined; i++) await t.run(.1, .05);
+        if (s.sawSailFirst !== (route === 'scan') || G.lastError) throw Error('Lookout ' + route + ' ' + G.lastError);
+        times.push(G.time - start);
+        await t.run(route === 'scan' ? 1.75 : 3, .05);
+        if (route !== 'scan' && G.RUN.stage !== 5) throw Error('Still at the lookout');
+      }
+      if (!(times[0] > times[1] && times[1] > times[2])) throw Error('Lookout timing ' + times);
+      return 'Time until sighting (waiting, sharing, scanning) ' + times.map(t => t.toFixed(1)).join(', ');
+    } finally { G.test.auto = savedAuto; }
+  });
+}
