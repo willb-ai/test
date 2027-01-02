@@ -237,6 +237,8 @@ func reset_controls():
 	player.rotation=Vector3.ZERO
 	hero.visible=true
 	hero.position=Vector3.ZERO
+	hero.carrying=false
+	hero.reach(Vector3.ZERO,0.)
 	hero.rotation=Vector3.ZERO
 	hero.motion(0.)
 	player.velocity=Vector3.ZERO
@@ -476,7 +478,7 @@ func _move(dt):
 	if player.position.y<retry.y-15: spawn_at(retry,yaw)
 	var vel=player.get_real_velocity()
 	var movement=Vector2(vel.x,vel.z).length()
-	hero.motion(movement,sprint)
+	hero.travel(movement,sprint,player,dt)
 	if player.is_on_floor():
 		foot+=movement*dt
 		if foot>(1.5 if sprint else 1.16):

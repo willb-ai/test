@@ -30,8 +30,7 @@ var sight:=0.
 var learned:=false
 var sail_start:=0.
 var found:=false
-var surge:=0.
-var wet_time:=0.
+var recovery=preload("res://world/beached.gd").new()
 var side := 1.
 var lead_x := 0.
 var swath := 0.
@@ -55,6 +54,7 @@ func begin():
 	sea.watch_feet(g.player)
 	sea.wave_impact.connect(func(): g.sfx("splash"))
 	g.light("pacific")
+	sea.light(g.sky.wind,.52)
 	g.music("shore")
 	g.score.mix("fire","embers",-46.)
 	g.follow_dist=7.6
@@ -69,7 +69,7 @@ func begin():
 	lookout=person("watch","sailor",63.5,86.8,-2.8,"watch")
 	pennon=preload("res://world/standard.gd").new()
 	add_child(pennon)
-	pennon.position=at(-14,.3)
+	recovery.setup(self)
 	pennon.wet(1.)
 	g.note("Isla del Gallo","August 1527     ·     Thirteen months from home")
 	g.say("Ruiz","A gun, out at sea! Quick, the flag! Don’t let the tide take it.")
@@ -80,6 +80,10 @@ func begin():
 	strand=preload("res://world/strand.gd").new()
 	add_child(strand)
 	strand.setup(self)
+	g.hero.rig.skeleton_updated.connect(_grip)
+
+func _grip():
+	recovery.finish_pose()
 
 func follow_trail(dt):
 	var q:Vector3=path[trail_index]
@@ -106,7 +110,8 @@ func drift(dt):
 
 func step(dt: float,use: bool):
 	var p:Vector3=g.player.position
-	_standard(dt)
+	ground_source.beach.set_shader_parameter("sea_time",sea.clock)
+	if recovery.update(dt):return
 	if elapsed>3.:g.follow_dist=move_toward(g.follow_dist,5.4,dt*.81)
 	var dist=minf(p.distance_to(at(-29,16)),p.distance_to(at(-10,16)))
 	if g.score.active.has("fire"):
@@ -122,14 +127,10 @@ func step(dt: float,use: bool):
 			if timer>1.25 and not first:
 				first=true
 				g.sfx("thunder")
-				if not rescued:g.aim(pennon.position+Vector3.UP*.6)
-			if not rescued and offer(pennon.position,"Pull the standard out of the surf",use,3.15):
+				if not rescued:g.aim(recovery.grip()+Vector3.UP*.36)
+			if not rescued and offer(recovery.grip(),"Pull the standard free",use,2.55):
 				rescued=true
-				g.sfx("splash")
-				g.hero.play("point")
-				g.words=""
-				g.queue.clear()
-				_point_out()
+				recovery.start()
 				return
 			if timer>5.2 and not learned:_point_out()
 			if timer>2.: walk(guide,at(-27,13.8),2.6,dt)
@@ -275,27 +276,6 @@ func _point_out():
 	line("Ruiz","Molina heard it too. He’s waving at you, in yellow by the last fire.")
 	g.aim(molina.position+Vector3.UP)
 
-func _standard(dt:float):
-	if hoisted:return
-	if rescued:
-		wet_time+=dt
-		pennon.wet(maxf(0.,1.-wet_time/38.))
-		var grip:Vector3=g.hero.mount("R").global_position
-		# The cloth flies along local +X, clear of the bearer on every heading.
-		var out:Vector3=-g.hero.global_basis.x
-		var up:Vector3=(Vector3.UP+out*.21-g.hero.global_basis.z*.16).normalized()
-		var axis=up.cross(out.cross(up)).normalized()
-		pennon.basis=Basis(axis,up,axis.cross(up))
-		pennon.position=grip-up*.68
-	elif stage==0:
-		# Follow the actual wave height and wash back onto the strand between crests.
-		var h=sea.height_at(-14.,-.85)
-		surge=lerpf(surge,clampf(.46-h*3.85,-1.16,1.64),dt*3.)
-		var x=-14.+.57*sin(elapsed*.61)
-		pennon.position=Vector3(x,maxf(ground(x,surge),sea.height_at(x,surge))+.055,surge)
-		pennon.rotation=Vector3(.05,.28,.77+sin(elapsed*1.7)*.07)
-	elif not rescued:pennon.rotation.z=1.52
-
 func _search():
 	g.locked=true
 	g.custom_camera=true
@@ -340,6 +320,7 @@ func _sight(dt:float,use:bool):
 			g.flags["standard"]=rescued
 			if rescued:
 				hoisted=true
+				g.hero.carrying=false
 				pennon.position=at(61.,85.)
 				pennon.rotation=Vector3(0.,.28,0.)
 				pennon.wet(.08)

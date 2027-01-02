@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "res://sea/swell.gdshaderinc"
+uniform float sea_time;
 uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D damp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ripples : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,7 +27,16 @@ void fragment() {
 	vec3 washed = texture(damp,grain*.092).rgb;
 	float patchiness = texture(grass, p * .034).r - (OUTPUT_IS_SRGB ? .6 : .33);
 	float edge = pos.y + patchiness * .09;
-	float wet = 1.0 - smoothstep(.33, .63, edge);
+	float swash = 0.;
+	float wet = 1.0 - smoothstep(.30,.49,edge);
+	if (edge < .57 && abs(p.x)<75.) {
+		float current=runup_at(p.x,sea_time);
+		float prior=runup_at(p.x,sea_time-.92);
+		float reach=max(current,prior);
+		float front=p.y+.18*patchiness+.041*sin(12.7*p.x);
+		swash=1.-smoothstep(reach-.29,reach+.49,front);
+		wet*=.58+.42*swash;
+	}
 	float moist = 1.0 - smoothstep(.51, 1.04, edge);
 	vec2 uv = grain * .288 + .082 * sin(grain.yx*.96) + patchiness*.17;
 	vec3 beach = texture(sand,uv).rgb;
@@ -41,9 +52,14 @@ void fragment() {
 	c = mix(c,grit, .50*smoothstep(.12,.29,patchiness)*(1.0-wet));
 	vec3 rock = texture(cliff,vec2(p.x+p.y*.75,pos.y+p.y*.2)*.082).rgb;
 	c = mix(c,rock,smoothstep(.13,.38,slope + .2*patchiness));
-	ALBEDO = c * splat.g * .83;
-	ROUGHNESS = mix(.93,.11,wet);
-	SPECULAR = .21+.43*wet;
+	// Comb shadow through the sand, interrupted by scuffing near the tide.
+	float comb=sin((.84*grain.y+.16*grain.x)*29.+5.*patchiness+1.1*sin(grain.x*3.));
+	float fine=(1.-smoothstep(.025,.165,length(fwidth(grain))))*(1.-greenery);
+	c *= 1.+.047*fine*comb;
+	c *= 1.-.155*swash;
+	ALBEDO = c * splat.g * .86;
+	ROUGHNESS = mix(.89,.21,wet);
+	SPECULAR = .21+.20*wet;
 	vec2 n = texture(ripples,p*.14+patchiness*.031).rg*2.0-1.0;
 	// Keep the mirror in the last few inches broken by the sand underneath.
 	vec3 perturb = vec3(n.x,0.,n.y);

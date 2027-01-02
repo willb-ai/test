@@ -10,9 +10,11 @@ const CACHE := Vector2(26.,43.5)
 static func spring_distance(p: Vector2) -> float:
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p,ROUTE[1],ROUTE[4]))
 
+var beach: ShaderMaterial
+
 func _ready():
 	begin_land(1527)
-	var beach := ShaderMaterial.new()
+	beach = ShaderMaterial.new()
 	beach.shader = preload("res://world/beach.gdshader")
 	beach.set_shader_parameter("sand",preload("res://world/tex/sand_fine_c.webp"))
 	beach.set_shader_parameter("damp",preload("res://world/tex/sand_wet_c.webp"))
@@ -24,6 +26,7 @@ func _ready():
 	field(Rect2i(-164,-84,328,250),_land,beach)
 	_camp()
 	_grove()
+	_wrack()
 	_ravine()
 	vegetation()
 	# Successively higher ridges flank the western light, leaving the sun clear.
@@ -201,3 +204,18 @@ func _ravine():
 	post(place("grave",23.66,43.86,-.34,1.39,.035),.27,1.28)
 	post(place("crate",24.69,42.33,.3,1.,.08),.5,.8)
 	place("coil",25.36,42.22,.4,.9)
+
+func _wrack():
+	# A stone jam at the water's edge catches the staff. Place after the
+	# grove so set dressing never changes the route through the inland trees.
+	var p:=place("rock1",-14.64,.50,.2,1.03,.019)
+	post(p,.39,.53)
+	for tuft in [Vector3(-14.98,.59,.26),Vector3(-14.37,.36,.80),Vector3(-15.35,.42,-.02),Vector3(-16.16,.55,-.72),Vector3(-16.48,.89,-1.18)]:
+		place("rock0",tuft.x,tuft.z,rand(-PI,PI),tuft.y,.12*tuft.y)
+	# Distinct deposits of shingle follow the irregular high-water mark.
+	for i in 73:
+		var x:=rand(-73.,73.)
+		var z:=3.92+.42*sin(.8*x)+rand(-.22,.22)
+		for j in rng.randi_range(4,17):
+			var r:=rand(.029,.16)
+			place("rock"+str(j%2),x+rand(-.83,.83),z+rand(-.40,.40),rand(-PI,PI),r,.27*r)

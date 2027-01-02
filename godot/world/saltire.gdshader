@@ -2,13 +2,16 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D linen: source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float wet:hint_range(0.,1.) = 0.;
+uniform float stranded = 0.;
+uniform float waterline = .1;
+uniform float wash_time = 0.;
 uniform float phase = 0.;
 varying float panel;
 varying float light_fold;
 
 // Pin the hoist continuously. A loaded sheet draws in toward the pole;
 // the narrow ties move out of phase with the body of the flag.
-vec3 drape(vec2 p,float band,float t){
+vec3 drape(vec2 p,float band,float t,mat4 model){
 	float x=p.x;
 	float y=p.y;
 	float tie=step(.5,band);
@@ -26,14 +29,28 @@ vec3 drape(vec2 p,float band,float t){
 	float taut=1.-wet*.188-.051*u-.017*wave;
 	float z=wave*flutter*(.155+tie*.03)+crease-.045*sin(x*5.23)*cos(y*6.28);
 	z+=tie*(band-1.5)*(.028+.10*x);
-	return vec3(.018+width*x*taut,2.426-y*height-fall+.027*tie,z);
+	vec3 flying=vec3(.018+width*x*taut,2.426-y*height-fall+.027*tie,z);
+	if(stranded<.001)return flying;
+	// When soaked, the loose end lies in the wash. Small folds bunch above
+	// the surface, then open progressively as the staff is lifted.
+	float s=wash_time;
+	vec3 low=vec3(.018+width*x,2.426-y*height+.027*tie,
+		x*(.08*sin(5.3*y-1.5*s+3.8*x)+.038*sin(15.*y+s+2.*x)));
+	vec3 w=(model*vec4(low,1.)).xyz;
+	float floor_y=max(waterline,w.z*.08+.018);
+	float load=max(0.,floor_y-w.y);
+	w.y+=load;
+	w.z+=load*.81;
+	w.y+=smoothstep(-.14,.08,floor_y-w.y)*x*.029*(1.+sin(26.*y+2.6*x+1.6*s));
+	low=transpose(mat3(model))*(w-model[3].xyz);
+	return mix(flying,low,stranded);
 }
 void vertex(){
 	panel=UV2.x;
 	float t=TIME+phase;
-	vec3 p=drape(UV,panel,t);
-	vec3 du=drape(UV+vec2(.003,0.),panel,t)-p;
-	vec3 dv=drape(UV+vec2(0.,.004),panel,t)-p;
+	vec3 p=drape(UV,panel,t,MODEL_MATRIX);
+	vec3 du=drape(UV+vec2(.003,0.),panel,t,MODEL_MATRIX)-p;
+	vec3 dv=drape(UV+vec2(0.,.004),panel,t,MODEL_MATRIX)-p;
 	NORMAL=normalize(cross(dv,du));
 	VERTEX=p;
 	light_fold=.83+.17*NORMAL.z;
@@ -80,6 +97,7 @@ void fragment(){
 	ALPHA=1.-step(.0,edge);
 	ALPHA_SCISSOR_THRESHOLD=.5;
 	ALBEDO=color*(.96+stain)*light_fold*mix(1.,.64,wet);
+	EMISSION=color*vec3(.126,.097,.075)*stranded;
 	BACKLIGHT=ALBEDO*vec3(.46,.42,.39);
 	ROUGHNESS=mix(.57,.32,wet);
 	SPECULAR=.32;

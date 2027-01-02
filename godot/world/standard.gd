@@ -26,9 +26,14 @@ func _init():
 	_silk.set_shader_parameter("linen",preload("res://city/linen_c.webp"))
 	_silk.set_shader_parameter("phase",float(get_instance_id()%137)*.047)
 	pennon.material_override=_silk
-	pennon.custom_aabb=AABB(Vector3(-.24,.35,-.68),Vector3(1.95,2.29,1.36))
+	pennon.custom_aabb=AABB(Vector3(-.54,.22,-1.33),Vector3(2.43,2.55,2.66))
 	pennon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(pennon)
+
+func soak(weight:float, water:float, t:float):
+	_silk.set_shader_parameter("stranded",weight)
+	_silk.set_shader_parameter("waterline",water)
+	_silk.set_shader_parameter("wash_time",t)
 
 func wet(value: float):
 	_silk.set_shader_parameter("wet",clampf(value,.0,1.))
