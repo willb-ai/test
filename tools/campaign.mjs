@@ -1,6 +1,6 @@
 // Run against node tools/serve.mjs. With no arguments, enter every checkpoint.
 // node tools/campaign.mjs vilcaconga rescate cusco --films --shots=/tmp/shots
-// gallo --walk checks both opening routes. Use --shots=/tmp/island to capture the coast.
+// gallo --walk checks both opening routes and plays through the chapter. Use --shots=/tmp/island to capture the coast.
 // --films runs seven scenes on matching sets and reaches the eighth through
 // actual riding and trumpet inputs. --only=answer,eclipse filters saved stills.
 import fs from 'node:fs';
@@ -62,7 +62,11 @@ try {
         });
         await capture('coast');
       }
-      if (level === 'gallo' && i === 0 && args.includes('--walk')) await (await import('./island.mjs')).island(p);
+      if (level === 'gallo' && i === 0 && args.includes('--walk')) {
+        await (await import('./island.mjs')).island(p);
+        console.log(await (await import('./ascent.mjs')).ascent(p));
+        await p.evaluate(() => { __G.test.done = false; });
+      }
       if (level === 'cusco' && i === 4) await capture('haukaypata');
       if (films && level === 'vilcaconga' && id === 'trumpet') {
         await (await import('./rescue.mjs')).rescue(p, capture);
