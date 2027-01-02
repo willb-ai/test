@@ -172,6 +172,7 @@ export default {
       { id: 'pious', text: "\"He died a Christian.\"", hint: "" } ] },
   },
   barks: {
+    seed: "She says to leave the red ones. Those are for seed.",
     streets: ["There's water down the middle of every street. Clean.", "You couldn't get a knife in there. I tried.", "Who are they all looking at? Oh."],
     plaza: ["Is that one real?", "Don't point. He's somebody.", "They gave him a drink before they gave me one."],
     roofs: ["(Thatch creaking under a boot.)", "(Two Cañari, talking about home.)", "(A crowbar. A whisper. A jar breaking.)"],
@@ -182,7 +183,7 @@ export default {
     title: "The Navel of the World",
     happened: "On 15 November 1533 Pizarro entered Cusco unopposed, with Manco, a son of Huayna Capac, at his side as an ally. He lodged in the palace called the Casana. In the great square they saw the dead kings seated in order, dressed, attended, given food and drink. Young Pedro Pizarro was sent to ask one of them for a bride on behalf of one of Manco's captains, and found himself addressing a bundle with a spokesman. Manco was crowned. The temple's gold plates had already gone to Cajamarca; the nail holes were there.",
     disputed: "How much stood in the golden garden: Pedro Pizarro saw maize; Cieza heard of llamas and shepherds too. The death of Huayna Capac, usually put down to a pestilence; the story of the covered box is from about 1613. The llama omens are in Sarmiento alone. Whether Manco first met Pizarro before or after Chalcuchimac was burned.",
-    invented: "The conversations, including everything the dead man says. The gardener. The walk across the roofs. In the record the errand to the dead was the page's alone.",
+    invented: "The conversations, including everything the dead man says. The woman gathering seed on the road. The gardener. The walk across the roofs. In the record the errand to the dead was the page's alone.",
     sources: ["docs/research/05, sections 5-7", "docs/research/10, sections 4, 8, 12", "docs/research/11, sections 3, 7", "Mena, 1534", "Pedro Sancho, 1534", "Pedro Pizarro, 1571", "Cieza de León", "Sarmiento de Gamboa, 1572", "Santa Cruz Pachacuti Yamqui, c. 1613", "docs/research/14_new_rome"],
     quote: { text: "lacking only the tip of the nose", by: "Pedro Sancho, on the body of Huayna Capac" },
   },

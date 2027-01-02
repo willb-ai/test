@@ -1,5 +1,8 @@
 // cusco level, part A: the road in. mist (Manco) -> terraces (the last fight) -> sunrise (the city) -> entry. Owner: level cusco.
-import { G } from '../core/ctx.js';
+import * as THREE from 'three';
+import { G, rng } from '../core/ctx.js';
+import { mat } from '../render/materials.js';
+import { basket, pot_aribalo } from '../world/props.js';
 import { INTERLUDES, reply } from '../data/script/index.js';
 import { PRESETS } from '../render/sky.js';
 import { CUSCO_SKY, groundH } from '../world/hero_cusco.js';
@@ -65,6 +68,55 @@ export const terraces = {
   },
 };
 
+// A break in the silent line along the descent. One basket has tipped
+// across the paving. The woman gathering the seed stops to watch the ridge.
+function seedOnTheRoad(L) {
+  const { sc, C } = L.state, random = rng(1533);
+  const x = -57.5, z = -271, mark = { x, y:gy(x,z), z };
+  const [a,b] = C.anchors.pillars;
+  const sky = { x:(a.x+b.x)/2, y:(a.y+b.y)/2, z:(a.z+b.z)/2 };
+  const woman = npc(L,'sower','commoner_f',x+.85,z+.25,-1.95,{ weapon:null });
+  woman.anim.setStance('kneel');
+  woman.anim.lookAt(mark);
+  const fallen = L.addDyn(basket({ fill:'maize' }),x,mark.y+.21,z);
+  fallen.rotation.z = 1.33;
+  L.addDyn(pot_aribalo({ h:.71 }),x+1.57,gy(x+1.57,z-.34),z-.34,.58);
+
+  const cob = new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,6),
+    mat({ color:'#ffffff', rough:.9 }),28);
+  const pose = new THREE.Object3D(), color = new THREE.Color();
+  for (let i=0; i<cob.count; ++i) {
+    const t = (i/cob.count)**1.65, dx = x-.46-t*5.9, dz = z+2.02*t+(random()-.5)*1.12;
+    pose.position.set(dx,gy(dx,dz)+.025,dz);
+    pose.scale.set(.045,.043,.114);
+    pose.rotation.set(0,random()*Math.PI,0);
+    pose.updateMatrix();
+    cob.setMatrixAt(i,pose.matrix);
+    cob.setColorAt(i,color.set(i%3 ? '#ec9a34' : '#9e2631'));
+  }
+  L.addDyn(cob);
+  // The road carries on without a prompt or a pause. Only someone who
+  // follows the spilled maize sees her rise and turn away from the soldiers.
+  let noticed = false, looking = false;
+  sc.tick(() => {
+    if (G.mode !== 'play' || noticed || dist(P(),mark)>7.5) return;
+    noticed = true;
+    woman.anim.setStance('relaxed');
+    woman.face(sky); woman.anim.lookAt(sky);
+    G.ui.bark(L.actor('martinillo'),S.barks.seed,3.3);
+    return false;
+  });
+  const handle = sc.interact(woman,'Follow her gaze',async () => {
+    if (looking) return;
+    looking = true;
+    const back = vista({ look:sky, pitch:-.18, height:1.78, dist:2, side:.8, fov:19, orbit:.15, pace:null, ease:2.2 });
+    let time = 0;
+    await L._wait(dt => (time+=dt)>6.5 || dist(P(),woman.pos)>4.8);
+    back(); looking = false;
+    if (time>2.2) { L.unlock('calendar'); handle.remove(); }
+  },{ r:3.2, once:false });
+}
+
 // ------------------------------------------------------------------ 2. SUNRISE. AWE. Nobody speaks for ten seconds; then one man, and only this.
 export const sunrise = {
   id: 'sunrise',
@@ -81,19 +133,22 @@ export const sunrise = {
     L.objective('Follow the road', { x:-75, y:gy(-75,-390), z:-390 });
     await L.until(() => P().z >= -391 || dist(P(), { x:-63.5, z:-389 }) < 3.2);
     L.objective('', null);
-    const x = Math.max(-82, Math.min(-59, P().x)), z = P().z;
+    const { x, z } = P();
     const seen = await play_sunrise(L, {
-      x, z, land: { x, z, yaw: .15, y: gy(x,z) },
+      x: Math.max(-82, Math.min(-59,x)), z, light: SUNRISE, land: { x, z, yaw: .15, y: P().y },
       onEnd() { G.sky.set({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...SUNRISE }); },
     });
     if (seen === 'instant' || seen === 'error') {
       const give = vista({ yaw: .2, pitch: .12, dist: 9, fov: 50, pace: 1.5 });
       await L.wait(6); await L.say(...S.sunrise); give();
     }
-    L.unlock('ceques');
-    // the way down: people have come out onto the fields to look, and no one calls out
-    const line = { x: -85, y: groundH(-85, -213), z: -213 }; sc.find(line, 'Look along the line of stones', async () => { const back = vista({ look: { x: 110, y: 170, z: 464 }, pitch: -.05, dist: 5, fov: 40, pace: 1.5 }); await L.wait(6); L.unlock('calendar'); back(); }, { r: 3.4 });
-    L.objective('Go down to the city', { x: -62.4, y: .1, z: -116 }); await L.reach(-62.4, -119, 5);
+    // Leave the skyline unobstructed until he walks down the first slope.
+    sc.tick(() => {
+      if (P().z > -350) { L.unlock('ceques'); return false; }
+    });
+    seedOnTheRoad(L);
+    L.objective('Go down to the city', { x: -62.4, y: gy(-62.4,-119), z: -119 });
+    await L.until(() => P().z >= -123 && Math.abs(P().x+62.4)<5);
   },
 };
 

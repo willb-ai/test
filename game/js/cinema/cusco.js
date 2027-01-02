@@ -43,26 +43,27 @@ export const play_sunrise = scene({
     const { x, z } = C.a, [manco, juan] = C.p, y = groundH(x, z);
     // Stay on their side of the pass. The reverse angles let the cloud
     // clear behind the camera. No cut to a street the player hasn't entered.
-    await C.take({ from: at(juan,.7,1.7,1.5), to: at(juan,.55,1.45,1.54), look: juan, lens: 75, dur: 3.4, dof: juan, frame: [-.28,.08], tag: 'juan' });
+    await C.take({ from: at(juan,.7,1.7,1.5), to: at(juan,.55,1.45,1.54), look: juan, lens: 61, dur: 3.4, dof: juan, frame: [-.23,.16], tag: 'juan' });
     C.look(manco,C.h);
     unveil(C);
-    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, sunEl: 6.3 }, 3);
-    await C.take({ from: at(manco,-.8,1.55,1.5), to: at(manco,-.7,1.4,1.5), look: manco, lens: 80, dur: 3.2, dof: manco, frame: [.26,.08], tag: 'manco watches them' });
+    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, sunEl: 9.6 }, 3);
+    await C.take({ from: at(manco,-.8,1.55,1.5), to: at(manco,-.7,1.4,1.5), look: manco, lens: 59, dur: 3.2, dof: manco, frame: [.22,.16], tag: 'manco watches them' });
 
     // The real ridge pillars bracket the sunrise at Carmenca. Hold a long
     // lens above the roofs until the disc clears the saddle between them.
     const [left,right] = C.set.anchors.pillars.slice(1,3);
     const mid = (left.x + right.x)/2;
     C.look(manco, V(5,4,60));
-    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise }, 10);
-    await C.take({ from: [x,y+2.3,z+1], look: [mid,(left.y+right.y)/2-12,left.z], lens: 145, dur: 4, hand: 0, free: true, tag: 'between the stones' });
+    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise }, 6);
+    await C.take({ from: [x,y+2.3,z+1], look: [mid,(left.y+right.y)/2+12,left.z], lens: 125, dur: 4, hand: 0, free: true, tag: 'between the stones' });
 
     // Rise with the light, from just behind the men. Each camera point is
     // above the actual sloping road, even if the player took the outer bend.
     C.set.ignite(1, 6);
+    if (C.a.light) C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, ...C.a.light }, 7);
     C.shot({ path: [g(x+.8,z-8.5,1.6),g(x+.6,z-7,2.4),g(x+1.5,z-3,6),g(x+5,z+12,15)],
-      look: [[x+7,y+2,z+60],[x+12,y-4,z+90],[x+34,y-24,z+170],[4,14,-6]],
-      lens: 30, lensTo: 25, dur: 14, ease: 'heavy', free: true, tag: 'the city' });
+      look: [[x+7,y+4,z+60],[x+12,y+3,z+90],[x+34,y-2,z+170],[4,47,-6]],
+      lens: 26, lensTo: 22, dur: 14, ease: 'heavy', free: true, tag: 'the city' });
     await C.wait(2); C.music('cusco_glory',7); await C.wait(10);
     if (C.a.say !== false) await C.say(S.sunrise, { hold: 2.5 }); else await C.wait(2);
     await C.wait(2);
