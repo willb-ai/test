@@ -9,6 +9,7 @@ import * as M from '../world/monuments.js';
 import { fountain } from '../world/inca.js';
 import { arenaPunaNight } from '../world/arenas.js';
 import { createWeapon } from '../chars/weapons.js';
+import { shellHeap, spondylus } from './gallo_bits.js';
 
 const PI = Math.PI;
 export const PLAN = arenaPunaNight.plan({ x: 0, y: 0, z: -250, ry: 0 });
@@ -158,7 +159,10 @@ function tumbesAlive() {
   S.put(P.loom({}), -6.2, 18.5, PI / 2, 0); S.put(P.loom({}), -6.3, 38, PI / 2, 0); S.put(P.loom({}), 17, -6.8, 0, 0); S.mark('loom', -4.8, 18.5, -PI / 2);
   for (const [x, z, w2, d2, a, b] of [[-5.6, 22.5, 2.2, 1.5, '#d8b25a', RED], [5.6, 34, 2.4, 1.6, '#c9a25a', '#1a4fb0'], [19, -5.2, 2.6, 1.6, '#e0c070', '#0f8a7a'], [-22, -5.4, 2.2, 1.6, '#d8b25a', RED]]) S.add(matRug(w2, d2, a, b), x, 0, z, R() * 0.3);
   // spondylus on a mat: the red shell that is worth more than gold here
-  { const sm = mat({ color: '#e8452a', rough: 0.45 }), sw = mat({ color: '#f6ead8', rough: 0.5 }), gs = new THREE.SphereGeometry(0.075, 10, 6); for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(gs, i % 5 ? sm : sw); m.scale.set(1.2, 0.45, 1); m.position.set(19 + (R() - 0.5) * 2, 0.07, -5.2 + (R() - 0.5) * 1.1); m.rotation.y = R() * 6; m.castShadow = true; S.g.add(m); } S.mark('shells', 19, -3.6, PI); }
+  S.add(shellHeap(19, .45), 19.3, .04, -5.23);
+  S.add(spondylus(.165, '#ce2c19'), 18.42, .115, -5.35, .7);
+  S.add(spondylus(.13), 18.66, .095, -4.93, -1.4);
+  S.mark('shells', 19, -4.55, PI);
   // the garden beside a fountain
   try { S.put(fountain({}), 20, -27, -PI / 2, 0); } catch (e) { console.warn('puna: no fountain', e); } S.mark('fountain', 17.6, -27, PI / 2); S.mark('garden', 21, -22, PI);
   S.put(M.adobeWall({ len: 15, h: 1.5, th: 0.7, seed: 12, bands: [[0, MUD], [0.5, YEL]] }), 19.5, -17.6, 0, 0); S.put(M.adobeWall({ len: 19, h: 1.5, th: 0.7, seed: 13, bands: [[0, MUD], [0.5, YEL]], doors: [{ at: 9.5, w: 2.4, h: 9 }] }), 12.2, -27, PI / 2, 0);

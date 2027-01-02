@@ -33,6 +33,64 @@ const bark = (who, t, d) => { try { G.ui.bark(who, t, d); } catch { /* */ } };
 const hint = (t, d) => { try { G.ui.hint?.(t, d); } catch { /* */ } };
 const ring = (c, n, r, f) => Array.from({ length: n }, (_, i) => { const a = i / n * PI * 2 + (f || 0); return { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r, yaw: a + PI }; });
 
+// A child runs out of Candía's little procession. The cock or a gunshot
+// can take his attention away before he gets back.
+function shellChild(L, T, at, p) {
+  const child = L.actor('kid4'), mat = T.at('shells');
+  let taken = false, moving = false;
+  const stop = L.tick(() => {
+    if (G.mode !== 'play' || !near(p.pos, T.at('square'), 13)) return;
+    moving = true;
+    child.stop();
+    const run = async () => {
+      for (const [leg, q] of [at(7, .25), at(17.6, -3.9)].entries()) {
+        if (!await child.moveTo(q.x, q.z, { speed: 5.5, stop: .55, timeout: 5 }) || taken || child.removed) return;
+        if (leg === 0) {
+          child.face(p); child.play('beckon', { upper: true });
+          await L.wait(.8);
+          if (taken || child.removed) return;
+        }
+      }
+      child.face(mat); child.play('point');
+      await L.wait(5);
+      if (taken || child.removed) return;
+      child.follow(p, { dist: 5.4, side: 2.2, speed: 5.2 });
+      moving = false;
+    };
+    run().catch(e => { if (typeof e !== 'symbol') console.warn('shells', e); });
+    return false;
+  });
+  L.interact(mat, 'Look closer', () => {
+    unlock(L, 'mullu');
+    p.face(mat); p.play('kneel_pray', { loop: false });
+    vista({ look: mat, dist: 2.1, side: .74, pitch: .88, fov: 46, ease: .85, hold: 1.6, pace: 1.4 });
+    if (G.progress.choices?.gallo_shell === 'mat') bark(p, S.shell_mat, 5);
+  }, { r: 2.85 });
+  return () => { taken = true; stop(); if (moving) child.stop(); };
+}
+
+// The guide knows the corners. The player need never step on one. Wait
+// before turning out of sight unless the player has found a shorter way.
+function leadThroughTown(L, guide, path) {
+  const end = path[path.length - 1];
+  const dist = q => Math.hypot(q.x - end.x, q.z - end.z);
+  guide.stop();
+  let i = 0, called = false;
+  const off = L.tick(() => {
+    if (guide.removed || i === path.length) return false;
+    if (guide._go || G.mode !== 'play') return;
+    const p = pl();
+    if (!near(p.pos, end, 13) && !near(guide.pos, p.pos, 15) && dist(p.pos) > dist(guide.pos) + 3) {
+      if (!called) { guide.face(p); guide.play('beckon', { upper: true }); called = true; }
+      return;
+    }
+    const q = path[i++];
+    called = false;
+    guide.moveTo(q.x, q.z, { speed: near(guide.pos, p.pos, 8) ? 4.8 : 3.7, stop: .42, timeout: 6 });
+  });
+  return () => { off(); guide.stop(); };
+}
+
 // the courses over the water
 const C1 = () => course([[EMB.x + 2, shoreM(EMB.x + 2) - 12], [EMB.x + 6, 205], [EMB.x + 22, 150], [EMB.x + 34, 95], [EMB.x + 36, 40], [EMB.x + 34, -10]]);
 const C2 = () => course([[EMB.x + 36, 60], [EMB.x + 34, 0], [EMB.x + 30, -70], [EST.x + 6, -140], [EST.x + 3, -195], [EST.x + 2, shoreP(EST.x + 2) + 6]]);
@@ -229,16 +287,17 @@ export default {
         // the washing: Candia's voice on the water, years later
         L.until(() => near(p.pos, T.at('wash'), 8)).then(async () => { unlock(L, 'washing'); await L.say(...S.candia_washing); }).catch(() => { });
         L.interact(L.actor('lady'), 'Take the cup', async () => { L.actor('lady').play('offer_book', { upper: true }); await L.wait(0.8); p.play('drink'); G.audio.sfx('heal'); unlock(L, 'capullana'); await L.wait(1.5); loop(L.actor('lady'), 'laugh', { loop: false }); }, { r: 2.2 });
-        L.interact(T.at('shells'), 'The red shells', () => { unlock(L, 'mullu'); p.play('kneel_pray', { loop: false }); }, { r: 2 });
+        const callChildBack = shellChild(L, T, at, p);
         L.interact(L.actor('cat') || T.at('garden'), 'The lord\u2019s cat', () => { L.state.cat = true; try { L.actor('cat').play('wake'); } catch { /* */ } }, { r: 2 });
-        L.interact(L.state.cage, 'Open the cage', async () => { const c = L.state.cage, b = c.userData.bird, t0 = G.time; G.audio.sfx('rooster'); L.tick(() => { const t = G.time - t0; b.position.z = Math.min(1.1, t * 0.7); b.position.y = 0.04 * Math.abs(Math.sin(t * 9)) * (t < 1.6 ? 1 : 0); b.rotation.x = t > 1.7 && t < 4.4 ? -0.5 * Math.sin((t - 1.7) * 1.16) ** 2 : 0; return t < 6; }); await L.wait(1.8); for (const h of L.state.cr.slice(2)) h.setAnim('cheer', { spread: 0.6 }); for (let i = 0; i < 5; i++) { const k = L.actor('kid' + i); k.follow(null); const q = ring(c.position, 5, 2.2)[i]; k.moveTo(q.x, q.z, { speed: 4.5 }).then(() => loop(k, 'cheer')); } await L.wait(5); for (const h of L.state.cr.slice(2)) h.setAnim('idle', { spread: 1 }); for (let i = 0; i < 5; i++) L.actor('kid' + i)?.follow(p, { dist: 2.6 + i * 0.7, side: (i - 2) * 1.1, speed: 5.2 }); }, { r: 2.2 });
-        await L.until(() => near(p.pos, at(0, 4), 8)); L.objective('Follow him to the house of five doors', g, 'or look about the town first');
-        await L.until(() => near(p.pos, at(0, -30), 5)); L.objective('Climb to the lord', T.at('top'));
+        L.interact(L.state.cage, 'Open the cage', async () => { callChildBack(); const c = L.state.cage, b = c.userData.bird, t0 = G.time; G.audio.sfx('rooster'); L.tick(() => { const t = G.time - t0; b.position.z = Math.min(1.1, t * 0.7); b.position.y = 0.04 * Math.abs(Math.sin(t * 9)) * (t < 1.6 ? 1 : 0); b.rotation.x = t > 1.7 && t < 4.4 ? -0.5 * Math.sin((t - 1.7) * 1.16) ** 2 : 0; return t < 6; }); await L.wait(1.8); for (const h of L.state.cr.slice(2)) h.setAnim('cheer', { spread: 0.6 }); for (let i = 0; i < 5; i++) { const k = L.actor('kid' + i); k.follow(null); const q = ring(c.position, 5, 2.2)[i]; k.moveTo(q.x, q.z, { speed: 4.5 }).then(() => loop(k, 'cheer')); } await L.wait(5); for (const h of L.state.cr.slice(2)) h.setAnim('idle', { spread: 1 }); for (let i = 0; i < 5; i++) L.actor('kid' + i)?.follow(p, { dist: 2.6 + i * 0.7, side: (i - 2) * 1.1, speed: 5.2 }); }, { r: 2.2 });
+        await L.until(() => p.pos.z >= at(0, 10).z); L.objective('Follow him to the house of five doors', g, 'or look about the town first');
+        await L.until(() => p.pos.z >= at(0, -25).z); L.objective('Climb to the lord', T.at('top'));
         await L.until(() => p.pos.y > TUM.y + 12.6 && near(p.pos, T.at('top'), 7));
         // AWE: the painted town, the sea, the ship very small on it
         L.objective(''); G.audio.music(null, { fade: 2 }); G.audio.stinger('vista'); vista({ yaw: PI + 0.25, pitch: 0.16, dist: 7.5, fov: 62, height: 2.2, pace: 2.2 }); await L.wait(6.5); follow();
         const gm = T.at('gun'); L.objective('Show them the gun', gm); await L.useOnce(gm, 'Fire at the plank', { r: 2.2 });
         // the shot
+        callChildBack();
         const pk = T.at('plank'); p.place(gm.x, gm.z, Math.atan2(pk.x - gm.x, pk.z - gm.z), gm.y); L.cutscene(true); L.cam.shot({ from: [gm.x - 3.5, gm.y + 2.1, gm.z + 4.5], look: [pk.x, pk.y + 1.4, pk.z], fov: 40, dur: 3.2 }); let fire = { hit: 0.9 }; try { fire = p.play('arquebus_fire') || fire; } catch { /* */ } await L.wait(Math.max(0.6, fire.hit || 0.9));
         G.audio.sfx('arquebus'); G.pipeline?.flash?.('#fff4d8', 0.18); G.director?.shake?.(0.6); const mz = new V3(p.pos.x + Math.sin(p.yaw) * 1.3, p.pos.y + 1.45, p.pos.z + Math.cos(p.yaw) * 1.3); G.fx.burst('smoke', mz, { n: 26, dir: new V3(Math.sin(p.yaw), 0.15, Math.cos(p.yaw)) }); G.fx.burst('spark', mz, { n: 18 });
         const top = L.state.plank.userData.top, t0 = G.time; L.tick(() => { const t = G.time - t0; top.position.set(-t * 2.2, 1.76 + 2.4 * t - 4.9 * t * t, -t * 0.8); top.rotation.set(t * 5, 0, t * 3); if (top.position.y < 0.1) { top.position.y = 0.06; top.rotation.set(PI / 2, 0, 0.4); return false; } }); G.fx.burst('dust', new V3(pk.x, pk.y + 1.5, pk.z), { n: 14 });
@@ -395,8 +454,8 @@ export default {
         show('ash'); sea('ash'); sky({ ...PRESETS.puna, time: 16.5, sunEl: 9, sunAz: 236, cloud: 0.92, deck: 0.9, weather: 'rain', zenith: '#1a1c34', mid: '#4a4660', horizon: '#c8642e', glow: '#e0702a', aerial: '#5a5064', fogColor: '#6a5a60', sunI: 0.55, ambSky: '#6a70a0', ambGround: '#5a4238', ambI: 0.95, fogNear: 14, fogFar: 700, wet: 1, dust: 0.2, shafts: 0.3 });
         G.audio.ambience('rain'); G.audio.music(null, { fade: 1 });
         const b = at(0, 101, PI); createPlayer({ cast: 'pizarro', x: b.x, z: b.z, yaw: b.yaw }); const p = pl();
-        const j = npc(L, 'juan', 'juan', at(2, 104), { offhand: null }); j.follow(p, { dist: 2.2, side: 1.6, speed: 4.4 }); const c = npc(L, 'candia', 'candia', at(-2.5, 105)); c.follow(p, { dist: 3.2, side: -1.8, speed: 4.4 }); const f = npc(L, 'felipillo', 'felipillo', at(-1, 103), { weapon: null }); f.follow(p, { dist: 1, side: -0.8, speed: 4.6 });
-        const om = at(21, -20.5, 2); sit(npc(L, 'oldman', 'commoner_m', om, { name: 'Old man', human: { face: { age: 1 }, hair: { color: '#c8c4be' } } }));
+        const j = npc(L, 'juan', 'juan', at(2, 104), { offhand: null }); j.follow(p, { dist: 2.2, side: 1.6, speed: 4.4 }); const c = npc(L, 'candia', 'candia', at(-2.5, 105)); c.follow(p, { dist: 3.2, side: -1.8, speed: 4.4 }); const f = npc(L, 'felipillo', 'felipillo', at(-1, 95, PI), { weapon: null });
+        const om = at(21, -22.5, 1.3); sit(npc(L, 'oldman', 'commoner_m', om, { name: 'Old man', human: { face: { age: 1 }, hair: { color: '#c8c4be' } } }));
         const pk = T.at('plank'), pm = plank(); pm.userData.top.visible = false; pm.traverse(o => { if (o.isMesh) o.material = o.material.clone(), o.material.color?.multiplyScalar(0.25); }); L.addDyn(pm, pk.x, pk.y, pk.z, pk.yaw);
         try { flock('seagull', 5, { x: TUM.x, z: TUM.z - 80, r: 30, h: 12 }); } catch { /* */ }
       },
@@ -404,18 +463,45 @@ export default {
         const T = W.sets.ash, at = L.state.at, p = pl(), f = L.actor('felipillo'), c = L.actor('candia'), j = L.actor('juan');
         unlock(L, 'tumbes'); L.objective('Go up into the town', at(0, 2)); // the same words as in 1528
         L.interact(T.at('bird'), 'The red bird', () => { L.state.bird = true; p.play('kneel_pray', { loop: false }); }, { r: 3 });
-        await L.until(() => near(p.pos, at(0, 44), 6)); vista({ yaw: T.yaw(PI), pitch: 0.08, dist: 6.5, fov: 62, height: 2.2, pace: 2 });   // DAUNTING: the long street, and nobody in it
-        await L.until(() => near(p.pos, at(0, 4), 7)); follow(); L.objective('');
-        c.follow(null); c.moveTo(at(0, -9).x, at(0, -9).z, { speed: 2.2 }); f.follow(null); f.moveTo(at(-3.4, 12).x, at(-3.4, 12).z, { speed: 1.6 }).then(() => f.face(at(-16, 16)));
+        const street = leadThroughTown(L, f, [81, 67, 53, 39, 25, 12, 4].map(z => at(-1.2, z)));
+        // Street depth still counts if the player walks round the houses.
+        await L.until(() => p.pos.z >= at(0, 49).z);
+        vista({ yaw: T.yaw(PI), pitch: .08, dist: 6.5, fov: 62, height: 2.2, pace: 2, hold: 5 });
+        await L.until(() => p.pos.z >= at(0, 10).z);
+        street(); follow(); L.objective('');
+        c.follow(null); c.moveTo(at(0, -9).x, at(0, -9).z, { speed: 2.2 });
+        f.face(at(-16, 16));
         await L.say(...S.tumbes_ash);
-        // two sails; horses swimming in
+        // Two sails. Juan sees them before the player turns.
+        j.stop(); j.face(T.at('beach')); j.play('point'); bark(j, S.sails, 4);
+        const shore = leadThroughTown(L, j, [20, 35, 50, 65, 80, 96].map(z => at(1, z)));
+        f.follow(p, { dist: 2.5, side: -1.4, speed: 6 });
+        vista({ yaw: T.yaw(0), pitch: .04, dist: 6, fov: 63, ease: 2, hold: 3 });
+
         L.objective('Sails. Go down to the shore', at(0, 96)); const bs = at(6, 122), sm = createMount({ x: bs.x, z: bs.z, yaw: T.yaw(PI), coat: 'black' }); const so = npc(L, 'soto', 'soto', bs); try { G.combat.mount?.(so, { mount: sm }); } catch { /* */ } if (!so.mounted && !so.horse) { try { const { mountRider } = await import('../game/player.js'); mountRider(so, sm); } catch (e) { console.warn('puna: soto walks', e); } }
         const ships = [0, 1].map(i => { let o = null; try { o = P.caravel({ sails: 'full' }); const w = at(-40 + i * 90, 215 + i * 40); L.addDyn(o, w.x, 0, w.z, T.yaw(PI + 0.3)); } catch { /* */ } return o; }); void ships;
-        await L.until(() => near(p.pos, at(0, 90), 9)); L.cutscene(true); const land = at(3, 100); (sm.rider ? sm : so).moveTo?.(land.x, land.z, { speed: 4.2, timeout: 9 }); L.cam.shot({ from: [land.x - 5, TUM.y - 1, land.z - 4], look: [bs.x, 1.6, bs.z], lookTo: [land.x, TUM.y + 0.5, land.z], fov: 38, dur: 5 }); await L.wait(4.6);
+        await L.until(() => p.pos.z <= at(0, 83).z); shore(); follow(); L.cutscene(true); const land = at(3, 100); (sm.rider ? sm : so).moveTo?.(land.x, land.z, { speed: 4.2, timeout: 9 }); L.cam.shot({ from: [land.x - 5, TUM.y - 1, land.z - 4], look: [bs.x, 1.6, bs.z], lookTo: [land.x, TUM.y + 0.5, land.z], fov: 38, dur: 5 }); await L.wait(4.6);
         try { await L.guard(G.ui.champion({ actor: so, name: 'Hernando de Soto', title: 'First lance of the Indies' })); } catch (e) { if (typeof e === 'symbol') throw e; } L.cam.twoShot(so, p, { dist: 4.2, side: 1, dur: 8 }); await L.say(...S.soto_arrives); L.cutscene(false);
         // evening among the ruins: an old man who stayed
-        G.sky.tween({ sunEl: 1, horizon: '#d8501e', ambI: 0.8, fogFar: 520 }, 40); const om = L.actor('oldman'); try { G.fx.fire(new V3(om.pos.x + 1.1, om.pos.y + 0.15, om.pos.z + 0.6), { size: 0.7, light: true }); } catch { /* */ } f.moveTo(om.pos.x + 1.8, om.pos.z - 1.2, { speed: 3 }).then(() => f.face(om));
-        L.objective('A fire, where the garden was', om); await L.until(() => near(p.pos, om.pos, 4.5)); L.cutscene(true); L.cam.twoShot(f, om, { dist: 3.4, side: -1, dur: 12 }); await L.say(...S.the_name);
+        G.sky.tween({ sunEl: 1, horizon: '#d8501e', ambI: .8, fogFar: 520 }, 40);
+        const om = L.actor('oldman'), coals = T.W(22, -21.8, .1);
+        G.fx?.fire?.(new V3(coals.x, coals.y, coals.z), { size: .92, smoke: .9, sparks: .4, light: true });
+        bark(f, S.street, 4);
+        // The gap between the burnt houses lies beyond the old shell mat.
+        // Cutting diagonally from the shore sent Felipillo into the back wall.
+        const path = [72, 58, 44, 30, 16, 2].map(z => at(1.2, z));
+        path.push(at(12, -2), at(23.45, -4), at(23.45, -15), at(23.45, -22.5));
+        const garden = leadThroughTown(L, f, path);
+        L.objective('Walk with Felipillo', f);
+        vista({ yaw: T.yaw(PI), pitch: .08, dist: 5.4, fov: 64, hold: 3, ease: 1.7 });
+        await L.until(() => near(p.pos, om.pos, 10) && near(f.pos, om.pos, 3.5));
+        garden(); f.face(om); om.face(f); L.objective('');
+        L.cutscene(true); L.cam.twoShot(f, om, { dist: 3.4, side: -1, dur: 12 }); await L.say(...S.the_name);
+        // The news is already travelling. The same shell calls on the next road.
+        G.audio.sfx('pututu', { pos: T.W(27, -39, 4), vol: .55 });
+        await L.wait(2.65);
+        G.audio.sfx('pututu', { pos: T.W(4, -61, 14), vol: .42 });
+        await L.wait(1.9);
         // the same street, and the hills; somewhere behind them a man who has known for a year
         L.cutscene(false); void j; await play_ashes(L, { black: true });
       } },

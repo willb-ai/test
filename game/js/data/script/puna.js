@@ -31,6 +31,10 @@ export default {
     ['juan', "What was his name?", { mood: 'neutral' }],
     ['candia', "...I don't think anyone asked.", { mood: 'closed' }],
   ],
+  // A memory of Ruiz's reckoning on Gallo. Candía speaks to himself.
+  shell_mat: "A gun apiece, Ruiz said. And I put one in the soup.",
+  sails: "Two sails. There, off the beach.",
+  street: "I know a way through.",
   // OPTIONAL, later on the water. His gun. PAYS OFF at Tumbes and in cajamarca.
   candia_gun: [
     ['candia', "I fired this for their lord. Everyone fell down. When he got up, he poured beer into the barrel.", { mood: 'neutral' }],
