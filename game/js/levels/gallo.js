@@ -329,22 +329,28 @@ export default {
       enter(L, { fresh }) { begin(L, 'climb', null, fresh); G.audio.ambience('rain'); if (fresh) { createPlayer({ cast: 'pizarro_1527', x: TRAIL[0][0] - 2, z: TRAIL[0][1] - 2, yaw: -0.3 }); life(L, 'jungle'); const r = man(L, 'ruiz', TRAIL[0][0] - 4, TRAIL[0][1] - 4, 0.3); r.follow(G.player, { dist: 3, side: 1.2, speed: 4.4 }); } man(L, 'lookout', TOP.x - 5.2, TOP.z - 3.2, 1.2, { cast: 'sailor', seed: 17 }); L.state.ship = L.state.ship || null; fleet(L, { far: true }); L.state.ship.visible = false; },
       async run(L) {
         const p = G.player, ruiz = L.actor('ruiz'), look = L.actor('lookout'); L.objective('Climb to the lookout', { x: TOP.x, y: 48.6, z: TOP.z });
+        L.state.storm.calm = false;
+        L.state.flame?.remove?.();
+        // Ruiz knows where the path leaves the beach. Give him a head start
+        // and let him wait at the first bend, without gating the player's route.
+        const stopLead = leadOn(L, ruiz, [[-22, 7], [-8, 7], [7, 8], ...TRAIL.slice(0, 4)], 4.6);
         // the storm walks over the island
-        let lt = 6; L.tick(dt => { lt -= dt; if (lt < 0) { lt = 7 + L.rng() * 9; G.sky.lightning?.(); } });
+        let lt = 6; const stopStorm = L.tick(dt => { lt -= dt; if (lt < 0) { lt = 7 + L.rng() * 9; G.sky.lightning?.(); } });
         // things on the way: the empty house, the log, the rock
         const [hx, hz] = SPOT.hut; bg(async () => { await L.reach(hx + 2, hz - 2, 5); G.audio.stinger('discovery'); L.unlock('ceiba_canoe'); });
         bg(async () => { await L.until(() => p.pos.y > 19 && p.pos.y < 26 && p.pos.x > 56); let t = 0, y0 = p.pos.y; await L.until(() => { t += G.dt; if (p.pos.y > y0 + 1.5) { y0 = p.pos.y; t = 0; } return t > 9 || p.pos.y > 27; }); if (p.pos.y < 27) G.ui.hint?.('Walk into the rock and keep pushing to climb', 6); });
         // Ruiz will not be left behind by a fall or a rock step
-        L.tick(() => { if (ruiz && Math.hypot(ruiz.pos.x - p.pos.x, ruiz.pos.z - p.pos.z) > 16 && p.grounded !== false && p.state === 'move') { const q = nearTrail(p.pos, -5); ruiz.place(q.x, q.z, p.yaw); } });
+        const catchUp = L.tick(() => { if (ruiz && !ruiz._go && Math.hypot(ruiz.pos.x - p.pos.x, ruiz.pos.z - p.pos.z) > 16 && p.grounded !== false && p.state === 'move') { const q = nearTrail(p.pos, -5); ruiz.place(q.x, q.z, p.yaw); } });
         await L.until(() => Math.hypot(p.pos.x - TOP.x, p.pos.z - TOP.z) < 10 && p.pos.y > 46);
+        stopStorm(); stopLead(); catchUp();
         // AWE: the green wall of a continent, lightning far inside it. Five seconds and no one says a word.
         G.ui.setObjective(''); G.ui.marker(null); ruiz.follow(null); ruiz.moveTo(TOP.x + 1.5, TOP.z + 2.2, { speed: 1.5, face: PI / 2 }); bg(() => skyTo('top', auto() ? 0.2 : 5)); G.audio.stinger('vista');
         p.setCameraMode('vista', { yaw: PI / 2 - 0.12, pitch: 0.02, dist: 8.5, fov: 72, height: 2.4, pace: 2.2, ease: 4.5 }); await L.wait(3); G.sky.lightning?.(); await L.wait(3.5); G.sky.lightning?.(); await L.wait(2.5);
         // then something on the sea
-        const ship = L.state.ship; ship.visible = true; ship.position.set(70, 0, -560); ship.rotation.y = 0.15; let sv = 5.5; L.tick(dt => { ship.position.z += sv * dt; ship.position.x -= sv * 0.1 * dt; if (ship.position.z > -150) sv = damp(sv, 0, 0.5, dt); });
+        const ship = L.state.ship; ship.visible = true; ship.position.set(70, 0, -560); ship.rotation.y = 0.15; let sv = 5.5; const stopSail = L.tick(dt => { ship.position.z += sv * dt; ship.position.x -= sv * 0.1 * dt; if (ship.position.z > -150) sv = damp(sv, 0, 0.5, dt); });
         p.setCameraMode('vista', { look: ship, pitch: 0.1, dist: 7, fov: 40, height: 2.2, pace: 2.2, ease: 4 }); ruiz.face({ x: 70, z: -560 }); await L.wait(4.5); await say(L, S.lookout_sail); await L.wait(2);
         if ((L.state.crab ?? G.progress.choices?.gallo_crab) === 'lookout') { look.face(p); await L.wait(0.5); await L.say([look, S.gallo_crab__lookout[0][1], S.gallo_crab__lookout[0][2]]); }
-        bark(look, S.barks.lookout[1], 5); L.unlock('gorgona'); p.setCameraMode('follow', { ease: 2.5 });
+        stopSail(); bark(look, S.barks.lookout[1], 5); L.unlock('gorgona'); p.setCameraMode('follow', { ease: 2.5 });
       },
     },
     // ============================================================ 6. DOWN: the mud gully, a ship coming to anchor
@@ -353,10 +359,13 @@ export default {
       enter(L, { fresh }) { begin(L, 'down', 'beach', fresh); if (fresh) { createPlayer({ cast: 'pizarro_1527', x: TOP.x - 2, z: TOP.z - 1, yaw: -2.6 }); life(L, 'jungle'); man(L, 'ruiz', TOP.x + 1.5, TOP.z + 2.2, 2); man(L, 'lookout', TOP.x - 5.2, TOP.z - 3.2, 1.2, { cast: 'sailor', seed: 17 }); fleet(L, { far: true }); L.state.ship.position.set(56, 0, -300); } },
       async run(L) {
         const p = G.player, ship = L.state.ship, ruiz = L.actor('ruiz'); ruiz?.follow(p, { dist: 4, side: 1, speed: 6 }); L.objective('Get down to the beach', { x: GULLY[0][0], y: GULLY[0][2], z: GULLY[0][1] }, 'The mud gully is quickest');
-        let sv = 6; L.tick(dt => { const tx = SPOT.ship[0], tz = SPOT.ship[1], d = Math.hypot(ship.position.x - tx, ship.position.z - tz); sv = d < 40 ? damp(sv, 0.4, 1, dt) : sv; if (d > 1.5) { ship.position.x += (tx - ship.position.x) / d * sv * dt; ship.position.z += (tz - ship.position.z) / d * sv * dt; ship.rotation.y = damp(ship.rotation.y, d < 60 ? 2.0 : 0.15, 0.4, dt); } });
+        const stopLead = leadOn(L, ruiz, GULLY.slice(0, 4), 5.1);
+        if (ruiz) p.setCameraMode('vista', { yaw: -2.6, pitch: .33, dist: 6, fov: 65, ease: 2, hold: 3, pace: 3.4 });
+        let sv = 6; const approach = L.tick(dt => { const tx = SPOT.ship[0], tz = SPOT.ship[1], d = Math.hypot(ship.position.x - tx, ship.position.z - tz); sv = d < 40 ? damp(sv, 0.4, 1, dt) : sv; if (d > 1.5) { ship.position.x += (tx - ship.position.x) / d * sv * dt; ship.position.z += (tz - ship.position.z) / d * sv * dt; ship.rotation.y = damp(ship.rotation.y, d < 60 ? 2.0 : 0.15, 0.4, dt); } });
         // the gully is a slide: once he is in it the mud does the rest
-        let inG = false, hinted = false, mudT = 0; L.tick(dt => { const d = pathDist(p.pos.x, p.pos.z, GULLY), on = d < 2.6 && p.pos.y > 4 && p.pos.y < 45.5; if (on && !inG && !hinted) { hinted = true; G.ui.marker(at(40, 12)); G.ui.hint?.('{sprint} downhill, then {dodge}: slide', 6); } inG = on; if (on && p.state === 'slide') { mudT -= dt; if (mudT < 0) { mudT = 0.12; G.fx.burst('dust', p.pos, { n: 3, color: '#3d3423' }); } const q = nearPath(GULLY, p.pos, 4); p.impulse?.(new V3(q.x - p.pos.x, 0, q.z - p.pos.z).normalize().multiplyScalar(9 * dt)); } if (ruiz && Math.hypot(ruiz.pos.x - p.pos.x, ruiz.pos.z - p.pos.z) > 20 && p.state === 'move') ruiz.place(p.pos.x - Math.sin(p.yaw) * 4, p.pos.z - Math.cos(p.yaw) * 4, p.yaw); });
-        await L.until(() => dn(p.pos) < 26 && p.pos.y < 4); G.ui.marker(null);
+        let inG = false, hinted = false, mudT = 0; const slide = L.tick(dt => { const d = pathDist(p.pos.x, p.pos.z, GULLY), on = d < 2.6 && p.pos.y > 4 && p.pos.y < 45.5; if (on && !inG && !hinted) { hinted = true; G.ui.marker(at(40, 12)); G.ui.hint?.('{sprint} downhill, then {dodge}: slide', 6); } inG = on; if (on && p.state === 'slide') { mudT -= dt; if (mudT < 0) { mudT = 0.12; G.fx.burst('dust', p.pos, { n: 3, color: '#3d3423' }); } const q = nearPath(GULLY, p.pos, 4); p.impulse?.(new V3(q.x - p.pos.x, 0, q.z - p.pos.z).normalize().multiplyScalar(9 * dt)); } if (ruiz && !ruiz._go && Math.hypot(ruiz.pos.x - p.pos.x, ruiz.pos.z - p.pos.z) > 20 && p.state === 'move') ruiz.place(p.pos.x - Math.sin(p.yaw) * 4, p.pos.z - Math.cos(p.yaw) * 4, p.yaw); });
+        await L.until(() => dn(p.pos) < 26 && p.pos.y < 4);
+        stopLead(); approach(); slide(); G.ui.marker(null);
       },
     },
     // ============================================================ 7. TAFUR: leave for every man; and a ball of cotton yarn
@@ -365,18 +374,22 @@ export default {
       enter(L, { fresh }) { begin(L, 'beach', null, fresh); if (fresh) { const q = at(30, 14); createPlayer({ cast: 'pizarro_1527', x: q.x, z: q.z, yaw: -1.5 }); life(L); const r = at(33, 15); man(L, 'ruiz', r.x, r.z, -1.5); } fleet(L, {}); const st = L.state; st.crowd = eighty(L, 'kneel'); thirteen(L, 'north').forEach(a => { if (a.id === 'ruiz') { const r = at(26, 12); if (!fresh) a.follow(null); a.moveTo(waitAt(0).x, waitAt(0).z, { speed: 2 }); void r; } }); const t = at(3, 4.5); man(L, 'tafur', t.x, t.z, 0.2, { cast: 'jinete', name: 'Juan Tafur', seed: 2, spec: { human: { seed: 2, hat: null } } }); [['sailor', -4, 6.5], ['sailor_2', 8.5, 7.5], ['guard1', 1.2, 3.6], ['guard2', 5.2, 3.8]].forEach(([id, x, d], i) => man(L, id, at(x, d).x, at(x, d).z, 0.1, {  name: i > 1 ? 'Soldier' : undefined, cast: i < 1 ? 'sailor' : i < 2 ? 'sailor_2' : 'rodelero', seed: 20 + i, spec: i > 1 ? { weapon: 'halberd' } : {} })); },
       async run(L) {
         const p = G.player, taf = L.actor('tafur'), poet = L.actor('sailor_2'), st = L.state; L.objective('Go down to the boats', taf);
-        await L.until(() => Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) < 5); G.ui.setObjective(''); G.ui.marker(null);
+        if (Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) > 14) {
+          p.setCameraMode('vista', { look: taf, pitch: .09, dist: 5, fov: 59, ease: 2, hold: 3, pace: 3.4 });
+          taf.face(p); pose(taf, 'beckon', { loop: false });
+        }
+        await L.until(() => Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) < 6); G.ui.setObjective(''); G.ui.marker(null);
         L.cutscene(true); taf.face(p); L.cam.twoShot(p, taf, { side: 1, dist: 4.2 }); await say(L, S.tafur_lands); L.cutscene(false);
         // he walks a few steps up the sand, away from the kneeling men, with something small in his hand
         const up = at(6, 8); await L.guard(Promise.race([taf.moveTo(up.x, up.z, { speed: 1.3 }), L.wait(7)])); const ball = L.addDyn(B.yarn(0.5)); const hp = new V3(); const hold = L.tick(() => { taf.human.headPos?.(hp); ball.position.set(taf.pos.x + Math.sin(taf.yaw) * 0.36, (hp.y || taf.pos.y + 1.6) - 0.42, taf.pos.z + Math.cos(taf.yaw) * 0.36); ball.rotation.y += G.dt * 0.4; }); taf.face(p); pose(taf, 'offer_book', {});
-        L.objective('Hear him', taf); await L.until(() => Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) < 3.2); G.ui.setObjective(''); G.ui.marker(null);
+        L.objective('Hear him', taf); await L.until(() => Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) < 5.5); G.ui.setObjective(''); G.ui.marker(null);
         L.cutscene(true); taf.face(p); L.cam.shot({ from: [taf.pos.x + 1.1, taf.pos.y + 1.45, taf.pos.z + 1.2], to: [taf.pos.x + 0.75, taf.pos.y + 1.32, taf.pos.z + 0.85], look: ball.position, fov: 30, dur: 14 }); await say(L, S.tafur_yarn); pose(taf, 'read', {}); await say(L, S.tafur_verse); L.unlock('verse'); L.cutscene(false); hold(); ball.removeFromParent();
         // the whole beach is waiting to see his face
         const pick = await L.choice(S.choices.gallo_verse); poet.face(p); await say(L, reply(S, 'gallo_verse', pick));
         // and then they go, all of them
         st.crowd?.setAnim?.('idle', { spread: 2 }); bg(async () => { await L.wait(1.5); await L.guard(Promise.resolve(st.crowd?.moveTo?.((_, { x, z }) => { const b = SPOT.boats.reduce((m, q) => Math.abs(q[0] - x) < Math.abs(m[0] - x) ? q : m), bx = b[0] + clamp((x - b[0]) * 0.5, -3, 3) + (x > b[0] ? 1 : -1); return { x: bx, z: Math.min(z, Z(bx, b[1] + 2.6)), yaw: PI }; }, 1.15, { stagger: 1 }))); }); G.audio.sfx('crowd_roar', { vol: 0.25 }); const leav = S.barks.leaving; ['sailor', 'sailor_2', 'guard1', 'guard2'].forEach((id, i) => { const a = L.actor(id), b = SPOT.boats[i % 3]; a.moveTo(b[0] + (i - 1.5), Z(b[0], b[1] + 2.2), { speed: 1.5 + i * 0.2 }); }); taf.moveTo(at(2, 2.6).x, at(2, 2.6).z, { speed: 1.3, face: 0 });
         L.objective('Watch them go'); bg(async () => { await L.wait(3); bark(L.actor('sailor'), leav[0], 4); await L.wait(6); bark(L.actor('guard1'), leav[2], 4); await L.wait(6); bark(poet, leav[1], 5); });
-        await L.wait(5); L.objective('Speak with Tafur', taf); await L.until(() => Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) < 3.6); taf.face(p); await say(L, S.men_leave); G.ui.setObjective(''); G.ui.marker(null); await L.wait(1);
+        await L.wait(5); L.objective('Speak with Tafur', taf); await L.until(() => Math.hypot(p.pos.x - taf.pos.x, p.pos.z - taf.pos.z) < 6); taf.face(p); await say(L, S.men_leave); G.ui.setObjective(''); G.ui.marker(null); await L.wait(1);
       },
     },
     // ============================================================ 8. THE LINE: one stroke, from straight above; and then the waiting
@@ -385,21 +398,57 @@ export default {
       enter(L, { fresh }) { begin(L, 'line', null, fresh); if (fresh) { createPlayer({ cast: 'pizarro_1527', x: LINE.x + 5, z: LINE.z + 0.4, yaw: -1.57 }); life(L); fleet(L, {}); L.state.crowd = eighty(L, 'idle', true); const t = at(2, 2.6); man(L, 'tafur', t.x, t.z, 0, { cast: 'jinete', name: 'Juan Tafur', seed: 2, spec: { human: { seed: 2, hat: null } } }); man(L, 'sailor_2', at(9, 3).x, at(9, 3).z, 0, { cast: 'sailor_2', seed: 21 }); } thirteen(L, 'north'); layLine(L, false); },
       async run(L) {
         const p = G.player, ln = L.state.line, z0 = LINE.z, men = T13.map(t => L.actor(t[0])); prints(L, () => [p, ...men], z0 - 14);
-        L.objective('Draw the line', { x: LINE.x + 5, y: gy(LINE.x + 5, z0), z: z0 }); await L.until(() => Math.abs(p.pos.z - z0) < 2.2 && Math.abs(p.pos.x - LINE.x) < LINE.half); G.ui.setObjective(''); G.ui.marker(null);
-        // from straight above. He walks it; the point follows, and opens the sand.
-        p.draw?.(); G.audio.sfx('sword_draw'); topCam(p); G.ui.hint?.('Hold {light} and walk', 9); G.audio.music(null, { fade: 2 });
-        let drawing = false, spoke = 0, dust = 0; const sx = p.pos.x < LINE.x ? 1 : -1; p.yaw = sx > 0 ? PI / 2 : -PI / 2;
-        p.control = dt => { const I = G.input, mx = Math.abs(I.move.x) > 0.3 ? Math.sign(I.move.x) : 0, hold = I.down('light'), go = hold && mx !== 0 && (!ln.dir || mx === ln.dir) ? mx : 0; p.pos.z = damp(p.pos.z, z0 - 0.06, 6, dt); p.vel.set(0, 0, 0);
-          if (go) { const nx = clamp(p.pos.x + go * 1.25 * dt, LINE.x - LINE.half - 1, LINE.x + LINE.half + 1); p.yaw = damp(p.yaw, go > 0 ? PI / 2 : -PI / 2, 8, dt); if (nx !== p.pos.x) { p.pos.x = nx; const tip = nx + go * 0.85; if (ln.extend(tip)) { dust -= dt; if (dust < 0) { dust = 0.1; G.fx.burst('sand', { x: tip, y: p.pos.y + 0.03, z: z0 }, { n: 2, color: '#6c7064' }); G.audio.sfx('step_sand', { vol: 0.35, rate: 0.55 }); } } } if (!drawing) { drawing = true; p.anim.play('draw_line', { loop: true, speed: 0.7 }); } p.anim.setLocomotion?.(0.6, 0, true); }
-          else { if (drawing) { drawing = false; p.anim.stop?.(0.3); } p.anim.setLocomotion?.(0, 0, true); } };
-        bg(async () => { await L.until(() => ln.length > 1.0); spoke = 1; await say(L, [S.line_draw[0]]); await L.until(() => ln.length > 5.6); spoke = 2; await say(L, [S.line_draw[1]]); });
-        await L.until(() => ln.length >= LINE.need); p.control = null; p.anim.stop?.(0.4); p.sheathe?.(true); G.ui.hint?.('', 0.01); void spoke; await L.wait(1.8); L.unlock('line');
+        // The stroke begins where he stands. Both ends of the same groove
+        // can grow, so starting in the middle or hitting the edge is recoverable.
+        L.objective('Draw the line', { x: LINE.x, y: gy(LINE.x, z0), z: z0 });
+        await L.until(() => Math.abs(p.pos.z - z0) < 6.5 && Math.abs(p.pos.x - LINE.x) < LINE.half + 1);
+        L.objective('');
+        p.freeze(true); p.draw?.(); G.audio.sfx('sword_draw'); topCam(p);
+        G.ui.hint?.('Hold {light} and walk sideways', 9); G.audio.music(null, { fade: 2 });
+        const edge = LINE.half + 1;
+        let drawing = false, dust = 0;
+        p.yaw = p.pos.x < LINE.x ? PI / 2 : -PI / 2;
+        p.control = dt => {
+          const I = G.input, held = G.mode === 'play' && I.down('light');
+          const toward = p.pos.x < LINE.x ? 1 : -1;
+          // Forward also works on a stick. Keep going in the same direction
+          // through the centre unless the player turns left or right.
+          const axis = Math.abs(I.move.x) > .3 ? Math.sign(I.move.x)
+            : Math.abs(I.move.y) > .3 ? ln.dir || toward : 0;
+          p.pos.z = damp(p.pos.z, z0 - .06, 6, dt);
+          p.vel.set(0, 0, 0);
+          const nx = clamp(p.pos.x + axis * 1.35 * dt, LINE.x - edge, LINE.x + edge);
+          if (!held || !axis || nx === p.pos.x) {
+            if (drawing) { drawing = false; p.anim.stop?.(.3); }
+            p.anim.setLocomotion?.(0, 0, true);
+            return;
+          }
+          p.yaw = damp(p.yaw, axis > 0 ? PI / 2 : -PI / 2, 8, dt);
+          p.pos.x = nx;
+          const tip = nx + axis * .85;
+          if (ln.x0 != null) ln.dir = axis;
+          if (ln.extend(tip) && (dust -= dt) <= 0) {
+            dust = .1;
+            G.fx.burst('sand', { x: tip, y: p.pos.y + .03, z: z0 }, { n: 2, color: '#6c7064' });
+            G.audio.sfx('step_sand', { vol: .35, rate: .55 });
+          }
+          if (!drawing) { drawing = true; p.anim.play('draw_line', { loop: true, speed: .7 }); }
+          p.anim.setLocomotion?.(.6, 0, true);
+        };
+        const words = async () => {
+          await L.until(() => ln.length > 1); await say(L, [S.line_draw[0]]);
+          await L.until(() => ln.length > 5.6); await say(L, [S.line_draw[1]]);
+        };
+        await Promise.all([words(), L.until(() => ln.length >= LINE.need).then(() => {
+          p.control = null; p.anim.stop?.(.4); p.sheathe?.(true); G.ui.hint?.('', .01);
+        })]);
+        await L.wait(1.2); L.unlock('line');
         const pick = await L.choice(S.choices.gallo_line); await say(L, reply(S, 'gallo_line', pick));
         // he steps over alone. Then six seconds: his footprints, the wind.
-        L.objective('Step over'); p.moveScale = 0.5; await L.until(() => p.pos.z > z0 + 1.7); G.ui.setObjective(''); p.moveScale = 1; p.vel.set(0, 0, 0); p.yaw = PI; const cx = p.pos.x + 3, cz = z0 - 7.4, ex = p.pos.x - 0.3 - cx, ez = p.pos.z - cz, inLens = a => { const q = a?.pos; if (!q) return false; const k = clamp(((q.x - cx) * ex + (q.z - cz) * ez) / (ex * ex + ez * ez)); return Math.hypot(q.x - cx - ex * k, q.z - cz - ez * k) < 1.05; };
+        L.objective('Step over'); p.freeze(false); p.yaw = 0; p.moveScale = 0.5; await L.until(() => p.pos.z > z0 + 1.7); G.ui.setObjective(''); p.moveScale = 1; p.vel.set(0, 0, 0); p.yaw = PI; const cx = p.pos.x + 3, cz = z0 - 7.4, ex = p.pos.x - 0.3 - cx, ez = p.pos.z - cz, inLens = a => { const q = a?.pos; if (!q) return false; const k = clamp(((q.x - cx) * ex + (q.z - cz) * ez) / (ex * ex + ez * ez)); return Math.hypot(q.x - cx - ex * k, q.z - cz - ez * k) < 1.05; };
         const blk = [...men, L.actor('tafur'), L.actor('sailor_2')].filter(inLens); for (const a of blk) a.root.visible = false;
         await play_alone(L, { onEnd() { for (const a of blk) a.root.visible = true; }, land: { x: p.pos.x, z: Math.max(p.pos.z, z0 + 1.7), yaw: PI } });
-        p.setCameraMode('vista', { yaw: PI, pitch: 0.23, dist: 7.6, fov: 64, height: 3.1, pace: 2.4, cut: true, orbit: 1 }); let free = false; L.tick(() => { if (!free && p.pos.z < z0 + 0.9) { p.pos.z = z0 + 0.9; p.vel.z = Math.max(0, p.vel.z); } });
+        p.setCameraMode('vista', { yaw: PI, pitch: 0.23, dist: 7.6, fov: 64, height: 3.1, pace: 2.4, cut: true, orbit: 1 }); const holdBank = L.tick(() => { if (p.pos.z < z0 + 0.9) { p.pos.z = z0 + 0.9; p.vel.z = Math.max(0, p.vel.z); } });
         // THE THIRTEEN. Long uneven gaps. Most cross without a word.
         const name = a => G.fx.text?.({ x: a.pos.x, y: a.pos.y + 2.05, z: a.pos.z }, FULL[a.id] || a.name, { size: 0.7, color: '#efe6c8', dur: 4.5 }), go = (a, q, speed) => L.guard(Promise.race([a.moveTo(q.x, q.z, { speed, stop: 0.3 }), L.wait(40)])), brink = (a, k = 0.9) => go(a, { x: a.pos.x * 0.4 + endAt(men.indexOf(a)).x * 0.6, z: z0 - k }, 1.4);
         const over = async (a, speed = 1.5) => { const i = men.indexOf(a); await go(a, endAt(i), speed); a.face(PI); name(a); G.audio.sfx('step_sand', { pos: a.pos, vol: 0.5 }); }, gap = s => L.wait(s * 0.8), M = id => L.actor(id), boats = { x: LINE.x, z: z0 - 30 };
@@ -415,10 +464,12 @@ export default {
         await gap(8); const bri = M('briceno'); await brink(bri, 1.0); pose(bri, 'kneel_pray', {}); await gap(3.6); bri.anim.stop?.(0.4); await gap(0.8); await over(bri, 1.3);
         await gap(6); const paz = M('paz'); await go(paz, { x: paz.pos.x, z: z0 - 3.4 }, 0.9); paz.face(boats); await gap(2.6); await go(paz, { x: endAt(11).x, z: z0 - 0.9 }, 0.9); paz.face(boats); await gap(2.2); await over(paz, 1.5);
         // Jarén, last, on his hands and knees, and he cannot make the last yard
-        await gap(11); const jar = M('jaren'), jq = { x: LINE.x + LINE.half * 0.55, z: z0 - 2.1 }; pose(jar, 'crawl'); await go(jar, jq, 0.45); pose(jar, 'wounded'); await say(L, S.cross_jaren); free = true; p.setCameraMode('follow', { ease: 2.5 });
+        await gap(11); const jar = M('jaren'), jq = { x: LINE.x + LINE.half * 0.55, z: z0 - 2.1 }; pose(jar, 'crawl'); await go(jar, jq, 0.45); pose(jar, 'wounded'); p.setCameraMode('vista', { look: jar, pitch: .32, dist: 5, fov: 55, hold: 3.5, ease: 1.8 });
+        await say(L, S.cross_jaren); holdBank();
+        L.objective('Jarén', jar); p.setCameraMode('follow', { ease: 2.5 });
         let jd = false; const hA = L.interact(jar, 'Carry him over', async () => { hB.remove(); p.freeze(true); pose(jar, 'crawl'); p.anim.play('drag', { loop: true }); const e = endAt(12); let k = 0; const a0 = { x: jar.pos.x, z: jar.pos.z }, p0 = { x: p.pos.x, z: p.pos.z }; await L.until(() => { k = Math.min(1, k + G.dt / 3.2); jar.place(lerp(a0.x, e.x, k), lerp(a0.z, e.z, k), PI); p.pos.x = lerp(p0.x, e.x + 0.2, k); p.pos.z = lerp(p0.z, e.z + 1.0, k); p.yaw = PI; return k >= 1; }); p.anim.stop?.(0.3); p.freeze(false); pose(jar, 'wounded'); name(jar); jd = true; }, { r: 2.2 });
         const hB = L.interact({ x: jq.x, y: gy(jq.x, z0), z: z0 - 3.4 }, 'Move the line', async () => { hA.remove(); p.freeze(true); p.draw?.(); p.place(jq.x + 1.5, z0 - 3.3, -PI / 2); p.anim.play('draw_line', { loop: true, speed: 0.7 }); const l2 = B.createLine(z0 - 3.3, (x, z) => G.world.terrainAt(x, z)); L.addDyn(l2.mesh); let x = jq.x + 0.9; await L.until(() => { x -= G.dt * 0.9; p.pos.x = x + 0.75; l2.extend(x); return x < jq.x - 1.4; }); p.anim.stop?.(0.3); p.sheathe?.(true); p.freeze(false); name(jar); jd = true; }, { r: 2.0 });
-        await L.until(() => jd); await L.wait(2.5); await say(L, S.thirteen); L.unlock('thirteen'); await L.wait(1.5);
+        await L.until(() => jd); L.objective(''); await L.wait(2.5); await say(L, S.thirteen); L.unlock('thirteen'); await L.wait(1.5);
       },
     },
     // ============================================================ 9. TIDE: the sail shrinks; footprints on one side only; one fire
@@ -437,18 +488,59 @@ export default {
         await play_ship(L, { land: { x: LINE.x - 1.6, z: z0 + 1.3, yaw: PI }, onEnd() { st.ship.visible = true; st.ship.position.set(40, 0, -430); st.ship.rotation.set(0, PI - 0.25, 0); for (const b of st.boats) b.visible = false; for (const a of [ruiz, taf]) if (a) { a.stop?.(); a.ghost = true; a.root.visible = false; } } }); const ship = st.ship; let bt = 0; G.audio.music('lament', { fade: 4 });
         L.tick(dt => { bt += dt; ship.position.z -= 3.4 * dt; ship.position.x += 0.5 * dt; ship.rotation.z = 0.05 + 0.02 * Math.sin(bt * 0.6); if (ship.position.z < -1500) { ship.visible = false; return false; } });
         // DAUNTING: the wide lens, his back, the sea with a ship going away on it
-        L.objective(''); p.setCameraMode('vista', { yaw: PI, pitch: 0.13, dist: 11, fov: 62, height: 3.0, pace: 2.4, cut: true, orbit: 0.8 }); st.storm.calm = true;
+        L.objective(''); p.setCameraMode('vista', { yaw: PI, pitch: 0.13, dist: 11, fov: 62, height: 3.0, pace: 2.4, cut: true, orbit: 0.8, hold: 8 }); st.storm.calm = true;
         // the tide comes for the line
-        const tide = B.createTide(LINE.x, W.shoreZ(LINE.x), z0 + 0.7, 40, (x, z) => G.world.terrainAt(x, z)); L.addDyn(tide.mesh); let tk = 0, told = false; L.tick(dt => { tk += dt; const k = clamp((tk - 8) / 46), surge = 0.5 + 0.5 * Math.sin(tk * 0.55); tide.set(k * (0.8 + 0.2 * surge), tk); st.line?.wash(clamp((k - 0.72) * 3.6)); if (k > 0.8 && !told) { told = true; bg(() => say(L, S.tide)); } });
-        await L.wait(14); const f = { x: -26, z: Z(-26, 17.5) }; L.objective('Go up to the fire when you are ready', { x: f.x, y: gy(f.x, f.z), z: f.z });
-        bg(async () => { await L.wait(18); for (const [i, a] of men.entries()) if (a.id !== 'ruiz') { a.moveTo(f.x + Math.cos(i * 0.55) * 2.6, f.z + Math.sin(i * 0.55) * 2.2, { speed: 1.1 + (i % 3) * 0.15 }).then(() => a.face(f)); await L.wait(1.4); } });
-        await L.until(() => Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < 12); p.setCameraMode('follow', { ease: 3 }); G.ui.setObjective(''); G.ui.marker(null); G.audio.music(null, { fade: 4 });
+        const tide = B.createTide(LINE.x, W.shoreZ(LINE.x), z0 + 0.7, 40, (x, z) => G.world.terrainAt(x, z)); L.addDyn(tide.mesh); let tk = 0, told = false, gathered = false; L.tick(dt => { tk += dt; const k = clamp((tk - 8) / 46), surge = 0.5 + 0.5 * Math.sin(tk * 0.55); tide.set(k * (0.8 + 0.2 * surge), tk); st.line?.wash(clamp((k - 0.72) * 3.6)); if (k > 0.8 && !told && !gathered) { told = true; bg(() => say(L, S.tide)); } });
+        // Light the fire while it is still far off. The first man to leave
+        // the beach draws the eye inland. The player can linger for the tide.
+        const f = at(-26, 17.5), fy = gy(f.x, f.z);
+        const fire = G.fx.fire({ x: f.x, y: fy + .15, z: f.z }, { size: 1.25, smoke: 1, light: true });
+        const gather = (a, i) => {
+          a.moveTo(f.x + Math.cos(i * .55) * 2.6, f.z + Math.sin(i * .55) * 2.2,
+            { speed: 1.35 + (i % 3) * .15 }).then(ok => { if (ok) a.face(f); });
+        };
+        bg(async () => {
+          await L.wait(7);
+          for (const [i, a] of men.entries()) {
+            if (gathered) return;
+            if (a.id === 'ruiz') continue;
+            gather(a, i); await L.wait(i === 1 ? 6 : 1.4);
+          }
+        });
+        L.objective('Go up to the fire when you are ready', { x: f.x, y: fy, z: f.z });
+        await L.until(() => Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < 12);
+        gathered = true; p.setCameraMode('follow', { ease: 3 });
+        L.objective(''); G.audio.music(null, { fade: 4 });
         // night. One fire, a dozen men, and the tune from the first evening.
-        bg(() => skyTo('night', auto() ? 0.2 : 14)); G.fx.fire({ x: f.x, y: gy(f.x, f.z) + 0.15, z: f.z }, { size: 1.25, light: true }); men.forEach((a, i) => { if (a.id !== 'ruiz') { a.stop(); a.place(f.x + Math.cos(i * 0.55) * 2.6, f.z + Math.sin(i * 0.55) * 2.2, 0); a.face(f); a.anim.setStance?.(i % 3 ? 'sit' : 'relaxed'); } });
-        await L.until(() => Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < 5.5); await L.wait(2); for (const a of men) a.anim.lookAt?.(p); await say(L, S.coda_song); await L.wait(1.5); W.palette(SKY.night); await play_fire(L, { fire: { x: f.x, z: f.z }, black: true, land: { x: p.pos.x, z: p.pos.z, yaw: p.yaw }, onEnd() { W.palette(); } }); await L.fade(true, 0.5);
+        bg(() => skyTo('night', auto() ? 0.2 : 14)); men.forEach((a, i) => { if (a.id !== 'ruiz') { a.stop(); a.place(f.x + Math.cos(i * 0.55) * 2.6, f.z + Math.sin(i * 0.55) * 2.2, 0); a.face(f); a.anim.setStance?.(i % 3 ? 'sit' : 'relaxed'); } });
+        await L.until(() => Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < 5.5); await L.wait(2); for (const a of men) a.anim.lookAt?.(p); await say(L, S.coda_song); await L.wait(1.5); W.palette(SKY.night); fire.remove?.(); await play_fire(L, { fire: { x: f.x, z: f.z }, black: true, land: { x: p.pos.x, z: p.pos.z, yaw: p.yaw }, onEnd() { W.palette(); } }); await L.fade(true, 0.5);
       },
     },
   ],
 };
 const nearPath = (pts, q, ahead = 0) => { let m = 1e9, bi = 0, bt = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((q.x - a[0]) * dx + (q.z - a[1]) * dz) / (dx * dx + dz * dz)), d = Math.hypot(q.x - a[0] - dx * t, q.z - a[1] - dz * t); if (d < m) { m = d; bi = i; bt = t; } } let a = pts[bi], b = pts[bi + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), s = bt * len + ahead; while (s > len && bi < pts.length - 2) { s -= len; bi++; a = pts[bi]; b = pts[bi + 1]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); } while (s < 0 && bi > 0) { bi--; a = pts[bi]; b = pts[bi + 1]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); s += len; } const t = clamp(s / len); return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t) }; };
 const nearTrail = (q, ahead) => nearPath(TRAIL, q, ahead);
+
+
+// Ruiz takes the trail first and pauses at bends. Pass him or leave the
+// track and he falls in behind. Neither route depends on his arrival.
+function leadOn(L, a, route, speed) {
+  if (!a) return () => {};
+  const p = G.player, dist = (x, z, q) => Math.hypot(x-q.x, z-q.z);
+  let i = 0;
+  for (let k = 1; k < route.length; k++) {
+    if (dist(route[k][0], route[k][1], p.pos) < dist(route[i][0], route[i][1], p.pos)) i = k;
+  }
+  a.stop();
+  const stop = L.tick(() => {
+    if (a.removed) return false;
+    const far = dist(a.pos.x, a.pos.z, p.pos);
+    if (far > 23 || i === route.length && !a._go) {
+      a.stop(); a.follow(p, { dist: 3, side: 1, speed }); return false;
+    }
+    if (a._go || far > 11 || G.mode !== 'play') return;
+    const [x,z] = route[i++];
+    a.moveTo(x, z, { speed, stop: .6, timeout: 8 });
+  });
+  return () => { stop(); a.stop(); };
+}
