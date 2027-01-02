@@ -5,6 +5,13 @@ extends Node3D
 const RAPIER = preload("res://characters/rapier.gd")
 const MANTLE = preload("res://characters/mantle.gdshader")
 const PIGMENT = preload("res://characters/pigment.gdshader")
+const REGALIA = preload("res://characters/regalia.gdshader")
+const COSTUME := {
+	"pizarro":["marshal","captain_hat","sheath","pommel"],
+	"molina":["pioneer"],"ruiz":["pilot"],"candia":["gunner"],"tafur":["captain"],
+	"jaren":["binding"],"sailor":["seaman"],"valverde":["cross"],"friar":["cross"],
+	"interpreter":["runner"]
+}
 const ROLES = {
 	"pizarro": ["pizarro", 1.79, "ffffff"],
 	"molina": ["soldier", 1.72, "ffdf9d"],
@@ -55,6 +62,10 @@ var height: float
 var current := ""
 var _idle_name := "idle"
 var _line_steel: Node3D
+var _pommel: MeshInstance3D
+var _sheath: MeshInstance3D
+var _frog: Node3D
+var _brim: MeshInstance3D
 var _grip: Node3D
 var _velocity := 0.0
 var _air := 0.0
@@ -77,19 +88,20 @@ static func _model(id: String) -> Node3D:
 		_models[id] = load("res://characters/%s.glb" % id)
 	return _models[id].instantiate()
 
+static func _gilding() -> ShaderMaterial:
+	if not _fabrics.has("regalia"):
+		var cloth := ShaderMaterial.new()
+		cloth.shader = REGALIA
+		_fabrics["regalia"] = cloth
+	return _fabrics["regalia"]
+
 static func _fabric(id: String, surface: String, tint: String, fabric: String, face_id: int) -> Material:
 	var face := surface in ["face", "teeth"]
 	var key := id + surface + (str(face_id) if face else tint + fabric)
 	if _fabrics.has(key):
 		return _fabrics[key]
 	if surface == "reg":
-		var mat := StandardMaterial3D.new()
-		_fabrics[key] = mat
-		mat.vertex_color_use_as_albedo = true
-		mat.metallic = 0.39
-		mat.roughness = 0.38
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		return mat
+		return _gilding()
 	if surface == "eyes":
 		var mat := StandardMaterial3D.new()
 		_fabrics[key] = mat
@@ -133,7 +145,10 @@ func setup(who: String, cloak: bool = false) -> void:
 	actor.scale = Vector3.ONE * height / 1.70
 	if fabric: actor.scale.x *= .93+.019*_variant
 	rig = actor.get_node("Skeleton3D")
-	if face_id >= 0:
+	if role == "pizarro":
+		actor.scale.x *= .956
+		rig.set_bone_pose_scale(rig.find_bone("head"),Vector3(.98,1.028,1.018))
+	elif face_id >= 0:
 		rig.set_bone_pose_scale(rig.find_bone("head"),HEADS[face_id])
 	player = actor.get_node_or_null("AnimationPlayer")
 	if not _library:
@@ -149,8 +164,20 @@ func setup(who: String, cloak: bool = false) -> void:
 		actor.add_child(player)
 		player.add_animation_library("", _library)
 	player.playback_default_blend_time = 0.18
+	var clothes: Array = COSTUME.get(role,[])
+	if role in ["guard","soldier"] and _variant%3 == 2: clothes = ["pioneer"]
 	for mesh in actor.find_children("*","MeshInstance3D",true,false):
 		mesh.extra_cull_margin = 1.0
+		if str(mesh.name).begins_with("kit_"):
+			var piece := str(mesh.name).trim_prefix("kit_")
+			if piece not in clothes:
+				mesh.free()
+				continue
+			mesh.material_override = _gilding()
+			if piece == "pommel": _pommel = mesh
+			if piece == "sheath": _sheath = mesh
+			if piece == "captain_hat": _brim = mesh
+			continue
 		if mesh.find_blend_shape_by_name("blink") != -1:
 			_faces.append(mesh)
 		if mesh.find_blend_shape_by_name("sit") != -1:
@@ -168,6 +195,7 @@ func setup(who: String, cloak: bool = false) -> void:
 			if mesh.name in [&"rim",&"eyes",&"teeth"]:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mesh.visibility_range_end = 19.0
+	if _sheath: _scabbard()
 	if HATS.has(role):
 		_wear(HATS[role] if role != "sailor" else ["cap_wool","hat_black","bonete","hat_straw"][_variant%4])
 	_clock = float(get_instance_id() % 103) / 17.0
@@ -178,6 +206,22 @@ func setup(who: String, cloak: bool = false) -> void:
 		player.seek(fmod(_clock,5.5),true)
 	set_process(cape != null or _robe != null or not _faces.is_empty())
 	process_priority = 10
+
+# A ring at the hip lets the scabbard swing clear of the sand when kneeling.
+func _scabbard():
+	var pivot := Vector3(.214,.96,.084)
+	var anchor := BoneAttachment3D.new()
+	rig.add_child(anchor)
+	anchor.bone_name = "hips"
+	_frog = Node3D.new()
+	anchor.add_child(_frog)
+	_frog.position = rig.get_bone_global_rest(rig.find_bone("hips")).affine_inverse() * pivot
+	for part: MeshInstance3D in [_pommel,_sheath]:
+		part.skeleton = NodePath("")
+		part.skin = null
+		part.owner = null
+		part.reparent(_frog,false)
+		part.position = -pivot
 
 func _wear(item: String):
 	if _caps.is_empty():
@@ -194,14 +238,7 @@ func _wear(item: String):
 	cap.position = Vector3(0.,-.002,-.013)
 	var size := 1.14 if item=="cap_wool" else 1.06
 	cap.scale = Vector3(size,1.0,size)
-	var textile := StandardMaterial3D.new()
-	textile.vertex_color_use_as_albedo = true
-	textile.cull_mode = BaseMaterial3D.CULL_DISABLED
-	textile.roughness = .82
-	if item=="burgonet":
-		textile.metallic = .54
-		textile.roughness = .39
-	cap.material_override = textile
+	cap.material_override = _gilding()
 
 func play(clip: String, blend: float = 0.2) -> void:
 	if _line_steel and not clip.begins_with("furrow_"):
@@ -213,6 +250,8 @@ func play(clip: String, blend: float = 0.2) -> void:
 	player.speed_scale = 1.0
 	player.play(_idle_name if clip == "idle" else clip, blend if not current.is_empty() else 0.0)
 	current = clip
+	if _pommel:
+		_pommel.visible = _sheath.visible and not clip.begins_with("furrow_")
 
 func bear(speed: float):
 	var side := "l" if position.x*cos(rotation.y) < 0.0 else "r"
@@ -305,6 +344,9 @@ func _process(delta: float) -> void:
 			_blink = blink
 			_brow = brow
 			_mouth = mouth
+	if _frog:
+		var pivot := 1.0-smoothstep(.50,.81,_joint("hips").y)
+		_frog.rotation = Vector3(.297,0.,.665) * pivot
 	if cape == null:
 		return
 	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint","furrow_l","furrow_r"] else 0.0
@@ -324,6 +366,10 @@ func _process(delta: float) -> void:
 	cape.set_shader_parameter("heel_r",_joint("footR"))
 
 func mantle_visible(enabled: bool):
+	if _sheath:
+		_sheath.visible = enabled
+		_pommel.visible = enabled and not current.begins_with("furrow_")
+		_brim.visible = enabled
 	if cape != null:
 		var n := actor.find_child("cloak0",true,false) as MeshInstance3D
 		if n: n.visible = enabled

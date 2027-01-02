@@ -3,6 +3,7 @@
 // drives the whole cast. The model GLBs only carry skin, UVs and geometry.
 import { registerHooks } from 'node:module';
 import fs from 'node:fs/promises';
+import {silhouette,tailor} from './godot_tailor.mjs';
 const base = new URL('../game/', import.meta.url);
 const out = new URL('../godot/characters/', import.meta.url);
 await fs.mkdir(out, { recursive:true });
@@ -220,7 +221,8 @@ function sapaMesh(H,name) {
   return g;
 }
 // Rigid headpieces from the original sewn wardrobe share a bone offset.
-if(!process.argv.includes('--horse')){
+const subset=process.argv.filter(k=>k.startsWith("--only=")).flatMap(k=>k.substring(7).split(","));
+if(!process.argv.includes('--horse')&&!subset.length){
   await loadHmz('human');
   const {shapeOf}=await load('body/shape'),{clothGeo}=await load('body/cloth');
   const wardrobe=pack({skeleton:{bones:[]}}),shape=shapeOf({});
@@ -234,12 +236,13 @@ if(!process.argv.includes('--horse')){
 }
 if(process.argv.includes('--wardrobe'))process.exit(0);
 if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto','guard','valverde','sapa']){
+  if(subset.length&&!subset.includes(id))continue;
   const sapa=id==='sapa',prefix=sapa?'':'hero/';
   const H=await loadHmz(prefix+id),body=createBody(H,H.joints,1.7),data=pack(body);
   const hero=id==='pizarro';
   for(const p of H.parts)if(!p.lod) {
     const g=sapa?sapaMesh(H,p.name):partGeo(id,p.name);
-    const color=p.name==='reg'?Float32Array.from(H.a.reg_rgb,c=>c/65535):null;
+    const color=p.name==='reg'?Float32Array.from(H.a.reg_rgb,c=>c/65535):silhouette(id,p.name,g);
     data.mesh(p.name,g,color);
   }
   const eyes=eyeGeo(H,.47,H.bones,24,20);
@@ -253,6 +256,7 @@ if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto
   }
   data.mesh('eyes',eyes,colors);
   if(hero)bake(data,H);
+  if(!sapa)tailor(THREE,body,data,id);
   await data.save(id);
   for(const map of H.maps)for(const kind of ['col','nrm','orm']){
     const name=id+'_'+map+'_'+kind+'.webp';
@@ -260,6 +264,8 @@ if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto
     await fs.copyFile(new URL('assets/people/'+prefix+name,base),new URL(dst,out));
   }
 }
+
+if(subset.length)process.exit(0);
 
 // Keep the quadruped rig independent. Existing articulated hoof IK, tack
 // and mane movement are sampled after the gait settles to a steady speed.
