@@ -69,11 +69,11 @@ export const play_answer = scene({
   async run(C) {
     const t = C.tr.man, s = C.soto;
     // 1. He blows into a grey wall.
-    C.shot({ from: at(t, 1.25, 1.75, 1.1), to: at(t, 1.1, 1.5, 1.1), look: t, lens: 52, dur: 6.5, dof: t, free: true, frame: [-0.15, 0.06], tag: 'he blows' }); await C.wait(1.2); t.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.9 }); await C.wait(5.3);
+    C.shot({ from: at(t, 1.5, 1.9, 1.32), to: at(t, 1.35, 1.7, 1.32), look: t, lens: 46, dur: 6.5, dof: t, free: true, frame: [-0.15, 0.06], tag: 'he blows' }); await C.wait(1.2); t.play?.('blow_trumpet', { upper: true }); await C.wait(.55); C.sfx('trumpet', { vol: 0.9 }); await C.wait(4.75);
     // 2. Nothing. A good deal of it.
     C.amb(null); await C.take({ from: at(C.p.man, 0.4, -5.6, 0.9), to: at(C.p.man, 0.3, -5.1, 0.9), look: at(C.p.man, 0, 30, 1.6), lens: 38, dur: 6, free: true, tag: 'nothing' });
     // 3. On the far side of it: a man whose mouth is cut, who never could hold the top one.
-    C.shot({ from: [RING.x + 3.2, g(RING.x + 3, RING.z - 5) + 0.9, RING.z - 5.6], to: [RING.x + 2.9, g(RING.x + 3, RING.z - 5) + 0.95, RING.z - 5.0], look: C.man, lens: 55, dur: 7.5, dof: C.man, free: true, fillColor: '#ffae6a', tag: 'the answer' }); await C.wait(1.8); C.man.play?.('blow_trumpet', { upper: true }); C.sfx('trumpet', { vol: 0.75, rate: 0.84 }); await C.wait(0.55); C.sfx('trumpet', { vol: 0.6, rate: 0.79 }); await C.wait(5.1);
+    C.shot({ from: [RING.x + 3.2, g(RING.x + 3, RING.z - 5) + 0.9, RING.z - 5.6], to: [RING.x + 2.9, g(RING.x + 3, RING.z - 5) + 0.95, RING.z - 5.0], look: C.man, lens: 55, dur: 7.5, dof: C.man, free: true, fillColor: '#ffae6a', tag: 'the answer' }); await C.wait(1.8); C.man.play?.('blow_trumpet', { upper: true }); await C.wait(.55); C.sfx('trumpet', { vol: 0.75, rate: 0.84 }); await C.wait(0.55); C.sfx('trumpet', { vol: 0.6, rate: 0.79 }); await C.wait(4.55);
     // 4. Soto lifts his head.
     C.look(s, V(C.q.x, g(C.q.x, C.q.z) + 2, C.q.z)); await C.take({ from: at(s, -0.7, 1.6, 1.5), to: at(s, -0.6, 1.4, 1.5), look: s, lens: 75, dur: 6, dof: s, free: true, frame: [0.24, 0.08], fillColor: '#ffae6a', tag: 'soto' }); C.amb('puna_wind');
   },

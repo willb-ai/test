@@ -147,7 +147,7 @@ const ride = {
     begin(L, fresh, { x: s.x, z: s.z, yaw: s.yaw ?? 0.3, mounted: true });
     const a = rider(L, 'almagro', 'almagro', s.x - 1.2, s.z - 4.5, s.yaw ?? 0.3, { coat: 'black', offhand: 'torch' }); T(() => a.follow(G.player, { dist: 1.6, side: 0.5, speed: 9 }));
     const m = rider(L, 'martinillo', 'martinillo', s.x + 1, s.z - 9, s.yaw ?? 0.3, { coat: 'dun' }); T(() => m.follow(a, { dist: 1.8, side: -0.4, speed: 9 }));
-    const j = rider(L, 'trumpeter', 'jinete', s.x - 0.5, s.z - 13.5, s.yaw ?? 0.3, { coat: 'chestnut', name: 'Trumpeter' }); T(() => j.follow(m, { dist: 1.8, side: 0.4, speed: 9 }));
+    const j = rider(L, 'trumpeter', 'jinete', s.x - 0.5, s.z - 13.5, s.yaw ?? 0.3, { coat: 'chestnut', name: 'Trumpeter', weapon: 'trumpet', offhand: false }); T(() => j.follow(m, { dist: 1.8, side: 0.4, speed: 9 }));
     T(() => G.crowd.add({ kind: 'horseman', count: 22, area: { x: 0, z: B.s + 8, w: 14, d: 10 }, anim: 'idle', yaw: 0.2, seed: 3 }));
   },
   async run(L) {
@@ -189,7 +189,7 @@ const trumpet = {
     const yaw = yawTo(CALL_FROM, WD.RING);
     begin(L, fresh, { x: CALL_FROM.x, z: CALL_FROM.z, yaw, mounted: true });
     const a = rider(L, 'almagro', 'almagro', CALL_FROM.x + 3, CALL_FROM.z - 3, yaw, { coat: 'black', offhand: 'torch' }); T(() => a.follow(G.player, { dist: 1.8, side: 1.6, speed: 10 }));
-    const j = rider(L, 'trumpeter', 'jinete', CALL_FROM.x - 3, CALL_FROM.z - 4, yaw, { coat: 'chestnut', name: 'Trumpeter', offhand: 'trumpet' }); T(() => j.follow(G.player, { dist: 2.6, side: -1.8, speed: 10 }));
+    const j = rider(L, 'trumpeter', 'jinete', CALL_FROM.x - 3, CALL_FROM.z - 4, yaw, { coat: 'chestnut', name: 'Trumpeter', weapon: 'trumpet', offhand: false }); T(() => j.follow(G.player, { dist: 2.6, side: -1.8, speed: 10 }));
     const m = rider(L, 'martinillo', 'martinillo', CALL_FROM.x, CALL_FROM.z - 8, yaw, { coat: 'dun' }); T(() => m.follow(a, { dist: 2, side: -0.5, speed: 10 }));
   },
   async run(L) {
@@ -203,7 +203,8 @@ const trumpet = {
       cool = 5.5; calls++;
       // The third outgoing note is part of the film. The stage owns its lifetime.
       if (calls === 3) { busy = true; return; }
-      T(() => tr.play('blow_trumpet', { upper: true })); sfx('trumpet', { pos: tr.pos, vol: 1.2 });
+      T(() => tr.play('blow_trumpet', { upper: true }));
+      K.after(.55, () => sfx('trumpet', { pos: tr.pos, vol: 1.2 }));
       const n = calls; await L.wait(2.6);
       if (n === 1) { // a shell, much too near
         busy = true; farSound('pututu', PICKET, { vol: 1.3 }); hint('[a conch: ' + bearingWords(PICKET) + ', very near]', 4);

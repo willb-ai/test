@@ -42,7 +42,11 @@ export function stage(id, o) {
   return {
     id,
     async enter(L, { fresh }) {
-      if (fresh) { FX = []; OFF = []; skyObj(null); signOff(); } else wipe(L);
+      if (fresh) {
+        FX = []; OFF = []; skyObj(null); signOff();
+        // These live on the shared sky and HUD, outside the stage's scene tree.
+        L.subs.push(() => { skyObj(null); signOff(); nativeTongue(false); });
+      } else wipe(L);
       const cast = o.cast || 'pizarro_gala', [x, z, yaw] = o.at; let p = G.player;
       if (p && (p.spec?.cast !== cast || !!p.mounted !== !!o.mounted)) { try { p.horse?.remove?.(); } catch (e) { } p.remove(); G.player = p = null; }
       const y = o.y ?? (z < 400 ? FL : undefined);

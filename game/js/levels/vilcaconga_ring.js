@@ -12,7 +12,7 @@ const FIVE = ['Hernández', 'Toro', 'Miguel Ruiz', 'Marquina', 'Francisco Martí
 /** the men in the ring: the same in the night and in the morning */
 function ringMen(L, { night = true } = {}) {
   sit(npc(L, 'soto', 'soto', R.x - 4.2, R.z + 3.6, 2.2)); T(() => L.actor('soto').human.expression('pain'));
-  npc(L, 'sotoman', 'jinete', R.x - 1.5, R.z - 11.5, Math.PI, { name: "Soto's trumpeter", offhand: 'trumpet' });
+  npc(L, 'sotoman', 'jinete', R.x - 1.5, R.z - 11.5, Math.PI, { name: "Soto's trumpeter", weapon: 'trumpet', offhand: false });
   npc(L, 'namer', 'rodelero', R.x + 4.6, R.z - 0.6, Math.PI / 2, { name: 'Rodelero' });
   const w = npc(L, 'weeper', 'jinete', R.x + 2.2, R.z + 6.4, -0.6, { name: 'Horseman' }); loop(w, 'weep');
   for (const [i, x, z, yaw, coat] of [[0, 3.2, 7.2, 2.4, 'grey'], [1, -1.5, 5.5, 0.8, 'chestnut'], [2, 0.8, 8.6, -1.2, 'dun'], [3, -5.5, 7.4, 1.9, 'black']]) if (!L.actor('rh' + i)) T(() => createMount({ id: 'rh' + i, x: R.x + x, z: R.z + z, yaw, coat, rideable: false, calm: true }));
@@ -29,7 +29,7 @@ const ring = {
     const yaw = yawTo(START4, R);
     begin(L, fresh, { x: START4.x, z: START4.z, yaw, mounted: true });
     const a = rider(L, 'almagro', 'almagro', START4.x + 3, START4.z - 3, yaw, { coat: 'black', offhand: 'torch' }); T(() => a.follow(G.player, { dist: 1.8, side: 1.8, speed: 12 }));
-    const j = rider(L, 'trumpeter', 'jinete', START4.x - 3, START4.z - 4, yaw, { coat: 'chestnut', name: 'Trumpeter', offhand: 'trumpet' }); T(() => j.follow(G.player, { dist: 2.6, side: -1.8, speed: 12 }));
+    const j = rider(L, 'trumpeter', 'jinete', START4.x - 3, START4.z - 4, yaw, { coat: 'chestnut', name: 'Trumpeter', weapon: 'trumpet', offhand: false }); T(() => j.follow(G.player, { dist: 2.6, side: -1.8, speed: 12 }));
     const m = rider(L, 'martinillo', 'martinillo', START4.x, START4.z - 8, yaw, { coat: 'dun' }); T(() => m.follow(a, { dist: 2, side: -0.5, speed: 12 }));
     ringMen(L); T(() => WD.world.arena?.enter?.(L));
   },
