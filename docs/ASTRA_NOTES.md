@@ -2,6 +2,29 @@
 
 Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The game stays private. No public preview, release or deployment has been made.
 
+## Pacific coast revision · private Godot playtest
+
+Use the **Coast** downloads built from game revision `7b803bc`. The Mac bundle still reports 0.2. The original title vista and lettering are intact. The current campaign has nine connected, compressed chapters. The Three.js version is still at the repository root and has separate saves.
+
+For the shortest route into the game, open the new **168.html** in desktop Chrome with WebGL 2 enabled and select **Begin**. The smaller **168-Web.zip** contains the same file. For local browser restrictions, use the loopback instructions below. **168-Mac.zip** contains a universal ad hoc signed development app. The archive passed integrity checks. Apple has not notarized it and macOS may block it. **168-Project.zip** is the Godot project for F5 in Godot 4.7.2. Full development tools and build scripts are on the branch.
+
+### Changes since the previous playtest
+
+- Gallo opens on a blue Pacific morning. The breaking crest, the moving edge of the wash, wet sand, footprints and hull motion share the tide. Terns scatter from the wrack. Tafur and a guard row to shore and disembark while the company comes down from camp. The sword leaves a furrow in the sand. Sand, canvas, blade and hoof sounds have separate cues.
+- The staff rests against a solid rock. When the rock blocks his path, Pizarro now walks around it, bends at the knees, takes the staff in his right hand and lifts the soaked cloth. A blocked attempt returns control. A slow start no longer turns forward movement away from the beach. The yellow coat, pot, gestures and a close camera identify Alonso de Molina.
+- Eyelids, eyes, brows, jaw, beards, clothing, headgear and skin have new geometry or materials. The export preserves the face and the division between hair and skin. Feet adapt to slopes and the mantle follows the crouch. Mounted motion and the marching ranks use staggered foot contacts. Manco, Ciquinchara and Felipillo have different proportions and dress. They still share a base head.
+- The high road has new stone courses, gatehouses, shelters and bridge supports. In the mounted approach a shaded foothill closes a bright seam underneath the distant ridge. The royal halls and the city approach have new woven hangings and standards. Decision cameras check the speaker’s eyeline against walls and nearby characters.
+
+### Verification and limits
+
+Build with `bash tools/godot_export.sh /absolute/output` and run `bash tools/godot_playtest.sh /absolute/output/web/index.pck` with Godot 4.7.2, its matching templates and the dependencies in the export script. Each test uses a disposable save directory.
+
+- All 27 test runs passed on the final game pack. The suite was split into groups with separate save locations. Coverage included 187 menu assertions, costume and motion checks, all chapter entries, both shore routes, clean and rough passages, a rescue, the mounted approaches, both plaza and chamber routes and the remaining road and city branches. The tests drive inputs and can steer and advance conversations. They do not measure an unfamiliar player’s experience.
+- A test from behind the stone found a 62 cm miss as the hand took the staff. After rerouting the approach, all eight directions measured under 8 mm between the grip and palm attachment during the lift. A second test waits over 14 seconds, presses W without a camera override and uses E. Both are in the test suite.
+- The surf test found no separated samples and measured 21 cm minimum dinghy rim clearance. The collision test checked six obstacles, with recoil at both fires. These are sampled results. The water is an analytic surface and the garments use fitted motion. Other angles, grades or collisions can still expose intersections.
+- The Mac and Web packs match byte for byte. Launch and input in Chromium were checked on loopback during the revision. A delayed camera turn surfaced there and was corrected and retested using the final pack in Linux Godot. The software renderer was very slow. The fixed-step footage is silent and cannot demonstrate device frame rate. Native Apple hardware and Safari remain untested.
+- Further work includes more distinct head sculpts, better mid-distance crowd hands and feet, tighter hoof contact, more independent playtesting of navigation and pacing, and frame-time and memory measurements on an actual Air. The campaign still compresses large passages. The older notes below describe earlier revisions.
+
 ## Godot 0.2 · private playtest
 
 Start here for the rebuild. The original JavaScript and Three.js game is still in this branch. The root `Play.html` and port 8168 launch that earlier version. Saves are separate.
