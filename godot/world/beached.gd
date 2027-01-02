@@ -12,7 +12,7 @@ var pickup := -1.
 var caught := Transform3D.IDENTITY
 var hold := Vector3.ZERO
 var facing := 0.
-var eased := 0.
+var approach_path: Array[Vector3] = []
 var roll := 0.
 var approach_time := 0.
 var start_lens: Transform3D
@@ -54,7 +54,19 @@ func start():
 	g.queue.clear()
 	var v:Vector3=grip()-g.player.position
 	facing=atan2(v.x,v.z)
-	if Vector2(v.x,v.z).length()<.3:facing=g.hero.rotation.y
+	approach_path.clear()
+	approach_time=0.
+	# The rock is solid. From its far side the shortest line to the grip
+	# would put a boot inside the stone. Round the nearer shoulder instead.
+	var p:Vector3=g.player.position
+	var side=1. if p.z>=.5 else -1.
+	if p.x< -14.25:
+		if p.x< -14.64 and absf(p.z-.5)<.85:
+			approach_path.append(Vector3(-14.64,.0,.5+side*1.16))
+		approach_path.append(Vector3(-13.94,.0,.5+side*.98))
+		facing=-2.68 if side>0. else -.18
+	elif Vector2(v.x,v.z).length()<.4:
+		facing=-1.6
 
 func _carry_basis()->Basis:
 	var out:Vector3=-g.hero.global_basis.x
@@ -63,20 +75,34 @@ func _carry_basis()->Basis:
 	return Basis(axis,up,axis.cross(up))
 
 func _approach(dt:float):
+	# If a new obstacle blocks either leg, keep the flag on the beach and
+	# return control instead of dragging the staff across the gap.
+	if approach_time>1.7:
+		g.hero.motion(0.)
+		g.player.velocity=Vector3.ZERO
+		g.custom_camera=false
+		g.locked=false
+		level.rescued=false
+		pickup=-1.
+		return
 	var pose=Basis(Vector3.UP,facing)
 	var stance=grip()-pose.z*.44+pose.x*.21
+	if not approach_path.is_empty():stance=approach_path.front()
 	var d:Vector3=stance-g.player.position
 	d.y=0.
 	var step=d.limit_length(dt*3.6)
 	g.player.velocity=step/dt-Vector3.UP*.6
 	g.player.move_and_slide()
-	g.hero.rotation.y=lerp_angle(g.hero.rotation.y,facing,1.-exp(-13.*dt))
+	var heading=facing if approach_path.is_empty() else atan2(d.x,d.z)
+	g.hero.rotation.y=lerp_angle(g.hero.rotation.y,heading,1.-exp(-13.*dt))
 	g.hero.motion(step.length()/dt)
-	if d.length()<.08 or eased>.97:
+	if not approach_path.is_empty():
+		if d.length()<.1:approach_path.pop_front()
+		return
+	if d.length()<.08 and absf(angle_difference(g.hero.rotation.y,facing))<.07:
 		g.hero.motion(0.)
 		g.player.velocity=Vector3.ZERO
 		pickup=.001
-	eased+=dt
 
 func _lens(dt:float):
 	# Follow the hand down to the cloth, then rise with the staff. The same

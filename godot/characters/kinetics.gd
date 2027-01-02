@@ -160,7 +160,7 @@ func posture(actor,delta: float):
 	incline=incline.lerp(normal,ease).normalized()
 	var up: Vector3=actor.global_basis.orthonormalized().transposed()*incline
 	var pick := reach_weight
-	var drop := clampf(.633-.84*rig.to_local(reach_point).y,.08,.56) if pick>0. else 0.
+	var drop := clampf(.685-.84*rig.to_local(reach_point).y,.08,.56) if pick>0. else 0.
 	var crouch := drop*pick+settle
 	var incl := -up.z*.26*load
 	var hips := joint("hips")

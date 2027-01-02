@@ -34,6 +34,7 @@ check_route menus
 check_route costumes
 check_route motion
 check_route surf
+check_route recovery
 check_route transitions
 check_route camp
 check_route walk spring
