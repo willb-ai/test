@@ -43,8 +43,11 @@ void fragment(){
 	ALBEDO=mix(pigment,ink,.19*rim*rim);
 	METALLIC=steel*metal*fabric;
 	ROUGHNESS=mix(.41+.52*pack.g,.62,warmth);
-	NORMAL_MAP=n;
-	NORMAL_MAP_DEPTH=.31+.13*hair-.12*warmth;
+	// Ribbon roots sample a single point on the scalp. Suppress tangent
+	// detail there: the UV chart has no area and hence no reliable basis.
+	NORMAL_MAP=mix(n,vec3(.5,.5,1.),strand);
+	NORMAL_MAP_DEPTH=(.31+.13*hair-.12*warmth)*(1.-strand);
+	EMISSION=.045*strand*fibres;
 }
 void light(){
 	float sun=dot(NORMAL,LIGHT);

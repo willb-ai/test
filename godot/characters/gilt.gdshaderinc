@@ -5,7 +5,7 @@ void light() {
 	float broad=mix(lit,smoothstep(-.26,.94,key),.25);
 	vec3 sun=LIGHT_COLOR*ATTENUATION*.31831;
 	float fresnel=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),3.);
-	float rim=fresnel*(.075+.41*max(0.,dot(-VIEW,LIGHT)))*smoothstep(-.33,.36,key);
+	float rim=(1.+tooth*2.2)*fresnel*(.075+.41*max(0.,dot(-VIEW,LIGHT)))*smoothstep(-.33,.36,key);
 	float h=max(0.,dot(NORMAL,normalize(VIEW+LIGHT)));
 	float steel=.24*pow(h,13.)+.71*pow(h,74.);
 	vec3 gloss=mix(vec3(.054,.031,.024),vec3(1.,.74,.46),METALLIC);
