@@ -24,7 +24,7 @@ function plant(name, kind, lod, id, style) {
   mesh[name] = { P: a.position.array, N:a.normal.array, UV: a.uv.array, I: geo.index.array, C: a.color.array,
     wind:a.aFlora.array, style };
 }
-for (const [kind, lod, count] of [['palm',0,3],['jungle_tree',1,3],['jungle_tree',2,2],['jungle_thicket',2,2],['fern_bush',1,2],['heliconia',1,2],['bush',1,2],['driftwood',0,2],['log',0,2],['rock',1,2],['cliff_rock',1,2],['moss_rock',1,2],['ichu',1,2]]) {
+for (const [kind, lod, count] of [['palm',0,3],['jungle_tree',1,3],['jungle_tree',2,2],['jungle_thicket',2,2],['fern_bush',1,2],['heliconia',1,2],['bush',1,2],['driftwood',0,2],['log',0,2],['rock',1,2],['cliff_rock',1,2],['moss_rock',1,2],['ichu',1,2],['polylepis',1,2],['cantuta',1,2],['puya',1,2]]) {
   for(let i=0;i<count;i++) plant(kind + (lod === 2 && kind === 'jungle_tree' ? '_far' : '') + i, kind, lod, i, SPECIES[kind].rock ? 'stone' : 'leaves');
 }
 function prop(name, fn, opts = {}) {
@@ -71,5 +71,5 @@ for (const [name, { P,N,UV,I,C,wind,style }] of Object.entries(mesh)) {
   put(indices);
 }
 fs.closeSync(fp);
-for(const f of ['sand_c.webp','sand_n.jpg','sand_wet_c.webp','granite_c.webp','cliff_c.webp','grass_dry_c.webp','jungle_floor_c.webp','wood_c.webp','pebbles_c.webp']) fs.copyFileSync(new URL('game/assets/tex/mat/'+f,root), new URL('godot/world/tex/'+f,root));
+for(const f of ['sand_fine_c.webp','grass_alpine_c.webp','flagstone_c.webp','pirca_c.webp','thatch_c.webp','sand_c.webp','sand_n.jpg','sand_wet_c.webp','granite_c.webp','cliff_c.webp','grass_dry_c.webp','jungle_floor_c.webp','wood_c.webp','pebbles_c.webp']) fs.copyFileSync(new URL('game/assets/tex/mat/'+f,root), new URL('godot/world/tex/'+f,root));
 fs.copyFileSync(new URL('game/assets/tex/flora_atlas.webp',root),new URL('godot/world/tex/flora.webp',root));

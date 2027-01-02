@@ -171,8 +171,8 @@ func ridge(center: Vector2, yaw: float, span: float, depth: float, peak: float, 
 	relief.seed = seed_id
 	relief.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	relief.fractal_octaves = 5
-	relief.fractal_gain = .53
-	relief.frequency = .025
+	relief.fractal_gain = .47
+	relief.frequency = 3.1/span
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const U := 156
@@ -184,7 +184,7 @@ func ridge(center: Vector2, yaw: float, span: float, depth: float, peak: float, 
 			var p := Vector2(a*span,b*depth).rotated(-yaw)+center
 			var mass := maxf(0.,1.-a*a-b*b)
 			var n := relief.get_noise_2d(p.x,p.y)
-			var h := pow(mass,.86)*peak*(.75+.6*n+.33*sin(a*9.7+seed_id))
+			var h := pow(mass,.86)*peak*(.85+.41*n+.23*sin(a*9.7+seed_id))
 			if notch:
 				var u := absf(p.y-p.x*.575-53.)
 				h = minf(h,peak*(.24+.07*n)+peak*smoothstep(26.,145.,u))
@@ -201,6 +201,42 @@ func ridge(center: Vector2, yaw: float, span: float, depth: float, peak: float, 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	mat.roughness = .72
+	mat.roughness = .91
+	mat.metallic_specular = .03
 	backdrop.material_override = mat
 	add_child(backdrop)
+
+## MultiMesh clumps of actual tapered blades, rather than vertical billboards.
+func blade_field(placements: Array[Transform3D]):
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 17:
+		var a := i * 2.39996
+		var radial := Vector3(sin(a),0,cos(a))
+		var root := radial * rand(.065,.41)
+		var top := root + Vector3.UP * rand(.41,.97) + radial*(.08+root.length()*.72)
+		var mid := root.lerp(top,.54) + Vector3.UP*.08
+		var w := radial.rotated(Vector3.UP,rand(.3,2.84))*rand(.022,.058)
+		var tone := rand(-.5,.5)
+		st.set_normal((Vector3.UP+radial*.7).normalized())
+		for p in [root-w,root+w,mid-w*.72,mid+w*.72,top]:
+			st.set_uv(Vector2(tone,p.y))
+			st.add_vertex(p)
+		for j in [0,1,2,1,3,2,2,3,4]:
+			st.add_index(i*5+j)
+	var obj := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.mesh = st.commit()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = placements.size()
+	for i in placements.size():
+		mm.set_instance_transform(i,placements[i])
+	obj.multimesh = mm
+	obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/field.gdshader")
+	obj.material_override = mat
+	add_child(obj)
+
+func tuft(x: float,z: float,s: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP,rand(-PI,PI)).scaled(Vector3.ONE*s),Vector3(x,ground(x,z)-.06,z))

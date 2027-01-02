@@ -8,7 +8,7 @@ func _ready():
 	begin_land(1527)
 	var beach := ShaderMaterial.new()
 	beach.shader = preload("res://world/beach.gdshader")
-	beach.set_shader_parameter("sand",preload("res://world/tex/sand_c.webp"))
+	beach.set_shader_parameter("sand",preload("res://world/tex/sand_fine_c.webp"))
 	beach.set_shader_parameter("damp",preload("res://world/tex/sand_wet_c.webp"))
 	beach.set_shader_parameter("ripples",preload("res://world/tex/sand_n.jpg"))
 	beach.set_shader_parameter("cliff",preload("res://world/tex/cliff_c.webp"))
@@ -116,12 +116,14 @@ func _grove():
 		if d>3. and i%5 == 0: species="heliconia"
 		elif d>4. and i%3 == 1: species="bush"
 		place(species+str(i%2),p.x,p.y,rand(-PI,PI),rand(.5,1.18),.11)
-	for i in 2200:
+	var blades: Array[Transform3D] = []
+	for i in 4450:
 		var p := Vector2(rand(-50.,75.),rand(20.,45.))
-		if i<1500: p=SUMMIT+Vector2.from_angle(rand(-PI,PI))*sqrt(rand(0.,1.))*12.
+		if i<3200: p=SUMMIT+Vector2.from_angle(rand(-PI,PI))*sqrt(rand(0.,1.))*12.
 		if path_dist(p)<1.55 or p.distance_to(SUMMIT)<2.3:continue
-		var r := rand(.14,.59)
-		place("ichu"+str(i%2),p.x,p.y,rand(0.,PI),r,.055)
+		var r := rand(.25,.79)*(.78+.42*noise.get_noise_2d(p.x*.56,p.y*.56))
+		blades.append(tuft(p.x,p.y,r))
+	blade_field(blades)
 	# Old lava outcrops and the eroded rock towers at each end of the cove.
 	for side in [-1.,1.]:
 		for i in 17:

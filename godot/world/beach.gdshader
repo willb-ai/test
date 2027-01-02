@@ -27,8 +27,10 @@ void fragment() {
 	float edge = pos.y + patchiness * .09;
 	float wet = 1.0 - smoothstep(.33, .63, edge);
 	float moist = 1.0 - smoothstep(.51, 1.04, edge);
-	vec3 beach = texture(sand,p * vec2(.173,.288)).rgb;
-	beach *= 1.0 + patchiness * .36;
+	vec2 uv = grain * .288 + .082 * sin(grain.yx*.96) + patchiness*.17;
+	vec3 beach = texture(sand,uv).rgb;
+	beach = mix(beach,texture(sand,p*.112).rgb,.37);
+	beach *= 1.0 + patchiness * .58;
 	beach = mix(beach, washed * vec3(1.23,1.22,1.28), .27*moist + .57*wet);
 	vec3 scrub = texture(grass,p*.216).rgb * vec3(.90,.91,.65);
 	vec3 jungle = texture(leaf_litter,grain*.212).rgb * vec3(.82,.98,.68);
@@ -42,8 +44,8 @@ void fragment() {
 	ALBEDO = c * splat.g * .83;
 	ROUGHNESS = mix(.93,.11,wet);
 	SPECULAR = .21+.43*wet;
-	vec2 n = texture(ripples,p*vec2(.173,.288)).rg*2.0-1.0;
+	vec2 n = texture(ripples,p*.14+patchiness*.031).rg*2.0-1.0;
 	// Keep the mirror in the last few inches broken by the sand underneath.
 	vec3 perturb = vec3(n.x,0.,n.y);
-	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*perturb*mix(.22,.075,wet));
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*perturb*mix(.015,.084,wet));
 }
