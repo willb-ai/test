@@ -39,6 +39,16 @@ func run():
 		if g.mode=="loading":
 			check(i>1050,"Transition before the shot resolved")
 			while g.scene_busy:await process_frame
+			# The scene change starts the next chapter's audio. Drain the
+			# mixer before closing a fixed-step run on a fast headless host.
+			g.set_physics_process(false)
+			for voice in g.score.get_children():
+				if voice is AudioStreamPlayer:
+					voice.stop()
+					voice.stream=null
+			g.free()
+			OS.delay_msec(140)
+			await process_frame
 			print("FAIL" if failed else "PASS"," witness at ",i," ticks")
 			quit(1 if failed else 0)
 			return
