@@ -481,6 +481,14 @@ func _process(delta: float) -> void:
 	cape.set_shader_parameter("knee_r",_joint("shinR"))
 	cape.set_shader_parameter("heel_l",_joint("footL"))
 	cape.set_shader_parameter("heel_r",_joint("footR"))
+	cape.set_shader_parameter("shoulder_l",_joint("upperArmL"))
+	cape.set_shader_parameter("shoulder_r",_joint("upperArmR"))
+	cape.set_shader_parameter("elbow_l",_joint("foreArmL"))
+	cape.set_shader_parameter("elbow_r",_joint("foreArmR"))
+	cape.set_shader_parameter("wrist_l",_joint("handL"))
+	cape.set_shader_parameter("wrist_r",_joint("handR"))
+	cape.set_shader_parameter("finger_l",_joint("md3L"))
+	cape.set_shader_parameter("finger_r",_joint("md3R"))
 
 func mantle_visible(enabled: bool):
 	if _sheath:

@@ -8,6 +8,14 @@ uniform vec3 knee_r;
 uniform vec3 heel_l;
 uniform vec3 heel_r;
 uniform vec3 pelvis;
+uniform vec3 shoulder_l;
+uniform vec3 shoulder_r;
+uniform vec3 elbow_l;
+uniform vec3 elbow_r;
+uniform vec3 wrist_l;
+uniform vec3 wrist_r;
+uniform vec3 finger_l;
+uniform vec3 finger_r;
 uniform float air;
 uniform float braced;
 uniform float trail;
@@ -21,6 +29,25 @@ float rear(vec3 p, vec3 top, vec3 end, float radius) {
     float k = clamp(dot((p-top).xy, v.xy)/max(dot(v.xy,v.xy), .00001), 0., 1.);
     vec3 q = mix(top, end, k);
     return q.z - radius + smoothstep(.085, radius + .13, distance(p.xy,q.xy)) * 1.6;
+}
+
+// Smooth rear envelope of a swept sleeve, in the same +Z-forward rig
+// space as the leg solver. An XY-only nearest point misses the elbow
+// whenever an arm swings straight back toward the viewer. Minimise
+// depth along the segment, including its Z slope, to cover that case.
+float sleeve(vec3 p, vec3 a, vec3 b, float radius) {
+    vec3 v = b - a;
+    float t = clamp((dot((p-a).xy, v.xy) - v.z * radius / .94)
+        / max(dot(v.xy,v.xy), .000001), 0., 1.);
+    vec3 q = a + t * v;
+    vec2 d = p.xy - q.xy;
+    return q.z - radius + .47 * dot(d,d) / radius;
+}
+
+float arm(vec3 p, vec3 shoulder, vec3 elbow, vec3 wrist, vec3 finger) {
+    float back = sleeve(p, shoulder, elbow, .135);
+    back = min(back, sleeve(p, elbow, wrist, .126));
+    return min(back, sleeve(p, wrist, finger, .072));
 }
 
 varying float hem;
@@ -56,6 +83,14 @@ void vertex() {
     float need = max(0.,p.z-behind);
     p.z -= need * free_fall;
     p.y += need * .24 * free_fall;
+    // Resolve after the boot lift. Leave the neck seam pinned beneath the
+    // collar and keep the fabric free to lie on the ground in prone poses.
+    if (p.y > pelvis.y - .55 && free_fall > .0) {
+        float limit = sleeve(p, shoulder_l, shoulder_r, .171);
+        limit = min(limit, arm(p, shoulder_l, elbow_l, wrist_l, finger_l));
+        limit = min(limit, arm(p, shoulder_r, elbow_r, wrist_r, finger_r));
+        p.z -= max(0., p.z - limit) * smoothstep(0., .028, length_along) * free_fall;
+    }
     if (free_fall < .98 && p.y < .1) {
         p.z -= max(0.,.1-p.y)*.55;
     }
