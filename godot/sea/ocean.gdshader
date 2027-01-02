@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_always, fog_disabled;
 
+#include "res://sea/swell.gdshaderinc"
+
 uniform sampler2D ripples : repeat_enable, filter_linear_mipmap;
 uniform float clock;
 uniform float silver = .0;
@@ -26,31 +28,28 @@ float shore(float x) {
 	return -65.0*smoothstep(75.0,115.0,abs(x))+90.*smoothstep(142.,164.,abs(x));
 }
 
-// Keep the displacement in step with sea.gd. Two crossing sets of ocean
-// swell slow and steepen into a short face with a long tail in shallow water.
+// Signed seaward distance at both ends of the passage. Keep in step with
+// height_at() in sea.gd. Blend the crossing swell out before it breaks.
 float surface(vec2 p, out vec4 f) {
 	float s = min(shore(p.x)-p.y,p.y-landing_z);
+	f = vec4(0.,0.,s,0.);
 	float t = clock;
-	float phase = .137*t + .058*s + .078*sin(.064*p.x+.23*t) + .038*sin(.16*p.x-.04*s);
-	float lip = fract(phase+.5)-.5;
-	float width = mix(.081,.162,smoothstep(-.04,.06,lip));
-	float front = exp(-lip*lip/(width*width));
-	float energy = .88+.12*sin(.207*t+.043*p.x);
-	float breaker = front*smoothstep(-.8,7.0,s)*(1.0-smoothstep(13.0,29.0,s));
-	float swash = .5+.5*cos(6.2831853*(phase-.12));
-	float wash = swash*swash;
-	float lapping = -.048 + .385*wash*energy;
-	float deep = smoothstep(5.0,26.0,s);
-	float sea = .33*sin(.143*p.y+.054*p.x-1.24*t)
-		+.135*sin(.214*p.y-.106*p.x-1.52*t+.7)
-		+.078*sin(.29*p.x+.119*p.y-1.75*t)
-		+.037*sin(.34*p.y-.27*p.x-2.1*t);
-	// Compute the foam tail before interpolation. Interpolating a
-	// repeating phase would paint a straight seam across every trough.
-	float tail = smoothstep(.008,.105,lip)*(1.-smoothstep(.11,.34,lip));
-	f = vec4(breaker, wash, s, tail);
-	return (.69*energy*breaker + lapping*(1.0-smoothstep(.3,6.0,s))
-		+ deep*sea)*(1.0-smoothstep(340.0,600.0,s));
+	float offshore = .0;
+	if (s>12.) {
+		offshore = .325*sin(.143*p.y+.054*p.x-1.24*t)
+			+.145*sin(.214*p.y-.106*p.x-1.52*t+.7)
+			+.083*sin(.29*p.x+.119*p.y-1.75*t)
+			+.044*sin(.34*p.y-.27*p.x-2.1*t)
+			+.029*sin(.61*p.y+.155*p.x-2.37*t);
+		offshore *= 1.-smoothstep(340.,600.,s);
+	}
+	if (s>=31.) return offshore;
+	vec2 surf;
+	float bore = bore_height(p.x,s,t,surf);
+	f.x = surf.x;
+	f.w = surf.y;
+	f.y = .5+.5*cos(swell_phase(p.x,t));
+	return mix(bore,offshore,smoothstep(12.,31.,s));
 }
 
 void vertex(){

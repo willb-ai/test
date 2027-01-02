@@ -72,7 +72,7 @@ func _ready() -> void:
 	add_child(_mesh)
 
 # A fixed grid prevents the waterline from jumping between sets of vertices
-# when the camera pans. Triangles tighten to 37 cm along each active beach.
+# when the camera pans. Triangles tighten to 21 cm along each active beach.
 # Two seams of fast water split round the black stack. Bake their centres
 # into the ocean grid. Steering and the streaks in the shader use this same
 # curve, so a visible run is always a real one.
@@ -84,14 +84,14 @@ static func seams(d: float) -> Vector2:
 func _grid() -> ArrayMesh:
 	var xs := PackedFloat32Array()
 	var zs := PackedFloat32Array()
-	for i in range(-106,107):
-		var t := float(i)/106.0
-		xs.append(81.0*t+signf(t)*(135.0*pow(absf(t),6.0)+1740.0*pow(absf(t),21.0)))
-	var z := 14.0
+	for i in range(-134,135):
+		var t := float(i)/134.0
+		xs.append(72.0*t+signf(t)*(122.0*pow(absf(t),8.0)+1762.0*pow(absf(t),25.0)))
+	var z := 6.0
 	while z > -2000.0:
 		zs.append(z)
 		var dist := minf(absf(z),absf(z-landing_z))
-		z -= .37+1.55*smoothstep(9.,69.,dist)+maxf(0.,-z-355.)*.12
+		z -= .21+1.55*smoothstep(10.,44.,dist)+maxf(0.,-z-355.)*.12
 	var positions := PackedVector3Array()
 	var channels := PackedVector2Array()
 	var ix := PackedInt32Array()
@@ -126,24 +126,42 @@ func _grid() -> ArrayMesh:
 func shore_z(x: float) -> float:
 	return -65.0*smoothstep(75.,115.,absf(x))+90.*smoothstep(142.,164.,absf(x))
 
+# The same breaking wave drives the shader, the traveller's feet, the
+# pennant and the five trim samples on each boat. See swell.gdshaderinc.
+func _phase(x: float) -> float:
+	return .85*clock+.57*sin(.072*x+.21*clock)+.31*sin(.157*x-.29*clock+.52)+.144*sin(.49*x+.32*clock+1.5)
+
+func _power(x: float) -> float:
+	return .87+.13*sin(.187*clock+.09*x)+.075*sin(.362*x-.37*clock)
+
+func runup_at(x: float) -> float:
+	var phase := _phase(x)
+	var wash := .5+.5*cos(phase-1.19+.24*cos(phase-.46))
+	var fingers := .16*sin(1.96*x+.62*clock)+.09*sin(3.27*x-1.49*clock)
+	return -1.12+4.55*_power(x)*wash+fingers
+
 func height_at(x: float,z: float) -> float:
-	# Mirrors surface() in ocean.gdshader, including the travelling lip.
 	var s := minf(shore_z(x)-z,z-landing_z)
 	var t := clock
-	var phase := .137*t+.058*s+.078*sin(.064*x+.23*t)+.038*sin(.16*x-.04*s)
-	var lip := phase-floorf(phase+.5)
-	var width := lerpf(.081,.162,smoothstep(-.04,.06,lip))
-	var front := exp(-lip*lip/(width*width))
-	var energy := .88+.12*sin(.207*t+.043*x)
-	var breaker := front*smoothstep(-.8,7.0,s)*(1.-smoothstep(13.,29.,s))
-	var swash := .5+.5*cos(TAU*(phase-.12))
-	var lapping := -.048+.385*swash*swash*energy
-	var deep := smoothstep(5.,26.,s)
-	var offshore := (.33*sin(.143*z+.054*x-1.24*t)
-		+.135*sin(.214*z-.106*x-1.52*t+.7)
-		+.078*sin(.29*x+.119*z-1.75*t)
-		+.037*sin(.34*z-.27*x-2.1*t))
-	return (.69*energy*breaker+lapping*(1.-smoothstep(.3,6.,s))+deep*offshore)*(1.-smoothstep(340.,600.,s))
+	var offshore := .0
+	if s>12.:
+		offshore = (.325*sin(.143*z+.054*x-1.24*t)
+			+.145*sin(.214*z-.106*x-1.52*t+.7)
+			+.083*sin(.29*x+.119*z-1.75*t)
+			+.044*sin(.34*z-.27*x-2.1*t)
+			+.029*sin(.61*z+.155*x-2.37*t))
+		offshore *= 1.-smoothstep(340.,600.,s)
+	if s>=31.:
+		return offshore
+	var swash := .08*runup_at(x)
+	if s<=1.5:
+		return swash
+	var angle := _phase(x)+.35*s
+	var wave := .5+.5*cos(angle-.48*(1.-cos(angle)))
+	var lip := pow(wave,8.)
+	var crest := _power(x)*(.72*lip+.29*wave)-.195
+	var bore := lerpf(swash,maxf(-.052*s,crest),smoothstep(1.5,7.,s))
+	return lerpf(bore,offshore,smoothstep(12.,31.,s))
 
 func light(direction: Vector3,cool := 0.):
 	_material.set_shader_parameter("silver",cool)
