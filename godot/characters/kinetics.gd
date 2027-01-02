@@ -256,3 +256,25 @@ func apply(actor,dt: float):
 			response(actor,dt)
 	grip=move_toward(grip,1. if actor.carrying else 0.,dt*6.6)
 	if grip>0. or reach_weight>0.:hand()
+
+# Source animation clips for stationary actions end on a different pose.
+# Ease back over the last few samples instead of jumping to key zero. Do
+# this once on the shared library, without per-character tracks or timers.
+static func close_cycles(library: AnimationLibrary):
+	for action in ["idle","watch","rest","read","talk","point","fall","wounded"]:
+		var clip := library.get_animation(action)
+		var duration := .56 if action=="point" else minf(.64,clip.length*.23)
+		var start := clip.length-duration
+		for track in clip.get_track_count():
+			var kind := clip.track_get_type(track)
+			if kind!=Animation.TYPE_ROTATION_3D and kind!=Animation.TYPE_POSITION_3D:continue
+			var first = clip.track_get_key_value(track,0)
+			for key in range(clip.track_get_key_count(track)-1,0,-1):
+				var at := clip.track_get_key_time(track,key)
+				if at<start:break
+				var amount := smoothstep(start,clip.length,at)
+				var value = clip.track_get_key_value(track,key)
+				if kind==Animation.TYPE_ROTATION_3D:
+					clip.track_set_key_value(track,key,value.slerp(first,amount))
+				else:
+					clip.track_set_key_value(track,key,value.lerp(first,amount))

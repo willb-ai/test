@@ -176,6 +176,7 @@ func setup(who: String, cloak: bool = false) -> void:
 	if not _library:
 		var source := actor if player else _model("pizarro")
 		_library = source.get_node("AnimationPlayer").get_animation_library("")
+		movement.close_cycles(_library)
 		for clip in LOOPS + ["furrow_l","furrow_r","bear_l","bear_r","prop_l","prop_r"]:
 			if _library.has_animation(clip):
 				_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR

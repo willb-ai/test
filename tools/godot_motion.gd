@@ -22,6 +22,18 @@ func run():
 	var actor=preload("res://characters/person.gd").new()
 	actor.setup("pizarro",true)
 	world.add_child(actor)
+	# Each repeating gesture must meet the opening pose without snapping.
+	for action in ["idle","point","talk","rest","watch","read","wounded"]:
+		actor.play(action,0.)
+		actor.player.seek(.001,true)
+		actor.rig.force_update_all_bone_transforms()
+		var start := {}
+		for bone in ["head","footL","footR","handL","handR"]:start[bone]=actor._joint(bone)
+		actor.player.seek(actor.player.current_animation_length-.001,true)
+		actor.rig.force_update_all_bone_transforms()
+		for bone in start:
+			check(start[bone].distance_to(actor._joint(bone))<.008,"loop snap "+action+" "+bone)
+	actor.play("idle",0.)
 	var hand=actor.mount("R")
 	var target := Vector3(-.21,.44,.44)
 	for j in 44:
