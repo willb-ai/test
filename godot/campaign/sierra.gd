@@ -14,6 +14,8 @@ var camp := false
 var warned := false
 
 func begin():
+	for key in ["relay","count","maize","believed","pass"]:
+		g.flags.erase(key)
 	ground_source = ANDES.new()
 	add_child(ground_source)
 	g.light("day")
@@ -32,23 +34,27 @@ func begin():
 func _runner(dt: float):
 	if relay > 103.: return
 	var dest := at(ground_source.road(relay)-1.38*smoothstep(93.,103.,relay),relay)
-	if walk(courier,dest,8.2,dt,.095):
+	if walk(courier,dest,8.8,dt,.095):
 		relay += 2.5
 		if relay>103.:
 			face(courier,envoy.position)
 			face(envoy,courier.position)
 			courier.play("talk")
-			if crossed and near(envoy.position,11.):
+			if crossed and not g.flags.get("believed",false) and near(envoy.position,11.):
 				line("Interpreter","He says there are a hundred and sixty-eight. He counted us on the way up.")
 
 func _count(reply: int):
 	g.flags["count"] = reply
+	g.flags["believed"] = reply==1 and relay<=103.
 	face(envoy,g.player.position)
 	envoy.play("watch")
 	if reply==0:
 		line("Ciquinchara","Good. I’ll tell my lord to have a place set for each of you.")
+	elif g.flags["believed"]:
+		line("Ciquinchara","More men? Then we’ll wait for them here.")
+		envoy.play("command")
 	else:
-		line("Ciquinchara","Then we’ll keep the gate open.")
+		line("Ciquinchara","My runner watched your last man leave the coast.")
 	g.aim(at(0,123.,1.))
 	change(2)
 
@@ -60,7 +66,8 @@ func step(dt: float,use: bool):
 	match stage:
 		0:
 			if p.z>4.5:
-				line("Pizarro","The paved road bends right. We can cut across on the left.")
+				g.note("Outrun the messenger","Left over the scree, or right past the cooking fire.")
+				line("Soto","The gate’s on the far side. I’d take the short way.")
 				change(1)
 		1,2:
 			_runner(dt)
@@ -101,6 +108,7 @@ func step(dt: float,use: bool):
 						var z := clampf(p.z+12.,10.,100.)
 						g.aim(at(ground_source.road(z,p.x>0.),z))
 			if p.z>122.:
+				g.flags["pass"]="scree" if warned else "road"
 				g.aim(at(0,209.,1.))
 				change(3)
 		3:

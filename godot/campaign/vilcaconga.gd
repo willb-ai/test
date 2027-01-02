@@ -30,6 +30,7 @@ func begin():
 	g.music("pass")
 	g.note("The Apurímac","November 1533")
 	g.flags["rescue"]=false
+	g.flags["struck"]=false
 	person("keeper","interpreter",-2.21,6.9,2.2,"kneel")
 	person("scout","guard",2.3,52.5,-2.7,"watch")
 	mount = _horse(-.82,53.,0.)
@@ -171,11 +172,12 @@ func _signal():
 func _listen(dt: float):
 	if call_time<0.:return
 	call_time+=dt
-	if call_time>1.83:
+	if call_time>(.94 if picked else 1.83):
 		g.sfx("horn")
 		call_time=-1.
 		if stage==3:
-			line("Almagro","That shell came from the ridge. Keep below it.")
+			if picked:line("Wounded rider","Slings above the bend. Ride hard. Keep right!")
+			else:line("Almagro","A shell on the ridge. Keep below it.")
 			change(4)
 		elif stage==4:
 			line("Almagro","That’s Soto’s man. He never could hold the top one.")
@@ -198,12 +200,13 @@ func _road(dt: float,use: bool):
 		g.player.velocity=Vector3.ZERO
 		return
 	_listen(dt)
+	_slings(dt,p)
 	var control := _steer()
 	var stop := 105. if stage==3 else (138. if stage==4 else 154.)
 	if z>stop-8.:
 		# Ask before the stop so a player listening for the reply can ride through.
 		if stage<5 and call_time<0. and offer(p,"Sound the trumpet" if stage==3 else "Answer the call",use): _signal()
-		if z>stop:control.y=minf(0.,control.y)
+		if z>stop and (call_time<0. or not picked):control.y=minf(0.,control.y)
 	if z>131. and not sight:
 		sight=true
 		g.music("silence")
@@ -265,3 +268,51 @@ func step(dt: float,use: bool):
 				var a = cast["sentry"+str(i)]
 				walk(a,at(a.position.x,210.),2.2,dt)
 			if timer>4. or (timer>1. and use):g.complete()
+
+var volley: Array[MeshInstance3D] = []
+var volley_time := -1.
+var zone := Vector3.ZERO
+var hit := false
+
+# The target is where a rider will be at a trot. A full gallop clears it,
+# as does drawing rein or riding to the right of the stones.
+func _slings(dt: float,p: Vector3):
+	if volley_time<0. and p.z>109.:
+		zone=at(ground_source.road(125.)+.88,125.)
+		volley_time=0.
+		if not picked:line("Almagro","Slings! To the right!")
+		var ball := SphereMesh.new()
+		ball.radius=.13
+		ball.height=.26
+		ball.radial_segments=9
+		ball.rings=6
+		var dust := StandardMaterial3D.new()
+		dust.albedo_color=Color("cc9973")
+		dust.emission_enabled=true
+		dust.emission=Color("734526")
+		dust.emission_energy_multiplier=.48
+		for i in 12:
+			var stone := MeshInstance3D.new()
+			stone.mesh=ball
+			stone.material_override=dust
+			add_child(stone)
+			volley.append(stone)
+	if volley_time<0. or volley_time>3.7:return
+	volley_time+=dt
+	for i in volley.size():
+		var destination := zone+Vector3(1.15*sin(i*5.3),.1,2.55*cos(i*3.4))
+		var launch := destination+Vector3(9.+i*.67,7.+cos(i)*2.,13.+i*.25)
+		var u := maxf(0.,(volley_time-i*.035)/2.08)
+		if u<1.:
+			volley[i].position=launch.lerp(destination,u)+Vector3.UP*18.*u*(1.-u)
+			if not hit and volley[i].position.distance_squared_to(p+Vector3.UP*1.42)<1.7:
+				hit=true
+				g.flags["struck"]=true
+				g.sfx("steel")
+				hit_time=.76
+				speed=-1.4
+		else:
+			var point := destination + Vector3(-3.,0.,-6.)*(u-1.)
+			point.y=ground(point.x,point.z)+.1+maxf(0.,sin((u-1.)*9.5))*.74
+			volley[i].position=point
+			volley[i].visible=u<1.33

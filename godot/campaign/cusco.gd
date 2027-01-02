@@ -15,7 +15,11 @@ var guessed := false
 var keeper := false
 var spoken := false
 var entry := false
+var escape := 0
+var fled := false
 var pursuit := 0
+const ESCAPE := [Vector2(-1.4,67.4),Vector2(-14.,67.4),Vector2(-14.5,86.8)]
+var carried
 var panic := false
 var looked := false
 var delay := 0.
@@ -26,6 +30,8 @@ var witness
 var dusk := 0.
 
 func begin():
+	for key in ["leave","caught","unseen","maize_gold"]:
+		g.flags.erase(key)
 	ground_source=CAPITAL.new()
 	add_child(ground_source)
 	g.light("dawn")
@@ -46,6 +52,8 @@ func begin():
 	person("page","guard",2.78,8.,-2.76)
 	person("keeper","interpreter",6.9,15.6,-1.59,"talk")
 	person("gardener","interpreter",-1.97,47.6,PI,"kneel")
+	if g.flags.get("rescue",false):
+		person("veteran","soldier",-14.4,68.9,2.63,"watch")
 	for side in [-1.,1.]:
 		for j in 4:
 			var z := 6.1+j*6.2
@@ -132,8 +140,11 @@ func _court(use: bool) -> bool:
 func _lantern_road(dt: float,use: bool):
 	var p: Vector3=g.player.position
 	var gap := p.distance_to(thief.position)
+	if fled:
+		_escape(dt,use)
+		return
 	if pursuit<RUN.size():
-		if gap<3.46 and not panic:
+		if gap<3.46 and not panic and pursuit<4:
 			panic=true
 			line("Sapper","Governor!")
 			g.sfx("steel")
@@ -156,7 +167,15 @@ func _lantern_road(dt: float,use: bool):
 		face(thief,at(-4.,58.),dt)
 		thief.play("kneel")
 		waiting+=dt
-	var stop := panic and pursuit>=4 and near(thief.position,2.58)
+		if waiting>4.4:
+			fled=true
+			_pull_stalk()
+			line("Gardener","He’s taken one! He’s going round the back!")
+			g.aim(thief.position+Vector3.UP)
+			g.note("The stolen stalk","Cut him off behind the western wall.")
+			g.music("drums")
+			return
+	var stop := pursuit>=4 and near(thief.position,2.58)
 	if stop or (pursuit==RUN.size() and gap<3.56):
 		if offer(thief.position,"Stop the sapper",use,3.62):
 			thief.play("talk")
@@ -170,17 +189,54 @@ func _lantern_road(dt: float,use: bool):
 	elif gap>18. or (timer>8. and not near(thief.position,5.)):
 		if offer(p,"Find the lantern",use):g.aim(thief.position+Vector3.UP*1.2)
 
-func _garden(choice: int):
-	g.flags["maize_gold"]=choice
-	if choice==1:
-		var stalks: MultiMesh = ground_source.grain.multimesh
-		# The near corner of the western bed is now bare.
-		var gone := stalks.get_instance_transform(35)
+func _pull_stalk():
+	var stalks: MultiMesh = ground_source.grain.multimesh
+	var gone := stalks.get_instance_transform(35)
+	if carried==null:
+		carried=MeshInstance3D.new()
+		carried.mesh=stalks.mesh
+		carried.material_override=ground_source.grain.material_override
+		thief.mount("R").add_child(carried)
+		carried.scale=Vector3.ONE*.77
+		carried.position.y=-.23
+		carried.rotation.x=.48
 		gone.origin.y=-4.
 		stalks.set_instance_transform(35,gone)
 		g.sfx("steel")
+
+func _escape(dt: float,use: bool):
+	if escape<ESCAPE.size():
+		var dest: Vector2=ESCAPE[escape]
+		if walk(thief,at(dest.x,dest.y),5.28,dt):
+			escape+=1
+			if escape==2 and g.flags.get("rescue",false):
+				escape=ESCAPE.size()
+				line("Wounded rider","He’s here, Governor. I’ve barred the way.")
+	elif not near(thief.position,4.):
+		face(thief,g.player.position,dt)
+		thief.play("watch")
+	if offer(thief.position,"Seize the stolen stalk",use,3.35):
+		thief.play("watch")
+		face(thief,g.player.position)
+		g.flags["caught"]=false
+		g.flags["unseen"]=false
+		g.music("pass")
+		g.choice("“It was going to be melted down anyway.”",["“Put it back.”","“Give it to the treasurer.”"],_garden)
+	elif not near(thief.position,8.) and offer(g.player.position,"Find the lantern",use):
+		g.aim(thief.position+Vector3.UP)
+
+func _garden(choice: int):
+	g.flags["maize_gold"]=choice
+	if choice==1:
+		_pull_stalk()
 		line("Gardener","That one was nearly ready.")
 	else:
+		if carried:
+			var bed: MultiMesh = ground_source.grain.multimesh
+			var original := bed.get_instance_transform(35)
+			original.origin.y=.334
+			bed.set_instance_transform(35,original)
+			carried.visible=false
 		line("Gardener","Mind the row. I’ve just watered it.")
 	thief.play("kneel")
 	g.note("The solar enclosure","Go to the doors of the Coricancha.")
@@ -203,8 +259,10 @@ func _threshold(dt: float,use: bool):
 		face(manco,g.player.position,dt)
 		if offer(manco.position,"Speak to Manco",use,4.1):
 			var first := "I’m settled." if g.flags["leave"]==0 else "I’m ready to hear it now."
-			g.talk([["Manco",first],["Pizarro","We’re staying."],
-				["Manco","I know. You still have your shoes on."]])
+			if g.flags["maize_gold"]==1:first="You have your gold. Will you go home now?"
+			var reply := "I know. You still have your shoes on."
+			if g.flags.get("believed",false):reply="And those extra men you promised my brother? Where are they?"
+			g.talk([["Manco",first],["Pizarro","We’re staying."],["Manco",reply]])
 			change(4)
 	elif not near(at(0.,67.),6.2) and offer(g.player.position,"Look for the temple",use):
 		g.aim(at(0.,70.,3.))
