@@ -1,12 +1,17 @@
 extends RefCounted
 ## Dusk advances with the watch rather than a cut to a new sky.
-static func between(sky,from: String,to: String,t: float):
+const NORTHWEST := Vector3(-.31,0,.953)
+static func position(sky,bearing: Vector3,altitude: float):
+	sky.wind = (bearing+Vector3.UP*altitude).normalized()
+	sky.sun.look_at(-sky.wind)
+	sky.sky_mat.set_shader_parameter("sun",sky.wind)
+
+static func between(sky,from: String,to: String,t: float,bearing := NORTHWEST):
 	var a: Array = sky.MOODS[from]
 	var b: Array = sky.MOODS[to]
 	t = smoothstep(0.,1.,t)
 	var night := lerpf(float(from=="night"),float(to=="night"),t)
-	sky.wind = (sky.WEST+Vector3.UP*lerpf(a[0],b[0],t)).normalized()
-	sky.sun.look_at(-sky.wind)
+	position(sky,bearing,lerpf(a[0],b[0],t))
 	sky.sun.light_color = Color(a[5]).lerp(Color(b[5]),t)
 	sky.sun.light_energy = lerpf(a[8],b[8],t)
 	sky.sky_mat.set_shader_parameter("sun",sky.wind)

@@ -22,8 +22,8 @@ void fragment() {
 			texture(stone,p.zx).rgb*normal_weights.y +
 			texture(stone,p.xy).rgb*normal_weights.z;
 		tint *= mix(vec3(.47),grain * (OUTPUT_IS_SRGB ? 1.92 : 4.5),.68);
-		tint *= vec3(.95,1.,.91) * mix(.55,1.0,smoothstep(.1,.8,wp.y));
-		tint = mix(tint,tint*vec3(.64,.93,.63),clamp(UV2.x,.0,1.));
+		tint *= vec3(.88,.80,.78) * mix(.55,1.0,smoothstep(.1,.8,wp.y));
+		tint = mix(tint,tint*vec3(.79,.88,.68),clamp(UV2.x,.0,1.));
 	} else {
 		vec3 grain = texture(wood,UV*vec2(.45,1.24)).rgb;
 		tint *= mix(vec3(.92),grain * (OUTPUT_IS_SRGB ? 2.32 : 6.3),.18 + .73*UV2.x);

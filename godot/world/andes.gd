@@ -65,9 +65,10 @@ func _terrain(x: float,z: float) -> Vector4:
 	var h: float
 	if gorge:
 		var edge := minf(z-BANK,BANK+SPAN-z)
-		var chasm := smoothstep(0.,6.5,edge + n*minf(side*.38,9.))
+		var chasm := smoothstep(.0,9.5,edge + (n+f*.35)*minf(side*.38,11.))
 		h = -chasm*(56.+9.*n) + smoothstep(52.,151.,z)*32.
-		h += (rough + 22.*smoothstep(25.,75.,side))*smoothstep(7.,27.,d)
+		h += (rough + 31.*smoothstep(19.,72.,side))*smoothstep(5.,30.,d)
+		h += f*4.2*chasm
 		h += smoothstep(165.,264.,z)*(51.+18.*n)
 	else:
 		var u := z
@@ -103,17 +104,17 @@ func _highlands():
 		if i%3==0: place("ichu"+str(i%2),x,z,rand(0.,TAU),r,.16)
 		else: blades.append(tuft(x,z,r))
 	blade_field(blades)
-	for i in 480:
+	for i in 272:
 		var z := rand(-31.,176.)
 		var x := rand(-117.,117.)
 		var d := trail_distance(x,z)
-		if d < 7. or (not gorge and z>96. and z<168. and absf(x)<62.): continue
+		if d < 6. or (gorge and z<60. and absf(x)<13.) or (not gorge and z>96. and z<168. and absf(x)<62.): continue
 		if i%3==1 and z<107. and d<23.:
 			post(place("polylepis"+str(i%2),x,z,rand(0.,TAU),rand(.84,1.3),.29),.51,3.5)
 		elif i%3==2 and d<29.:
 			place(("puya" if i%5 else "cantuta")+str(i%2),x,z,rand(0.,TAU),rand(.52,1.),.2)
 		else:
-			var r := rand(.8,3.7)*smoothstep(5.,15.,d)
+			var r := rand(.63,2.3)*smoothstep(7.,26.,d)
 			post(place("cliff_rock"+str(i%2),x,z,rand(0.,TAU),r,1.36*r),r*2.68,r*4.)
 	for i in 170:
 		var z := rand(-4.,152.)
@@ -172,10 +173,13 @@ func _host():
 		for i in 48:
 			var x := (i-24)*5.+rand(-1.,1.)
 			var z := 172.+row*5.3+rand(-1.36,1.36)
+			if gorge:
+				x += 1.8*rand(-1.,1.)
+				z+= 19.+rand(-1.,1.)*4.2
 			if absf(x-10.*sin(z*.083)) < 3.8 or rand(0.,1.)<.14:continue
 			var pos := Vector3(x,ground(x,z),z)
 			tents.append(Transform3D(Basis(Vector3.UP,rand(-.34,.34)),pos+Vector3.UP*.48))
-			lights.append(Transform3D(Basis(),pos+Vector3(1.75,.83,-.76)))
+			lights.append(Transform3D(Basis(),pos+Vector3(1.75,1.85 if gorge else .83,-.76)))
 	var tent := PrismMesh.new()
 	tent.left_to_right = .67
 	tent.size = Vector3(3.6,2.91,3.4)
@@ -183,9 +187,9 @@ func _host():
 	cotton.albedo_color = Color("94826f")
 	cotton.metallic_specular = .04
 	cotton.roughness = 1.
-	batch_mesh(tents,tent,cotton)
+	if not gorge: batch_mesh(tents,tent,cotton)
 	var flash := QuadMesh.new()
-	flash.size = Vector2(2.4,2.4)
+	flash.size = Vector2(1.92,1.92) if gorge else Vector2(2.4,2.4)
 	watch.shader = preload("res://world/nightwatch.gdshader")
 	watch.set_shader_parameter("ignition",1. if gorge else 0.)
 	batch_mesh(lights,flash,watch)
@@ -202,5 +206,104 @@ func batch_mesh(forms: Array[Transform3D],mesh: Mesh,mat: Material):
 	placed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(placed)
 
-func _crossing(): pass
-func _pursuit(): pass
+
+## The footway and rail cords have distinct catenaries. Collision follows
+## each pair of spans; the renderer weaves finer lashings over those shapes.
+func _line(a: Vector3,b: Vector3,rad: float,color: Color):
+	var axis := (b-a).normalized()
+	var u := axis.cross(Vector3.RIGHT if absf(axis.x)<.9 else Vector3.UP).normalized()
+	var v := axis.cross(u)
+	_braid.set_color(color)
+	for j in 6:
+		var n := u*cos(TAU*j/6.) + v*sin(TAU*j/6.)
+		var m := u*cos(TAU*(j+1)/6.) + v*sin(TAU*(j+1)/6.)
+		for pair in [[a,n],[b,n],[a,m],[a,m],[b,n],[b,m]]:
+			_braid.set_normal(pair[1])
+			_braid.add_vertex(pair[0]+pair[1]*rad)
+
+func _deck(x: float,t: float,high := false) -> Vector3:
+	var sag := 4.*t*(1.-t)
+	var y := .22-3.12*sag
+	if high:y+=1.15+.12*sag
+	return Vector3(x,y,BANK+SPAN*t)
+
+func _bridge_collision(a: Vector3,b: Vector3,width: float,height: float,offset: float):
+	var planks := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(width,height,a.distance_to(b)+.045)
+	planks.shape = box
+	planks.position = a.lerp(b,.5)+Vector3.UP*offset
+	planks.rotation.x = -atan2(b.y-a.y,b.z-a.z)
+	stone_body.add_child(planks)
+
+func _crossing():
+	# Bring the approach pavement flush with the braided footway.
+	for side in [-1.,1.]:
+		var lip := _deck(0.,0. if side<0. else 1.)
+		var toe: Vector3 = lip + Vector3.FORWARD * (-side) * 1.56
+		toe.y = ground(toe.x,toe.z)-.08
+		var slope: float = atan2(lip.y-toe.y,1.56)*side
+		component(toe.lerp(lip,.5)-Vector3.UP*.096,Vector3(1.94,.22,1.65),"beam",false,slope)
+		_bridge_collision(toe,lip,1.94,.22,-.094)
+	for z in [BANK-.22,BANK+SPAN+.22]:
+		for side in [-1.,1.]:
+			component(Vector3(1.54*side,-1.4,z),Vector3(.91,6.52,1.58),"masonry")
+			component(Vector3(1.54*side,1.72,z),Vector3(1.02,.41,1.74),"sun",false)
+	hut(-8.,5.)
+	bonfire(-3.76,6.8,.75,true)
+	bonfire(3.65,50.,1.02)
+	_braid.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flax := Color("ab8751")
+	var straw := Color("e5b76f")
+	var tied := Color("6e4628")
+	for i in 44:
+		var t := i/44.
+		var end := (i+1.)/44.
+		_bridge_collision(_deck(0,t),_deck(0,end),1.78,.27,-.119)
+		for side in [-1.,1.]:
+			var x: float = side*.98
+			_line(_deck(x,t,true),_deck(x,end,true),.105,flax)
+			_line(_deck(x,t,true),_deck(x*.8,end),.027,tied)
+			_line(_deck(x,t,true),_deck(x*.8,t),.034,straw)
+			_line(_deck(x,t,true).lerp(_deck(x*.8,t),.59),
+				_deck(x,end,true).lerp(_deck(x*.8,end),.59),.039,flax)
+			_bridge_collision(_deck(x,t),_deck(x,end),.16,1.22,.58)
+		for k in 6:
+			var x := (k-2.5)*.295
+			_line(_deck(x,t)-Vector3.UP*.156,_deck(x,end)-Vector3.UP*.156,.146,tied if k%2 else flax)
+		for k in 7:
+			var v := lerpf(t,end,k/7.)
+			_line(_deck(-.85,v),_deck(.85,v),.069,flax.lerp(straw,rand(.04,.79)))
+	var weave := MeshInstance3D.new()
+	var fiber := StandardMaterial3D.new()
+	fiber.vertex_color_use_as_albedo = true
+	fiber.vertex_color_is_srgb = true
+	fiber.roughness = .93
+	fiber.cull_mode = BaseMaterial3D.CULL_DISABLED
+	weave.mesh = _braid.commit()
+	weave.material_override = fiber
+	add_child(weave)
+	# Far below the footway the river cuts a silver seam through the gorge.
+	var flow := MeshInstance3D.new()
+	var water := PlaneMesh.new()
+	water.size = Vector2(264.,35.)
+	flow.mesh = water
+	flow.position = Vector3(0,-42.,BANK+SPAN*.5)
+	var current := ShaderMaterial.new()
+	current.shader = preload("res://world/rapids.gdshader")
+	current.set_shader_parameter("eddies",preload("res://world/tex/sand_wet_c.webp"))
+	flow.material_override = current
+	add_child(flow)
+	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _pursuit():
+	for z in [69.,93.,113.,134.]:
+		var side := 1. if z in [69.,113.] else -1.
+		for i in 3:
+			var x := road(z)+side*(i+1.25)*.89
+			post(place("moss_rock"+str(i%2),x,z,rand(-PI,PI),.89,.21),.71,1.)
+	bonfire(road(88.)-3.3,88.,.83)
+	bonfire(road(71.)+3.4,71.,.56)
+	bonfire(road(119.)+3.28,119.,.8)
+	bonfire(-3.,153.,1.05)
+	bonfire(4.,156.,.92)

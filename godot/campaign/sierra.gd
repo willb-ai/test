@@ -17,6 +17,7 @@ func begin():
 	ground_source = ANDES.new()
 	add_child(ground_source)
 	g.light("dawn")
+	WATCH.position(g.sky,WATCH.NORTHWEST,.43)
 	g.music("pass")
 	g.note("The high road","October 1532")
 	courier = person("runner","inca",.42,10.,-.65)
@@ -75,6 +76,7 @@ func step(dt: float,use: bool):
 			if not warned and p.x>2. and p.z>28. and p.z<64.:
 				warned=true
 				g.note("Rockfall","Run and jump with Space, or skirt the broken stones.")
+			WATCH.position(g.sky,WATCH.NORTHWEST,lerpf(.43,.13,smoothstep(68.,122.,p.z)))
 			if p.z>87. and not gesture:
 				gesture=true
 				g.aim(envoy.position+Vector3.UP*1.4)
