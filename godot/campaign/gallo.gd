@@ -139,7 +139,9 @@ func step(dt: float,use: bool):
 				rescued=true
 				recovery.start()
 				return
-			if timer>5.2 and not learned:_point_out()
+			# The player may still be looking for the cloth or lining up a
+			# pickup. Don't turn a held forward key back toward camp on a timer.
+			if timer>5.2 and not learned and p.z>11. and p.x< -11.:_point_out()
 			if timer>2.: walk(guide,at(-27,13.8),2.6,dt)
 			if offer(molina.position,"Alonso de Molina  ·  listen",use,3.7):
 				face(molina,p)
@@ -151,11 +153,11 @@ func step(dt: float,use: bool):
 				g.aim(molina.position+Vector3.UP)
 			elif p.z>24:
 				_ration(1)
-			elif timer>13 and not touched:
+			elif timer>13 and not touched and (rescued or p.z>8.):
 				touched=true
 				molina.play("point")
 				line("Molina","Over here, Captain!  By the pot.")
-				g.aim(molina.position)
+				if rescued:g.aim(molina.position)
 		1:
 			follow_trail(dt)
 			if p.z>23 and not sent:

@@ -262,7 +262,7 @@ static func foothills(world,ford: bool):
 			var z := (-111.-t*507.) if ford else (252.+t*313.)
 			var f := noise.get_noise_2d(x,z)
 			var rim := smoothstep(.0,.21,t)
-			var h := (35.8+8.*f+19.*smoothstep(61.,186.,absf(x))*f) if ford else (4.+17.*f+8.*t)
+			var h := (37.6+8.*f+19.*smoothstep(61.,186.,absf(x))*f) if ford else (4.+17.*f+8.*t)
 			h=lerpf(-18.,h,rim)
 			tool.set_color(Color("422937").lerp(Color("76513b"),.48+f*.45))
 			tool.add_vertex(Vector3(x,h,z))
@@ -275,6 +275,7 @@ static func foothills(world,ford: bool):
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo=true
 	mat.vertex_color_is_srgb=true
+	if ford:mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.roughness=1.
 	mesh.material_override=mat
 	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
