@@ -45,19 +45,33 @@ func run():
 	g.start_level(0,true)
 	await advance(68)
 	island=g.chapter
+	var flag=not "powder" in OS.get_cmdline_user_args()
+	if flag:
+		await walk(-14.,.24,1.55)
+		await advance(12)
+		tap(KEY_E)
+		await advance(24)
+		check(island.rescued,"standard")
 	await walk(-30.7,17.,1.6)
 	await advance(20)
 	tap(KEY_E)
 	await advance(12)
 	check(g.mode=="choice","ration")
-	tap(KEY_1)
+	tap(KEY_1 if flag else KEY_2)
 	await advance(20)
 	await walk(-25,12)
 	await walk(0,11)
-	for pt in island.path: await walk(pt.x,pt.z)
-	await advance(300)
+	for pt in island.path: await walk(pt.x,pt.z,2. if pt==island.path.back() else .85)
+	await advance(130)
+	key(KEY_D,true)
+	for i in 148:
+		if island.found: break
+		await advance(1)
+	key(KEY_D,false)
+	await advance(5)
+	check(island.stage==3 and island.found,"sighting")
 	tap(KEY_E)
-	await advance(100)
+	await advance(112)
 	check(island.stage>=4,"signal")
 	for i in range(island.path.size()-2,-1,-1):
 		var pt=island.path[i]

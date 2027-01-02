@@ -19,7 +19,17 @@ var path := []
 var furrow := MultiMesh.new()
 var boarded := {}
 var settling := {}
-var drawing := false
+var pennon
+var rescued:=false
+var hoisted:=false
+var lens:=0.
+var bearing:=0.
+var sight:=0.
+var learned:=false
+var sail_start:=0.
+var found:=false
+var surge:=0.
+var wet_time:=0.
 var side := 1.
 var lead_x := 0.
 var swath := 0.
@@ -31,12 +41,8 @@ var sent := false
 var first := false
 var holds := 0.
 var touched := false
-var flicker := 0.0
-var signal_fire
 var coast_clock:=0.
 var rolled := false
-var sentry
-var yard := []
 var called := false
 
 func begin():
@@ -50,7 +56,7 @@ func begin():
 	g.music("shore")
 	g.score.mix("fire","embers",-46.)
 	g.follow_dist=7.6
-	arrive(-8.3,10.9,-1.93)
+	arrive(-8.3,9.6,-2.22)
 	g.pitch=.005
 	g._lens(.016,true)
 	molina=person("molina","molina",-31.4,18.25,2.39,"kneel")
@@ -59,8 +65,12 @@ func begin():
 	person("sick","sailor",-24.5,18.7,3.08,"wounded")
 	person("mate","guard",-11.65,15.8,1.65,"kneel")
 	lookout=person("watch","sailor",63.5,86.8,-2.8,"watch")
+	pennon=preload("res://world/standard.gd").new()
+	add_child(pennon)
+	pennon.position=at(-14,.3)
+	pennon.wet(1.)
 	g.note("Isla del Gallo","August 1527     ·     Thirteen months from home")
-	g.say("Ruiz","Captain!  Molina heard a gun out at sea.  He’s in yellow, by the last fire.")
+	g.say("Ruiz","A gun, out at sea! Quick, the flag! Don’t let the tide take it.")
 	for pt in Island.ROUTE: path.append(at(pt.x,pt.y))
 	for i in 12:
 		var a=TAU*i/12.
@@ -68,6 +78,7 @@ func begin():
 
 func follow_trail(dt):
 	var q:Vector3=path[trail_index]
+	if trail_index==path.size()-1:q=at(60.,89.2)
 	var h:float=g.player.position.distance_to(guide.position)
 	if h<16 or g.player.position.z>guide.position.z:
 		if guide.position.distance_to(q)<.6 or walk(guide,q,5.8,dt,.55):
@@ -85,11 +96,12 @@ func drift(dt):
 	if stage<4 or stage>10:return
 	coast_clock+=dt
 	ship.position.z=move_toward(ship.position.z,-48.,dt*10.)
-	ship.position.x=lerpf(-22.,8.,clampf((ship.position.z+236.)/188.,0.,1.))
+	ship.position.x=lerpf(sail_start,8.,clampf((ship.position.z+236.)/188.,0.,1.))
 	if boat: boat.position.z=move_toward(boat.position.z,-1.8,dt*3.3)
 
 func step(dt: float,use: bool):
 	var p:Vector3=g.player.position
+	_standard(dt)
 	if elapsed>3.:g.follow_dist=move_toward(g.follow_dist,5.4,dt*.81)
 	var dist=minf(p.distance_to(at(-29,16)),p.distance_to(at(-10,16)))
 	if g.score.active.has("fire"):
@@ -101,19 +113,27 @@ func step(dt: float,use: bool):
 	drift(dt)
 	match stage:
 		0:
-			if timer>3.7 and not first:
+			if timer>1.25 and not first:
 				first=true
-				if p.z<13:g.aim(molina.position+Vector3.UP)
-			if timer>2: walk(guide,at(-27,13.8),2.6,dt)
+				g.sfx("thunder")
+				if not rescued:g.aim(pennon.position+Vector3.UP*.6)
+			if not rescued and offer(pennon.position,"Pull the standard out of the surf",use,3.15):
+				rescued=true
+				g.sfx("splash")
+				g.hero.play("point")
+				_point_out()
+				return
+			if timer>5.2 and not learned:_point_out()
+			if timer>2.: walk(guide,at(-27,13.8),2.6,dt)
 			if offer(molina.position,"Alonso de Molina  ·  listen",use,3.7):
 				face(molina,p)
 				molina.play("point")
 				g.sfx("thunder")
-				g.choice("Molina heard two shots. The lookout has had nothing to eat.",["Take the last ration up to him.","Leave it with the sick."],_ration)
+				g.choice("One ear of maize left. The lookout hasn’t eaten in two days.",["Take the last ration up to him.","Leave it with the sick."],_ration)
 			elif offer(guide.position,"Ask the pilot",use,2.4):
 				line("Ruiz","By the little pot, Captain.  That’s Molina, the one from Úbeda.")
 				g.aim(molina.position+Vector3.UP)
-			elif p.z>23:
+			elif p.z>24:
 				_ration(1)
 			elif timer>13 and not touched:
 				touched=true
@@ -127,39 +147,38 @@ func step(dt: float,use: bool):
 				g.music("silence")
 				g.sfx("thunder")
 				g.score.mix("air","wind",-17)
-			if p.distance_to(path.back())<10:
+			if p.distance_to(path.back())<6.8:
 				ship=sea.spawn_boat("caravel",Vector3(-22,0,-236),.14)
 				lookout.play("point")
-				g.aim(ship.position+Vector3.UP*9)
+				sail_start=-22.
+				g.say("Lookout","I heard her. I can’t see her. Sweep the bay.")
 				change(2)
 		2:
 			follow_trail(dt)
-			if not first and timer>.9 and _in_sight(ship.position):
-				first=true
-				line("Pizarro","There. A square of white below the headland.")
-			if timer>(1.9 if meal else 4.0) or first:
-				if not first:line("Lookout","A sail!  She’ll pass us by.")
-				g.aim(ship.position+Vector3.UP*8)
-				change(3)
+			if near(path.back(),7.):
+				g.prompt("Look out to sea")
+				if use or timer>1.8:_search()
+			else:g.aim(path.back())
 		3:
 			follow_trail(dt)
-			if timer>2.5 and not rolled:
-				rolled=true
-				line("Lookout","Thank you for the maize. Give me your powder, I can signal her." if meal else "My hands are shaking. Fire the signal for me.")
-			if offer(lookout.position,"Signal the ship",use,5.6) or offer(path.back(),"Signal the ship",use,6.0):
-				g.sfx("thunder")
-				g.sfx("horn")
-				g.hero.play("point")
-				_flare(lookout.position+Vector3.UP)
-				boat=sea.spawn_boat("longboat",Vector3(5,0,-39),.06)
-				g.flags["ration"]=meal
-				change(4)
+			_sight(dt,use)
 		4:
-			if timer>1.25:
+			var t=smoothstep(.42,1.53,timer)
+			g.cam.fov=lerpf(18.,55.,t)
+			var target=at(62.,82.,4.9)
+			g.cam.position=target.lerp(g.player.position+Vector3(2.9,2.36,4.6),t)
+			var a=lerp_angle(bearing,-2.58,t)
+			g.cam.look_at(g.cam.position+Vector3(sin(a),-.07-.12*t,cos(a)))
+			if timer>1.53:
+				g.cam.fov=55.
+				g.locked=false
+				g.custom_camera=false
+				g.yaw=-2.58
+				g.pitch=.18
 				g.aim(path[-2])
 				guide.motion(0)
 				trail_index=maxi(trail_index-1,0)
-				line("Ruiz","She’s putting a boat over. Come on!")
+				line("Ruiz","They’ve seen us! Race you down!")
 				g.music("pass")
 				change(5)
 		5:
@@ -170,7 +189,11 @@ func step(dt: float,use: bool):
 				_land()
 				g.score.mix("air","surf",-17)
 				g.aim(captain.position)
-			if captain and p.z<24: change(6)
+			if captain and p.z<24:
+				g.flags["outran"]=guide.position.z>p.z+2.
+				if g.flags.outran:line("Ruiz","You win, Captain! That’s Tafur by the boat. Why has he brought soldiers?")
+				else:line("Ruiz","That’s Tafur in the shallows. Hear what he has to say.")
+				change(6)
 		6:
 			if offer(captain.position,"Juan Tafur  ·  hear the order",use,4.):
 				face(captain,p)
@@ -227,13 +250,93 @@ func _ration(share:int):
 	first=false
 	meal=share==0
 	molina.play("rest")
-	line("Molina","Ruiz knows the path. If you see a sail, signal before she rounds the point.")
+	line("Molina","Follow Ruiz to the cross. Wave that flag if you see a sail." if rescued else "Take my last charge of powder and follow Ruiz. Fire when you see a sail.")
+	if not meal:
+		cast.sick.play("rest")
 	g.aim(guide.position)
 	guide.play("watch")
 	change(1)
 
-func _in_sight(target:Vector3):
-	return (target-g.cam.position).normalized().dot(-g.cam.global_basis.z)>.987
+func _point_out():
+	learned=true
+	molina.play("point")
+	line("Ruiz","Molina heard it too. He’s waving at you, in yellow by the last fire.")
+	g.aim(molina.position+Vector3.UP)
+
+func _standard(dt:float):
+	if hoisted:return
+	if rescued:
+		wet_time+=dt
+		pennon.wet(maxf(0.,1.-wet_time/38.))
+		var grip:Vector3=g.hero.mount("R").global_position
+		var up=(Vector3.UP*1.5-g.hero.global_basis.z*.24).normalized()
+		pennon.position=grip-up*.65
+		pennon.rotation=Vector3(atan2(up.z,up.y),0.,-atan2(up.x,up.y))
+	elif stage==0:
+		# Follow the actual wave height and wash back onto the strand between crests.
+		var h=sea.height_at(-14.,-.85)
+		surge=lerpf(surge,clampf(.46-h*3.85,-1.16,1.64),dt*3.)
+		var x=-14.+.57*sin(elapsed*.61)
+		pennon.position=Vector3(x,maxf(ground(x,surge),sea.height_at(x,surge))+.055,surge)
+		pennon.rotation=Vector3(.05,.28,.77+sin(elapsed*1.7)*.07)
+	elif not rescued:pennon.rotation.z=1.52
+
+func _search():
+	g.locked=true
+	g.custom_camera=true
+	g.player.velocity=Vector3.ZERO
+	g.hero.play("watch")
+	g.yaw=PI+.62
+	bearing=g.yaw
+	g.sfx("step")
+	g.note("The headland","A   /   D     ·     Sweep the horizon")
+	change(3)
+
+func _sight(dt:float,use:bool):
+	# No target marker. Pick out the moving white topsail between the headlands.
+	sail_start=-22.+58.*sin(timer*.085)
+	ship.position.x=sail_start
+	var x=float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
+	var eye=at(62.,82.,4.9)
+	var dest:Vector3=ship.position+Vector3.UP*8.
+	var target=atan2(dest.x-eye.x,dest.z-eye.z)
+	bearing=clampf(bearing+x*dt*.42,PI-.72,PI+.84)
+	if timer>(4. if meal else 7.):
+		if not rolled:
+			line("Lookout","There. Just below the clouds.")
+			rolled=true
+		if x==0.:bearing=lerp_angle(bearing,target,dt*.89)
+	lens=smoothstep(0.,1.,timer)
+	g.cam.position=g.cam.position.lerp(eye,1.-exp(-dt*6.))
+	g.cam.fov=lerpf(54.,18.,lens)
+	g.cam.look_at(g.cam.position+Vector3(sin(bearing),-.07,cos(bearing)))
+	var delta=absf(angle_difference(bearing,target))
+	if delta<.10 or (sight>0. and delta<.148):
+		sight+=dt
+		if x==0.:bearing=lerp_angle(bearing,target,1.-exp(-dt*4.))
+		if not found:
+			found=true
+			g.note_time=0.
+			g.say("Pizarro","There. A square of white.")
+		g.prompt("Raise the standard" if rescued else "Fire the signal")
+		if (use or Input.is_key_pressed(KEY_E)) and timer>.45:
+			g.flags["spotted"]=not rolled
+			g.flags["ration"]=meal
+			g.flags["standard"]=rescued
+			if rescued:
+				hoisted=true
+				pennon.position=at(61.,85.)
+				pennon.rotation=Vector3(0.,.28,0.)
+				pennon.wet(.08)
+			else:
+				g.sfx("thunder")
+				_flare(lookout.position+Vector3.UP)
+			g.sfx("horn")
+			g.hero.play("point")
+			boat=sea.spawn_boat("longboat",Vector3(5,0,-39),.06)
+			change(4)
+	else:sight=0.
+
 
 func _rank(i:int) -> Vector3:
 	return at(-6.1+(i%7)*1.84+.52*floori(i/7.),6.15-1.8*floori(i/7.)-sin(i)*.34)
