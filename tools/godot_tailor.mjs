@@ -71,7 +71,7 @@ export function tailor(T,body,data,id){
   const idx=new Map(body.skeleton.bones.map((b,i)=>[b.name,i]));
   const v=(x,y,z)=>new T.Vector3(x,y,z);
   const gold='#967044',edge='#cfaa73',umber='#4e271f',leather='#381c19',ink='#211922',
-    steel='#38424c',rouge='#761829',wine='#400f1b',linen='#d4af79',blue='#18444e';
+    steel='#38424c',wine='#400f1b';
   let pos=[],nor=[],joint=[],w=[],color=[],tri=[],st=[];
   const spine = y=> {
     const hip=1-fade(.91,1.105,y),chest=fade(1.089,1.228,y);
@@ -155,22 +155,6 @@ export function tailor(T,body,data,id){
     g.computeVertexNormals();panel(g,k,bone);
     for(const rail of rails)cord(rail,.0017,'#8e6748',bone);
   }
-  function clasp(x,y,z,r){
-    bead([x,y,z],r,r,.014,gold);
-    bead([x,y,z+.009],r*.78,r*.78,.012,umber);
-    bead([x,y,z+.016],r*.46,r*.46,.009,edge);
-    for(let j=0;j<8;j++){
-      const a=j*tau/8;
-      bead([x+Math.cos(a)*r*.72,y+Math.sin(a)*r*.72,z+.018],.004,.004,.004,edge,'chest',6);
-    }
-  }
-  function stole(k,b){
-    lathe(0,.004,[[.208,1.324,.137],[.226,1.345,.147],[.179,1.405,.132],
-      [.121,1.445,.107],[.105,1.459,.099],[.091,1.451,.093]],k,'chest',b);
-    lathe(0,.004,[[.221,1.334,.149],[.228,1.346,.149]],gold,'chest',b);
-    lathe(0,.004,[[.128,1.441,.11],[.117,1.45,.11]],gold,'chest',b);
-    clasp(.116,1.379,.145,.033);
-  }
   // Sewn courses measured in the bind pose. Extending one side over the
   // shoulder and bunching the other at the clasp gives the wrap its weight.
   // Each ring carries its own pigment in the relief, rather than a new draw.
@@ -213,6 +197,53 @@ export function tailor(T,body,data,id){
       return [x*fullness*size,y+lift-.006-.026*pull*f-.019*Math.sin(2*a+f*2.1)*f+.002*fold,
         z*fullness*size+.003-.013*(1-f)**3+.014*shoulder,.86+.16*fold];
     },84);
+  }
+  // A folded shoulder cloth. The back of the warp hangs freely down the
+  // spine; the front turns up to a narrow edge above the breast ornament.
+  // Narrow woven bands and dentils are part of the same skinned panel.
+  function shoulderCloth(field,border,warp,fall,asym){
+    const levels=[
+      [.262,1.312,.162,border],[.267,1.318,.167,warp],
+      [.266,1.322,.166,border],[.265,1.329,.165,border],
+      [.265,1.331,.165,warp],[.265,1.337,.165,warp],
+      [.265,1.340,.165,border],[.265,1.35,.165,border],
+      [.263,1.352,.164,warp],[.262,1.356,.164,warp],
+      [.261,1.358,.164,field],[.25,1.37,.156,field],
+      [.24,1.39,.15,field],[.224,1.405,.146,field],
+      [.20,1.42,.13,field],[.175,1.433,.117,field],
+      [.152,1.443,.111,field],[.132,1.449,.106,border],
+      [.122,1.453,.103,warp],[.112,1.454,.1,border],[.077,1.45,.079,field]
+    ];
+    courses(levels,spine,(a,x,y,z,j)=>{
+      const t=1-j/(levels.length-1),front=Math.cos(a);
+      const fold=.038*Math.sin(10*a+2*t)+.026*Math.cos(17*a-t*3);
+      const step=(j===4||j===5)?(.005*Math.sign(Math.sin(12*a+.1))):0;
+      const hang=fade(.28,-.82,front);
+      return [x*(1+fold),y+.025*t*front+asym*x-.018*t*fold
+        -fall*hang*fade(.20,.75,t)+step+.006*Math.sin(a*4+t*5)*t,
+        z*(1+fold)-.062*hang*fade(.11,.9,t),.86+4.3*fold];
+    },80);
+  }
+  function sash(field,accent,welt){
+    courses([[.182,.926,.16,welt],[.191,.931,.171,welt],
+      [.192,.936,.172,accent],[.192,.94,.172,accent],[.192,.944,.172,field],
+      [.194,.956,.173,field],[.194,.961,.173,accent],[.194,.966,.173,field],
+      [.195,.985,.175,field],[.195,.99,.175,accent],[.195,.994,.175,accent],
+      [.194,.998,.175,welt],[.18,1.001,.16,welt]],spine,(a,x,y,z,j)=>{
+      const f=1+.018*Math.cos(8*a+.2*j);
+      const teeth=j===6||j===7?.004*Math.cos(19*a):0;
+      return [x*f,y+.05*x+.008*Math.cos(3*a)+teeth,z*f-.002];
+    },72);
+  }
+  // A compact woven bag and a stitched leather purse share the same
+  // suspended, slightly bowed profile. The flap covers the strap ends.
+  function bag(x,y,z,k,thread){
+    courses([[.024,-.086,.014,leather],[.063,-.081,.022,k],[.071,-.075,.039,k],
+      [.074,-.069,.039,thread],[.074,-.065,.038,k],[.077,-.015,.042,k],
+      [.077,.0,.041,leather],[.079,.005,.046,thread],[.078,.009,.045,k],
+      [.075,.056,.041,k],[.061,.068,.031,thread],[.041,.073,.002,k]],
+      'hips',(a,u,t,w)=>[x+u,t+y+.008*Math.cos(a*2)+u*.11,z+w-u*.26],28);
+    bead([x,y+.006,z+.047],.011,.01,.006,gold,'hips');
   }
   function lames(s,scale=1){
     const side=s>0?'L':'R';
@@ -310,38 +341,55 @@ export function tailor(T,body,data,id){
     cord([[.214,.92,.19],[.204,.964,.211],[.196,1.061,.194],point(-.175)],.005,steel,'hips');
     for(const t of [-.175,-.146,-.025,-.001])rod(point(t),point(t+.011),.02,.02,edge,'hips');
     flush('pommel');
-    stole(blue,-.061);
+    scarf('#42656d','#304950','#203138');
     flush('pilot');
   }
   if(id==='soto'){
     for(const d of [-1,1])lames(d,1.16);
     flush('field');
     scarf('#41505d','#31404a','#19222d',1.07);
-    strap([[-.186,1.38,.121],[-.098,1.268,.181],[.05,1.125,.189],[.164,.99,.111]],.083,'#733e21');
+    strap([[-.186,1.38,.121],[-.098,1.268,.181],[.05,1.125,.189],[.164,.99,.111]],.056,'#733e21');
     flush('captain');
-    stole('#6e2d18',-.061);
-    for(const s of [-1,1]){
-      const b=s<0?'clavR':'clavL';
-      bead([s*.193,1.347,-.002],.095,.069,.111,steel,b);
-      lathe(s*.193,-.002,[[.092,1.317,.104],[.097,1.323,.109]],gold,b,s*-.135);
-    }
+    scarf('#97532f','#713c24','#482420',1.08);
+    lames(-1,1.13);
+    strap([[.158,1.398,.112],[.085,1.318,.163],[-.046,1.175,.175],[-.175,.98,.11]],.06,leather);
     flush('gunner');
-    strap([[.184,1.399,.105],[.097,1.327,.157],[-.06,1.135,.184],[-.192,.963,.096]],.089,umber);
+    strap([[.184,1.399,.105],[.097,1.327,.157],[-.06,1.135,.184],[-.192,.963,.096]],.044,umber);
+    sash('#723826','#b68754',leather);
     flush('seaman');
+    scarf('#52706e','#354e54','#243138',1.06);
+    flush('breeze');
   }
   if(id==='soldier'){
     scarf('#7b3a2e','#6a3025','#4f241f',1.104);
     flush('crimson');
     scarf('#705035','#51382b','#34251e',1.104);
-    strap([[.163,1.389,.127],[.102,1.31,.185],[-.04,1.163,.207],[-.198,.96,.113]],.078,leather);
+    strap([[.163,1.389,.127],[.102,1.31,.185],[-.04,1.163,.207],[-.198,.96,.113]],.058,leather);
     flush('pioneer');
-    strap([[.15,1.399,.121],[.088,1.316,.162],[-.025,1.135,.205],[-.155,1.07,.146]],.083,linen);
+    strap([[.15,1.399,.121],[.088,1.316,.162],[-.025,1.135,.205],[-.155,1.07,.146]],.066,'#ac906a');
     flush('binding');
+    shoulderCloth('#473634','#342322','#987349',.19,.096);
+    flush('wool');
+    strap([[-.158,1.396,.084],[-.1,1.298,.156],[.001,1.17,.211],[.114,1.033,.182],[.133,.938,.171]],.034,'#503428');
+    bag(.099,.884,.207,'#513023','#946340');
+    flush('purse');
   }
   if(id==='guard'){
-    stole('#1a5450',.032);
-    strap([[.165,1.403,.116],[.04,1.257,.175],[-.104,1.07,.141],[-.169,.954,.097]],.083,'#86382c');
+    const flax='#d7b079', madder='#8d2a24', jade='#215253', russet='#633328';
+    shoulderCloth('#802629','#451b1b',flax,.38,-.037);
+    sash('#673123','#e5ad57','#421c19');
+    flush('royal');
+    shoulderCloth('#c5a476',jade,'#a3422d',.21,.111);
+    sash(jade,flax,ink);
+    flush('coastal');
+    strap([[-.132,1.409,.075],[-.102,1.321,.131],[.015,1.207,.193],[.124,1.05,.157],[.144,.933,.115]],.032,russet);
+    bag(.107,.878,.157,jade,flax);
+    sash(russet,flax,madder);
     flush('runner');
+    shoulderCloth('#363637',madder,flax,.126,-.072);
+    flush('border');
+    sash(madder,flax,ink);
+    flush('woven');
   }
   if(id==='valverde'){
     cord([[-.096,1.443,.083],[-.096,1.21,.198],[0,1.127,.225],[.101,1.21,.192],[.096,1.443,.083]],.007,leather,'chest');

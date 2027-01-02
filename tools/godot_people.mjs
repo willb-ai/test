@@ -93,7 +93,7 @@ for(const [hand,dir] of [['R',-1],['L',1]]){
   },(p,t,c)=>{p[I[other]+2]+=.133*Math.sin(c.phase*Math.PI*2-dir);});
 }
 
-function pack(body) {
+function pack(body,id='') {
   const bones = body.skeleton.bones;
   const nodes = bones.map(b => {
     const children = b.children.map(c=>bones.indexOf(c)).filter(i=>i>=0);
@@ -136,6 +136,10 @@ function pack(body) {
       // Preserve them even on the border connecting the two UV charts.
       const mask=g.attributes.aMat.array.slice();
       for(let i=3;i<mask.length;i+=4)mask[i]=255;
+      // Store the rest-pose warp coordinate in the unused alpha mask.
+      // The tunic stripes follow the cloth as it folds around the legs.
+      if(id==='guard'&&name==='body')for(let i=0;i<count;i++)
+        mask[4*i+3]=Math.round(Math.min(1,Math.max(0,p.getY(i)-.400))*255);
       attributes.COLOR_0=accessor(mask,'VEC4');
       gl.accessors[attributes.COLOR_0].normalized=true;
     }
@@ -275,7 +279,7 @@ if(process.argv.includes('--wardrobe'))process.exit(0);
 if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto','guard','valverde','sapa']){
   if(subset.length&&!subset.includes(id))continue;
   const sapa=id==='sapa',prefix=sapa?'':'hero/';
-  const H=await loadHmz(prefix+id),body=createBody(H,H.joints,1.7),data=pack(body);
+  const H=await loadHmz(prefix+id),body=createBody(H,H.joints,1.7),data=pack(body,id);
   const hero=id==='pizarro';
   for(const p of H.parts)if(!p.lod) {
     const g=sapa?sapaMesh(H,p.name):partGeo(id,p.name);

@@ -12,7 +12,7 @@ const COSTUME := {
 	"pizarro":["marshal","captain_hat","sheath","pommel"],
 	"molina":["crimson"],"soto":["field"],"ruiz":["pilot"],"candia":["gunner"],"tafur":["captain"],
 	"jaren":["binding"],"sailor":["seaman"],"valverde":["cross"],"friar":["cross"],
-	"interpreter":[],"envoy":[],"manco":[]
+	"interpreter":["runner"],"envoy":["coastal"],"manco":["royal"]
 }
 const ROLES = {
 	"pizarro": ["pizarro", 1.79, "ffffff"],
@@ -138,6 +138,9 @@ static func _fabric(id: String, surface: String, tint: String, fabric: String, f
 	cloth.set_shader_parameter("flesh",Color(skin_dye))
 	if face_id >= 0 and id != "guard": cloth.set_shader_parameter("locks",HAIR[face_id])
 	cloth.set_shader_parameter("metal",0.0 if face else (0.26 if id == "sapa" else .69))
+	if id=="guard" and not fabric and surface=="body":
+		cloth.set_shader_parameter("military_weave",true)
+		cloth.set_shader_parameter("livery",Color(["dbcab0","c9bfa8","cdba92"][face_id%3]))
 	if id == "guard" and fabric:
 		# All court roles share the retargeted jaw and eye animation.
 		# Clearer skin for the young men, sun-worn for the envoy.
@@ -156,9 +159,9 @@ func setup(who: String, cloak: bool = false) -> void:
 	height = data[1]
 	var fabric := ""
 	var face_id: int = PORTRAITS.get(role,-1)
-	if role == "manco": fabric = "962032"
-	elif role == "envoy": fabric = "274a60"
-	elif role == "interpreter": fabric = "ae753c"
+	if role == "manco": fabric = "9e3430"
+	elif role == "envoy": fabric = "2c5b68"
+	elif role == "interpreter": fabric = "c29f70"
 	if role == "inca":
 		face_id = _next_costume%8
 		_next_costume += 1
@@ -201,7 +204,12 @@ func setup(who: String, cloak: bool = false) -> void:
 		player.add_animation_library("", _library)
 	player.playback_default_blend_time = 0.18
 	var clothes: Array = COSTUME.get(role,[])
-	if role in ["guard","soldier"] and _variant%3 == 2: clothes = ["pioneer"]
+	if role in ["guard","soldier"]:
+		clothes = [[],["wool"],["pioneer"],["purse"]][_variant%4]
+	elif role=="sailor" and _variant%2==1:
+		clothes = ["seaman","breeze"]
+	elif role=="inca":
+		clothes = [[],["border"],["woven"]][face_id%3]
 	for mesh in actor.find_children("*","MeshInstance3D",true,false):
 		mesh.extra_cull_margin = 1.0
 		if str(mesh.name).begins_with("kit_"):

@@ -10,6 +10,7 @@ uniform vec3 locks : source_color = vec3(1.);
 uniform float metal = .57;
 uniform float softness = 0.;
 uniform bool plain_weave = false;
+uniform bool military_weave = false;
 uniform float wool = 0.;
 uniform float strand = 0.;
 uniform vec3 livery : source_color = vec3(1.);
@@ -31,12 +32,31 @@ void fragment(){
 	float wool_mask=wool*(1.-steel)*smoothstep(.045,.18,light);
 	vec3 cloth=mix(paint,soft,.32)*dye;
 	cloth=mix(cloth,livery*(.19+1.75*light),.77*wool_mask);
-	// The guard atlas has a checkerboard war tunic. In civilian dress,
-	// dye the achromatic yarn, retaining the red piping and metalwork.
-	if (plain_weave){
-		float chroma=max(paint.r,max(paint.g,paint.b))-min(paint.r,min(paint.g,paint.b));
-		float cotton=(1.-smoothstep(.10,.28,chroma))*wool*(1.-steel);
-		cloth=mix(cloth,livery*(.52+.54*light),.95*cotton);
+	// Civilian unku. Retain the original skin, hat, sandals and metal.
+	// Use a cloth-space band, independent of the islands on the atlas.
+	if (plain_weave && wool>.5){
+		float h=COLOR.a;
+		float cotton=smoothstep(.005,.046,h)*(1.-smoothstep(.965,1.,h));
+		// Preserve hammered copper, avoiding an ochre patch where the
+		// pendant crosses the neckline.
+		float copper=smoothstep(.043,.10,paint.r-paint.b);
+		cotton*=1.-copper*smoothstep(.71,.79,h);
+		float shade=.962-.021*(1.-light)-.13*(1.-pack.r);
+		float stripe=smoothstep(.164,.169,h)*(1.-smoothstep(.251,.257,h));
+		float thread=1.-smoothstep(.003,.008,abs(abs(h-.21)-.031));
+		vec3 yarn=mix(livery,vec3(.37,.138,.095),stripe);
+		yarn=mix(yarn,vec3(.78,.58,.31),thread);
+		cloth=mix(paint,yarn*shade,cotton);
+		steel*=1.-cotton;
+		n=mix(n,vec3(.5,.5,1.),cotton*.68);
+	}
+	if (military_weave){
+		// Bone and charcoal rather than the blown-out white of a scan.
+		float achromatic=1.-smoothstep(.07,.19,abs(paint.r-paint.b));
+		achromatic*=smoothstep(.09,.17,COLOR.a)*(1.-smoothstep(.96,1.,COLOR.a));
+		vec3 checks=mix(vec3(.095,.076,.071),livery,smoothstep(.07,.88,light));
+		cloth=mix(cloth,checks,achromatic*.94);
+		steel*=1.-achromatic;
 	}
 
 	// Muted red scatter over the cheeks. Preserve fine pores and whiskers

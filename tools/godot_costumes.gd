@@ -27,6 +27,15 @@ func run():
 			check_stances(actor)
 			await sword(actor)
 		actor.free()
+	# Cycle through each cohort. Kit meshes outside the chosen costume
+	# are freed during setup, so catch stale names against the imported GLBs.
+	for sample in [["guard",1,"wool"],["soldier",2,"pioneer"],["guard",3,"purse"],
+			["inca",1,"border"],["inca",2,"woven"],["sailor",1,"breeze"]]:
+		Performer._next_costume = sample[1]
+		var actor := Performer.new()
+		actor.setup(sample[0])
+		check(actor.find_child("kit_"+sample[2],true,false)!=null,sample[0]+" missing "+sample[2])
+		actor.free()
 	if not failed: print("COSTUMES OK")
 	quit(1 if failed else 0)
 
