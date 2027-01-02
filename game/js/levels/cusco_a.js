@@ -97,7 +97,7 @@ function seedOnTheRoad(L) {
   L.addDyn(cob);
   // The road carries on without a prompt or a pause. Only someone who
   // follows the spilled maize sees her rise and turn away from the soldiers.
-  let noticed = false, looking = false;
+  let noticed = false;
   sc.tick(() => {
     if (G.mode !== 'play' || noticed || dist(P(),mark)>7.5) return;
     noticed = true;
@@ -106,15 +106,17 @@ function seedOnTheRoad(L) {
     G.ui.bark(L.actor('martinillo'),S.barks.seed,3.3);
     return false;
   });
-  const handle = sc.interact(woman,'Follow her gaze',async () => {
-    if (looking) return;
-    looking = true;
+  // A single use keeps the view clear while he's looking. If he
+  // walks away before the camera settles, offer another look on his return.
+  const offer = () => sc.find(woman,'Follow her gaze',async () => {
     const back = vista({ look:sky, pitch:-.18, height:1.78, dist:2, side:.8, fov:19, orbit:.15, pace:null, ease:2.2 });
     let time = 0;
     await L._wait(dt => (time+=dt)>6.5 || dist(P(),woman.pos)>4.8);
-    back(); looking = false;
-    if (time>2.2) { L.unlock('calendar'); handle.remove(); }
-  },{ r:3.2, once:false });
+    back();
+    if (time>2.2) L.unlock('calendar');
+    else offer();
+  },{ r:3.2 });
+  offer();
 }
 
 // ------------------------------------------------------------------ 2. SUNRISE. AWE. Nobody speaks for ten seconds; then one man, and only this.
