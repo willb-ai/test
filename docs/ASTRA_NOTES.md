@@ -2,6 +2,29 @@
 
 Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The game stays private. No public preview, release or deployment has been made.
 
+## Finding the way
+
+For a first visit, leave Guidance off. The opening should give you a reason to leave the surf without telling you where the expedition ends.
+
+- A new save has a [single chapter and a compass rose](refs/shots/astra/discovery/discovery-chapters.png). The title, loading art, map, Codex and credits withhold later places and events. Completed chapters get their illustrations back. The menu demo no longer saves an unlock.
+- On Gallo, try the crab beside the bed or go straight to the shelters. Candía has a basket and a story. You can follow him to Ruiz or walk past. The memory now has a clear deck, moving scales and optional cargo. One visit is enough to hear the men by the rocks. The storm updates once per frame across continuous stages.
+- In Tumbes a child breaks away from the procession. The red shells by the garden can mean something more if you looked under the mat. Felipillo can lead you through the ruined town, and the sound of two conches carries the story inland. These encounters are dramatizations.
+- In the Sierra there is a choice of roads. A runner can take you up a new 213 m track to look back at the column. The envoy can lead the walk through camp or take a cue from you. The account of the ride at the baths comes after the ride.
+- At the last ridge an encounter among the fields can draw your eye to the pillars. The crest trigger now spans the actual road. The sky clears above the valley at the crossing. The interior views can wait until the player gets there.
+
+## Gallo lighting study
+
+[Compare the same frame](refs/shots/astra/discovery/compare.html) · [Original](refs/shots/astra/discovery/coastbefore.png) · [Painted](refs/shots/astra/discovery/coastpaint.png)
+
+Use `node tools/serve.mjs` and open `http://localhost:8168/?look=paint` to try the optional treatment. The normal address keeps the cinematic lighting. To go directly to the beach use `http://localhost:8168/?level=gallo&stage=forage&look=paint`. The study is confined to Gallo and keeps the same engine, geometry, characters, performances and music. It softens small surface detail, groups sun and shade into broader shapes, cools distant rock, simplifies the waves and brings out the scarlet wool. There is no extra full-screen pass.
+
+### Review and remaining work
+
+- `node --test tools/*.test.mjs` covers discovery, save handling and earlier campaign regressions. `node tools/campaign.mjs gallo --paint --shots=/tmp/island` makes the comparison with a fixed camera and one simulation state. The pictures use Chromium software rendering at quality 0 and 1024 × 576.
+- `node tools/campaign.mjs gallo puna sierra cusco --walk` loaded all 39 checkpoint starts and walked both routes to the fire with virtual inputs. It advances dialogue automatically. Also tested the menus and the ridge crossing separately in Chromium. The comparison slider, keyboard controls and buttons worked at widths of 375 and 1280 pixels.
+- Ask a new player at normal speed whether Candía is easy to follow without guidance, whether the conches and runner are distinguishable in the mix, and whether they notice the upper track. Walk the complete new route through Tumbes, including the shortcut, and check the high trail for collisions. The scripted checks do not cover all of that.
+- Compare faces in close-up, the water in motion, foliage silhouettes and the transition into night before considering a wider art change. The directional lighting alone cannot unify every model or costume. Profile sustained frame time on the target MacBook Air in Safari and Chrome. No hardware performance claim comes from this test.
+
 ## Campaign pass
 
 [Read the story through the fight in Lima](THE_STORY.md). The ending is left for the player.

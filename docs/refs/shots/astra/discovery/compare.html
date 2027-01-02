@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isla del Gallo · Two studies of the coast</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101719;color:#f4e6c5;font:normal 17px/1.5 Georgia,serif}
+main{max-width:1140px;padding:4vh 4vw;margin:auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 2rem}
+h1{font-weight:400;letter-spacing:-.03em;font-size:clamp(26px,4.5vw,50px);margin:0}
+header span,button,.view b{font:600 12px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.14em}
+header span,footer{color:#c4b698}
+.view{--at:50%;position:relative;overflow:hidden;aspect-ratio:16/9;isolation:isolate;margin:1.4rem 0;border:1px solid #655844;user-select:none}
+img{position:absolute;width:100%;inset:0;pointer-events:none}
+#paint{clip-path:inset(0 0 0 var(--at))}
+.view b{position:absolute;bottom:2%;padding:.45rem .65rem;background:#101719c9;color:#ffe9bb;font-size:clamp(9px,1.2vw,12px)}
+.old{left:1.25%}.new{right:1.25%}
+.rule{position:absolute;left:var(--at);height:100%;width:1px;background:#ffe9bb;box-shadow:0 0 4px #0006}
+.rule:after{content:'‹  ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;text-align:center;border:1px solid #ffe9bb;background:#11191cdd;font:24px/34px Georgia,serif}
+input{position:absolute;margin:0;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.view:focus-within,button:focus-visible{outline:2px solid #f2c76e;outline-offset:3px}
+button{color:#f0dcaf;background:none;border:0;border-bottom:1px solid #776b54;padding:.6em .2em;cursor:pointer}
+button[aria-pressed=true]{border-color:#ffce72;color:#ffce72}
+nav{display:flex;gap:1.3em}footer{font-size:15px}
+</style>
+<main>
+<header><h1>Isla del Gallo</h1><span>168 &nbsp; / &nbsp; God, Gold &amp; Glory</span></header>
+<div class="view">
+<img src="coastbefore.png" alt="A man in a red cloak looks down a beach of dark wet sand into the low sun.">
+<img id="paint" src="coastpaint.png" alt="The same frame in the painted study with a scarlet cloak, turquoise breakers and pale gold sand.">
+<b class="old">Original</b><b class="new">Painted</b>
+<div class="rule"></div>
+<input aria-label="Amount of original visible" type="range" min="0" max="100" value="50">
+</div>
+<footer><span>Drag across the beach or use the arrow keys.</span>
+<nav aria-label="Compare lighting"><button value="100">Original</button><button value="50">Split</button><button value="0">Painted</button></nav></footer>
+</main>
+<script>
+const view=document.querySelector('.view'), range=document.querySelector('input'), buttons=document.querySelectorAll('button');
+function show(n){
+ range.value=n;
+ view.style.setProperty('--at',n+'%');
+ range.setAttribute('aria-valuetext',n+'% original');
+ document.querySelector('.old').hidden=n<25;
+ document.querySelector('.new').hidden=n>75;
+ document.querySelector('.rule').hidden=n==0||n==100;
+ buttons.forEach(b=>b.setAttribute('aria-pressed',b.value==n));
+}
+buttons.forEach(b=>b.onclick=()=>show(b.value));
+range.oninput=()=>show(range.value);
+show(50);
+</script>
+</html>
