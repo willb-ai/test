@@ -2,6 +2,9 @@
 
 Branch: `claude/vibrant-darwin-uyimij`. Everything that matters is in this repository. Only ONE session should build on the branch at a time.
 
+The game runs as it is: no build step, no packages. Node is enough to serve it (`node tools/serve.mjs`); `tools/shot.mjs` also needs Playwright with Chromium.
+Current look, for reference: `docs/refs/shots/`. Comments and docs mention scratch paths under `/tmp/claude-0/`: those files are gone, nothing in the game needs them.
+
 ## Read in this order
 1. `docs/DIRECTION.md`: every decision the user made. Later sections override earlier ones. Keep to it.
 2. `docs/TODO.md`: the open work list. 3. `docs/ENGINE.md`, `docs/STORY.md`, `docs/CHARACTERS.md`, `docs/CUSCO_PLAN.md`, `docs/api_*.md`.
@@ -29,3 +32,15 @@ Push only to this branch. No pull request unless the user asks. History first, t
 
 ## Target machine (user)
 The user will play on a Mac (model unknown). Tune for it first: test Safari as well as Chrome, Retina resolution (cap the pixel ratio), trackpad and keyboard controls. Plan: slim down, browser link, then a Mac desktop app from the same code.
+
+## Paused jobs, in the order to resume
+Files named here are saved and load without errors, but the work was stopped partway and never reviewed.
+1. **Cajamarca climax** (`levels/cajamarca*.js`, `cinema/cajamarca.js`, `game/plaza_sim*.js`, `chars/crowd*.js`; docs api_plaza, api_music, api_cinema). One sequence: procession (60-100 s), held silence, guns with the Kyrie choir, panic, crush, wall breaks, bearers replaced as they fall, player pulls the litter down, takes Atahualpa alive, empty square. Left to do: two extra thrones stand behind his (other lords' litters must look different and humbler); make the "Heave" prompt and bar far quieter; bearers as great lords in deep blue with real metal headpieces, no paper crowns; his gold, skin and fringe keep colour in the black-and-white grade; backlight the black wings; aftermath must hurt, no gore; play it start to finish in real time with sound.
+2. **Hero characters** (`chars/hero/*`, `tools/blender/hero_*`). Left to check or do: the Pizarro brothers must not share faces with Francisco or Soto (new `kit.js`, `heads.js`); old Pizarro in Lima is the same man, older, in a black gown; 4-6 heads per army model; speech, pain and sorrow faces; riding a real horse; Valverde's sleeve through his cloak; dotted shadow noise up close.
+3. **Performance** (`tools/perf.mjs`, `tools/ship.mjs`, `render/texpack.js`, `core/preload_list.js`). Opening shots at lowest quality measured 207-381 draw calls and 0.64-2.85M triangles; sierra, banos, rescate and puna are worst. Cut textures, memory and triangles with no visible loss; automatic quality; then `ship.mjs` to package. Target machine: 2026 MacBook Air (fanless: hold a steady frame rate for 30 minutes). Real frame rate has never been measured.
+4. **Levels** banos, sierra, puna, rescate, vilcaconga: finish and wire their cutscenes (table in DIRECTION.md) and the Rome lines (docs/api_standards.md).
+5. **Cusco**: the great square is too empty; it must feel like an imperial capital (docs/CUSCO_PLAN.md, docs/workflows/cusco-imperial*.js).
+6. **Play the whole game with guidance off** and fix what is boring, broken, ugly or slow. Nobody has done this yet. The user's first wish was that it be FUN.
+
+## The user's taste, in short
+Villeneuve's Dune for scale, colour and menace; real history; Catholic; dramatic and dry, never cringe. Nothing that looks like Roblox, PS1 or "a cheap party city costume". No dread meter. No hand-holding text. The Kyrie only at the climax. Show pictures often and be honest about flaws. Do not deploy publicly until the user says so.
