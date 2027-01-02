@@ -12,6 +12,31 @@ let proto = null;
 function fleetRaft(spanish = true) { if (!proto) { proto = {}; } const k = spanish ? 's' : 'n'; if (!proto[k]) { const r = P.balsa_raft({ sail: true, spanish, cargo: true }); proto[k] = bake(r); } return proto[k].clone(); }
 export function resetProto() { proto = null; }
 
+// Broken foam on the shoulder of a wave. All the streaks share one draw.
+export function whitewater(width, depth, lift, seed) {
+  const rand = rng(seed), pos = [], tint = [], ix = [];
+  const count = Math.ceil(width / 2) + 9;
+  for (let i = 0; i < count; i++) {
+    const mid = rand() - .5, half = (.045 + .12 * rand()) * Math.min(1, 24 / width);
+    const line = (rand() - .5) * depth, thickness = (.025 + .13 * rand()) * depth;
+    for (let j = 0; j <= 8; j++) {
+      const t = j / 8, a = Math.sin(t * PI), u = mid + (2 * t - 1) * half;
+      const z = line + .13 * depth * Math.sin(11 * u) + .18 * thickness * rand();
+      const y = lift * Math.max(0, 1 - 4 * u * u) * (1 - Math.abs(line) / depth);
+      const first = pos.length / 3;
+      for (const edge of [-1, 0, 1]) {
+        pos.push(u * width, y + .06 * rand(), z + edge * a * thickness);
+        tint.push(1, .96, .84, edge ? 0 : a * (.46 + .54 * rand()));
+      }
+      if (j) for (const k of [first, first + 1]) ix.push(k - 3, k, k + 1, k - 3, k + 1, k - 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 4)); g.setIndex(ix);
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+}
+
 /** course helpers: pts [[x,z],...] -> {len, at(s,out)->{x,z,yaw}, project(x,z)->s} */
 export function course(pts) {
   const seg = [], P2 = []; let len = 0; const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
@@ -34,9 +59,16 @@ export function createRaft(L, { x = 0, z = 0, yaw = 0, path = null, s0 = 0 } = {
   const horse = createHorse({ coat: 'bay', tack: true }); horse.root.position.set(0.15, 0.83, 2.1); horse.root.rotation.y = 0.12; deck.add(horse.root);
   // a cloth tied over the horse's eyes is the men's business; here: bales and jars lashed by the mast
   for (const [kd, px, pz, ry] of [['sack', -1.9, 2.6, 0.4], ['sack', 1.95, 2.9, 1.2], ['barrel', 2.0, 1.55, 0]]) { try { const o = kd === 'sack' ? P.sack({}) : P.barrel({}); o.position.set(px, 0.83, pz); o.rotation.y = ry; deck.add(o); } catch { /* */ } }
-  // knots the player can relash: small coils on the cross-beams
-  const KN = [[-1.5, -3.2], [1.4, -2.2], [-1.2, -0.7], [1.5, 0.3], [0.1, -1.6]], knots = KN.map(([kx, kz], i) => { const o = new THREE.Group(); let coil; try { coil = P.rope_coil({ r: 0.2 }); } catch { coil = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 14), mat({ color: '#c9a25a', rough: 1 })); coil.rotation.x = PI / 2; } o.add(coil); const glow = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffb040', transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = PI / 2; glow.position.y = 0.05; o.add(glow); o.position.set(kx, 0.86, kz); deck.add(o); const wp = new V3(); return { i, o, glow, loose: false, tied: 0, height: 0.2, get pos() { return o.getWorldPosition(wp); } }; });
-  const helmO = new THREE.Object3D(); helmO.position.set(0.1, 0.83, -4.25); deck.add(helmO); const hp = new V3(), sheetO = new THREE.Object3D(); sheetO.position.set(-1.6, 0.83, 0.7); deck.add(sheetO); const sp = new V3();
+  // A loose end whips up off the beam. Three different lashings, each tied once.
+  const knots = [[1.4, -2.9], [-1.5, -1.3], [1.25, .3]].map(([x, z], i) => {
+    const o = new THREE.Group(), wp = new V3(), coil = P.rope_coil({ r: .18 });
+    o.position.set(x, .86, z); o.add(coil); deck.add(o);
+    const rope = new THREE.CatmullRomCurve3([new V3(), new V3(.14, .22, .03), new V3(-.08, .44, .04), new V3(.21, .76, -.05)]);
+    const end = new THREE.Mesh(new THREE.TubeGeometry(rope, 12, .032, 5), mat({ color: '#e9c786', rough: .96 }));
+    end.position.y = .10; end.visible = false; o.add(end);
+    return { i, o, end, loose: false, height: .35, get pos() { return o.getWorldPosition(wp); } };
+  });
+  const helmO = new THREE.Object3D(); helmO.position.set(0.1, 0.83, -4.25); deck.add(helmO); const hp = new V3(), sheetO = new THREE.Object3D(); sheetO.position.set(-1.85, 0.83, -1.6); deck.add(sheetO); const sp = new V3();
   g.position.set(x, 0.05, z); g.rotation.y = yaw; L.addDyn(g);
   const R = { g, deck, model, horse, knots, logs, x, z, yaw, v: 0, s: s0, path, helm: false, auto: 0.62, hold: 1, heel: 0, roll: 0, pitch: 0, spread: 0, trim: 1, luff: 0, surge: 0, shoalT: 0, t: 0, off: 0, steer: 0, swellHit: 0,
     helmTarget: { height: 0.3, get pos() { return helmO.getWorldPosition(hp); } }, sheetTarget: { height: 0.3, get pos() { return sheetO.getWorldPosition(sp); } },
@@ -50,10 +82,16 @@ export function createRaft(L, { x = 0, z = 0, yaw = 0, path = null, s0 = 0 } = {
     R.t += dt; const p = G.player, I = G.input; let want = R.auto;
     // steering: the player at the oar, or the paddler who holds it otherwise
     let steer = 0; const pr = R.path ? R.path.project(R.x, R.z) : null; if (pr) R.s = pr.s; const tgt = R.path ? R.path.at(R.s + 26, {}) : null, bearing = tgt ? Math.atan2(tgt.x - R.x, tgt.z - R.z) : R.yaw;
-    if (R.helm && G.mode === 'play') { steer = clamp(-I.move.x, -1, 1); want = 1; if (pr && pr.d > 55) steer = clamp(wrapPi(bearing - R.yaw) * 2, -1, 1); } else steer = clamp(wrapPi(bearing - R.yaw) * 1.6, -1, 1);
+    if (R.helm && G.mode === 'play') { steer = clamp(-I.move.x, -1, 1); want = 1; if (pr) {
+        // Let her turn under the oar, then let the crew settle her towards
+        // Ruiz's wake. Ease the correction in before the fleet is out of sight.
+        const error = wrapPi(bearing - R.yaw), trim = clamp(error * 1.65, -1, 1);
+        const crosswind = clamp((Math.abs(error) - .55) / .65);
+        steer = lerp(steer, trim, Math.max(.45 * (1 - Math.abs(steer)), crosswind, clamp((pr.d - 15) / 12)));
+      } } else steer = clamp(wrapPi(bearing - R.yaw) * 1.6, -1, 1);
     R.steer = damp(R.steer, steer, 4, dt); R.yaw += R.steer * 0.42 * dt * clamp(R.v / 2.5, 0.3, 1.2);
     R.luff = Math.max(0, R.luff); const trim = R.luff > 0 ? 0.45 : 1; R.surge = Math.max(0, R.surge - dt); R.shoalT = Math.max(0, R.shoalT - dt);
-    const top = 3.5 * want * trim * R.hold * (R.surge > 0 ? 1.8 : 1) * (R.shoalT > 0 ? 0.3 : 1) * (1 - 0.5 * R.spread); R.v = damp(R.v, top, R.surge > 0 ? 1.6 : 0.7, dt);
+    const top = 3.9 * want * trim * R.hold * (1 + .85 * clamp(R.surge / 1.8)) * (R.shoalT > 0 ? 0.3 : 1) * (1 - 0.5 * R.spread); R.v = damp(R.v, top, R.surge > 0 ? 1.6 : 0.7, dt);
     R.x += Math.sin(R.yaw) * R.v * dt; R.z += Math.cos(R.yaw) * R.v * dt;
     const bob = 0.07 * Math.sin(R.t * 1.1) + 0.04 * Math.sin(R.t * 1.9 + 1) + 0.3 * R.swellHit; R.swellHit = damp(R.swellHit, 0, 1.2, dt);
     // roll: the heel of the load against where the captain stands
@@ -62,7 +100,12 @@ export function createRaft(L, { x = 0, z = 0, yaw = 0, path = null, s0 = 0 } = {
     g.position.set(R.x, 0.05 + bob, R.z); g.rotation.y = R.yaw + 0.06 * R.spread * Math.sin(R.t * 1.7); deck.rotation.set(R.pitch, 0, R.roll);
     for (let i = 0; i < logs.length; i++) { const l = logs[i], h = l.userData.home; if (!h) continue; l.position.x = h.x + (i - 4) * 0.11 * R.spread; l.position.y = h.y + 0.05 * R.spread * Math.sin(R.t * 3 + i * 1.7); l.rotation.y = 0.03 * R.spread * Math.sin(R.t * 1.3 + i); }
     for (const s of sail) s.scale.x = 1 + (R.luff > 0 ? 0.06 * Math.sin(R.t * 17) : 0);
-    for (const k of knots) { k.glow.material.opacity = k.loose ? 0.55 + 0.35 * Math.sin(R.t * 6) : 0; k.o.scale.setScalar(k.loose ? 1 + 0.15 * Math.sin(R.t * 9) : 1); }
+    for (const k of knots) {
+      k.end.visible = k.loose;
+      if (!k.loose) continue;
+      k.end.rotation.set(.38 * Math.sin(R.t * 9 + k.i), R.t * 3, .65 * Math.sin(R.t * 6 + k.i));
+      if (Math.random() < dt * 2) G.fx?.burst?.('splash', k.pos, { n: 4, size: .35 });
+    }
     horse.anim?.setLocomotion?.(0, 0, true); horse.update?.(dt);
     if (R.v > 1 && Math.random() < dt * 2.5) { const w = R.world((Math.random() - 0.5) * 3, 5.2, 0.1); G.fx?.burst?.('splash', w, { n: 3 + (R.surge > 0 ? 8 : 0) }); }
   };
@@ -82,10 +125,14 @@ export function createFleet(L, { path, slots, lead }) {
 
 /** swells that roll up from astern; square to one at the oar and the raft is carried. -> {update} */
 export function createSwells(L, R, { every = 13, on = () => true } = {}) {
-  const gm = new THREE.PlaneGeometry(150, 5, 40, 2); gm.rotateX(-PI / 2); const ps = gm.attributes.position; for (let i = 0; i < ps.count; i++) { const u = ps.getX(i) / 75; ps.setY(i, 0.55 * (1 - u * u) * (1 - Math.abs(ps.getZ(i)) / 2.5)); } gm.computeVertexNormals();
-  const mk = () => { const m = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ color: '#ffd9a8', transparent: true, opacity: 0, depthWrite: false, fog: true })); m.renderOrder = 3; m.visible = false; L.addDyn(m); return { m, d: -999, on: false, done: false }; }, S = [mk(), mk()]; let t = 5, n = 0;
+  const mk = seed => {
+    const m = whitewater(112, 4.2, .55, seed);
+    m.renderOrder = 3; m.visible = false; L.addDyn(m);
+    return { m, on: false, done: false };
+  };
+  const S = [mk(1531), mk(1532)]; let t = 5, n = 0;
   const up = dt => { t -= dt; if (t <= 0 && on()) { t = every; const s = S[n++ % 2]; s.on = true; s.done = false; s.yaw = R.path ? R.path.at(R.s + 10, {}).yaw : R.yaw; s.x = R.x - Math.sin(s.yaw) * 75; s.z = R.z - Math.cos(s.yaw) * 75; }
-    for (const s of S) { if (!s.on) continue; s.x += Math.sin(s.yaw) * 11 * dt; s.z += Math.cos(s.yaw) * 11 * dt; const rel = (R.x - s.x) * Math.sin(s.yaw) + (R.z - s.z) * Math.cos(s.yaw); s.m.visible = true; s.m.position.set(s.x, 0.12, s.z); s.m.rotation.y = s.yaw; s.m.material.opacity = 0.55 * clamp(1 - Math.abs(rel) / 80);
-      if (!s.done && rel < 1.5) { s.done = true; R.swellHit = 1; const sq = Math.abs(wrapPi(R.yaw - s.yaw)); if (R.helm && sq < 0.26) { R.surge = 3.4; G.audio?.sfx?.('splash'); L.state.surfed = (L.state.surfed || 0) + 1; G.fx?.burst?.('splash', R.world(0, 5.5, 0.2), { n: 26 }); } } if (rel < -80) { s.on = false; s.m.visible = false; } } };
+    for (const s of S) { if (!s.on) continue; s.x += Math.sin(s.yaw) * 11 * dt; s.z += Math.cos(s.yaw) * 11 * dt; const rel = (R.x - s.x) * Math.sin(s.yaw) + (R.z - s.z) * Math.cos(s.yaw); s.m.visible = true; s.m.position.set(s.x, 0.12, s.z); s.m.rotation.y = s.yaw; s.m.material.opacity = .93 * clamp(1 - Math.abs(rel) / 80);
+      if (!s.done && rel < 1.5) { s.done = true; R.swellHit = 1; const sq = Math.abs(wrapPi(R.yaw - s.yaw)); if (R.helm && sq < 0.26) { R.surge = 5.4; G.audio?.sfx?.('splash'); L.state.surfed = (L.state.surfed || 0) + 1; G.fx?.burst?.('splash', R.world(0, 5.5, 0.2), { n: 26 }); } } if (rel < -80) { s.on = false; s.m.visible = false; } } };
   L.tick(up); return { swells: S };
 }

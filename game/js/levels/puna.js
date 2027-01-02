@@ -11,7 +11,7 @@ import { createAnimal, createHorse, wander, flock } from '../chars/animals.js';
 import * as P from '../world/props.js';
 import { play_loading, play_sails, play_ashes } from '../cinema/puna.js';
 import { W, PLAN, TUM, EMB, EST, shoreM, shoreP, terrain, build, show, sea, rooster, plank, cloth } from './puna_world.js';
-import { createRaft, createFleet, createSwells, course, resetProto } from './puna_sea.js';
+import { createRaft, createFleet, createSwells, course, resetProto, whitewater } from './puna_sea.js';
 
 const S = SCRIPT.puna, PI = Math.PI, V3 = THREE.Vector3;
 const OWN = new Set(['puna_chief', 'commoner_f']);
@@ -47,9 +47,60 @@ function onRaft(L, R, fleet, { tumala = false } = {}) {
   return p;
 }
 function helm(L, R) {
-  let h; const take = () => { R.helm = !R.helm; const p = pl(); if (R.helm) { const w = R.world(0.1, -4.2); p.place(w.x, w.z, R.yaw, w.y); p.freeze(true); try { p.setCameraMode('boat', { target: R.g, dist: 12.5, pitch: 0.24, height: 2.4, fov: 56 }); } catch { /* */ } hint('Steer with {move}. Set her square to a swell and it will carry you. {interact} lets go.', 7); } else { p.freeze(false); follow(); } h.label = R.helm ? 'Let go the oar' : 'Take the steering oar'; };
-  h = L.interact(R.helmTarget, 'Take the steering oar', take, { r: 1.3, once: false }); L.tick(() => { if (R.helm && pl()) { const w = R.world(0.1, -4.2); pl().pos.set(w.x, w.y, w.z); pl().yaw = R.yaw; } });
-  return { drop() { if (R.helm) take(); }, h };
+  let h, shown = false;
+  function take() {
+    R.helm = !R.helm;
+    const p = pl();
+    if (R.helm) {
+      const w = R.world(.1, -3.9);
+      p.place(w.x, w.z, R.yaw, w.y); p.freeze(true);
+      p.setCameraMode('boat', { target: R.g, dist: 14, pitch: .24, height: 2.4, fov: 60 });
+      if (!shown) { hint('{move} Steer   {interact} Release', 4); shown = true; }
+    } else { p.freeze(false); follow(); }
+    h.label = R.helm ? 'Let go' : 'Take oar';
+  }
+  // While a crisis needs hands on deck the paddler has the oar. The player
+  // rides the deck's own transform, so the raft's velocity is applied once.
+  function open() {
+    h ||= L.interact(R.helmTarget, 'Take oar', take, { r: 1.88, once: false });
+  }
+  function drop() { if (R.helm) take(); h?.remove(); h = null; }
+  open();
+  return { drop, open };
+}
+
+// The stern goes first, then the two sides pull apart together. Choose the
+// next beam by looking at the whipping ends. Tension falls with each repair.
+async function saveRaft(L, R, p) {
+  const [stern, port, starboard] = R.knots, open = new Map();
+  let chosen = null, warning = false;
+  function breakLoose(k) {
+    k.loose = true;
+    G.audio.sfx('wood_creak', { pos: k.pos, rate: .83 + k.i * .13 });
+    G.fx?.burst?.('splash', k.pos, { n: 12 });
+    open.set(k, L.interact(k, 'Lash it', () => { chosen ||= k; }, { r: 1.22, once: false }));
+  }
+  breakLoose(stern);
+  L.objective('Lash the knots before she opens', stern);
+  const stop = L.tick(dt => {
+    R.spread = clamp(R.spread + dt * .028 * open.size);
+    if (!warning && R.spread > .55) { warning = true; bark(L.actor('paddler2'), S.barks.raft[2], 3); }
+    if (R.spread >= 1) { L.fail('The raft came apart under the horses.', S.barks.raft[2]); return false; }
+  });
+  while (open.size) {
+    await L.until(() => chosen);
+    const k = chosen;
+    p.stop(); p.freeze(true);
+    p.yaw = Math.atan2(k.pos.x - p.pos.x, k.pos.z - p.pos.z);
+    p.playRaw('lash'); G.audio.sfx('climb');
+    await L.wait(.94);
+    k.loose = false; R.spread = Math.max(0, R.spread - .23);
+    open.get(k).remove(); open.delete(k);
+    p.freeze(false); chosen = null;
+    if (k === stern) { breakLoose(port); breakLoose(starboard); }
+    L.goal = open.keys().next().value || null; G.ui.marker(L.goal);
+  }
+  stop(); L.objective('');
 }
 
 export default {
@@ -85,14 +136,46 @@ export default {
         const path = L.state.path = C1(), a = path.at(6, {}), R = L.state.R = createRaft(L, { x: a.x, z: a.z, yaw: a.yaw, path }); const F = L.state.F = createFleet(L, { path, slots: SLOTS.slice(0, 6), lead: () => R.s }); onRaft(L, R, F);
         L.state.H = helm(L, R); createSwells(L, R, { every: 15, on: () => R.s > 20 && R.s < path.len - 40 });
         // shoals: water breaking white over sand
-        L.state.shoals = [[70, 9], [128, -10], [176, 8]].map(([s, off]) => { const q = path.at(s, {}), x = q.x + Math.cos(q.yaw) * off, z = q.z - Math.sin(q.yaw) * off, g = new THREE.Mesh(new THREE.RingGeometry(1.2, 6.5, 28, 3), new THREE.MeshBasicMaterial({ color: '#fff2d8', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); g.rotation.x = -PI / 2; L.addDyn(g, x, 0.14, z); return { x, z, g }; });
+        L.state.shoals = [[70, 9], [128, -10], [176, 8]].map(([s, off]) => {
+          const q = path.at(s), x = q.x + Math.cos(q.yaw) * off, z = q.z - Math.sin(q.yaw) * off;
+          const g = whitewater(13, 8, .18, s);
+          L.addDyn(g, x, .14, z, q.yaw + .3);
+          return { x, z, g };
+        });
         try { flock('pelican', 5, { x: a.x + 30, z: a.z - 80, r: 50, h: 9 }); } catch { /* */ }
       },
       async run(L) {
         const R = L.state.R, path = L.state.path; L.objective('Take the steering oar', R.helmTarget, 'or let the paddler keep it');
-        L.tick(dt => { for (const s of L.state.shoals) { s.g.material.opacity = 0.4 + 0.2 * Math.sin(G.time * 2 + s.x); s.g.scale.setScalar(1 + 0.08 * Math.sin(G.time * 1.3 + s.z)); if (Math.hypot(R.x - s.x, R.z - s.z) < 6.5 && R.shoalT <= 0) { R.shoalT = 2.6; G.director?.shake?.(0.35); G.audio.sfx('splash'); bark(L.actor('paddler'), S.barks.raft[0], 2.5); } } });
+        L.tick(() => {
+          for (const s of L.state.shoals) {
+            s.g.material.opacity = .78 + .14 * Math.sin(G.time * 2 + s.x);
+            s.g.scale.setScalar(1 + .08 * Math.sin(G.time * 1.3 + s.z));
+            if (s.hit) continue;
+            const dx = s.x - R.x, dz = s.z - R.z, c = Math.cos(R.yaw), sn = Math.sin(R.yaw);
+            const ahead = dx * sn + dz * c, across = dx * c - dz * sn;
+            if (R.helm && !s.warned && ahead > 9 && ahead < 26 && Math.abs(across) < 6.5) {
+              s.warned = true; bark(L.actor('paddler'), 'Shoal! Keep clear of the white water!', 2.5);
+            }
+            if (Math.hypot(dx, dz) < 6.5) {
+              s.hit = true; R.shoalT = 2.6; R.surge = 0;
+              G.director?.shake?.(.35); G.audio.sfx('splash');
+            }
+          }
+        });
         await L.until(() => R.s > 34); L.objective('Follow Ruiz across', L.actor('ruiz')); loop(L.actor('felipillo'), 'kneel_pray', { loop: false }); await L.say(...S.raft_lashings);
-        await L.until(() => R.s > 100); R.luff = 1; L.objective('The sail is spilling. Haul the sheet', R.sheetTarget); let hauled = false; const hi = L.interact(R.sheetTarget, 'Haul the sheet', () => { hauled = true; }, { r: 1.5 }); let t = 0; await L.until(() => hauled || (t += G.dt) > 16); hi.remove(); R.luff = 0; if (hauled) G.audio.sfx('climb'); L.objective('Follow Ruiz across', L.actor('ruiz'));
+        await L.until(() => R.s > 100);
+        R.luff = 1;
+        L.objective('The sail is spilling. Haul the sheet', R.sheetTarget);
+        const hand = L.actor('paddler2');
+        G.audio.sfx('wood_creak', { pos: R.sheetTarget.pos });
+        bark(hand, 'The line by the fire! Haul!', 2.4);
+        let hauled = false, t = 0;
+        const hi = L.interact(R.sheetTarget, 'Haul sheet', () => { hauled = true; }, { r: 1.45 });
+        await L.until(() => hauled || (t += G.dt) > 10);
+        hi.remove(); R.luff = 0;
+        if (hauled) { G.audio.sfx('climb'); R.surge = 4; }
+        else bark(hand, 'I have it.', 2);
+        L.objective('Follow Ruiz across', L.actor('ruiz'));
         await L.until(() => R.s > path.len - 52);
         // Candia, on the next raft, begins. The rest is his.
         L.state.H.drop(); L.cutscene(true); const c = L.actor('candia'); if (c) L.cam.closeup(c, { dist: 2.4, side: 0.7, dur: 4, push: 0.3, fov: 36 }); loop(c, 'point', { loop: false }); await L.wait(3.2); L.cutscene(false);
@@ -178,19 +261,19 @@ export default {
       async run(L) {
         const R = L.state.R, F = L.state.F, TR = L.state.TR.rafts[0], path = L.state.path, p = pl(); L.objective('Hold the course for Pun\u00e1', L.actor('ruiz'));
         // the horse shifts
-        await L.until(() => R.s > 26); R.heel = 0.2; try { R.horse.anim.play('rear'); } catch { /* */ } G.audio.sfx('horse_neigh'); bark(L.actor('paddler2'), S.barks.raft[0], 3); L.state.H.drop(); L.objective('Stand on the high side', R.world(1.7, -1.2)); let lvl = 0, tt = 0; await L.until(() => { tt += G.dt; lvl = Math.abs(R.roll) < 0.075 ? lvl + G.dt : 0; return lvl > 2.2 || tt > 20; }); R.heel = 0; bark(L.actor('paddler'), S.barks.raft[1], 3.5); L.objective('Hold the course for Pun\u00e1', L.actor('ruiz'));
+        await L.until(() => R.s > 26); R.heel = 0.2; try { R.horse.anim.play('rear'); } catch { /* */ } G.audio.sfx('horse_neigh'); bark(L.actor('paddler2'), S.barks.raft[0], 3); L.state.H.drop(); L.objective('Stand on the high side', R.knots[0]); let lvl = 0, tt = 0; await L.until(() => { tt += G.dt; lvl = Math.abs(R.roll) < 0.075 ? lvl + G.dt : 0; return lvl > 2.2 || tt > 20; }); R.heel = 0; L.state.H.open(); bark(L.actor('paddler'), S.barks.raft[1], 3.5); L.objective('Hold the course for Pun\u00e1', L.actor('ruiz'));
         // AWE: the fleet under sail at sunset. Eight seconds of nothing.
         await L.until(() => R.s > 62); L.state.quiet = true; L.state.H.drop(); L.objective(''); R.hold = 0; await play_sails(L, { onEnd() { R.board(p); } }); sky({ ...SUNSET, sunEl: 3.4 }); G.audio.ambience('sea'); R.hold = 0.55; G.sky.tween({ sunEl: 2.5 }, 10); vista({ yaw: R.yaw + PI - 0.5, pitch: 0.05, dist: 10, fov: 64, height: 2.6, orbit: 0.02, pace: null }); await L.wait(1.6); await L.say(...S.sunset); await L.wait(4.5); follow(); R.hold = 1;
         // Tumala closes
         L.state.TR.rafts[0].dx = -9.5; L.state.TR.rafts[0].ds = 1; await L.until(() => R.s > 104 && Math.hypot(TR.x - R.x, TR.z - R.z) < 16); R.hold = 0.35; L.cutscene(true); const fp = R.world(1.2, -1.8, 2.3), tp = TR.g.position; L.cam.shot({ from: [fp.x + 2.5 * Math.cos(R.yaw), fp.y + 0.3, fp.z - 2.5 * Math.sin(R.yaw)], look: [tp.x, 1.9, tp.z], fov: 38, dur: 8 });
         await L.say(...tongue(S.tumala_offer)); const pick = await L.choice(S.choices.puna_raft); await L.say(...tongue(reply(S, 'puna_raft', pick)));
         if (pick === 'beside') { const t = L.actor('tumala'); t.anchor = R.seat(1.75, -1.1, -PI / 2); sit(t); for (let i = 0; i < 2; i++) { const s = L.actor('son' + i); s.anchor = R.seat(1.8, 0.2 + i * 0.9, -PI / 2); sit(s); } } else F.spread = 1.8;
-        L.cutscene(false); R.hold = 1; L.state.quiet = false; L.objective('Hold the course for Pun\u00e1', L.actor('ruiz'));
+        L.cutscene(false); R.hold = 1; L.state.H.open(); L.state.quiet = false; L.objective('Hold the course for Pun\u00e1', L.actor('ruiz'));
         // the knots go
         await L.until(() => R.s > 150); L.state.quiet = true; L.state.H.drop(); R.hold = 0.45; G.director?.shake?.(0.4); G.audio.sfx('stagger'); try { R.horse.anim.play('rear'); } catch { /* */ } await L.say(...S.lashings_go);
-        const order = [0, 3, 1, 4, 2, 0, 3], K = R.knots; let done = 0, nextI = 0; const loosen = () => { if (nextI >= order.length) return; const k = K[order[nextI++]]; if (k.loose) return loosen(); k.loose = true; L.interact(k, 'Lash it', async () => { p.freeze(true); try { p.anim.setStance('kneel'); } catch { /* */ } G.audio.sfx('climb'); await L.wait(1.1); try { p.anim.setStance('relaxed'); } catch { /* */ } p.freeze(false); k.loose = false; done++; R.spread = Math.max(0, R.spread - 0.16); G.ui.counter('knots', { label: 'Lashings', value: done, max: order.length }); loosen(); if (done === 2) loosen(); }, { r: 1.15 }); }; loosen();
-        G.ui.counter('knots', { label: 'Lashings', value: 0, max: order.length }); L.objective('Lash the knots before she opens', null); const stop = L.tick(dt => { const n = K.filter(k => k.loose).length; R.spread = clamp(R.spread + dt * 0.028 * n, 0, 1); L.goal = K.find(k => k.loose) || null; G.ui.marker(L.goal); if (R.spread >= 1) L.fail('The raft came apart under the horses.', S.barks.raft[2]); if (Math.random() < dt * 0.12) bark(L.actor('paddler2'), S.barks.raft[2], 3); });
-        await L.until(() => done >= order.length); stop(); G.ui.counter('knots', null); L.objective(''); R.hold = 0.8; const rs = G.time; L.tick(dt => { R.spread = Math.max(0, R.spread - dt * 0.3); return G.time - rs < 4; }); unlock(L, 'balsa');
+        await saveRaft(L, R, p);
+        L.state.H.open();
+        R.hold = 0.8; const rs = G.time; L.tick(dt => { R.spread = Math.max(0, R.spread - dt * 0.3); return G.time - rs < 4; }); unlock(L, 'balsa');
         L.cutscene(true); const f = L.actor('felipillo'), tm = L.actor('tumala'); if (f && tm) L.cam.twoShot(f, tm, { dist: pick === 'beside' ? 3.6 : 7, side: 1, dur: 7 }); await L.say(...tongue(S.lashings_held)); L.cutscene(false);
         await L.until(() => R.s > path.len - 14 || G.test?.auto);
         await next(L);
