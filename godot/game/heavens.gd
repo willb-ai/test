@@ -2,6 +2,8 @@ extends WorldEnvironment
 const WEST = Vector3(-0.85,0,-0.49)
 const MOODS = {
 # Altitude, disc size, high sky, low sky, horizon, sunlight, ambient, haze, strength, cloud
+"pacific":[.298,.032,"203952","649598","ffe6b2","fff0cb","a4bac5","98b7b7",1.97,.61],
+"break":[.41,.026,"214768","699fb7","f8f0dc","ffefce","b4c0cc","afc6ce",2.14,.17],
 "sunset":[.18,.081,"422035","b64829","ffbf74","ffd19b","b3919b","d3724c",2.2,.05],
 "dawn":[.13,.044,"28374f","b8634c","ffd192","ffd5a7","90a1ba","d6ae91",2.24,.20],
 "day":[.63,.023,"134169","64a2b8","fce4bf","fff1cb","a3b6ce","bdcdd3",1.95,.01],
@@ -64,4 +66,4 @@ func set_mood(key: String):
 	environment.ambient_light_color = Color(m[6])
 	environment.ambient_light_energy = .58 if key=="night" else .78
 	environment.fog_light_color = Color(m[7])
-	environment.fog_density = {"mist":.008,"storm":.005,"night":.005,"day":.0017}.get(key,.0028)
+	environment.fog_density = {"mist":.008,"storm":.005,"night":.005,"day":.0017,"pacific":.0037,"break":.0027}.get(key,.0028)

@@ -16,6 +16,16 @@ float stars(vec3 dir){
  float v=fract(sin(dot(cell,vec3(19.,235.,49.))) * 9321.327);
  return smoothstep(.983,1.,v)*(1.-smoothstep(.015,.17,length(fract(p)-.5)));
 }
+// A bank of cumulus with a wind-sheared base, a cooler core and a windward
+// rim. Work on a cylinder so the mass holds as we climb the headland.
+float vapour(vec2 q, float v, float air, float opening) {
+	vec3 grain=textureLod(cloud,q+vec2(.0021*TIME,0.),.45).rgb;
+	vec3 fractal=textureLod(cloud,q*2.7+grain.bg*.046+vec2(.0018*TIME,.33),.55).rgb;
+	float profile=grain.r*.51+grain.g*.28+.21*fractal.b;
+	float foot=.065+.035*grain.g+.012*fractal.r;
+	float cap=.245+.22*grain.g+.17*air;
+	return profile-.575+.17*air-.18*opening -max(0.,foot-v)*5.8 -max(0.,v-cap)*1.2;
+}
 void sky(){
  vec3 d=EYEDIR;
  float a=max(0.,dot(d,sun));
@@ -33,6 +43,22 @@ void sky(){
  float haze=pow(a,6.)*.66;
  base=mix(base,mix(belt,beam,.52),haze*.8);
  base=mix(base,veil*(.86+.24*tuft.g),body*.93);
+ // Sunward edges borrow light from just beyond the visible cloud.
+ vec2 reel=vec2(atan(d.x,d.z)*.636619772,(y-.21)*.76);
+ float clearing=smoothstep(.70,.995,a);
+ float height=vapour(reel,y,overcast,clearing);
+ float billow=smoothstep(-.039,.047,height)*smoothstep(.028,.093,y);
+ float towards=dot(d,cross(sun,vec3(0.,1.,0.)));
+ float upper=vapour(reel+vec2(.045*towards,.033),y+.044,overcast,clearing);
+ float rim=smoothstep(.02,.135,height-upper);
+ float cavities=smoothstep(-.025,.175,height)*.56+smoothstep(.07,.19,y)*.23;
+ vec3 slate=mix(belt*.88,high*.77,cavities);
+ vec3 cloud_light=mix(belt*1.26,beam*1.37,.41+.59*clearing);
+ vec3 anvil=mix(slate,cloud_light,rim*(.7+.26*clearing)+.09*tuft.r);
+ vec3 lit_belly=mix(anvil,beam,.43*clearing*(1.-smoothstep(.07,.19,y)));
+ float weather=(1.-moon)*(.88-.67*sunset);
+ base=mix(base,lit_belly,billow*weather);
+ body=max(body,billow*weather);
  float corona=exp(-s*6.6)*1.25+exp(-s*20.)*1.8;
  float core=1.-smoothstep(disc-.002,disc+.002,s);
  base+=beam*(corona+core*2.9)*(1.-.84*body)*(1.-.83*overcast);

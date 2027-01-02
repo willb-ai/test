@@ -54,7 +54,7 @@ func begin():
 	add_child(sea)
 	sea.watch_feet(g.player)
 	sea.wave_impact.connect(func(): g.sfx("splash"))
-	g.light("sunset")
+	g.light("pacific")
 	g.music("shore")
 	g.score.mix("fire","embers",-46.)
 	g.follow_dist=7.6
