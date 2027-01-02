@@ -25,6 +25,9 @@ var charge:=0.
 var previous_lens:Transform3D
 var held:=false
 var released:=false
+var duel
+var flank:=""
+
 
 func begin():
 	ground_source=preload("res://city/court.gd").new()
@@ -129,7 +132,7 @@ func _powder():
 	smoke.position=flare.position
 	smoke.emitting=false
 	smoke.one_shot=true
-	smoke.amount=62
+	smoke.amount=37
 	smoke.lifetime=5.
 	smoke.explosiveness=.93
 	smoke.gravity=Vector3(1.2,1.,.42)
@@ -139,14 +142,13 @@ func _powder():
 	smoke.initial_velocity_max=4.8
 	smoke.scale_amount_min=1.
 	smoke.scale_amount_max=3.
-	var m=SphereMesh.new()
-	m.radial_segments=10
-	m.rings=5
-	var mat=StandardMaterial3D.new()
-	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo=true
-	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var m=QuadMesh.new()
+	m.size=Vector2(2.8,2.8)
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://city/powder.gdshader")
+	mat.set_shader_parameter("cloud",preload("res://art/cirrus.webp"))
 	m.material=mat
+	smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	smoke.mesh=m
 	var gradient=Gradient.new()
 	gradient.colors=PackedColorArray([Color("fff2be99"),Color("cca08400")])
@@ -192,6 +194,16 @@ func step(dt:float,use:bool):
 				g.aim(friar.position)
 				line("Martín","Here. Stand behind me.")
 		1:
+			# Let the book come to rest before the shout. Hold the frame
+			# low enough for the approaching ranks to fill the horizon.
+			g.cam.position=Vector3(1.24,1.32,.92).lerp(Vector3(.66,.29,1.78),smoothstep(0.,2.,timer))
+			g.cam.look_at(book.position.lerp(chair.position+Vector3.UP*.34,.19*smoothstep(.92,1.99,timer)))
+			g.cam.fov=49.
+			if timer<2.27:return
+			g.locked=false
+			g.custom_camera=false
+			g.cam.fov=55.
+			g.score.mix("air","wind",-24.)
 			friar.play("point")
 			g.aim(fuse)
 			line("Candia","Captain! Here, by the gun. I need your signal.")
@@ -206,19 +218,25 @@ func step(dt:float,use:bool):
 				flare.light_energy=24.
 				smoke.restart()
 				g.aim(chair.position)
-				g.say("Soto","The litter! Take him alive!")
+				g.queue.clear()
+				g.words=""
+				g.say("Soto","Take him alive! Break through the middle or follow the horses round!")
 				change(3)
 		3:
 			flare.light_energy*=exp(-dt*13)
 			for i in host.size():
 				var a=host[i]
-				walk(a,at(signf(a.position.x)*18.,19.-(i%4)*10.),3.7+sin(i),dt)
+				if i==0 and not flank:
+					if not duel and walk(a,at(-.72,-.55),3.51,dt):face(a,p,dt)
+				else:
+					walk(a,at((-1. if i<4 else 1.)*18.,19.-(i%4)*10.),3.7+sin(i),dt)
 			for i in 2:
 				wings[i].position.x=move_toward(wings[i].position.x,(-1 if i==0 else 1)*14.,dt*2.)
 			var old=z
 			z=minf(22.,z+dt*1.55)
 			for a in bearers:a.rotation.y=lerp_angle(a.rotation.y,0.,dt*6.)
 			_place((z-old)/dt)
+			if _breakthrough(p,dt):return
 			if timer>4. and not beating:
 				beating=true
 				g.sfx("horn")
@@ -264,6 +282,43 @@ func step(dt:float,use:bool):
 		6:
 			if timer>2.8:g.complete()
 
+# The mounted wings leave a wide route on either side. A man who
+# takes the short way has to get past the last guard. The litter keeps
+# moving during the exchange, so the time spent here costs ground.
+func _breakthrough(p:Vector3,dt:float)->bool:
+	if flank:return false
+	if duel:
+		if duel.tick(dt):
+			flank=duel.won
+			g.flags["square_route"]=flank
+			duel.free()
+			duel=null
+			g.locked=false
+			g.custom_camera=false
+			g.cam.fov=55.
+			g.hero.motion(0.)
+			g.aim(chair.position)
+			g.yaw=0.
+			g.jump=false
+		return true
+	if p.z< -3.65:return false
+	if absf(p.x)>4.85:
+		if p.z>1.2:
+			flank="horses"
+			g.flags["square_route"]=flank
+			g.aim(chair.position)
+		return false
+	g.locked=true
+	g.custom_camera=true
+	g.player.velocity=Vector3.ZERO
+	g.words=""
+	g.queue.clear()
+	duel=preload("res://combat/hold.gd").new()
+	duel.intercept=true
+	add_child(duel)
+	duel.begin(self,[host[0]],Rect2(-6.,-6.6,12.,10.),false)
+	return true
+
 func frame_line(who:String,left:int):
 	# Match cuts carry the book from the friar to the raised litter.
 	if who=="Valverde":
@@ -279,6 +334,9 @@ func frame_line(who:String,left:int):
 func end_shot():
 	g.cam.transform=previous_lens
 	g.cam.fov=55.
+	g.custom_camera=true
+	g.locked=true
+	g.score.mix("air","wind",-46.)
 	book.reparent(self,true)
 	var start:Vector3=book.position
 	var finish:Vector3=chair.position+Vector3(-.24,0.,-2.72)

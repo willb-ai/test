@@ -62,7 +62,14 @@ func run():
 			match c.stage:
 				0:go(Vector3(.4,0,-1.),1.6)
 				2:go(c.fuse,2.)
-				3:go(Vector3(0.,0.,c.z-2.),1.6)
+				3:
+					if c.duel:
+						press(KEY_W,false)
+						var rival=c.duel.foes[0]
+						if rival.phase=="wind" and rival.left<.19 and not c.duel.action:tap(KEY_K)
+					elif alt and not c.flank:
+						go(Vector3(-7.5,0.,3.),.4)
+					else:go(Vector3(0.,0.,c.z-2.),1.6)
 				4:press(KEY_S,true)
 		else:
 			match c.stage:
@@ -71,7 +78,7 @@ func run():
 				3:slide(5.4)
 				5:slide(-5.57 if alt else 2.8)
 				6:slide(7.1)
-	var ok=done and g.flags.get("cup") == ("scale" if alt else "kept")
+	var ok=done and g.flags.get("square_route")==("horses" if alt else "parry") and g.flags.get("cup") == ("scale" if alt else "kept")
 	print("PASS " if ok else "FAIL ",previous," ",g.flags," ",g.player.position)
 	for player in g.score.get_children():
 		if player is AudioStreamPlayer:player.stop()
