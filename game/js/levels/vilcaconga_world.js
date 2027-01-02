@@ -24,6 +24,7 @@ export const BRIDGE = { x: 0, z: -436, len: 64, n: -468, s: -404 };
 export const TWIN = { x: -34 };
 /** crest of the knife ridge = the road, [x, z, y] */
 export const RIDGE = [[0, -398, 0], [24, -342, 19], [-8, -270, 50], [36, -192, 86], [6, -112, 122], [60, -38, 152], [112, 38, 176]];
+export const CALL_FROM = { x: 96, z: 58 };
 export const SHOULDER = { x: 112, z: 38, y: 176 };
 export const RING = { x: -30, z: 372, y: 168, r: 15 };
 export const PLAIN = { x: 455, z: 455, y: 188, r: 100 };
@@ -175,22 +176,24 @@ export async function build(L) {
   T(() => F.scatter('flower_mix', { count: N(240), area: { x: HOUSE.x, z: HOUSE.z, r: 34 }, mask: (x, z) => smooth(6, 9, Math.hypot(x - HOUSE.x, z - HOUSE.z)), seed: 29 }));
   T(() => F.scatter('cantuta', { count: N(16), area: { x: HOUSE.x, z: HOUSE.z, r: 18 }, mask: (x, z) => smooth(7, 9, Math.hypot(x - HOUSE.x, z - HOUSE.z)), seed: 31, scale: [1, 1.5] }));
   // the ridge: bare, a few things that make a shape against the moon
+  // Reserve the four mounts and the follow camera a clearing at checkpoint load.
+  const clearCamp = (x, z) => smooth(13, 19, Math.hypot(x - CALL_FROM.x, z - CALL_FROM.z + 4));
   const dRidge = (x, z) => pathDist(x, z, RIDGE), ridgeBox = { x0: -120, z0: -400, x1: 220, z1: 60 };
-  T(() => F.scatter('puya_raimondii', { count: N(16), area: ridgeBox, mask: (x, z) => smooth(3.5, 6, dRidge(x, z)) * (1 - smooth(10, 18, dRidge(x, z))) * smooth(-360, -300, z), seed: 37, scale: [0.9, 1.5], collide: true, slopeMax: 0.8 }));
-  T(() => F.scatter('polylepis', { count: N(44), area: ridgeBox, mask: (x, z) => smooth(5, 9, dRidge(x, z)) * (1 - smooth(22, 50, dRidge(x, z))), seed: 41, scale: [0.8, 1.5], collide: true, slopeMax: 0.75 }));
-  T(() => F.scatter('boulder', { count: N(60), area: ridgeBox, mask: (x, z) => smooth(3.2, 6, dRidge(x, z)) * (1 - smooth(30, 70, dRidge(x, z))), seed: 43, scale: [0.6, 2.2], collide: true }));
-  T(() => F.scatter('rock', { count: N(260), area: ridgeBox, mask: (x, z) => smooth(1.8, 3.5, dRidge(x, z)) * (1 - smooth(14, 30, dRidge(x, z))), seed: 47, scale: [0.5, 1.5] }));
-  T(() => F.scatter('puya', { count: N(120), area: ridgeBox, mask: (x, z) => smooth(2.5, 5, dRidge(x, z)) * (1 - smooth(20, 40, dRidge(x, z))), seed: 53, scale: [0.8, 1.6] }));
-  T(() => F.scatter('cliff_rock', { count: N(26), area: ridgeBox, mask: (x, z) => { const d = dRidge(x, z); return d > 12 && d < 46 ? 1 : 0; }, seed: 59, scale: [1, 2.6], slopeMax: 9 }));
+  T(() => F.scatter('puya_raimondii', { count: N(16), area: ridgeBox, mask: (x, z) => clearCamp(x, z) * smooth(3.5, 6, dRidge(x, z)) * (1 - smooth(10, 18, dRidge(x, z))) * smooth(-360, -300, z), seed: 37, scale: [0.9, 1.5], collide: true, slopeMax: 0.8 }));
+  T(() => F.scatter('polylepis', { count: N(44), area: ridgeBox, mask: (x, z) => clearCamp(x, z) * smooth(5, 9, dRidge(x, z)) * (1 - smooth(22, 50, dRidge(x, z))), seed: 41, scale: [0.8, 1.5], collide: true, slopeMax: 0.75 }));
+  T(() => F.scatter('boulder', { count: N(60), area: ridgeBox, mask: (x, z) => clearCamp(x, z) * smooth(3.2, 6, dRidge(x, z)) * (1 - smooth(30, 70, dRidge(x, z))), seed: 43, scale: [0.6, 2.2], collide: true }));
+  T(() => F.scatter('rock', { count: N(260), area: ridgeBox, mask: (x, z) => clearCamp(x, z) * smooth(1.8, 3.5, dRidge(x, z)) * (1 - smooth(14, 30, dRidge(x, z))), seed: 47, scale: [0.5, 1.5] }));
+  T(() => F.scatter('puya', { count: N(120), area: ridgeBox, mask: (x, z) => clearCamp(x, z) * smooth(2.5, 5, dRidge(x, z)) * (1 - smooth(20, 40, dRidge(x, z))), seed: 53, scale: [0.8, 1.6] }));
+  T(() => F.scatter('cliff_rock', { count: N(26), area: ridgeBox, mask: (x, z) => { const d = dRidge(x, z); return d > 12 && d < 46 ? clearCamp(x, z) : 0; }, seed: 59, scale: [1, 2.6], slopeMax: 9 }));
   // the bench: tors to be lost among, old trees, a tarn's worth of reeds in the hollow
   const bench = { x0: -170, z0: 50, x1: 230, z1: 400 }, dRing = (x, z) => Math.hypot(x - RING.x, z - RING.z);
-  W.tors = T(() => F.scatter('cliff_rock', { count: N(30), area: bench, mask: (x, z) => smooth(26, 40, dRing(x, z)) * smooth(14, 26, Math.hypot(x - SHOULDER.x, z - SHOULDER.z)), seed: 61, scale: [1.3, 3.2], slopeMax: 9 })) || [];
-  T(() => F.scatter('boulder', { count: N(110), area: bench, mask: (x, z) => smooth(19, 26, dRing(x, z)), seed: 67, scale: [0.7, 2.6], collide: true }));
-  T(() => F.scatter('polylepis', { count: N(90), area: bench, mask: (x, z) => smooth(24, 34, dRing(x, z)) * (0.35 + 0.65 * smooth(-0.2, 0.3, noise2(x / 50, z / 50 + 9))), seed: 71, scale: [0.9, 1.7], collide: true }));
-  T(() => F.scatter('puya_raimondii', { count: N(12), area: bench, mask: (x, z) => smooth(30, 44, dRing(x, z)), seed: 73, scale: [1, 1.6], collide: true }));
-  T(() => F.scatter('rock', { count: N(300), area: bench, mask: (x, z) => smooth(17, 22, dRing(x, z)), seed: 79, scale: [0.5, 1.6] }));
-  T(() => F.scatter('moss_rock', { count: N(70), area: bench, mask: (x, z) => smooth(20, 30, dRing(x, z)), seed: 83, scale: [0.7, 1.8], collide: true }));
-  T(() => F.scatter('lupin', { count: N(260), area: bench, mask: (x, z) => smooth(20, 30, dRing(x, z)) * smooth(0, 0.4, noise2(x / 30 + 4, z / 30)), seed: 89 }));
+  W.tors = T(() => F.scatter('cliff_rock', { count: N(30), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(26, 40, dRing(x, z)) * smooth(14, 26, Math.hypot(x - SHOULDER.x, z - SHOULDER.z)), seed: 61, scale: [1.3, 3.2], slopeMax: 9 })) || [];
+  T(() => F.scatter('boulder', { count: N(110), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(19, 26, dRing(x, z)), seed: 67, scale: [0.7, 2.6], collide: true }));
+  T(() => F.scatter('polylepis', { count: N(90), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(24, 34, dRing(x, z)) * (0.35 + 0.65 * smooth(-0.2, 0.3, noise2(x / 50, z / 50 + 9))), seed: 71, scale: [0.9, 1.7], collide: true }));
+  T(() => F.scatter('puya_raimondii', { count: N(12), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(30, 44, dRing(x, z)), seed: 73, scale: [1, 1.6], collide: true }));
+  T(() => F.scatter('rock', { count: N(300), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(17, 22, dRing(x, z)), seed: 79, scale: [0.5, 1.6] }));
+  T(() => F.scatter('moss_rock', { count: N(70), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(20, 30, dRing(x, z)), seed: 83, scale: [0.7, 1.8], collide: true }));
+  T(() => F.scatter('lupin', { count: N(260), area: bench, mask: (x, z) => clearCamp(x, z) * smooth(20, 30, dRing(x, z)) * smooth(0, 0.4, noise2(x / 30 + 4, z / 30)), seed: 89 }));
   // the hill: nothing but stone and grass, so that the only things on it are the lights
   T(() => F.scatter('boulder', { count: N(50), area: { x0: -240, z0: 400, x1: 200, z1: 640 }, mask: (x, z) => smooth(3.5, 7, pathDist(x, z, ROAD_H)), seed: 97, scale: [0.8, 2.8], collide: true }));
   // the plain

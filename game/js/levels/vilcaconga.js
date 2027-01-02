@@ -8,6 +8,7 @@ import { SCRIPT, INTERLUDES, reply } from '../data/script/index.js';
 import * as WD from './vilcaconga_world.js';
 import { createMount } from '../game/player.js';
 import { T, SKY, setSky, stageKit, begin, npc, rider, sit, loop, walkSay, own, hint, bark, sfx, music, amb, dist, farSound, bearingWords, torchLight, lightHill, awe } from './vilcaconga_kit.js';
+import { play_bridge, play_rivers, play_answer } from '../cinema/vilcaconga.js';
 import { ringStages } from './vilcaconga_ring.js';
 const S = SCRIPT.vilcaconga, B = WD.BRIDGE, V3 = THREE.Vector3;
 const pick = (a, i) => a[i % a.length];
@@ -39,7 +40,7 @@ const gorge = {
   },
   async run(L) {
     const K = stageKit(L), p = G.player, A = id => L.actor(id), H = A('zaino');
-    if (!L.state.intro) { L.state.intro = true; await L.fade(true, 0); T(() => G.audio.ambience(null)); await L.guard(G.ui.interlude(INTERLUDES.vilcaconga)); amb('river'); L.fade(false, 1.6); await L.guard(G.ui.chapter(L.def.meta)); }
+    if (!L.state.intro) { L.state.intro = true; await L.fade(true, 0); T(() => G.audio.ambience(null)); await L.guard(G.ui.interlude(INTERLUDES.vilcaconga)); amb('river'); L.fade(false, 1.6); await L.guard(G.ui.chapter(L.def.meta)); await play_bridge(L); amb('river'); }
     T(() => WD.world.houseLamp.intensity = 14);
     K.fire({ x: WD.HOUSE.x + 0.6, y: G.world.terrainAt(WD.HOUSE.x, WD.HOUSE.z) + 0.25, z: WD.HOUSE.z + 0.3 }, { size: 0.32, light: false, smoke: 0.3 });
     const condors = T(() => G.L && import('../chars/animals.js').then(m => T(() => m.flock('condor', 5, { x: 30, z: -436, r: 70, h: -18 }))));
@@ -146,7 +147,7 @@ const ride = {
     const sOf = () => { const q = WD.ridgeAt(p.pos.x, p.pos.z); return q[2]; };
     torchLight(K, alm, { power: 60, dist: 26 });
     for (const b of WD.world.bowls || []) K.fire({ x: b.x, y: G.world.terrainAt(b.x, b.z) + 1.3, z: b.z }, { size: 0.9, light: 40 });
-    const hill = lightHill(K, { fires: 760 }); K.fire({ x: WD.RING.x, z: WD.RING.z + 1 }, { size: 1.5, light: 30 });
+    lightHill(K, { fires: 760 }); K.fire({ x: WD.RING.x, z: WD.RING.z + 1 }, { size: 1.5, light: 30 });
     await L.fade(false, 1.2);
     L.objective('Ride up the ridge', { x: WD.SHOULDER.x, y: WD.SHOULDER.y, z: WD.SHOULDER.z }, 'Soto is somewhere above.');
     // things met on the way up: a burned post-house still glowing, a helmet on the steps
@@ -164,7 +165,7 @@ const ride = {
     await L.until(() => dist(p, WD.SHOULDER) < 16);
     // ---- DAUNTING: a mountain of lights, and under it one small ring with a fire in it. Nobody speaks.
     L.objective(''); music(null, { fade: 2.5 });
-    await awe(L, { look: { x: WD.RING.x, y: WD.RING.y + 60, z: WD.RING.z + 90 }, dist: 7, fov: 58, height: 2.6, pitch: 0.1, pace: 2 }, 6.5);
+    await play_rivers(L, { litHill: true });
     await walkSay(L, S.torches);
     await L.wait(1.2);
     await L.fade(true, 0.8); K.end();
@@ -172,7 +173,7 @@ const ride = {
 };
 
 // ================================================================================================ 3. THE TRUMPET
-const PICKET = { x: 64, z: 118 }, CALL_FROM = { x: 96, z: 58 };
+const PICKET = { x: 64, z: 118 }, CALL_FROM = WD.CALL_FROM;
 const trumpet = {
   id: 'trumpet',
   enter(L, { fresh }) {
@@ -188,15 +189,18 @@ const trumpet = {
     torchLight(K, alm, { power: 52, dist: 24 });
     const ringFire = K.fire({ x: WD.RING.x, z: WD.RING.z + 1 }, { size: 1.5, light: 30 });
     await L.fade(false, 1.2);
-    let calls = 0, cool = 0, answer = null, found = false, picketDone = false, picket = [], busy = false;
+    let calls = 0, cool = 0, found = false, picketDone = false, picket = [], busy = false;
     const blow = async () => {
       if (cool > 0 || busy) return; cool = 5.5; calls++;
+      // The third outgoing note is part of the film. The stage owns its lifetime.
+      if (calls === 3) { busy = true; return; }
       T(() => tr.play('blow_trumpet', { upper: true })); sfx('trumpet', { pos: tr.pos, vol: 1.2 }); T(() => G.fx.ring?.(tr.pos, { color: '#b4e0e4', r: 14 }));
       const n = calls; await L.wait(2.6);
       if (n === 1) { // a shell, much too near
         busy = true; farSound('pututu', PICKET, { vol: 1.3 }); hint('[a conch: ' + bearingWords(PICKET) + ', very near]', 4);
         await L.wait(1.4); await walkSay(L, S.trumpet_1);
         picket = T(() => G.combat.spawnWave([{ cast: 'inca_macero', x: PICKET.x - 3, z: PICKET.z + 2 }, { cast: 'inca_lancero', x: PICKET.x + 2, z: PICKET.z - 2 }, { cast: 'inca_hondero', x: PICKET.x + 5, z: PICKET.z + 6 }, { cast: 'inca_hachero', x: PICKET.x - 6, z: PICKET.z + 7 }], { group: 'picket', aggro: 70 }), []) || [];
+        if (!picket.length) { picketDone = true; busy = false; return; }
         for (const e of picket.slice(0, 2)) torchLight(K, e, { power: 26, dist: 14, up: 2.1 });
         K.fire({ x: PICKET.x, z: PICKET.z }, { size: 0.7, light: 26 }); music('battle_sierra', { fade: 0.6 });
         bark(picket[0], S.barks.enemy[1], 4);
@@ -204,12 +208,11 @@ const trumpet = {
       }
       if (!picketDone) { hint('Not yet. They are on you.', 3); calls = n - 1; cool = 1; return; }
       if (n === 2) { busy = true; await L.wait(3.2); hint('[nothing. Wind.]', 3.5); await walkSay(L, S.trumpet_2); busy = false; L.objective('Sound the trumpet', null, 'Go further in, and call again.'); return; }
-      // the third call, and every one after: a Castilian trumpet, cracked and off the note
+      // every repeat after the film: a Castilian trumpet, cracked and off the note
       farSound('trumpet', WD.RING, { vol: 0.9, rate: 0.84 }); K.after(0.55, () => farSound('trumpet', WD.RING, { vol: 0.8, rate: 0.79 }));
       hint('[a trumpet, cracked: ' + bearingWords(WD.RING) + ']', 4.5);
-      if (!found) { found = true; busy = true; await L.wait(1.6); await walkSay(L, S.trumpet_3); L.unlock('trumpet'); music('ride_night', { fade: 2 }); busy = false; L.objective('Follow the answer', null, 'Call again whenever you lose it.'); }
     };
-    K.interact(p, 'Sound the trumpet', () => { blow(); }, { r: 50, once: false });
+    K.interact(p, 'Sound the trumpet', blow, { r: 50, once: false });
     K.tick(dt => { cool -= dt; if (picket.length && !picketDone) { const left = picket.filter(e => !e.dead && !e.removed); if (!left.length || left.every(e => dist(e, p) > 75)) { picketDone = true; music(null, { fade: 2 }); for (const e of left) T(() => e.remove()); L.objective('Sound the trumpet', null, 'Again.'); } } });
     L.objective('Sound the trumpet', null, '{interact}: call. Then listen.');
     await L.wait(1.5);
@@ -219,7 +222,15 @@ const trumpet = {
     T(() => file.flow([{ x: -150, z: 236 }, { x: -70, z: 214 }, { x: 10, z: 230 }, { x: 96, z: 214 }, { x: 190, z: 236 }], 1.5, { width: 2.4, onEnd: 'loop' }));
     let caught = 0;
     K.tick(dt => { caught -= dt; if (caught <= 0 && found && Math.abs(p.pos.z - 224) < 9 && Math.abs(p.pos.x) < 150) { const pos = T(() => file.nearest?.(p.pos.x, p.pos.z), null); caught = 25; bark(alm, S.barks.ride[0], 3.5); } });
-    await L.until(() => found && dist(p, WD.RING) < 78);
+    await L.until(() => calls === 3);
+    L.objective('');
+    await play_answer(L, { litRing: true });
+    await walkSay(L, S.trumpet_3);
+    L.unlock('trumpet'); music('ride_night', { fade: 2 });
+    found = true; busy = false;
+    L.objective('Follow the answer', null, 'Call again whenever you lose it.');
+    hint('[a trumpet, cracked: ' + bearingWords(WD.RING) + ']', 4.5);
+    await L.until(() => dist(p, WD.RING) < 78);
     L.objective(''); await L.fade(true, 0.7); K.end();
   },
 };

@@ -12,7 +12,7 @@ const PI = Math.PI, g = (x, z) => G.world.terrainAt(x, z), h = (x, z, u) => [x, 
 const nobody = C => { C.hide(G.actors.filter(a => a !== G.player)); if (G.player) C.hide(G.player); };
 const hill = (C, o) => { const H = lightHill({ own: x => C._own(x) }, o); return H; };
 /** the thirty-odd who are left, back to back round one fire */
-function ring(C, n = 34, mood) { const P = Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, r = 6.4 + (i % 3) * 0.7; return { x: RING.x + Math.sin(a) * r, z: RING.z + Math.cos(a) * r, yaw: a }; }); const c = C.crowd({ kind: 'spaniard', positions: P, anim: mood || 'guard' }); C.fire({ x: RING.x, y: g(RING.x, RING.z) + 0.1, z: RING.z }, { size: 1.5, light: true }); return c; }
+function ring(C, n = 34, mood) { const P = Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, r = 6.4 + (i % 3) * 0.7; return { x: RING.x + Math.sin(a) * r, z: RING.z + Math.cos(a) * r, yaw: a }; }); const c = C.crowd({ kind: 'spaniard', positions: P, anim: mood || 'guard' }); if (!C.a.litHill && !C.a.litRing) C.fire({ x: RING.x, y: g(RING.x, RING.z) + 0.1, z: RING.z }, { size: 1.5, light: true }); return c; }
 // ================================================================ rope
 export const play_bridge = scene({
   id: 'bridge', level: 'vilcaconga', len: 30, demo: { stage: 'gorge' },
@@ -32,7 +32,7 @@ export const play_bridge = scene({
 export const play_rivers = scene({
   id: 'rivers', level: 'vilcaconga', len: 50, demo: { stage: 'ride' },
   setup(C) {
-    nobody(C); C.sky({ ...SKY.night, exposure: 1.1 }); C.silence(1.2); C.amb('puna_wind'); hill(C, { people: 700, rivers: 3, fires: 900 }); ring(C);
+    nobody(C); C.sky({ ...SKY.night, exposure: 1.1 }); C.silence(1.2); C.amb('puna_wind'); hill(C, { people: 700, rivers: 3, fires: C.a.litHill ? 0 : 900 }); ring(C);
     const s = SHOULDER, yaw = Math.atan2(RING.x - s.x, RING.z - s.z); C.yaw = yaw; C.p = C.rider('piz', G.player?.spec?.cast || 'pizarro', s.x, s.z, yaw, 'bay', { hold: null, off: null }); C.al = C.rider('alm', 'almagro', s.x + 2.6 * Math.cos(yaw), s.z - 2.6 * Math.sin(yaw), yaw, 'black', { hold: null, off: 'torch' }); C.tor = C.light({ x: s.x + 3.4 * Math.cos(yaw), y: g(s.x, s.z) + 3, z: s.z - 3.4 * Math.sin(yaw) }, { color: '#ff9a40', intensity: 20, range: 14, flicker: 0.5 });
     for (const r of [C.p, C.al]) C.look(r.man, V(RING.x, RING.y + 50, RING.z + 80));
   },

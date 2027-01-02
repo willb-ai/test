@@ -1,4 +1,5 @@
 // VILCACONGA, second half: the ring on the slope, the morning, the general. See vilcaconga.js for the order of stages.
+import { play_dawn } from '../cinema/vilcaconga.js';
 import * as THREE from 'three';
 import { G, clamp, lerp, smooth, yawTo } from '../core/ctx.js';
 import { SCRIPT, reply, echo } from '../data/script/index.js';
@@ -93,12 +94,14 @@ const dawn = {
     begin(L, fresh, { x: st.x, z: st.z, yaw, mounted: true });
     const a = rider(L, 'almagro', 'almagro', st.x + 3.2, st.z - 0.5, yaw, { coat: 'black' }); T(() => a.follow(G.player, { dist: -0.6, side: -3, speed: 12 }));
     const s = rider(L, 'soto', 'soto', st.x - 3.2, st.z - 0.5, yaw, { coat: 'grey' }); T(() => s.follow(G.player, { dist: -0.6, side: 3, speed: 12 }));
-    // the ring has grown in the night
-    T(() => G.crowd.add({ kind: 'horseman', count: 44, area: { x: R.x, z: R.z + 17, w: 64, d: 5 }, yaw, anim: 'idle', seed: 6, mask: (x, z) => Math.abs(x - st.x) > 6 ? 1 : 0 }));
-    T(() => G.crowd.add({ kind: 'spaniard', count: 26, area: { x: R.x, z: R.z + 10, w: 40, d: 6 }, yaw, anim: 'ready', seed: 8 }));
   },
   async run(L) {
     const K = stageKit(L), p = G.player, C = G.crowd;
+    await play_dawn(L, { black: true });
+    const st = { x: R.x + 2, z: R.z + 19 }, yaw = yawTo(st, { x: -8, z: 440 });
+    // the ring has grown in the night
+    T(() => G.crowd.add({ kind: 'horseman', count: 44, area: { x: R.x, z: R.z + 17, w: 64, d: 5 }, yaw, anim: 'idle', seed: 6, mask: (x, z) => Math.abs(x - st.x) > 6 ? 1 : 0 }));
+    T(() => G.crowd.add({ kind: 'spaniard', count: 26, area: { x: R.x, z: R.z + 10, w: 40, d: 6 }, yaw, anim: 'ready', seed: 8 }));
     K.fire({ x: R.x, z: R.z + 1 }, { size: 0.8, light: 20 });
     // the second sun: the hill still burning through the mist, before the real one is up
     const hill = lightHill(K, { fires: 900 });
