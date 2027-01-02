@@ -4,6 +4,7 @@ const MOODS = {
 # Altitude, disc size, high sky, low sky, horizon, sunlight, ambient, haze, strength, cloud
 "pacific":[.298,.032,"203952","649598","ffe6b2","fff0cb","a4bac5","98b7b7",1.97,.61],
 "break":[.41,.026,"214768","699fb7","f8f0dc","ffefce","b4c0cc","afc6ce",2.14,.17],
+"frost":[.33,.046,"203054","7c94bc","ffeaca","ffdfb4","adbbd5","9ba7c3",2.27,.30],
 "sunset":[.18,.081,"422035","b64829","ffbf74","ffd19b","b3919b","d3724c",2.2,.05],
 "dawn":[.13,.044,"28374f","b8634c","ffd192","ffd5a7","90a1ba","d6ae91",2.24,.20],
 "day":[.63,.023,"134169","64a2b8","fce4bf","fff1cb","a3b6ce","bdcdd3",1.95,.01],

@@ -18,8 +18,10 @@ var _massing := StaticBody3D.new()
 var _groups := {}
 var _frame := Transform3D.IDENTITY
 var _palette := {}
+var _cloth=preload("res://city/loom.gd").new()
 
 func _init():
+	add_child(_cloth)
 	add_child(_massing)
 
 func _part(key: String,p: Vector3,size: Vector3,angle := Vector3.ZERO,solid := false):
@@ -53,6 +55,7 @@ func _material(key: String):
 	return m
 
 func finish():
+	if not _cloth.posts.is_empty():_cloth.assemble()
 	for key in _groups:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -127,14 +130,18 @@ func _roof(width: float,depth: float,h: float,royal: bool):
 
 func _banner(x: float,z: float,top: float):
 	_part("oak",Vector3(x,top,z),Vector3(1.18,.095,.095))
-	_part("cloth",Vector3(x,top-1.13,z),Vector3(.88,2.26,.031))
-	for k in [0,1,2]:
-		_part("gold",Vector3(x,top-.37-2.*k*.13,z+.02),Vector3(.56-k*.16,.13,.017))
-		_part("gold",Vector3(x,top-2.+k*.13,z+.02),Vector3(.76-k*.25,.092,.017))
-	for sign_x in [-1.,1.]:
-		_part("gold",Vector3(x+.39*sign_x,top-1.13,z+.02),Vector3(.034,2.26,.017))
-	for j in 10:
-		_part("cloth",Vector3(x+.089*(j-4.5),top-2.34,z),Vector3(.04,.21,.035))
+	_cloth.hang(_frame.translated_local(Vector3(x,top,z)),absf(x)>8.)
+
+func processional(pos:Vector3,yaw:float,height:float,indigo:bool):
+	_frame=Transform3D(Basis(Vector3.UP,yaw),pos)
+	_block("oak",Vector3(0,height*.5,0),Vector3(.105,height,.105))
+	_part("gold",Vector3(0,height-.12,0),Vector3(.172,.42,.172))
+	_part("oak",Vector3(0,height-.44,.14),Vector3(1.66,.079,.091))
+	for side in [-1.,1.]:
+		_part("gold",Vector3(side*.795,height-.44,.14),Vector3(.137,.146,.134))
+		_part("gold",Vector3(side*.084,height+.16,0),Vector3(.09,.42,.11),Vector3(0,0,-side*.45))
+	var bar=_frame.translated_local(Vector3(0,height-.44,.155))
+	_cloth.hang(bar.scaled_local(Vector3.ONE*1.31),indigo)
 
 func hall(pos: Vector3,width: float,depth: float,yaw := 0.,royal := false):
 	_frame = Transform3D(Basis(Vector3.UP,yaw),pos)

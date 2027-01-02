@@ -161,7 +161,7 @@ func _process(dt):
 		vista.set_shader_parameter("cover",cover)
 		vista.set_shader_parameter("drift",Vector2(.08+.075*sin(.16*clock),.392)*(Vector2.ONE-cover))
 	elif contrast:
-		var weight={"sunset":1.,"gold":.7,"dawn":.65,"day":.24,"pacific":.38,"break":.26}.get(sky.current,.04)
+		var weight={"sunset":1.,"gold":.7,"dawn":.65,"day":.24,"frost":.39,"pacific":.38,"break":.26}.get(sky.current,.04)
 		var d=sky.wind
 		var front=-cam.global_basis.z.dot(d)
 		var solar=cam.unproject_position(cam.position+d*50.)/hud.size if front>.22 else Vector2(-1.,-1.)

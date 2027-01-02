@@ -67,6 +67,8 @@ func _hill():
 			var z := -67.+k*6.
 			var pos := at(x,z)
 			city.terrace(pos-Vector3.UP*4.1,1.37,6.,5.)
+			if k in [0,3,6]:
+				city.processional(pos+Vector3.UP*1.21,PI+side*.32,4.23 if k==0 else 3.94,k==3)
 			if k%2==0:
 				_piece("base",pos+Vector3.UP*1.06,Vector3(1.52,.39,1.53))
 				_piece("gold",pos+Vector3.UP*1.22,Vector3(1.55,.063,1.56))
