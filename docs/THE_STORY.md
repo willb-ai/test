@@ -76,7 +76,9 @@ Nothing, Pizarro promises.
 
 Weeks later, in a conversation imagined for the game, Atahualpa’s sister Quispe Sisa tells Pizarro when the order to kill Huáscar went out. It was *after* supper.
 
-Before dawn on 9 February 1533 the moon turns red. The eclipse was real. The game imagines a page remembering the Book of Revelation and asking Valverde, “Father, is this the sixth seal?” The friar explains the shadow of the earth. Outside, the people are calling to the moon, calling her Mother. Atahualpa understands the explanation. He would still hate to be the one who kept quiet.
+Before dawn on 9 February 1533 the moon turns red. The eclipse was real. For a moment the square gives way to a sky full of wings. A seraph looks down between two cherubim. Below them the eyes on great wheels turn. The view descends past the fires until the man standing alone at the gate fills it.
+
+The game imagines a page remembering the Book of Revelation and asking Valverde, “Father, is this the sixth seal?” The friar explains the shadow of the earth. Outside, the people are calling to the moon, calling her Mother. Atahualpa understands the explanation. He would still hate to be the one who kept quiet.
 
 The smiths melt down the gold. Pizarro declares the debt paid. The guards stay.
 
