@@ -31,7 +31,7 @@ export const play_island = scene({
     // 2. Crosses. There are nine; the sand has room for more.
     { const x = -78; await C.take({ from: low(x + 4.5, Z(x + 4.5, 18.5), 0.5), to: low(x + 2.6, Z(x + 2.6, 18.5), 0.55), look: [x - 4.5, gy(x - 4, Z(x - 4, 21)) + 0.8, Z(x - 4, 21)], lens: 45, dur: 4.5, dof: [x, 3, Z(x, 21)], range: 3, tag: 'nine' }); }
     // 3. The camp of eighty men, asleep or trying.
-    { const s = SPOT.shelters; [[-39.5, 20.5, -1.2, 'sit', 'rodelero'], [-36.8, 21.4, 2.6, 'sit', 'sailor'], [-35.2, 19.6, -2.6, 'crouch', 'jinete'], [-31.6, 21.2, 2.2, 'sit', 'settler'], [-29.4, 20.2, -2.9, 'sit', 'piquero'], [-27.5, 21.8, 2.9, 'relaxed', 'rodelero']].forEach(([x, d, yaw, stance, c], i) => C.cast('camp' + i, c, x, Z(x, d), yaw, { stance, hold: null, off: null, mood: 'grief', human: { seed: 30 + i, hat: null } })); C.fire({ x: -37.6, y: gy(-37.6, Z(-37.6, 20)) + 0.05, z: Z(-37.6, 20) }, { size: 0.7, light: true });
+    { const s = SPOT.shelters; [[-39.5, 20.5, -1.2, 'kneel', 'rodelero'], [-36.8, 21.4, 2.6, 'kneel', 'sailor'], [-35.2, 19.6, -2.6, 'crouch', 'jinete'], [-31.6, 21.2, 2.2, 'kneel', 'settler'], [-29.4, 20.2, -2.9, 'kneel', 'piquero'], [-27.5, 21.8, 2.9, 'relaxed', 'rodelero']].forEach(([x, d, yaw, stance, c], i) => C.cast('camp' + i, c, x, Z(x, d), yaw, { stance, hold: null, off: null, mood: 'grief', human: { seed: 30 + i, hat: null } })); C.fire({ x: -37.6, y: gy(-37.6, Z(-37.6, 20)) + 0.05, z: Z(-37.6, 20) }, { size: 0.7, light: true });
       await C.take({ from: low(-43, Z(-43, 14.5), 1.0), to: low(-34, Z(-34, 14), 1.05), look: low(-37, Z(-37, 21), 0.75), lookTo: low(-28, Z(-28, 21), 0.8), lens: 40, dur: 6.5, tag: 'camp' }); void s; }
     C.sky({ weather: 'clear', deck: 0.9, exposure: 1.12, ambI: 1.35 });
     // 4. Up through the rain: how small a piece of sand it is, and how large a thing stands behind it.
@@ -56,7 +56,7 @@ export const play_alone = scene({
 });
 // ================================================================ the ship
 export const play_ship = scene({
-  id: 'ship', level: 'gallo', len: 64, demo: { stage: 'tide' },
+  id: 'ship', level: 'gallo', len: 11, demo: { stage: 'tide' },
   setup(C) {
     const st = C.L.state || {}, a = C.a; C.sky(SKY({ sunEl: 5, exposure: 1.02, ambI: 1.15, wind: 5.5, deck: 0.9 })); C.silence(1); C.amb('sea');
     let ship = a.ship || st.ship; if (!ship) { ship = P.caravel({ sails: 'full' }); C.prop(ship, 6, -92, 2, 0); } const boats = a.boats || st.boats || SPOT.boats.map(([x, d, ry]) => C.prop(P.longboat({ oars: true }), x, Z(x, d), PI + ry, 0.05)); Object.assign(C, { ship, boats });
@@ -70,42 +70,35 @@ export const play_ship = scene({
   async run(C) {
     const S = C.S_, h = C.h, ship = C.ship;
     // 1. The boats are already small. Nobody on the sand is waving.
-    S.b = 0.34; S.bv = 0.012; await C.take({ from: low(LX + 6.5, LZ + 9.5, 1.25), to: low(LX + 4.6, LZ + 9.2, 1.3), look: [3, 2.6, -40], lens: 42, dur: 9, tag: 'their backs' });
-    // 2. Thirteen, from the last boat. It rises and falls; they do not.
-    S.b = 0.55; S.bv = 0.014; await C.take({ from: [3, 1.5, -52], to: [3.4, 1.55, -56], look: [LX, 3.1, LZ + 3], lens: 135, dur: 7, hand: 5, free: true, tag: 'from the boat' });
-    // 3. Canvas. A ship does not say goodbye; it leans.
+    S.b = 0.34; S.bv = 0.047; await C.take({ from: low(LX + 6.5, LZ + 9.5, 1.25), to: low(LX + 4.6, LZ + 9.2, 1.3), look: [3, 2.6, -40], lens: 42, dur: 2.2, tag: 'their backs' });
+    // 2. Canvas. A ship does not say goodbye; it leans.
     S.b = 1; C.sail(-58, -150, 1.25, 7.5, 0.17); C.wake = 1; C.music('lament', 3);
-    await C.take({ from: [-8, 0.95, -116], to: [-6, 1.2, -114], look: { of: ship, off: [0, 7.5, 2] }, lens: 28, dur: 9, lag: 0.25, hand: 3, free: true, tag: 'canvas' });
-    // 4. Him.
-    await C.take({ from: at(h, -1.25, 1.75, 1.5), to: at(h, -1.05, 1.5, 1.52), look: h, lens: 70, dur: 6.5, dof: h, frame: [-0.3, 0.1], free: true, tag: 'him' });
-    // 5. Over the stern: the sand goes, then the trees, and the thing behind the trees does not.
-    C.sail(2, -150, PI - 0.2, 6.5, 0.12); await C.take({ from: { of: ship, off: [3.4, 7.2, 1] }, to: { of: ship, off: [3.0, 7.4, 0.4] }, look: [LX, 6, LZ + 10], lens: 48, dur: 8.5, hand: 2, free: true, tag: 'over the stern' });
-    // 6. The long one. It starts where you could count them.
+    await C.take({ from: [-8, 0.95, -116], to: [-6, 1.2, -114], look: { of: ship, off: [0, 7.5, 2] }, lens: 28, dur: 3, lag: 0.2, hand: 3, free: true, tag: 'canvas' });
+    // 3. Far enough to lose count of the men.
     C.sky({ sunI: 2.3, ambI: 1.3, deck: 0.55, cloudShadow: 0, sunEl: 9 }); C.sail(20, -74, PI - 0.1, 6.2, 0.15); C.men.forEach((a, i) => C.mark(a, LX - 11 + i * 2, shoreZ(LX) + 5.2 + (i * 7 % 5) * 0.5, PI)); C.mark(h, LX - 0.4, shoreZ(LX) + 3.6, PI);
-    C.shot({ path: [[LX - 1, 3.2, LZ - 15], [LX - 3, 7, LZ - 34], [LX - 10, 20, LZ - 90], [LX - 20, 34, LZ - 150], [LX - 30, 52, LZ - 215]], look: [[LX, 2.2, LZ - 4], [LX, 2, LZ - 6], [LX + 4, 0, LZ - 20], [LX + 12, 0, LZ - 60]], lens: 30, dur: 19, ease: 'in', free: true, tag: 'specks' }); await C.wait(19);
-    // 7. Their side of it. A sail the size of a tooth.
+    C.shot({ path: [[LX - 1, 3.2, LZ - 15], [LX - 3, 7, LZ - 34], [LX - 10, 20, LZ - 90], [LX - 20, 34, LZ - 150], [LX - 30, 52, LZ - 215]], look: [[LX, 2.2, LZ - 4], [LX, 2, LZ - 6], [LX + 4, 0, LZ - 20], [LX + 12, 0, LZ - 60]], lens: 30, dur: 3.8, ease: 'in', free: true, tag: 'specks' }); await C.wait(3.8);
+    // 4. Their side of it. A sail the size of a tooth.
     C.men.forEach((a, i) => C.mark(a, LX - 9 + i * 1.62 + (i % 3) * 0.5, LZ + 2.2 + (i * 7 % 5) * 0.75, PI)); C.mark(h, LX - 1.6, LZ + 1.3, PI); C.sky(SKY({ sunEl: 5, exposure: 1.02, ambI: 1.15, wind: 5.5, deck: 0.9 }));
-    C.wake = 0; C.silence(3); C.sail(38, -560, PI - 0.1, 5, 0.06); await C.take({ from: low(LX + 1.2, LZ + 12.5, 1.5), to: low(LX + 1, LZ + 11.6, 1.5), look: [8, 7.5, -200], lens: 34, dur: 7, tag: 'a tooth' });
+    C.wake = 0; C.silence(3); C.sail(38, -560, PI - 0.1, 5, 0.06); await C.take({ from: low(LX + 1.2, LZ + 12.5, 1.5), to: low(LX + 1, LZ + 11.6, 1.5), look: [8, 7.5, -200], lens: 34, dur: 2, tag: 'a tooth' });
   },
   end(C) { const { ship, boats } = C; if (ship?.parent) { ship.visible = true; ship.position.set(40, 0, -430); ship.rotation.set(0, PI - 0.25, 0); } for (const b of boats || []) b.visible = false; for (const id of ['ruiz', 'tafur']) { const a = C.L.actor?.(id); if (a) { a.ghost = true; a.root.visible = false; } } C.a.onEnd?.(C); },
 });
 // ================================================================ one fire
 export const play_fire = scene({
-  id: 'fire', level: 'gallo', len: 34, demo: { stage: 'tide', args: { black: true } }, defaults: { fire: { x: -26, d: 17.5 } },
+  id: 'fire', level: 'gallo', len: 8, demo: { stage: 'tide', args: { black: true } }, defaults: { fire: { x: -26, d: 17.5 } },
   setup(C) {
     calmLine(C); const fx = C.a.fire.x, fz = C.a.fire.z ?? Z(fx, C.a.fire.d); C.f = { x: fx, y: gy(fx, fz), z: fz }; C.sky(SKY({ sunEl: -9, exposure: 0.62, sunI: 0.06, ambI: 0.42, fogFar: 1100, stars: 0, wind: 1.5 })); C.silence(2); C.amb('sea');
-    if (C.L.state?.ship) C.hide(C.L.state.ship); C.fire({ x: fx, y: C.f.y + 0.15, z: fz }, { size: 1.5, light: true }); C.men = stayers(C); C.men.forEach((a, i) => { const k = i * 0.52; C.mark(a, fx + Math.cos(k) * 2.7, fz + Math.sin(k) * 2.3, 0); a.yaw = Math.atan2(fx - a.pos.x, fz - a.pos.z); a.anim?.setStance?.(i % 3 ? 'sit' : 'relaxed'); });
+    if (C.L.state?.ship) C.hide(C.L.state.ship); C.fire({ x: fx, y: C.f.y + 0.15, z: fz }, { size: 1.5, light: true }); C.men = stayers(C); C.men.forEach((a, i) => { const k = i * 0.52; C.mark(a, fx + Math.cos(k) * 2.7, fz + Math.sin(k) * 2.3, 0); a.yaw = Math.atan2(fx - a.pos.x, fz - a.pos.z); a.anim?.setStance?.(i % 3 ? 'kneel' : 'relaxed'); });
     const p = G.player; if (p) { C.h = C.borrow(p); C.mark(p, fx - 3.3, fz - 2.6, 0.9); p.anim?.setStance?.('relaxed'); }
   },
   async run(C) {
     const f = C.f;
-    // 1. Where the line was. The water has been up and gone back.
-    await C.take({ from: low(LX + 7, LZ - 1.5, 0.32), to: low(LX + 4, LZ - 1.2, 0.34), look: [f.x, f.y + 0.9, f.z], lens: 45, dur: 9, tag: 'where the line was' });
-    // 2. Twelve men and the one they are looking at.
-    await C.take({ from: [f.x + 6.8, f.y + 1.0, f.z - 4.5], to: [f.x + 5.6, f.y + 1.05, f.z - 4.6], look: [f.x - 0.8, f.y + 0.95, f.z], lens: 48, dur: 8, tag: 'round it' });
-    // 3. And what is round that.
-    C.shot({ from: [f.x + 4, 5, f.z - 34], to: [f.x + 46, 88, f.z - 300], look: [f.x, f.y + 1, f.z], lookTo: [f.x + 34, 22, f.z + 60], lens: 32, dur: 18, ease: 'heavy', free: true, tag: 'round that' });
-    C.go(async () => { const s0 = { ...SKY({ sunEl: -9 }) }; for (const [w, k] of [[8.2, 1], [0.16, 0], [0.12, 0.7], [0.2, 0], [3.6, 0.5], [0.15, 0]]) { await C.wait(w); C.sky({ exposure: 0.62 + k * 0.9, ambI: 0.42 + k * 0.5 }); } void s0; }); await C.wait(14); await C.black(1, 3.5);
+    // 1. Twelve men and the one they are looking at.
+    await C.take({ from: [f.x + 6.8, f.y + 1.0, f.z - 4.5], to: [f.x + 5.6, f.y + 1.05, f.z - 4.6], look: [f.x - 0.8, f.y + 0.95, f.z], lens: 48, dur: 3, tag: 'round it' });
+    // 2. And what is round that.
+    C.shot({ from: [f.x + 4, 5, f.z - 34], to: [f.x + 46, 88, f.z - 300], look: [f.x, f.y + 1, f.z], lookTo: [f.x + 34, 22, f.z + 60], lens: 32, dur: 5, ease: 'heavy', free: true, tag: 'round that' });
+    await C.wait(3.6);
+    await C.black(1, 1.4);
   },
   end(C) { C.a.onEnd?.(C); },
 });
