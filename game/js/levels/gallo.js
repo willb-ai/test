@@ -224,11 +224,16 @@ function layLine(L, full, x = LINE.x, z = LINE.z) {
 // reaching it. This never changes the camera-relative movement convention.
 async function walkTo(L, x, z, speed = 2.9) {
   const p = G.player;
-  p.vel.set(0, 0, 0);
+  p.stop();
   let done = false, pace = 0;
+  // A stray obstacle must never leave input frozen. Stop at its edge if
+  // the remaining distance no longer decreases for a full second.
+  let best = Infinity, stalled = 0;
   p.control = dt => {
     const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
-    if (d < .015) { p.anim.setLocomotion(0, 0, true); done = true; return; }
+    if (d < best - .015) { stalled = 0; best = d; }
+    else stalled += dt;
+    if (d < .015 || stalled > 1) { p.anim.setLocomotion(0, 0, true); done = true; return; }
     const a = Math.atan2(dx, dz) - p.yaw;
     p.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-17 * dt));
     pace = Math.min(pace + dt * 14, speed, Math.sqrt(18 * d));
@@ -245,13 +250,14 @@ async function scoreSand(L, ln, x, speech = false) {
   await walkTo(L, x, z - 1.06);
   p.draw();
   if (speech) bark(p, S.line_draw.map(l => l[1]).join(' '), 4.25);
-  p.playRaw('draw_line', { hold: true });
-  let t = 0, last = 0;
+  const speed = speech ? 1 : 1.6;
+  p.playRaw('draw_line', { speed });
+  let t = 0, last = 0, finished = false;
   p.control = dt => {
     p.yaw += Math.atan2(-Math.sin(p.yaw), Math.cos(p.yaw)) * (1 - Math.exp(-15 * dt));
-    t += dt * (speech ? 1 : 1.6);
-    p.anim.seek(t);
-    if (t < 1.50 || last >= 3.05) return;
+    t += dt * speed;
+    if (t < 1.50 || finished) return;
+    finished = t >= 3.05;
     const q = cut(ln, x, Math.min(t, 3.05));
     if (q && t - last > .10) {
       G.fx.burst('sand', q, { n: last ? 2 : 9, color: '#927355' });
@@ -624,10 +630,10 @@ export default {
         if (answer.length) bark(p, answer[0][1], 2.7);
 
         p.setCameraMode('fixed', { pos: [x - 4.8, y + .91, z + 2.2], look: [x, y + .92, z + .16], fov: 42, ease: .6 });
-        L.objective('Cross the line', null, '{interact}  Step towards Peru');
-        G.ui.hint('{interact}  Cross the line', 60);
-        await L.until(() => (G.mode === 'play' && (G.input.down('interact') || Math.hypot(G.input.move.x, G.input.move.y) > .3)));
-        G.ui.hint('', .01);
+        L.objective('Step towards Peru');
+        const clear = G.ui.hint('{interact}  Cross the line', 0);
+        await L.until(() => G.mode === 'play' && (G.input.down('interact') || Math.hypot(G.input.move.x, G.input.move.y) > .3));
+        clear();
         L.objective('');
         await walkTo(L, x, z + 1.64, 2.15);
 
@@ -675,6 +681,10 @@ export default {
           jar.anim.stop(.3);
           jar.anim.setStance('relaxed');
           p.anim.play('drag', { loop: true });
+          // Keep his feet advancing with the pull instead of allowing the
+          // unpiloted actor update to reset him to idle on every frame.
+          jar.stop();
+          jar.control = NOP;
           const distance = z + 1.18 - jz;
           let t = 0;
           p.control = dt => {
@@ -689,6 +699,7 @@ export default {
           };
           await L.until(() => t === 1);
           p.control = null;
+          jar.control = null;
           p.anim.stop(.32);
           pose(jar, 'wounded');
         }
@@ -728,7 +739,7 @@ export default {
         const f = at(-26, 17.5), fy = gy(f.x, f.z);
         const fire = G.fx.fire({ x: f.x, y: fy + .15, z: f.z }, { size: 1.25, smoke: 1, light: true });
         const party = men.filter(a => a !== ruiz);
-        const arrivals = party.map(async (a, i) => {
+        const arrivals = party.map((a, i) => bg(async () => {
           const k = i * .52;
           await L.wait(.12 * (i % 5));
           stand(a);
@@ -736,7 +747,7 @@ export default {
           await L.guard(a.moveTo(gx, gz, { speed: 2.95 + (i % 3) * .25, stop: .22 }));
           a.face(f);
           if (i % 3) a.anim.setStance('kneel');
-        });
+        }));
         const home = { x: f.x, y: fy, z: f.z };
         L.objective('Join the men by the fire', home);
         await L.reach(f.x, f.z, 12);
