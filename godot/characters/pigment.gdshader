@@ -9,6 +9,7 @@ uniform vec3 flesh : source_color = vec3(1.);
 uniform vec3 locks : source_color = vec3(1.);
 uniform float metal = .57;
 uniform float wool = 0.;
+uniform float strand = 0.;
 uniform vec3 livery : source_color = vec3(1.);
 varying float warmth;
 varying float hair;
@@ -35,7 +36,7 @@ void fragment(){
 	skin=mix(skin,vec3(light)*flesh,.116);
 	skin.g=max(skin.g,.465*skin.r);
 	skin.b=max(skin.b,.322*skin.r);
-	vec3 fibres=paint*locks;
+	vec3 fibres=paint*locks*mix(1.,.58+COLOR.r*.59,strand);
 	vec3 pigment=mix(mix(cloth,skin,warmth),fibres,hair);
 	vec3 ink=vec3(.022,.016,.031)+vec3(.059,.017,.007)*warmth;
 	float rim=1.-abs(dot(VIEW,NORMAL));

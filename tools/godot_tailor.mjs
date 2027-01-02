@@ -84,7 +84,7 @@ export function tailor(T,body,data,id){
     pos=[];nor=[];joint=[];w=[];color=[];tri=[];st=[];
   }
   function bead(c,rx,ry,rz,k,bone='chest',n=12){
-    const g=new T.SphereGeometry(1,n,7).scale(rx,ry,rz).translate(...c);
+    const g=new T.SphereGeometry(1,rx>.04?20:n,rx>.04?13:7).scale(rx,ry,rz).translate(...c);
     panel(g,k,bone);
   }
   function cord(points,r,k,bone,flat=1){
@@ -108,7 +108,16 @@ export function tailor(T,body,data,id){
       const x=p.getX(i),z=p.getZ(i)*(rz/rx);
       p.setXYZ(i,cx+x,y+angle*x,cz+z);
     }
-    g.computeVertexNormals();panel(g,k,bone);
+    g.computeVertexNormals();
+    // The first and final rays are coincident. Average them to keep a
+    // single moving highlight across the brim, collar and riding cuffs.
+    const normals=g.attributes.normal;
+    for(let i=0;i<levels.length;i++){
+      const j=i+n*levels.length;
+      const q=v(0,0,0).fromBufferAttribute(normals,i).add(v(0,0,0).fromBufferAttribute(normals,j)).normalize();
+      normals.setXYZ(i,...q.toArray());normals.setXYZ(j,...q.toArray());
+    }
+    panel(g,k,bone);
   }
   function strap(path,width,k,bone=spine){
     const pts=path.map(a=>v(...a)),curve=new T.CatmullRomCurve3(pts);
@@ -140,7 +149,8 @@ export function tailor(T,body,data,id){
     lathe(0,.004,[[.208,1.324,.137],[.226,1.345,.147],[.179,1.405,.132],
       [.121,1.445,.107],[.105,1.459,.099],[.091,1.451,.093]],k,'chest',b);
     lathe(0,.004,[[.221,1.334,.149],[.228,1.346,.149]],gold,'chest',b);
-    clasp(.119,1.379,.145,.033);
+    lathe(0,.004,[[.128,1.441,.11],[.117,1.45,.11]],gold,'chest',b);
+    clasp(.116,1.379,.145,.033);
   }
   if(id==='pizarro'){
     strap([[-.18,1.402,.072],[-.147,1.347,.116],[-.081,1.282,.145],
@@ -166,8 +176,9 @@ export function tailor(T,body,data,id){
     }
     flush('marshal');
     // An off-centre black felt brim, hand-bound cord and chased side badge.
-    lathe(0,.006,[[.195,1.642,.185],[.202,1.652,.19],[.116,1.668,.123],[.105,1.739,.115],
-      [.085,1.754,.091],[.001,1.751,.001]],ink,'head',-.122,52);
+    lathe(0,.006,[[.195,1.642,.185],[.202,1.648,.19],[.201,1.652,.19],[.131,1.664,.135],
+      [.116,1.668,.123],[.113,1.674,.121],[.105,1.739,.115],[.100,1.747,.111],
+      [.085,1.754,.091],[.001,1.751,.001]],ink,'head',-.122,76);
     lathe(0,.006,[[.112,1.677,.125],[.113,1.69,.124]],umber,'head',-.122);
     lathe(0,.006,[[.114,1.685,.126],[.114,1.691,.125]],gold,'head',-.122);
     bead([-.102,1.701,.067],.011,.019,.021,gold,'head');

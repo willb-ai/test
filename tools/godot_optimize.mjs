@@ -31,7 +31,7 @@ for (const name of ['pizarro','sapa','guard','soldier','soto','valverde']) {
     }
   }
   for(const mesh of gl.meshes){
-    const target={body:name==='pizarro'?39000:26300,reg:22000,teeth:960}[mesh.name];
+    const target={body:name==='pizarro'?39000:26300,reg:35400,teeth:960}[mesh.name];
     if(!target)continue;
     for(const p of mesh.primitives){
       const source=Uint32Array.from(read(p.indices));
@@ -47,6 +47,9 @@ for (const name of ['pizarro','sapa','guard','soldier','soto','valverde']) {
       for(let i=0;i<lock.length;i++){
         const x=positions[i*3],y=positions[i*3+1],z=positions[i*3+2];
         if(mesh.name==='body'&&y>1.452&&Math.abs(x)<.097&&z>.024)lock[i]=1;
+        // Preserve the Sapa Inca’s scarlet fringe; otherwise the small
+        // yarns collapse to long spikes in front of his forehead.
+        if(mesh.name==='reg'&&y>1.583&&z>.06)lock[i]=1;
         for(let j=0;j<3;j++)traits[i*5+j]=normals[i*3+j];
         traits[i*5+3]=uv[i*2];
         traits[i*5+4]=uv[i*2+1];

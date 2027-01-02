@@ -3,6 +3,7 @@
 // drives the whole cast. The model GLBs only carry skin, UVs and geometry.
 import { registerHooks } from 'node:module';
 import fs from 'node:fs/promises';
+import {groom,crown} from './godot_portraits.mjs';
 import {silhouette,tailor} from './godot_tailor.mjs';
 const base = new URL('../game/', import.meta.url);
 const out = new URL('../godot/characters/', import.meta.url);
@@ -286,8 +287,12 @@ if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto
         g.morphAttributes.position.push(a);
       }
     }
-    const color=p.name==='reg'?Float32Array.from(H.a.reg_rgb,c=>c/65535):silhouette(id,p.name,g);
+    const color=p.name==='reg'?crown(THREE,H,g):silhouette(id,p.name,g);
     data.mesh(p.name,g,color);
+    if(!sapa && ['body','face'].includes(p.name)) {
+      g.name=p.name;
+      groom(THREE,id,g,data);
+    }
   }
   // Iris detail stays fixed to each cornea as the eye turns. Analytic
   // shading avoids a grid of dark vertices in a close-up.

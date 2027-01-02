@@ -84,6 +84,10 @@ var _upright := 1.0
 var _hands := {}
 var _variant := 0
 var _faces: Array[MeshInstance3D] = []
+var _jaw := -1
+var _pupils: Array[int] = []
+var _look := Vector2.ZERO
+var _next_fixation := 0.
 var _robe: MeshInstance3D
 var _robe_weight := 0.0
 var _blink := 0.0
@@ -104,7 +108,7 @@ static func _gilding() -> ShaderMaterial:
 	return _fabrics["regalia"]
 
 static func _fabric(id: String, surface: String, tint: String, fabric: String, face_id: int) -> Material:
-	var face := surface in ["face", "teeth"]
+	var face := surface in ["face", "teeth", "tufts_face"]
 	var key := id + surface + str(face_id) + ("" if face else tint + fabric)
 	if _fabrics.has(key):
 		return _fabrics[key]
@@ -129,6 +133,7 @@ static func _fabric(id: String, surface: String, tint: String, fabric: String, f
 	cloth.set_shader_parameter("flesh",Color(skin_dye))
 	if face_id >= 0 and id != "guard": cloth.set_shader_parameter("locks",HAIR[face_id])
 	cloth.set_shader_parameter("metal",0.0 if face else (0.26 if id == "sapa" else .69))
+	if surface.begins_with("tufts_"): cloth.set_shader_parameter("strand",1.0)
 	if fabric and surface == "body":
 		cloth.set_shader_parameter("livery",Color(fabric))
 		cloth.set_shader_parameter("wool",1.0)
@@ -156,6 +161,10 @@ func setup(who: String, cloak: bool = false) -> void:
 	actor.scale = Vector3.ONE * height / 1.70
 	if fabric: actor.scale.x *= .93+.019*_variant
 	rig = actor.get_node("Skeleton3D")
+	_jaw = rig.find_bone("jaw")
+	for bone in ["eyeL","eyeR"]:
+		var index := rig.find_bone(bone)
+		if index>=0: _pupils.append(index)
 	if role == "pizarro":
 		actor.scale.x *= .956
 		rig.set_bone_pose_scale(rig.find_bone("head"),Vector3(.98,1.028,1.018))
@@ -207,9 +216,12 @@ func setup(who: String, cloak: bool = false) -> void:
 				mesh.material_override = cape
 		else:
 			mesh.material_override = _fabric(id, str(mesh.name),data[2],fabric,face_id)
-			if mesh.name in [&"rim",&"eyes",&"teeth"]:
+			if str(mesh.name).begins_with("tufts_"):
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mesh.visibility_range_end = 19.0
+				mesh.visibility_range_end = 8.5
+			elif mesh.name in [&"rim",&"eyes",&"teeth"]:
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if mesh.name != &"rim": mesh.visibility_range_end = 19.0
 	if _sheath: _scabbard()
 	if HATS.has(role):
 		_wear(HATS[role] if role != "sailor" else ["cap_wool","hat_black","bonete","hat_straw"][_variant%4])
@@ -399,12 +411,28 @@ func _process(delta: float) -> void:
 		if _clock>_next_blink+.18:_next_blink=_clock+2.1+2.9*fmod(_clock*4.168,1.)
 		var t := _clock-_next_blink
 		var closed := current in ["sleep","drop"]
-		var blink := 1.0 if closed else smoothstep(-.057,.0,t)*(1.-smoothstep(.01,.148,t))
+		var closing := smoothstep(-.057,.0,t)*(1.-smoothstep(.01,.148,t))
+		var blink := 1.0 if closed else lerpf(.114+.117*_brow,1.,closing)
 		var furrow := current in ["wounded","limp","shoulder_lean","run","sprint","threshold","sword"]
 		var brow := move_toward(_brow,0.74 if furrow else 0.06,delta*2.0)
 		var talking := current == "talk" or _speaking > 0.0
 		_breath=move_toward(_breath,1. if talking else 0.,delta*10.)
 		var mouth := _breath*(.38+.26*sin(_clock*26.)+.116*sin(_clock*38.)) * smoothstep(-1.,-.4,cos(_clock*5.57))
+		# The lower lip, tongue, beard and chin ride the same jaw joint.
+		if mouth != _mouth and _jaw >= 0:
+			rig.set_bone_pose_rotation(_jaw,Quaternion(Vector3.RIGHT,(.088 if _robe else .123)*mouth))
+		# Short fixations between blinks. Both eyes track one target.
+		if not closed and _clock>=_next_fixation:
+			var glance := Vector2(sin(_clock*3.7),cos(_clock*1.85))
+			_look = Vector2(glance.x*.059,.013+glance.y*.026)
+			if current in ["read","kneel"]: _look.y += .116
+			_next_fixation = _clock + 1.18 + .59*sin(_clock*3.04)
+		if _clock<_next_fixation and not closed:
+			var focus := Quaternion(Vector3.UP,_look.x)*Quaternion(Vector3.RIGHT,_look.y)
+			for joint in _pupils:
+				var eye := rig.get_bone_pose_rotation(joint)
+				if absf(eye.dot(focus))<.999999:
+					rig.set_bone_pose_rotation(joint,eye.slerp(focus,1.-exp(-34.*delta)))
 		if blink != _blink or brow != _brow or mouth != _mouth:
 			for mesh in _faces:
 				if not _expression.has(mesh):
