@@ -8,6 +8,7 @@ import { separate } from './core/actor.js';
 import { MATERIALS } from './core/preload_list.js';
 import { materialsIdle } from './world/matlib.js';
 import { createPipeline } from './render/pipeline.js';
+import { initialQuality } from './render/quality.js';
 import { createSky } from './render/sky.js';
 import { createFx } from './render/fx.js';
 import { createFlora } from './world/flora.js';
@@ -20,11 +21,15 @@ import { createAudio } from './audio/audio.js';
 const q = new URLSearchParams(location.search), boot = document.getElementById('boot'), bar = document.getElementById('boot-bar');
 if (q.has('test')) G.test = { auto: q.get('auto') !== '0', single: true };
 const canvas = document.getElementById('view'); G.canvas = canvas; G.RUN = RUN; G.THREE = THREE;
-function guessQuality() { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 0; const e = c.getExtension('WEBGL_debug_renderer_info'), r = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (/swift|llvmpipe|basic/i.test(r)) return 0; if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 2 && innerWidth < 1200)) return 0; if (/intel|uhd|iris|mali|adreno/i.test(r)) return 1; return 2; }
 async function start() {
   const step = (p, m) => { bar.style.width = p + '%'; if (m) document.getElementById('boot-msg').textContent = m; return G.test ? null : new Promise(r => setTimeout(r, 0)); };
-  G.progress = createProgress(); G.quality = q.has('q') ? +q.get('q') : (G.progress.settings.quality ?? guessQuality());
+  G.progress = createProgress();
   G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = THREE.PCFSoftShadowMap; G.renderer.toneMapping = THREE.NoToneMapping;
+  // Ask the context we actually draw into. A throwaway WebGL context can select another GPU.
+  const gl = G.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+  G.qualityOverride = /^[012]$/.test(q.get('q')) ? Number(q.get('q')) : null;
+  const setting = G.qualityOverride ?? G.progress.settings.quality;
+  G.quality = [0, 1, 2].includes(setting) ? setting : initialQuality(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '', navigator, innerWidth);
   G.scene = new THREE.Scene(); G.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4000); G.camera.position.set(0, 4, 10);
   G.input = createInput(canvas); G.world = createWorld(); G.director = createDirector(); await step(20, 'Mustering the company…');
   G.sky = createSky(); G.pipeline = createPipeline(); G.fx = createFx(); await step(45, 'Shoeing the horses…');
@@ -40,7 +45,7 @@ async function start() {
 }
 function resize() { const w = innerWidth, h = innerHeight; G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); G.pipeline.resize(w, h); G.ui.resize?.(w, h); }
 let last = 0;
-function loop(t) { requestAnimationFrame(loop); const raw = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; G.input && tick(raw); G.pipeline.render(raw); }
+function loop(t) { requestAnimationFrame(loop); const elapsed = last ? (t - last) / 1000 : 1 / 60, raw = Math.min(0.05, elapsed); last = t; G.input && tick(raw); G.pipeline.render(raw, elapsed); }
 export function tick(raw) {
   G.rawDt = raw; G.input.update(); const stop = G.paused || G.combat.hitstop > 0; if (G.combat.hitstop > 0) G.combat.hitstop -= raw; const dt = stop ? 0 : raw * G.timeScale; G.dt = dt; G.time += dt;
   if (dt > 0) {
