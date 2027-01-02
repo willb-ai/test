@@ -89,10 +89,13 @@ const stages = [
       await scene(L, own(S.envoy_arrives), ciq, mar, { dist: 4.2 });
       ciq.follow(G.player, { dist: 2.4, side: -1, speed: 3.2 }); mar.follow(G.player, { dist: 3.4, side: 1.2, speed: 3.4 });
       const st = WD.stations, left = new Set(['barber', 'farrier', 'tumbler']); L.objective('Show him the camp', null, 'The barber, the farrier, Morillo');
-      for (const k of left) G.ui.marker?.(null);
       while (left.size) {
-        let hit = null; await L.until(() => { for (const k of left) if (d2(pp(), st[k]) < 5.5 && d2(ciq.pos, st[k]) < 9) { hit = k; return true; } return false; });
-        left.delete(hit); ciq.follow(null); ciq.face(st[hit]); await L.wait(.6); if (hit === 'tumbler') LIFE.tumble(L); await walk(L, own(S['envoy_' + hit])); if (hit === 'tumbler') { await L.wait(.5); LIFE.tumble(L); } await L.wait(.8);
+        let hit = null;
+        await L.until(() => { for (const k of left) if (d2(pp(), st[k]) < 5.5) { hit = k; return true; } return false; });
+        left.delete(hit); ciq.follow(null);
+        // A tent or a tether can leave him on the wrong side of the camp. Call him over.
+        if (d2(ciq.pos, st[hit]) >= 9) await L.guard(ciq.moveTo(st[hit].x, st[hit].z, { speed: 3.4, stop: 3.2, timeout: 9 }));
+        ciq.face(st[hit]); await L.wait(.6); if (hit === 'tumbler') LIFE.tumble(L); await walk(L, own(S['envoy_' + hit])); if (hit === 'tumbler') { await L.wait(.5); LIFE.tumble(L); } await L.wait(.8);
         ciq.follow(G.player, { dist: 2.4, side: -1, speed: 3.2 }); L.objective('Show him the camp', null, [...left].map(k => ({ barber: 'The barber', farrier: 'The farrier', tumbler: 'Morillo' })[k]).join(', '));
       }
       // the beard
@@ -169,12 +172,32 @@ const stages = [
     },
     async run(L) {
       const A = WD.fort, court = A.at('court'), pl = G.player, foot = A.at('start'); if (!L.state.thread) { L.state.thread = true; await play_thread(L, { WD, land: { x: pl.pos.x, z: pl.pos.z, y: pl.pos.y, yaw: PI } }); } L.objective('The fort', { x: court.x, y: court.y, z: court.z });
-      await L.reach(foot.x, foot.z, 9); pl.setCameraMode?.('vista', { yaw: PI, pitch: -.32, dist: 8, fov: 66, hold: 9, pace: 2.4 })?.catch?.(() => { }); G.audio.stinger?.('vista'); A.gust(.9, 8);
-      for (const i of [0, 1]) { const l = A.at('land', i); await L.reach(l.x, l.z, 6); A.gust(1, 6); if (i) pl.setCameraMode?.('vista', { yaw: PI / 2 + .4, pitch: .2, dist: 7, fov: 68, hold: 6, pace: 2.6 })?.catch?.(() => { }); }
-      await L.reach(court.x, court.z, 7); L.objective(''); await L.wait(5);                                                      // swept floor, warm ash, five seconds of nothing
+      // The landings frame the ascent. A climber who skirts one still earns the court.
+      const views = [foot, A.at('land', 0), A.at('land', 1)];
+      let next = 0;
+      await L.until(() => {
+        if (d2(pp(), court) < 7 && Math.abs(pp().y - court.y) < 3) return true;
+        for (let i = next; i < views.length; i++) {
+          if (d2(pp(), views[i]) > (i ? 6 : 9)) continue;
+          next = i + 1;
+          if (!i) {
+            pl.setCameraMode?.('vista', { yaw: PI, pitch: -.32, dist: 8, fov: 66, hold: 9, pace: 2.4 })?.catch?.(() => { });
+            G.audio.stinger?.('vista'); A.gust(.9, 8);
+          } else {
+            A.gust(1, 6);
+            if (i === 2) pl.setCameraMode?.('vista', { yaw: PI / 2 + .4, pitch: .2, dist: 7, fov: 68, hold: 6, pace: 2.6 })?.catch?.(() => { });
+          }
+          break;
+        }
+        return false;
+      });
+      L.objective(''); await L.wait(5);                                                      // swept floor, warm ash, five seconds of nothing
       const soto = L.actor('soto'); soto.follow(null); await L.guard(soto.moveTo(court.x + 2, court.z + 2.5, { speed: 2.6, stop: .6, timeout: 25 })); await scene(L, S.fort_empty, soto, pl, { dist: 5 });
       const bp = WD.spots.shirt; L.interact(bp, 'Look', async () => { const j = L.actor('juan'), mt = L.actor('martinillo'); j.follow(null); mt.follow(null); j.moveTo(bp.x - 1.5, bp.z + 2, { speed: 3 }); await L.guard(mt.moveTo(bp.x + 1.2, bp.z + 2.4, { speed: 3, timeout: 20 })); await scene(L, S.shirt_banner, j, pl, { dist: 4.6 }); }, { r: 3.5, once: true });
-      const bowl = A.W(-4.5, -55.4, 29); L.objective('Camp in the court', null, 'Or look at what flies over the gate-post'); await L.useOnce({ x: bowl.x, y: bowl.y, z: bowl.z - 2 }, 'Camp', { r: 3.4 });
+      const bowl = A.W(-4.5, -60, 29), camp = A.W(-4.5, -57.4, 29);
+      soto.moveTo(bowl.x + 1.8, bowl.z + 1.8, { speed: 1.5, stop: .5, face: -3 * PI / 4, timeout: 8 });
+      L.objective('Camp in the court', camp, 'Or look at what flies over the gate-post');
+      await L.useOnce(camp, 'Camp', { r: 3.4 });
       await L.fade(true, 1.2); await L.wait(.6);
     },
   },
@@ -191,10 +214,10 @@ const stages = [
       await L.fade(false, 2); pl.setCameraMode?.('vista', { yaw: -2.2, pitch: -.04, dist: 7.5, fov: 64, hold: 8 })?.catch?.(() => { }); G.audio.stinger?.('vista');
       eatAt(L, WD.spots.punaFire, 'hernando'); L.interact(L.actor('jinete'), 'Sit', async () => { try { pl.anim.setStance('sit'); } catch (e) { } await walk(L, S.camp_talk); try { pl.anim.setStance('relaxed'); } catch (e) { } }, { r: 2.6, once: true });
       for (const a of [mar, val, her]) a.follow(pl, { dist: 4 + Math.random() * 2, side: a === val ? 1.4 : -1.4, speed: 9 });
-      const mid = alongRoad(cw, 96); L.objective('Cross the puna', alongRoad(cw, cw.length - 4)); summit(L, 'sum2', 'The snowline', S.summit_2);
+      const hd = L.actor('herder'); L.objective('Cross the puna', hd); summit(L, 'sum2', 'The snowline', S.summit_2);
       near(L, P.herd, 46, () => { L.unlock('vicuna'); }); near(L, alongRoad(cw, 30), 8, () => bark('hernando', S.barks.cold, 0));
       // the herder with the news comes down the causeway
-      await L.until(() => d2(pp(), mid) < 26); const hd = L.actor('herder'); await L.until(() => d2(pp(), hd.pos) < 9); mar.follow(null); mar.moveTo(hd.pos.x + 1, hd.pos.z + 1, { speed: 4 }); await L.wait(1.5);
+      await L.until(() => d2(pp(), hd.pos) < 9); mar.follow(null); mar.moveTo(hd.pos.x + 1, hd.pos.z + 1, { speed: 4 }); await L.wait(1.5);
       await scene(L, S.huascar_news, mar, her, { dist: 4 }); mar.follow(pl, { dist: 4, side: -1.4, speed: 9 });
       // the overhang
       L.objective('Smoke under the overhang', pr, 'Someone is living up there'); await L.until(() => d2(pp(), pr.pos) < 6); L.objective(''); if (pl.horse) pl.dismount?.();
@@ -217,9 +240,29 @@ const stages = [
     async run(L) {
       const rd = WD.roads.pass, ciq = L.actor('ciquinchara'), pl = G.player, m = L.actor('zaino'), goal = 186;
       L.objective('The envoy again. Catch him up', ciq); await L.until(() => d2(pp(), ciq.pos) < 26); G.audio.sfx('pututu', { pos: ciq.pos });
-      let s = 46, arrived = false; (async () => { for (s = 56; s <= goal; s += 10) { const q = alongRoad(rd, s, .5); if (!(await ciq.moveTo(q.x, q.z, { speed: 5.4, stop: 1.4, timeout: 30 })) && ciq.removed) return; } arrived = true; })();
-      let n = 0; L.tick(dt => { const near = rd.nearest?.(pp().x, pp().z, 8), on = near && rd.isStair(near.s ?? near); m.speedCap = on ? 3.6 : 8.5; if (on && (n += dt) > 7) { n = 0; bark(pl, ["Our roads were not cut for this.", "He goes up it like a goat."], (Math.random() * 2) | 0); G.audio.sfx('horse_snort', { pos: m.pos }); } });
-      await L.until(() => (arrived || s > 130) && d2(pp(), ciq.pos) < 7); ciq.stop?.(); ciq.face(pl.pos); m.speedCap = null; L.objective(''); if (pl.horse) pl.dismount?.(); await L.wait(1.2);
+      // Catch him anywhere on the climb. Stopping an actor resolves moveTo(false),
+      // so cancel the leg loop too, or he takes off again during the conversation.
+      let caught = false, arrived = false;
+      const runAhead = async () => {
+        for (let s = 56; s <= goal; s += 10) {
+          const q = alongRoad(rd, s, .5);
+          await ciq.moveTo(q.x, q.z, { speed: 5.4, stop: 1.4, timeout: 30 });
+          if (caught || ciq.removed) return;
+        }
+        arrived = true;
+      };
+      runAhead();
+      let n = 0;
+      const stopPace = L.tick(dt => {
+        const near = rd.nearest(pp().x, pp().z, 8), on = near?.on && rd.isStair(near.s);
+        m.speedCap = on ? 3.6 : 8.5;
+        if (on && pl.horse === m && (n += dt) > 7) {
+          n = 0; bark(pl, ["Our roads were not cut for this.", "He goes up it like a goat."], (Math.random() * 2) | 0);
+          G.audio.sfx('horse_snort', { pos: m.pos });
+        }
+      });
+      await L.until(() => d2(pp(), ciq.pos) < (arrived ? 7 : 4.5) && Math.abs(pp().y - ciq.pos.y) < 4);
+      caught = true; stopPace(); ciq.stop(); ciq.face(pl.pos); m.speedCap = null; L.objective(''); if (pl.horse) pl.dismount?.(); await L.wait(1.2);
       const mar = L.actor('martinillo'); mar.follow(null); await L.guard(mar.moveTo(ciq.pos.x + 1.6, ciq.pos.z + 1.6, { speed: 7, stop: .8, timeout: 12 })); try { ciq.play('offer_book'); } catch (e) { }
       await scene(L, own(S.chase_end), ciq, pl, { dist: 4 }); L.unlock('coca'); const up = alongRoad(rd, 204); ciq.moveTo(up.x, up.z, { speed: 2.4, timeout: 90 }); await L.wait(2);
     },
