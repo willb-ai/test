@@ -154,7 +154,17 @@ export const REST = [
     async run(L) {
       const p = G.player, Z = L.state.z, loose = () => this.loose(L);
       // THE GUN, and the choir with it. Seen once: a retry takes up where he breaks for the litter.
-      if (L.state.down) { Z.crowd.rewind(34); Z.crowd.fallen(); loose(); G.ui.fade(false, 0.8); } else if (L.state.gun) { loose(); kyrie('christe'); G.ui.fade(false, 0.8); } else await play_gun(L, { hall: Z.st.tag, land: Z.at, sq: Z.lit, onEnd() { L.state.gun = true; loose(); } });
+      if (L.state.down || L.state.gun) {
+        // Rewind returns a stepper. Until it finishes the simulation is frozen.
+        // Rebuild under black in slices, including the retry after the fall.
+        const seconds = L.state.down ? 34 : G.progress.choices?.caja_horse === 'ends' ? 12 : 9;
+        const advance = Z.crowd.rewind(seconds);
+        await L.until(() => !advance(12));
+        if (L.state.down) Z.crowd.fallen();
+        else kyrie('christe');
+        loose();
+        G.ui.fade(false, 0.8);
+      } else await play_gun(L, { hall: Z.st.tag, land: Z.at, sq: Z.lit, onEnd() { L.state.gun = true; loose(); } });
       const lit = Z.lit, ata = lit.ata, a = W.A;
       // the voice has the square to itself at first; then the men about him
       let bt = 11, bi = 0, du = 0; tick(L, dt => { bt -= dt; du -= dt; if (bt < 0 && G.mode === 'play' && !Z.quiet && !Z.over) { bt = 8 + R() * 5; bark(Z.foot[bi % 4], S.barks.storm[bi % 2], 2.2); bi++; G.audio.sfx(bi % 2 ? 'horse_gallop' : 'crowd_panic', { vol: 0.35 }); } if (du < 0 && !Z.quiet) { du = 0.5; try { G.fx.burst('dust', { x: p.pos.x + (R() - 0.5) * 30, y: F, z: p.pos.z + (R() - 0.5) * 30 }, { n: 5, size: 2.4 }); } catch (e) { /* */ } } });
