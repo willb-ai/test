@@ -1,0 +1,76 @@
+// THE FORT STAIR: a stair twelve paces wide climbs the edge of the world to a fortress gate. Left, a wall that leans over you; right, nothing at all for a thousand metres.
+// Local frame: enter at +Z (y 0), climb toward -Z; the gulf is at +X. Three flights, three fighting landings, a court before the gate.
+import * as THREE from 'three';
+import { G, clamp, lerp, smooth, rng } from '../core/ctx.js';
+import { noise2, fbm, ridged } from '../core/noise.js';
+import { Arena, makePlan, loadRocks, rockField, planted, smoke, airborne, cloudSea, dustFront, V3, PI, P2 } from './arenas_kit.js';
+import { K, C, ST, mul, mix } from './monuments_kit.js';
+import * as MO from './monuments.js';
+const HW = 6.2, KEY = [[90, 0], [46, 0], [22, 10], [7, 10], [-17, 20], [-32, 20], [-54, 29], [-200, 29]]; // z, y
+/** height of the walking surface at z */
+export const fortPath = z => { for (let i = 1; i < KEY.length; i++) if (z >= KEY[i][0]) { const a = KEY[i - 1], b = KEY[i]; return lerp(a[1], b[1], clamp((a[0] - z) / (a[0] - b[0]))); } return 29; };
+const edge = z => HW + .9 + (z > 50 ? (z - 50) * .35 : 0) + (z < -54 ? 9 * smooth(-54, -62, z) : 0);
+export function planFort(o = {}) {
+  return makePlan(o, {
+    hx: 168, hz: 168, blend: 24,
+    field(x, z) { const p = fortPath(z), e = edge(z); let h = p - .55; if (x > e) { const d = x - e, rag = fbm(x / 9 + 4, z / 9, 3); h = p - .6 - Math.min(d, 7) * 5.2 - Math.max(0, d - 7) * 3.1 * (.75 + .5 * ridged(x / 60, z / 60, 3)) + rag * 3 * smooth(3, 20, d); h = Math.max(h, -330 + 40 * fbm(x / 70, z / 70, 3)); } // the gulf
+      const wl = -HW - 2.6; if (x < wl) { const d = wl - x; h = p - .5 + smooth(3.5, 9, d) * 20 + Math.max(0, d - 8) * 1.18 * (.75 + .6 * ridged(x / 75 + 2, z / 75, 4)) + 2.5 * fbm(x / 12, z / 12, 3) * smooth(6, 14, d); h = Math.min(h, 190); }
+      if (z > 64) h = lerp(h, h - (z - 64) * .9, smooth(64, 90, z) * (x > -HW ? 1 : .3)); return h; },
+    paint(x, z, h, sl) { return Math.abs(x) < HW + 1 ? { dirt: 1, grass: 0, dry: 0 } : { rock: smooth(.3, .62, sl), snow: smooth(.72, .5, sl) * smooth(-40, 10, h + 14 * noise2(x / 13, z / 13)) * .95, dry: .5, grass: 0 }; },
+    terrainOpts: { palette: 'gold', grass: false, far: [{ kind: 'andes', height: 1.9, snow: .5, heroes: 9 }] },
+    sky: { preset: 'sierra', sunAz: 118, sunEl: 13, sunSize: 1.7, cloud: .5, dust: .22, dustH: 60, dustY: -40, fogNear: 60, fogFar: 3600, wind: 2.2, shafts: .6, snow: .35 },
+  });
+}
+/**
+ * arenaFortStair(L, {x,y,z,ry,plan}) -> Arena
+ * anchors: start, land[3] (centres of the landings), court, gate, niche[6] (men step out of the wall), lip[4] (gaps in the parapet over the drop), wallTop[5] (slingers), perch
+ * events: rollBoulder(lane -1..1) | boulders(n, every) | gust(v) whiteout surge 0..1 | avalanche() | openGate()  ;  A.onBoulder = (actor, speed) => {} replaces the default damage
+ */
+export async function arenaFortStair(L, o = {}) {
+  const plan = o.plan || planFort(o), A = new Arena('fort', L, plan), rocks = await loadRocks(), R = rng(23), q = G.quality, c = C(ST.rose), pale = mul(mix(C(ST.rose), C(ST.bone), .45), 1.02), dark = mul(C(ST.rose), .8);
+  // ---- masonry
+  const k = new K(51); const F = [[46, 22, 0, 10], [7, -17, 10, 20], [-32, -54, 20, 29]], LD = [[90, 46, 0], [22, 7, 10], [-17, -32, 20], [-54, -92, 29]];
+  for (const [z0, z1, y0, y1] of F) { k.stairs('fine', 0, y0, z0, HW * 2, y1 - y0, z0 - z1, pale, { step: .34, sides: false }); }
+  LD.forEach(([z0, z1, y], i) => { k.paving('pave', -HW - (i === 3 ? 10 : 0), HW + (i === 3 ? 9 : 0), z1, z0, y + .03, mul(pale, 1.02), { size: 1.7 }); if (i) { k.col(0, y - 3, (z0 + z1) / 2, HW * 2 + (i === 3 ? 22 : 0), 3, z0 - z1); } });
+  // outer wall dropping into the gulf, buttressed
+  for (let z = 56; z > -92; z -= 8) { const y = fortPath(z - 4), e = edge(z - 4) + .5, H = 34, w = 8.05; k.at(e, y - H, z - 4, PI / 2, () => { k.slab('mega', 0, 0, -1.2, w, H - .1, 3, p => mul(dark, .55 + .5 * clamp(p[1] / H)), { b: [0, .05], bev: .15, ch: 2.4 }); if ((Math.round(z / 8)) % 2 === 0) k.slab('mega', 0, -6, .6, 2.6, H + 3, 3.4, p => mul(c, .5 + .5 * clamp(p[1] / H)), { b: .03, bev: .25, ch: 2.8 }); }); }
+  // parapet: blocks, broken where the fights want a view and a danger
+  const gaps = [[36, 3], [15, 4.5], [-5, 3], [-24, 5], [-44, 3]]; for (let z = 58; z > -90; z -= 1.9) { if (gaps.some(g => Math.abs(z - g[0]) < g[1])) continue; const y = fortPath(z) - .15, e = edge(z), h = .95 + R() * .35; k.slab('fine', e - .15, y - .8, z, .95, h + .8, 1.84, mul(pale, .84 + R() * .3), { bev: .09, b: .02, blocks: false }); k.col(e - .15, y - .8, z, .9, h + .8, 1.9); if (Math.round(z * 10) % 3 === 0) A.hide(e - 1, z, .9, h); } for (const g of gaps) A.mark('lip', { x: HW - .6, z: g[0], y: fortPath(g[0]), yaw: PI / 2 });
+  // the leaning wall: one plane 27 m high stepping up with the stair, colossal niches, fire in some, a man could stand in any
+  const wz = [[62, 28], [28, 2], [2, -25], [-25, -50], [-50, -74]]; wz.forEach(([z0, z1], i) => { const y = fortPath(z1) - 1, H = 25 + i * 1.5, L_ = z0 - z1, n = 2; k.at(-HW - .1, Math.min(fortPath(z0), y) - 1, (z0 + z1) / 2, PI / 2, () => { const base = y - Math.min(fortPath(z0), y) + 1, N = Array.from({ length: n }, (_, j) => ({ x: (j - .5) * L_ / n, w: 3.5, h: 9, y: base + 2.5, t: .72, nj: 0 })); k.wall({ x0: -L_ / 2, x1: L_ / 2, h: H + base, th: 7, b: .105, doors: [], niches: N.map(e => ({ ...e })), jn: 2, jd: .8, jg: .7, key: 'mega', c: pale, ch: 2.9, lo: .6, hi: 1.08, col: false, back: false });
+      for (const e of N) { const zz = -.105 * (e.y + 4) - 1.5; k.face('fine', [[e.x - 1.9, e.y - .2, zz - .5], [e.x + 1.9, e.y - .2, zz - .5], [e.x + 1.4, e.y + 9.2, zz - 1], [e.x - 1.4, e.y + 9.2, zz - 1]], p => mul(dark, .32)); k.slab('fine', e.x, e.y - .9, .25, 4.6, .8, 2.0, mul(pale, 1.05), { bev: .1 }); }
+      if (i % 2 === 0) for (let j = 0; j < 3; j++) k.relief('mega', (j - 1.5) * 6.4 + .6, base + 15.5, 5.2, .8, [3, 0, 2][j], mul(pale, .98)); }); k.col(-HW - 3.6, y - 12, (z0 + z1) / 2, 7, H + 12, L_, { climb: false }); });
+  for (let i = 0; i < 6; i++) { const z = [55, 36, 21, 9, -13, -34][i]; A.mark('niche', { x: -HW + .8, z, y: fortPath(z), yaw: PI / 2 }); }
+  const g = k.build('fortStair'); A.put(g, 0, 0, 0, 0);
+  // ---- the gate and the fortress behind it, sitting on its own cliff
+  const gate = MO.sunGate({ h: 33, stone: 'rose', seed: 7 }); A.put(gate, .5, -74, 0, 29); const fort = MO.cliffFortress({ w: 190, cliff: 44, fort: 58, stone: 'rose', seed: 12 }); fort.userData.colliders = []; fort.userData.anchors = {}; A.put(fort, -14, -138, .16, 12); A.mark('gate', { x: .5, z: -70, y: 29, yaw: 0 });
+  for (const s of [-1, 1]) { const b = MO.fireBowl({ r: 1.5, h: 2.1, lit: true }); A.put(b, s * 5 + .5, -60, 0, 29); } const ban = [[-HW + 1.0, 15, 10], [-HW + 1.0, -24, 20], [-HW + 1, 44, 1]]; ban.forEach(([x, z, y], i) => A.add(MO.bannerColossal({ len: 19, w: 4, kind: ['sun', 'eye', 'chakana'][i], field: ['#c8102e', '#e0a020', '#b01060'][i], accent: ['#ffc53a', '#8a1030', '#35c6c0'][i], pole: false, amp: 1.3, phase: i * 2 }), x - .1, y + 23.5, z, PI / 2));
+  // ---- crags: the cliff is real rock
+  const cl = []; for (let i = 0; i < 26; i++) { const z = 70 - i * 6.4, y = fortPath(z), e = edge(z); cl.push([e + 5 + R() * 3, y - 42 - R() * 10, z, [1.3 + R() * .5, 2.2 + R() * .8, 1.3 + R() * .5], PI / 2 + PI + (R() - .5) * .5]); if (i % 2) cl.push([e + 14 + R() * 8, y - 84 - R() * 20, z + 3, [2.2, 3.4, 2], PI * 1.5 + (R() - .5) * .7]); } A.add(rockField(rocks, 'cliff', cl, { tint: '#c99a86', weather: true }));
+  const wc = []; for (let i = 0; i < 12; i++) { const z = 74 - i * 15; wc.push([-30 - R() * 8, fortPath(z) + 20 + R() * 5, z, 2 + R() * .8, PI / 2 + (R() - .5) * .4]); } for (let i = 0; i < 9; i++) wc.push([-54 - R() * 20, fortPath(70 - i * 20) + 48 + R() * 12, 70 - i * 20, 3 + R(), PI / 2 + (R() - .5) * .6]); A.add(rockField(rocks, 'wallcliff', wc, { tint: '#c89a84', weather: true }));
+  // needles of rock standing in the gulf
+  A.add(rockField(rocks, 'crag', [[88, -150, -60, [44, 95, 40], .4], [132, -190, 20, [60, 90, 56], 1.9], [64, -140, 76, [30, 58, 30], 2.6], [150, -170, -120, [70, 120, 66], 3.4], [104, -160, -150, [44, 84, 44], .9]], { tint: '#c08f80', weather: true }));
+  // ---- cover on the landings: cut blocks abandoned on their rollers, fallen parapet, cairns
+  const blk = []; for (const [x, z, s, r] of [[-2.6, 52, .8, .3], [3.4, 50, .55, 1.2], [-3.2, 17.5, .75, .2], [2.4, 11, .62, 1.9], [-3.6, -21, .6, .8], [2.9, -28, .78, 2.5], [-4.6, -62, .9, .4], [5.4, -66, .7, 1.1]]) { const y = fortPath(z), g3 = s * 2.4; blk.push([x, y - .15, z, s, r, 0, 0]); A.col({ type: 'cyl', x, y: y - .1, z, r: s * 1.12, h: s * 1.45, walk: true }); A.hide(x, z, s * 1.2, s * 1.4, y); } A.add(rockField(rocks, 'block', blk.map(p => [p[0], p[1], p[2], [p[3], p[3], p[3] * .8], p[4]]), { tint: '#e6b8a0', weather: true }));
+  A.add(rockField(rocks, 'rubble', Array.from({ length: 90 }, () => { const z = 62 - R() * 130, e = R() > .5 ? 1 : -1, x = e * (HW - .3 - R() * R() * 3); return [x, fortPath(z) + .02, z, .7 + R() * 2.2, R() * 6, R() * 3]; }), { tint: '#e0b49c', shadow: false })); A.add(planted('spear_inca', [[-4.4, 20], [4.6, 9.5], [-5, -19], [4.8, -30], [-3, -57], [4, 49]].map(([x, z]) => [x, fortPath(z), z, R() * 6, .25 + R() * .3]), { sink: .1 }));
+  // ---- people on the wall and before the gate: silhouettes with slings against the sky
+  const wt = []; wz.forEach(([z0, z1], i) => { const top = Math.min(fortPath(z0), fortPath(z1) - 1) - 1 + 25 + i * 1.5 + (fortPath(z1) - 1 - Math.min(fortPath(z0), fortPath(z1) - 1) + 1); A.mark('wallTop', { x: -HW - 3.6, z: (z0 + z1) / 2, y: top, yaw: PI / 2 }); for (let z = z0 - 1; z > z1 + 1; z -= 1.5) wt.push([-HW - 3.3, z, top]); });
+  A.crowd('wallMen', cr => cr.add({ kind: 'inca_army', livery: ['crimson', 'chequer_red', 'ochre'], positions: wt.map(([x, z, y]) => ({ ...A.W(x, z, y), yaw: A.yaw(PI / 2 - .4) })), ground: (x, z) => { const [a, b] = plan.local(x, z); for (const p of wt) if (Math.abs(p[1] - b) < .9) return A.y + p[2]; return A.y + 40; }, anim: 'ready', drill: .2, weapon: i => i % 3 ? 'sling' : 'pike', banners: 14 }));
+  A.crowd('gateMen', cr => cr.add({ kind: 'inca_guard', area: null, positions: Array.from({ length: 72 }, (_, i) => { const w = A.W(((i % 12) - 5.5) * 1.15 + .5, -62 - Math.floor(i / 12) * 1.3, 29); return { x: w.x, z: w.z, y: w.y + .05, yaw: A.yaw(0) }; }), ground: A.y + 29.05, anim: 'guard', drill: 1 }));
+  // ---- air: cloud sea, spindrift, plumes torn off every edge
+  const cw = A.W(0, 0), sea = A.air(cloudSea({ x: cw.x, z: cw.z, y: A.y - 52, depth: 44, r: 3400, scale: 900, cover: .56 })); const sn = A.air(airborne('snow', { n: 1700, vel: [-3, -.4, 11], alpha: .8 })), W2 = (x, z, y, ...r) => { const w = A.W(x, z, y); return [w.x, w.y, w.z, ...r]; };
+  const pl = A.air(smoke([...[40, 15, -6, -24, -46, -66].map((z, i) => W2(edge(z) + 2, z, fortPath(z) - 7, 1.7, 15, .30, 0)), ...[50, 15, -12, -38, -62].map((z, i) => W2(-HW - 3, z, fortPath(z) + 25, 1.5, 11, .36, 0)), W2(.5, -74, 61, 2, 16, .4, 0), W2(-10, -150, 128, 5, 34, .4, 0)], { puffs: q ? 11 : 7, color: '#f2eef6', lean: 1.5, rise: 5, soft: 1.5 })); const av = A.air(dustFront({ n: q ? 110 : 60, color: '#f4f0f8' })); A.tick(dt => av.userData.update(dt));
+  A.burn([-60].flatMap(z => [-4.5, 5.5].map(x => [x, 31.6, z, 1.1]))); A.lights(2, { power: 60, dist: 24 });
+  for (const [n, x, z, y] of [['start', 0, 58, PI], ['land', 0, 14.5, PI], ['land', 0, -24.5, PI], ['land', 0, -60, PI], ['court', 0, -58, PI], ['perch', 4, -58, PI / 2]]) A.mark(n, { x, z, y: fortPath(z), yaw: y }); A.bounds = { x0: -HW, x1: HW, z0: -70, z1: 62 };
+  // ---- events
+  const B = [], bm = rockField(rocks, 'crag', Array.from({ length: 6 }, () => [0, -999, 0, .01]), { tint: '#d0a08c' }); A.add(bm); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ax = new V3(1, 0, 0), q2 = new THREE.Quaternion(), sv = new V3(), tv = new V3(); bm.frustumCulled = false;
+  A.rollBoulder = (lane = R() * 2 - 1) => { const i = B.findIndex(b => !b.on), j = i < 0 ? (B.length < 6 ? B.push({}) - 1 : -1) : i; if (j < 0) return; B[j] = { on: true, x: lane * (HW - 2), z: -56, y: 30.4, vy: 0, vz: 4, vx: (R() - .5) * .8, a: 0, s: .95 + R() * .35, hit: new Set() }; G.audio?.sfx?.('block', { pos: A.W(0, -56, 30) }); return A; };
+  A.boulders = (n = 5, every = 2.6) => { for (let i = 0; i < n; i++) A.after(i * every + .01, () => A.rollBoulder()); return A; }; A.onBoulder = null;
+  A.tick(dt => { B.forEach((b, i) => { if (!b.on) { bm.setMatrixAt(i, M.makeTranslation(0, -999, 0)); return; } const gy = b.x > HW + 1 ? -999 : fortPath(b.z) + b.s * .8, slope = (fortPath(b.z + .6) - fortPath(b.z - .6)) / 1.2; b.vz += (-slope * 9 - .25) * dt; b.vz = clamp(b.vz, 2, 17); b.vy -= 18 * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.x += b.vx * dt; if (b.y < gy) { if (b.vy < -3.2) { const w = A.W(b.x, b.z, gy - b.s * .7); av.userData.burst(w.x, w.y, w.z, { n: 3, size: .8, width: 1.4, speed: 2, spread: 2, life: 1.6, alpha: .5 }); G.director?.shake?.(.06); } b.y = gy; b.vy = Math.abs(b.vy) > 3 ? -b.vy * .32 : b.vz * .22 * R(); b.vx += (R() - .5) * 1.1; } if (b.x < -HW + b.s) { b.x = -HW + b.s; b.vx = Math.abs(b.vx); } b.a += b.vz * dt / (b.s * .9); if (b.z > 84 || b.y < -140) b.on = false; const w = A.W(b.x, b.z, b.y); for (const a of G.actors) if (a.alive && !b.hit.has(a) && Math.hypot(a.pos.x - w.x, a.pos.z - w.z) < b.s * .95 + .35 && Math.abs(a.pos.y + .8 - w.y) < 1.9) { b.hit.add(a); if (A.onBoulder) A.onBoulder(a, b.vz); else G.combat?.damage?.(a, 45, { pos: new V3(w.x, w.y, w.z) }, { heavy: true, unblockable: true }); } bm.setMatrixAt(i, M.compose(tv.set(b.x, b.y - b.s * .0, b.z), Q.setFromAxisAngle(ax, b.a).multiply(q2.setFromAxisAngle(sv.set(.2, 1, .1).normalize(), i * 2)), sv.setScalar(b.s * 1.15))); }); if (B.length) bm.instanceMatrix.needsUpdate = true; });
+  let gu = .55, gT = .55; A.gust = (v = 1, back = 6) => { gT = v; if (v > .6) A.after(back, () => { gT = .55; }); return A; }; A.tick((dt, t) => { gu += (gT - gu) * Math.min(1, dt * .8); sn.userData.set(gu + .15 * Math.sin(t * .7) * Math.sin(t * .23)); pl.userData.set(.6 + gu * .7); });
+  A.avalanche = (z = -6) => { for (let i = 0; i < 7; i++) A.after(i * .28 + .01, () => { const w = A.W(-HW - 1, z + (R() - .5) * 14, fortPath(z) + 26 - i * 3.6); av.userData.burst(w.x, w.y, w.z, { dir: [.9, -1.0, 0], speed: 12, size: 4.2, n: 15, width: 16, yaw: A.yaw(PI / 2), life: 7, spread: .9, alpha: .9, rise: -.3 }); }); A.gust(1, 7); G.director?.shake?.(.35); return A; };
+  A.openGate = () => { const b = A.at('gate'); for (const c_ of G.world.near(b.x, b.z, 4)) if (A.cols.includes(c_) && c_.y1 - c_.y0 < 8) G.world.remove(c_); return A; }; A.onReset(() => { for (const b of B) b.on = false; av.userData.clear(); gT = gu = .55; });
+  A.views = { foot: { p: [1.5, 50], yaw: PI + .04, pitch: -.17, who: [['inca_lancero', -1, 41, 0], ['rodelero', 3.4, 46, PI]] }, mid: { p: [.5, 12], yaw: PI - .18, pitch: -.14, who: [['inca_captain', -.5, 4, 0], ['inca_macero', 2.3, 5.8, 0]] }, drop: { p: [3.2, -24], yaw: PI / 2 + .35, pitch: .12, who: [['inca_lancero', 4.6, -26.8, -1.2]] }, down: { p: [0, -36], yaw: .12, pitch: .22, who: [['inca_macero', 1.5, -29, PI]] } };
+  return A;
+}
+arenaFortStair.plan = planFort;

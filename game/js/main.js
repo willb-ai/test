@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import { G, emit } from './core/ctx.js';
+import { createInput } from './core/input.js';
+import { createWorld } from './core/world.js';
+import { createDirector } from './core/director.js';
+import { RUN } from './core/level.js';
+import { separate } from './core/actor.js';
+import { MATERIALS } from './core/preload_list.js';
+import { materialsIdle } from './world/matlib.js';
+import { createPipeline } from './render/pipeline.js';
+import { createSky } from './render/sky.js';
+import { createFx } from './render/fx.js';
+import { createFlora } from './world/flora.js';
+import { createCrowd } from './chars/crowd.js';
+import { createCombat } from './game/combat.js';
+import { createParty } from './game/party.js';
+import { createProgress } from './game/progress.js';
+import { createUI } from './ui/ui.js';
+import { createAudio } from './audio/audio.js';
+const q = new URLSearchParams(location.search), boot = document.getElementById('boot'), bar = document.getElementById('boot-bar');
+if (q.has('test')) G.test = { auto: q.get('auto') !== '0', single: true };
+const canvas = document.getElementById('view'); G.canvas = canvas; G.RUN = RUN; G.THREE = THREE;
+function guessQuality() { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 0; const e = c.getExtension('WEBGL_debug_renderer_info'), r = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (/swift|llvmpipe|basic/i.test(r)) return 0; if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 2 && innerWidth < 1200)) return 0; if (/intel|uhd|iris|mali|adreno/i.test(r)) return 1; return 2; }
+async function start() {
+  const step = (p, m) => { bar.style.width = p + '%'; if (m) document.getElementById('boot-msg').textContent = m; return G.test ? null : new Promise(r => setTimeout(r, 0)); };
+  G.progress = createProgress(); G.quality = q.has('q') ? +q.get('q') : (G.progress.settings.quality ?? guessQuality());
+  G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); G.renderer.shadowMap.enabled = true; G.renderer.shadowMap.type = THREE.PCFSoftShadowMap; G.renderer.toneMapping = THREE.NoToneMapping;
+  G.scene = new THREE.Scene(); G.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4000); G.camera.position.set(0, 4, 10);
+  G.input = createInput(canvas); G.world = createWorld(); G.director = createDirector(); await step(20, 'Mustering the company…');
+  G.sky = createSky(); G.pipeline = createPipeline(); G.fx = createFx(); await step(45, 'Shoeing the horses…');
+  G.flora = createFlora(); G.crowd = createCrowd(); G.combat = createCombat(); G.party = createParty(); await step(65, 'Hearing Mass…');
+  // scanned materials and sculpted people, when those modules provide a preloader
+  const first = q.has('level') || q.has('demo') ? [] : MATERIALS.title || []; // each level brings its own (core/level.js)
+  for (const [mod, fn, a, b] of [['./world/matlib.js', 'preloadMaterials', 66, 76], ['./chars/human.js', 'preloadHumans', 76, 88]]) { try { const m = await import(mod); if (m[fn]) await m[fn](a === 66 ? first : undefined, k => { bar.style.width = a + (b - a) * k + '%'; }); } catch (e) { console.warn('preload', mod, e.message); } }
+  G.audio = createAudio(); G.ui = createUI(document.getElementById('ui')); await step(90); resize(); addEventListener('resize', resize); await document.fonts?.ready; step(100); boot.classList.add('done'); setTimeout(() => boot.remove(), 900);
+  if (q.has('demo')) { const m = await import(`./${q.get('demo')}.js`); G.mode = 'play'; await m.demo(G, q); G.demoReady = true; }
+  else if (q.has('level')) { const { LEVELS } = await import('./levels/index.js'); const i = LEVELS.findIndex(l => l.id === q.get('level')); await RUN.load(i, /^\d+$/.test(q.get('stage') || '0') ? +(q.get('stage') || 0) : q.get('stage')); }
+  else { G.mode = 'title'; G.ui.title(); }
+  G.ready = true; if (!G.test) requestAnimationFrame(loop);
+}
+function resize() { const w = innerWidth, h = innerHeight; G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); G.pipeline.resize(w, h); G.ui.resize?.(w, h); }
+let last = 0;
+function loop(t) { requestAnimationFrame(loop); const raw = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; G.input && tick(raw); G.pipeline.render(raw); }
+export function tick(raw) {
+  G.rawDt = raw; G.input.update(); const stop = G.paused || G.combat.hitstop > 0; if (G.combat.hitstop > 0) G.combat.hitstop -= raw; const dt = stop ? 0 : raw * G.timeScale; G.dt = dt; G.time += dt;
+  if (dt > 0) {
+    G.L?.update(dt); G.combat.update(dt); G.party.update(dt); for (const a of [...G.actors]) if (!a.removed) a.update(dt); separate(dt); G.crowd.update(dt); G.demoTick?.(dt);
+  }
+  if (!G.director.active) G.player?.updateCamera?.(raw); G.director.update(raw);
+  if (dt > 0) { G.sky.update(dt); G.terrain?.update?.(dt); G.flora.update(dt); G.fx.update(dt); }
+  G.ui.update(raw); G.audio.update(raw);
+}
+// Headless harness: await __t.run(seconds) steps game time deterministically without rendering.
+window.__G = G; window.__t = { tick, async run(s, step = 1 / 30) { await materialsIdle(); const n = Math.ceil(s / step); for (let i = 0; i < n; i++) { tick(step); for (let k = 0; k < 6; k++) await Promise.resolve(); } await materialsIdle(); }, async settle() { for (let i = 0; i < 50; i++) await new Promise(r => setTimeout(r, 0)); }, render() { G.pipeline.render(1 / 60); } };
+start().catch(e => { console.error('BOOT', e); G.lastError = String(e.stack || e); document.getElementById('boot-msg').textContent = 'The voyage failed: ' + e.message; });
