@@ -35,7 +35,9 @@ class LevelCtx {
   reach(x, z, r = 3) { return this.until(() => Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < r); }
   // ---- story
   objective(text, target = null, sub = '') { this.goal = target; G.ui.setObjective(text, sub); G.ui.marker(target); if (text && G.progress?.settings?.guide) G.audio.sfx('objective'); }
-  say(...lines) { return this.guard(G.ui.dialogue(lines.flat())); } // lines: [who, text, {mood}] or {who,text}; who = actor | name string
+  // Each argument is already one [speaker, text, options] tuple or line object.
+  // Flattening tuples here makes dialogue() discard the speaker AND the line.
+  say(...lines) { return this.guard(G.ui.dialogue(lines)); }
   choice(c) { return this.guard(G.ui.choice(c)).then(id => { if (c.id) { G.progress.choices[c.id] = id; emit('choice', { id: c.id, pick: id }); } return id; }); }
   fade(black, dur = 0.8) { return this.guard(G.ui.fade(black, dur)); }
   toast(t, o) { G.ui.toast(t, o); }
