@@ -33,7 +33,6 @@ function materials(T) {
   metal.onBeforeCompile = (f => function (s, r) { f.call(this, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 lMn = vec3((texture2D(normalMap, vNormalMapUv).xy * 2. - 1.) * normalScale, 1.); lMn.z = sqrt(max(.05, 1. - dot(lMn.xy, lMn.xy))); normal = normalize(tbn * lMn);'); })(metal.onBeforeCompile); // blue is not z
   const wood = M('wood', { vertexColors: true, norm: 1, scale: .8, rough: .14, unique: true });
   const cloth = std({ map: T.cloth, roughness: .9, metalness: 0, side: THREE.DoubleSide }, { ...AOV, key: 'litter-cloth', surf: 'cloth', detail: 1, sheen: .5, moves: true, fragPars: 'varying float vAo;', lightCode: 'tOut *= mix(.25, 1., vAo);' });
-  const FEATH = 'tOut += tAlb * tAlb * 6. * max(0., 0.);';
   // a feathered panel from further off than one can count feathers, and the ground under the single ones
   const shell = std({ roughness: .74, metalness: 0 }, { ...AOV, key: 'litter-shell', rim: .2, paint: .05, moves: true, sheen: .12, fragPars: 'varying float vAo; uniform sampler2D uPanel;', uniforms: { uPanel: { value: T.panel } }, vertexPars: AOV.vertexPars + ' varying vec2 vPn;', vertexCode: AOV.vertexCode + ' vPn = uv;', colorCode: 'vec4 lp = texture2D(uPanel, vPn); diffuseColor.rgb *= (.10 + 3.0 * lp.r * lp.r * lp.r) * mix(.72, 1.35, texture2D(uNoise, vPn * 1.3).g);', lightCode: 'tOut *= mix(.20, 1., vAo);' });
   shell.onBeforeCompile = (f => function (s, r) { f.call(this, s, r); s.fragmentShader = s.fragmentShader.replace('varying float vAo; uniform', 'varying float vAo; varying vec2 vPn; uniform').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -46,7 +45,18 @@ function materials(T) {
       transformed.z += b_ * (.05 + (.10 + .30 * max(0., g_)) * min(ws_, 1.6) + .035 * f_ * (.4 + ws_)); transformed.x += b_ * (.05 * g_ + .05 * f_) * min(ws_, 1.5) * 2.; transformed.z -= abs(position.x) * .10; }`,
     fragPars: 'varying vec2 vFu; varying vec3 vFx; uniform sampler2D uFeather; vec4 lF; float lQ;',
     colorCode: `lF = texture2D(uFeather, vFu); vec2 dz_ = fwidth(vFu) * 1024.; diffuseColor.a = lF.a * (1. + .35 * clamp(log2(max(dz_.x, dz_.y)), 0., 3.)); diffuseColor.rgb *= .16 + 1.25 * lF.r * lF.r; diffuseColor.rgb *= mix(.62, 1.08, smoothstep(.25, .95, vFx.y)); vec2 lW = fwidth(vFx.xy); lQ = 1. - smoothstep(.05, .30, max(lW.x * .5, lW.y)); tRough = mix(.95, .56 - .16 * lF.r, lQ); tSheenW *= lQ;`,
-    lightCode: `{ float lA = mix(.16, 1., vFx.z), lK = 1. - smoothstep(.01, .05, tAl); tOut += lK * vec3(.55, .75, 1.25) * toonSky(tRw, .45) * (.012 + .13 * tFres * tFres * tFres * lQ) * (.4 + .6 * tShadow); tOut *= lA; }` }); // black quills are blue where the sky catches them
+    lightCode: `{
+      float black = 1. - smoothstep(.01, .05, tAl);
+      float tips = smoothstep(.55, 1., vFx.y);
+      float back = smoothstep(.25, .92, -dot(tV, tSunL));
+      float barb = (.22 + .78 * lF.r) * (.18 + .82 * abs(vFx.x));
+      // Transmitted sun breaks up along individual barbs. A cool sky
+      // reflection picks out the tips when the camera faces the king.
+      vec3 edge = vec3(.065, .085, .12) + tSunC * (.025 + .36 * back);
+      tOut += black * (edge * tips * barb + vec3(.55, .75, 1.25) *
+        toonSky(tRw, .45) * (.012 + .13 * tFres * tFres * tFres * lQ) * (.4 + .6 * tShadow));
+      tOut *= mix(.16, 1., vFx.z);
+    }` });
   feather.onBeforeCompile = (f => function (s, r) { f.call(this, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `
     { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vFx.xy), s1 = dFdy(vFx.xy); float dt_ = sign(s0.s * s1.t - s0.t * s1.s); vec3 T_ = normalize(q0 * s1.t - q1 * s0.t) * dt_, B_ = normalize(-q0 * s1.s + q1 * s0.s) * dt_; vec2 h_ = lF.gb * 2. - 1.; normal = normalize(normal + (T_ * (h_.x * .9 + vFx.x * .30) + B_ * (h_.y * .9 + (vFx.y - .55) * .55)) * lQ); }`); })(feather.onBeforeCompile);
   for (const m of [metal, cloth, shell, feather]) { const k = m.customProgramCacheKey; m.customProgramCacheKey = () => 'litter3|' + m.userData.lk + k(); } metal.userData.lk = 'm'; cloth.userData.lk = 'c'; shell.userData.lk = 's'; feather.userData.lk = 'f';

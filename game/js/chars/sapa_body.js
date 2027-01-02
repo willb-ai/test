@@ -32,7 +32,7 @@ function geoOf(name) {
 
 // ------------------------------------------------------------------ material: his own maps, the game's light. Red of the orm map names the stuff: 1 skin, .8 emerald, .55 cumbi cloth and feather, .35 the bat-hair mantle, .15 hair, 0 leather and metal
 const VP = 'uniform float uDrop; attribute vec3 aRest; attribute vec4 aMat; varying vec3 vRest; varying vec4 vMat; varying vec2 vRM;\n', VC = 'vRest = aRest; vMat = aMat; vRM = uv;\n';
-const FP = `varying vec3 vRest; varying vec4 vMat; varying vec2 vRM; uniform vec3 uFlash; uniform float uStain; float sId, sCloak, sEm, sWine = 0., sFr = 0.;
+const FP = `varying vec3 vRest; varying vec4 vMat; varying vec2 vRM; uniform vec3 uFlash; uniform float uStain; float sKeep = 0., sId, sCloak, sEm, sWine = 0., sFr = 0.;
 float h3(vec3 q){ return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 uniform vec4 uHideA;
 float sN(vec3 p){ vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec2 k = vec2(0., 1.);
@@ -48,15 +48,33 @@ const HID = `{ float tg = vMat.b * 8.; if (  ( uHideA.x > .5 ? abs( tg - 1. ) < 
 const LIGHT = `{ // nap of bat hair: a narrow silk glint across the strands, a soft dark bloom at grazing angles
   vec3 V = normalize( cameraPosition - tWP ), T = normalize( vec3( 0., 1., 0. ) - tN * tN.y + 1e-4 ); float tl = dot( T, uSunDir ), tv = dot( T, V ); float k = pow( max( 0., sqrt( max( 0., 1. - tl * tl ) ) * sqrt( max( 0., 1. - tv * tv ) ) - tl * tv ), 26. );
   tOut += sCloak * k * tLit * uSunColor * vec3( .024, .018, .014 ); tOut += sEm * uSunColor * tLit * vec3( .004, .05, .028 ) * pow( 1. - abs( dot( tN, V ) ), 2. ); { float q = dot( tOut, vec3( .3, .5, .2 ) ); if ( q > .8 ) tOut *= ( .8 + .45 * ( 1. - exp( ( .8 - q ) * 1.2 ) ) ) / q; } /* gold stays gold: no white-out */ tOut += uFlash;
-  if ( uStain > .001 ) { // Cajamarca at noon: the grade drains everything but one red and one gold. What is his is held at the hues it spares: gold, the fringe and the wine cloth whole, the skin half way, so that he is the one living thing in the picture
-    float l0 = dot( tOut, vec3( .2126, .7152, .0722 ) ), mt = smoothstep( .35, .75, metalnessFactor ) * ( 1. - sEm ), sk = tSkinW * ( 1. - mt ); tOut = mix( tOut, l0 * vec3( 1.38, .96, .095 ), mt * .86 * uStain ); tOut = mix( tOut, l0 * vec3( 1.56, .88, .19 ) * 1.10, sk * .96 * uStain ); tOut = mix( tOut, ( l0 * 1.5 + .004 ) * vec3( 3.5, .26, .44 ), max( sWine, sFr ) * ( 1. - mt ) * .9 * uStain ); } }`;
+  if ( uStain > .001 ) {
+    // Bounce from the pale paving into the recess of the litter. Preserve
+    // the scan's modelling rather than tinting every warm face in the plaza.
+    float mt = smoothstep(.35, .75, metalnessFactor) * (1. - sEm);
+    float skin = tSkinW * (1. - mt);
+    float red = max(sWine, sFr) * (1. - mt);
+    float l0 = dot(tOut, vec3(.2126, .7152, .0722));
+    tOut = mix(tOut, (l0 + .045 * tNV) * vec3(1.52, .94, .095), mt * .88 * uStain);
+    vec3 bounce = sqrt(max(tAlb, vec3(0.))) * (.09 + .15 * tNV);
+    tOut = mix(tOut, tOut * vec3(1.16, .99, .82) + bounce, skin * uStain);
+    tOut = mix(tOut, (l0 * 1.3 + .009) * vec3(3.5, .18, .31), red * .91 * uStain);
+    sKeep = max(mt, max(red, skin));
+  }
+}`;
 const STAIN = { value: 0 };
 function material(map, kind) {
   const u = { uStain: STAIN, uDrop: { value: 0 }, uFlash: { value: new THREE.Color(0, 0, 0) }, uHideA: { value: new THREE.Vector4(...(HIDE[kind] || HIDE.court)) } }; let m;
   if (map) m = new THREE.MeshStandardMaterial({ map: get(`sapa:sapa_${map}_col.webp`), normalMap: get(`sapa:sapa_${map}_nrm.webp`), normalScale: new THREE.Vector2(1, -1), roughnessMap: get(`sapa:sapa_${map}_orm.webp`), metalnessMap: get(`sapa:sapa_${map}_orm.webp`), roughness: 1, metalness: 1, side: map === 'body' ? THREE.DoubleSide : THREE.FrontSide });
   else m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   m.userData.u = u;
-  m.onBeforeCompile = s => {
+  m.onBeforeCompile = (s, renderer) => {
+    // In the HDR target the sign is free. Keep the ambient fraction in
+    // the magnitude so occlusion and white balance still work normally.
+    if (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')) {
+      s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>',
+        '#include <dithering_fragment>\nif (sKeep > .45) gl_FragColor.a = -gl_FragColor.a;');
+    }
     s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n{ float fl = .004 + .012 * clamp( aRest.y * 20., 0., 1. ); float fy = transformed.y + uDrop; transformed.y = fy < fl ? fl + ( fy - fl ) * .04 - uDrop : transformed.y; }');
     if (map === 'body') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .84, sWine); metalnessFactor *= 1. - sWine;');
     if (!map) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');

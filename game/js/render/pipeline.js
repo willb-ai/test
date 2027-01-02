@@ -60,6 +60,10 @@ vec3 toS(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec
 float hueOf(vec3 c){ float M = max(c.r, max(c.g, c.b)), m = min(c.r, min(c.g, c.b)), d = M - m + 1e-5; float h = M == c.r ? (c.g - c.b) / d : M == c.g ? 2. + (c.b - c.r) / d : 4. + (c.r - c.g) / d; return fract(h / 6. + 1.); }
 void main(){
   vec4 src = texture2D(tA, vUv); vec3 c = min(src.rgb, vec3(60.)); float d = rawZ(vUv), dye = 0.;
+  // Signed ambient fraction from the Sapa Inca material. Preserve his
+  // colours even where the bloom from the sky has lowered saturation.
+  float keepMaterial = smoothstep(.0, .09, -src.a);
+  src.a = abs(src.a);
 #ifdef HQ
   if (uAoOn > 0. && d < 1.) { vec2 a = texture2D(tAO, vUv).rg; float amb = clamp(src.a, 0., 1.), ao = mix(.22 + .78 * a.r, 1., .0), k = mix(.30, 1., amb); vec3 tint = pow(vec3(ao), vec3(1.15, 1.08, 1.) - .25 * clamp(c / (max(c.r, max(c.g, c.b)) + 1e-4), 0., 1.)); c *= mix(vec3(1.), tint, k); c *= 1. - (1. - a.g) * (1. - amb) * .80; }
 #endif
@@ -80,7 +84,7 @@ void main(){
   c = max(vec3(0.), mix(vec3(l), c, (uGrade.y + .10 * dye) * (1. - uDesat))); float s = smoothstep(.0, .55, l);
   if (uDrown > 0.) { vec3 t = mix(mix(uDs, uDm, smoothstep(.01, .16, l)), uDh, smoothstep(.25, 1.3, l)); c = mix(c, t * l, uDrown * (1. - .8 * dye) * (1. - .85 * kp) * (1. - .5 * smoothstep(1.5, 5., l))); }
   c *= mix(uShTint, uHiTint, s);
-  if (uDuo > 0.) { vec3 bw = vec3(1.03, 1., .95) * l * 1.06; vec3 kc = max(vec3(0.), mix(vec3(l), c, 1.28)) * 1.12; c = mix(c, mix(bw, kc, kp), uDuo); }
+  if (uDuo > 0.) { vec3 bw = vec3(1.03, 1., .95) * l * 1.06; vec3 kc = max(vec3(0.), mix(vec3(l), c, 1.28)) * 1.12; c = mix(c, mix(bw, kc, max(kp, keepMaterial)), uDuo); }
   c = tone(c); c = toS(c); c = c * (1. - uLift) + uLift * uShTint * .5; c = pow(max(c, 0.), vec3(uGrade.z));
   gl_FragColor = vec4(c, lum(c));
 }`;
@@ -116,7 +120,7 @@ export const GRADES = {
   sierra: g(0.23, 1.20, 1, 1.18, 0.7, 0.30, 0, '#f0ecff', '#fff6e8', { fill: 1.2, ds: '#2c3c84', dm: '#c47850', dh: '#ffc898', drown: 0.2, keep: ['cyan', 'red', 'blue'], adapt: 0.45, hal: 0.6 }),
   banos: g(0.36, 1.22, 1, 1.0, 0.75, 0.26, 0, '#fff2ea', '#fffaf2', { ds: '#34505c', dm: '#dca070', dh: '#fff0d6', drown: 0.08, keep: ['red', 'cyan', 'gold'], adapt: 0.4, hal: 0.7, streak: 0.3 }),
   cajamarca_night: g(0.22, 1.16, 1, 2.05, 0.95, 0.48, 0, '#e6e6ff', '#fff4e6', { fill: 1.8, ds: '#0c0a44', dm: '#3a3cae', dh: '#ccd0ff', drown: 0.4, keep: ['orange', 'gold'], adapt: 0.12, hal: 1 }),
-  cajamarca_noon: g(0.54, 1.10, 1, 1.05, 1.0, 0.34, 0, '#ffffff', '#fffcf4', { duo: 0.95, keep: [[0.985, 0.045, 0.66], [0.112, 0.05, 0.86]], hal: 1, streak: 0.5, grain: 0.026 }),
+  cajamarca_noon: g(0.54, 1.10, 1, 1.05, 1.0, 0.34, 0, '#ffffff', '#fffcf4', { duo: 0.95, keep: [[0.985, 0.045, 0.66], [0.112, 0.05, 0.86], [0.635, 0.045, 0.64, 0.38]], hal: 1, streak: 0.5, grain: 0.026 }),
   cajamarca_dusk: g(0.32, 1.14, 1, 1.02, 1.0, 0.50, 0, '#ffeaec', '#fff0e0', { fill: 2.2, ds: '#2a0630', dm: '#c4300e', dh: '#ff9838', drown: 0.30, keep: ['red', 'gold'], adapt: 0.5, hal: 1, streak: 0.6 }),
   rescate: g(0.32, 1.20, 1, 1.55, 1.1, 0.56, 0, '#eefaf0', '#fff2d4', { fill: 2.6, ds: '#04241c', dm: '#b87414', dh: '#ffd058', drown: 0.2, keep: ['green', 'red'], adapt: 0.06, hal: 1, streak: 0.8 }),
   vilcaconga: g(0.26, 1.04, 1, 1.45, 0.95, 0.46, 0, '#e4f4f8', '#f8fffc', { fill: 1.3, ds: '#062028', dm: '#3c8494', dh: '#dcf0ec', drown: 0.42, keep: ['orange', 'red'], adapt: 0.15, hal: 0.9 }),
@@ -194,7 +198,7 @@ export function createPipeline() {
       // ---- composite + final
       { // tone curve constants from contrast: mid grey stays put, the shoulder reaches white at hdrMax
         const a = 1.12 + gr.con * 1.25, d = 0.97, mi = 0.18, mo = 0.175, hm = 9, am = Math.pow(mi, a), ah = Math.pow(hm, a), dm = Math.pow(mi, a * d), dh = Math.pow(hm, a * d), dn = (dh - dm) * mo; cu.uAdapt.value = gr.adapt; const nz = c => c.multiplyScalar(1 / Math.max(0.02, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)); nz(cu.uWbS.value.copy(U.sunColor.value)); if (sky?.hemi) nz(cu.uWbA.value.copy(sky.hemi.color).lerp(sky.hemi.groundColor, 0.35)); cu.uTone.value.set(a, d, (-am + ah * mo) / dn, (dh * am - ah * dm * mo) / dn); }
-      { const K = ease.duo > 0.001 && P.duoKeep || gr.keep || []; cu.uKeep.value.forEach((v, i) => { const x = K[i]; if (x == null) return v.set(0, 0.05, 0, 0.6); const a = Array.isArray(x) ? x : typeof x === 'number' ? [((x / 360) % 1 + 1) % 1, 0.05, 0.6] : HUES[x] || HUES.red; v.set(a[0], a[1], 1, a[2] ?? 0.6); }); }
+      { const K = ease.duo > 0.001 && P.duoKeep || gr.keep || []; cu.uKeep.value.forEach((v, i) => { const x = K[i]; if (x == null) return v.set(0, 0.05, 0, 0.6); const a = Array.isArray(x) ? x : typeof x === 'number' ? [((x / 360) % 1 + 1) % 1, 0.05, 0.6] : HUES[x] || HUES.red; v.set(a[0], a[1], a[3] ?? 1, a[2] ?? 0.6); }); }
       cu.tA.value = main.texture; px(cu.uPx, main); cu.uShTint.value.copy(gr.sh); cu.uHiTint.value.copy(gr.hi); cu.uDs.value.copy(gr.ds); cu.uDm.value.copy(gr.dm); cu.uDh.value.copy(gr.dh); cu.uDrown.value = gr.drown; U.person.value = (gTo?.fill || 1) + 1.5 * Math.max(0, gr.drown - .1) + gr.duo; cu.uGrade.value.set(gr.con, gr.sat, gr.gam, 0); cu.uExp.value = gr.exp * (sky?.state?.exposure ?? 1); cu.uLift.value = gr.lift; cu.uDuo.value = Math.max(ease.duo, gr.duo); cu.uDesat.value = ease.des; pass(HQ ? comp.hq : comp.lq, ldr);
       fu.tA.value = ldr.texture; px(fu.uPx, ldr); fu.uVig.value = clamp(gr.vig + ease.vig); fu.uGrain.value = gr.grain * (G.noGrain ? 0 : 1); fu.uLines.value = ease.lin; fu.uT.value = clock; fu.uAsp.value = cam.aspect; const fk = fl.t < fl.d ? 1 - fl.t / fl.d : 0; tmpS.copy(fl.c).convertLinearToSRGB(); fu.uFlashC.value.set(tmpS.r, tmpS.g, tmpS.b, fk * fk); pass(fin, null);
     },
