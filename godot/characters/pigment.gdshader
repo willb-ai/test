@@ -41,11 +41,16 @@ void fragment(){
 
 	// Muted red scatter over the cheeks. Preserve fine pores and whiskers
 	// without amplifying the reflected studio highlights in the source.
-	vec3 skin=mix(paint,soft,.28+.66*softness)*flesh;
+	vec3 skin=mix(paint,soft,.48+.45*softness)*flesh;
 	skin=mix(skin,vec3(light)*flesh,.116);
 	skin.g=max(skin.g,.465*skin.r);
 	skin.b=max(skin.b,.322*skin.r);
-	vec3 fibres=paint*locks*mix(1.,.58+COLOR.r*.59,strand);
+	// Preserve detail under hard sun. Keep a little bounced sky in the
+	// deepest leather folds. White whiskers should still have dark roots.
+	skin*=vec3(.94,.91,.86)*(1.-.13*smoothstep(.54,.85,light));
+	cloth+=vec3(.047,.041,.045)*(1.-smoothstep(.0,.24,light));
+	vec3 fibres=mix(paint,soft,.22)*locks*mix(1.,.68+COLOR.r*.42,strand);
+	fibres*=1.-.29*smoothstep(.22,.67,light);
 	vec3 pigment=mix(mix(cloth,skin,warmth),fibres,hair);
 	vec3 ink=vec3(.022,.016,.031)+vec3(.059,.017,.007)*warmth;
 	float rim=1.-abs(dot(VIEW,NORMAL));
@@ -54,8 +59,11 @@ void fragment(){
 	ROUGHNESS=mix(.41+.52*pack.g,.62,warmth);
 	// Ribbon roots sample a single point on the scalp. Suppress tangent
 	// detail there: the UV chart has no area and hence no reliable basis.
+	// Back faces of the fine hair ribbons inherit the outward lighting
+	// of the scalp. Flipping their normals leaves black specks on grey hair.
+	if (strand>.5 && !FRONT_FACING) NORMAL=-NORMAL;
 	NORMAL_MAP=mix(n,vec3(.5,.5,1.),strand);
-	NORMAL_MAP_DEPTH=(.31+.13*hair-(.12+.17*softness)*warmth)*(1.-strand);
+	NORMAL_MAP_DEPTH=(.34+.035*hair-(.20+.10*softness)*warmth)*(1.-strand);
 	EMISSION=.045*strand*fibres;
 }
 void light(){
@@ -66,10 +74,10 @@ void light(){
 	float rim=pow(1.-max(0.,dot(NORMAL,VIEW)),3.);
 	vec3 colour=LIGHT_COLOR*ATTENUATION*.31831;
 	vec3 wrap=vec3(.079,.041,.031)*warmth*(1.-direct)*smoothstep(-.78,.22,sun);
-	DIFFUSE_LIGHT+=colour*(.81*direct+wrap);
+	DIFFUSE_LIGHT+=colour*((.79-.16*warmth-.124*hair)*direct+wrap);
 	float halfdot=max(0.,dot(NORMAL,normalize(VIEW+LIGHT)));
-	float broad_spec=pow(halfdot,17.)*.066;
-	float bright=pow(halfdot,53.)*(.08+.51*METALLIC+.067*hair);
+	float broad_spec=pow(halfdot,17.)*.033;
+	float bright=pow(halfdot,69.)*(.043+.44*METALLIC+.05*hair);
 	float halo=rim*smoothstep(-.34,.36,sun)*(.025+.42*forward)*(.53+.47*hair);
 	SPECULAR_LIGHT+=colour*(vec3(1.,.65,.34)*halo+(broad_spec+bright)*direct);
 }

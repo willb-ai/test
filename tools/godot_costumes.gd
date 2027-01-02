@@ -24,10 +24,28 @@ func run():
 				check(mesh.material_override is ShaderMaterial and mesh.material_override.shader == Performer.REGALIA,
 					role + " has an unpainted " + item)
 		if role=="pizarro" and not failed:
+			check_stances(actor)
 			await sword(actor)
 		actor.free()
 	if not failed: print("COSTUMES OK")
 	quit(1 if failed else 0)
+
+# Sample the imported rig rather than the JS authoring targets. A missing
+# gesture otherwise quietly falls back to the base stance for every loop.
+func check_stances(actor):
+	for clip in ["watch","idle"]:
+		actor.play(clip,0.)
+		actor.player.advance(.001)
+		for i in 12:
+			actor.player.seek(i*actor.player.current_animation_length/12.,true)
+			actor.rig.force_update_all_bone_transforms()
+			var l: Vector3 = actor._joint("handL")
+			var r: Vector3 = actor._joint("handR")
+			check(r.y<.95 and r.x<-.18,clip+" right arm should hang clear")
+			if clip=="watch":
+				check(l.x>.23 and l.y<.95,"watchman's arm should hang clear")
+			else:
+				check(l.x<.19 and l.y>.98 and l.z>.19,"idle hand left the belt")
 
 func sword(actor):
 	# Use the chape's actual lowest vertex, so a longer scabbard or a
@@ -36,17 +54,30 @@ func sword(actor):
 	var tip := vertices[0]
 	for v in vertices:
 		if v.y < tip.y: tip = v
-	for clip in ["idle","watch","walk","run","sprint","shoulder_help","kneel","sit","row","furrow_l","furrow_r"]:
+	for clip in ["idle","watch","rest","walk","run","sprint","shoulder_help","kneel","sit","row","furrow_l","furrow_r"]:
 		actor.play(clip,0.)
 		actor.player.advance(.001)
 		actor.player.pause()
 		check(actor._pommel.visible != clip.begins_with("furrow_"),"wrong hilt state in "+clip)
 		var clearance := INF
+		var spacing := INF
 		for i in 96:
 			actor.player.seek(i * actor.player.current_animation_length/96.,true)
 			actor.rig.force_update_all_bone_transforms()
 			await process_frame
+			if clip in ["watch","rest","walk","run","sprint"]:
+				# The test pauses AnimationPlayer, so apply its final
+				# local correction explicitly after seeking each sample.
+				actor.movement.rig = actor.rig
+				actor.movement.clear_scabbard()
+				actor.rig.force_update_all_bone_transforms()
+				var axis := Vector3(.211,-.799,-.355)
+				for bone in ["handL","md2L","ix2L","pk2L"]:
+					var p: Vector3 = actor._frog.to_local(actor.rig.to_global(actor._joint(bone)))
+					var near := Geometry3D.get_closest_point_to_segment(p,-axis*.19,axis*.93)
+					spacing = minf(spacing,near.distance_to(p))
 			clearance = minf(clearance,actor._sheath.to_global(tip).y)
+		check(spacing>.045,"%s hand crossed scabbard (%.3fm)"%[clip,spacing])
 		check(clearance>.065,"%s tip too low (%.3fm)"%[clip,clearance])
 		print("%s minimum clearance %.3fm"%[clip,clearance])
 	actor.motion(.0)

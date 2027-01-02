@@ -10,7 +10,7 @@ const PIGMENT = preload("res://characters/pigment.gdshader")
 const REGALIA = preload("res://characters/regalia.gdshader")
 const COSTUME := {
 	"pizarro":["marshal","captain_hat","sheath","pommel"],
-	"molina":[],"ruiz":["pilot"],"candia":["gunner"],"tafur":["captain"],
+	"molina":["crimson"],"soto":["field"],"ruiz":["pilot"],"candia":["gunner"],"tafur":["captain"],
 	"jaren":["binding"],"sailor":["seaman"],"valverde":["cross"],"friar":["cross"],
 	"interpreter":[],"envoy":[],"manco":[]
 }

@@ -101,6 +101,27 @@ func solve(a: String,b: String,end: String,target: Vector3,pole: Vector3,orienta
 	aim(b,Quaternion(last.normalized(),fore.normalized())*lower.basis.get_rotation_quaternion())
 	aim(end,orientation)
 
+# The captain's scabbard runs from the hip down and behind him. The left
+# hand sweeps across this diagonal in an unarmed walk cycle. Lift from the
+# shoulder toward the outside of the sword as the sleeve approaches it.
+func clear_scabbard():
+	var hip := pose("hips")
+	var local := hip.affine_inverse()
+	var shoulder := pose("upperArmL")
+	var pivot := local * shoulder.origin
+	var angle := 0.
+	for bone in ["foreArmL","handL","md2L","pk2L","ix2L"]:
+		var p: Vector3 = local * pose(bone).origin
+		var along := clampf((.03-p.y)/.799,-.19,.93)
+		var dz := absf(p.z-(.084-.355*along))
+		var clearance := .085 if bone=="foreArmL" else (.079 if bone=="handL" else .061)
+		var go := 1.-smoothstep(.05,.16,dz)
+		var lift := (.214+.211*along+clearance-p.x)/maxf(.23,pivot.y-p.y)
+		angle=maxf(angle,lift*go)
+	if angle>.0001:
+		var turn := Quaternion(hip.basis.z.normalized(),minf(.31,angle))
+		aim("upperArmL",turn*shoulder.basis.get_rotation_quaternion())
+
 func hand():
 	var w := maxf(grip,reach_weight)
 	if w<.001:return
@@ -256,6 +277,8 @@ func apply(actor,dt: float):
 			response(actor,dt)
 	grip=move_toward(grip,1. if actor.carrying else 0.,dt*6.6)
 	if grip>0. or reach_weight>0.:hand()
+	if actor._sheath and actor._sheath.visible and actor.current in ["watch","rest","walk","run","sprint"]:
+		clear_scabbard()
 
 # Source animation clips for stationary actions end on a different pose.
 # Ease back over the last few samples instead of jumping to key zero. Do

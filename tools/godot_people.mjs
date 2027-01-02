@@ -46,6 +46,29 @@ gesture('row', {L:[.14,1,.35],R:[.14,1,.35],Lf:[-.1,.3,1],Rf:[-.1,.3,1]},(p,t) =
   for (const i of [I.L,I.R]) { p[i+2]=.336+.124*c;p[i+1]=1.07+.095*Math.sin(phase); }
 });
 
+// Give each standing loop its own silhouette. Leave hips and boots on the
+// planted idle path. The watchman scans the horizon, the captain rests a
+// hand on his belt, the others have a relaxed sway.
+gesture('atBelt',{
+  L:[.13,1.045,.228],Lf:[-.79,-.47,.018],Ld:[-.34,.72,-.19],Le:[.82,-.29,-.56],
+  R:[.238,.892,.082],Rf:[-.13,-.96,.11],Rd:[-.12,.01,.88],Re:[.3,-.08,-1],
+},(p,t)=>{
+  p[I.L+1]+=.004*Math.sin(t*2.094);
+  p[I.R+2]+=.011*Math.sin(t*1.047);
+  p[I.R]+=.006*Math.cos(t*2.094);
+});
+gesture('lookout',{
+  R:[.271,.903,.116],Rf:[-.13,-.88,.23],Rd:[-.14,.12,.79],Re:[.3,-.25,-1],
+  L:[.284,.888,.014],Lf:[-.07,-.92,.1],Ld:[-.31,.05,.86],Le:[.37,-.18,-.93],
+  n:[-.054,.02,.0],
+},(p,t)=>{
+  const breath=Math.cos(t*Math.PI/1.5);
+  p[I.n+1]=-.17*Math.cos(t*Math.PI/3);
+  p[I.n]+=.03*breath;
+  p[I.R+2]+=.011*breath;
+  p[I.L]+=.006*breath;
+});
+
 // Both approaches to the beach line. The low hand leads slightly ahead
 // of the knee; at run time the tip stays in the same furrow in the sand.
 for(const [hand,dir] of [['R',-1],['L',1]]){
@@ -163,7 +186,7 @@ function pack(body) {
 }
 
 const anims=[
-  ['idle',null,5.5],['watch',null,6],['rest',null,6.3],['walk',null,0,1.55],['run',null,0,4.75],['sprint',null,0,7.1],
+  ['idle','atBelt',6],['watch','lookout',6],['rest',null,6.3],['walk',null,0,1.55],['run',null,0,4.75],['sprint',null,0,7.1],
   ['point','point',1.85,0,.8],['read','read',6,0,.8],['talk','talk_calm',4,0,.6],
   ['kneel','kneel_pray',4,0,4.4],['kneel_down','kneel_pray',4.3],['wounded','wounded',3,0,.6],
   ['shoulder_help','shoulder_help',0,1.36],['shoulder_lean','shoulder_lean',0,1.36],
