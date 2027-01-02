@@ -36,6 +36,14 @@ export const city = {
     npc(L, 'felipillo', 'felipillo', -60.6, -103, .4, { y: .04 }); npc(L, 'almagro', 'almagro', -64.6, -108.5, .2, { y: .04 }); npc(L, 'martinillo', 'martinillo', -58.8, -92, 3.3, { y: .04 });
     crowd({ kind: 'spaniard', count: 10, positions: grid(-64.4, -113, 2, 5, 2.4, -1.8, 0, .04, .2), anim: 'idle' }); for (const [x, z] of [[-60.6, -109.6], [-60.8, -113.4]]) try { L.addDyn(props.llama_pack(), x, .04, z, .1); } catch { }
     npc(L, 'sold1', 'rodelero', 33, -29, 2.2, { y: .04 }); npc(L, 'sold2', 'ballestero', -2.5, -46, .6, { y: .04 }); npc(L, 'sold3', 'arcabucero', 16.6, 48.5, 3.4, { y: .04 }); sit(npc(L, 'candia', 'candia', 44.6, -37.2, 1.2, { y: .04 })); npc(L, 'juan', 'juan', 49.4, -41, -.6, { y: .04 });
+    // At the foot of the Acllawasi, just before the road narrows to one horse either side.
+    const sancho = npc(L, 'sancho', 'xerez', 24.6, 50.4, -.3, { y: .04, name: 'Pedro Sancho' });
+    sancho.anim.lookAt?.({ x: 26, y: 10, z: 56 });
+    L.state.sc.find(sancho, 'Pedro Sancho', async () => {
+      sancho.face(G.player); sancho.anim.lookAt?.(G.player);
+      await scene(L, () => L.cam.twoShot(G.player, sancho, { dist: 3.4, side: 1, dur: 12 }), S.sancho_walls);
+      L.unlock('two_romes');
+    }, { r: 2.8 });
     npc(L, 'local1', 'commoner_m', -99.6, 13.6, 1, { y: -.34 }); npc(L, 'local2', 'commoner_f', -98.2, 14.4, -2, { y: -.34 }); npc(L, 'page', 'page', -13, 11.5, -2.5, { y: .04 });
   },
   async run(L) {
