@@ -29,7 +29,7 @@ void fragment(){
 	vec3 wash=dyed*clamp(plane/max(tone,.001),.62,1.26);
 	// Consistent warm umber base to the face, deep cool base to armour.
 	vec3 dark=mix(vec3(.037,.014,.033),vec3(.106,.035,.025),skin);
-	vec3 colour=mix(wash*.91,dyed,.17+skin*.41)*vec3(1.04,.94,.91);
+	vec3 colour=mix(wash*.91,dyed,.17+skin*.41)*vec3(1.04,.94,.91)*(1.-skin*.22);
 	float edge=smoothstep(.065,.32,abs(dot(VIEW,NORMAL)));
 	float accent=clamp(2.6*(n.g-.5),-.27,.32);
 	ALBEDO=mix(dark,colour*(1.+accent*.51),.23+.77*edge);

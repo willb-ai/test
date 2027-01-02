@@ -14,10 +14,10 @@ void light() {
 	value+=vec3(.20,.19,.155)*crest;
 	vec3 sun=LIGHT_COLOR*ATTENUATION*.31831;
 	float back=clamp(dot(-VIEW,LIGHT),0.,1.);
-	float lip=(1.-smoothstep(.075,.24,face))*smoothstep(-.45,.02,key);
-	float halo=lip*(.19+back*.99);
+	float lip=(1.-smoothstep(.046,.164,face))*smoothstep(-.45,.02,key);
+	float halo=lip*(.082+back*.48);
 	float glint=dot(NORMAL,normalize(VIEW+LIGHT));
 	float steel=smoothstep(.926,.954,glint)*.28+smoothstep(.983,.992,glint)*.76;
-	DIFFUSE_LIGHT+=sun*value;
-	SPECULAR_LIGHT+=sun*(vec3(1.,.71,.34)*halo+mix(vec3(.08,.05,.03),vec3(1.,.88,.63),METALLIC)*steel*(1.-.7*ROUGHNESS));
+	DIFFUSE_LIGHT+=sun*value*.76;
+	SPECULAR_LIGHT+=sun*(vec3(1.,.71,.34)*halo+mix(vec3(.08,.05,.03),vec3(1.,.88,.63),METALLIC)*steel*.72*(1.-.7*ROUGHNESS));
 }

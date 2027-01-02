@@ -30,6 +30,15 @@ void vertex() {
     float drop = min(.36*weight,max(0.,p.y-.19));
     p.y -= drop;
     p.z += .76*drop;
+    // Running clips lift the mantle at the hips. Use the distance from
+    // the shoulder seam to let the lower pleats fall under their own weight.
+    float length_along = clamp(UV.y,0.,1.);
+    float tension = smoothstep(.10,.69,length_along)*free_fall*air;
+    float rest_y=pelvis.y+.55-length_along*(1.21-.14*air);
+    float fold=sin(34.*UV.x+length_along*2.8+clock*.87);
+    float stream=pelvis.z-.21-length_along*(.38+.13*air)+.024*fold;
+    p.y=mix(p.y,rest_y,tension*.83);
+    p.z=mix(p.z,stream,tension*.69);
     float fall = (1. - smoothstep(.27,1.32,p.y)) * free_fall;
     float tail = fall * fall;
     float swell = sin(clock*1.74 + p.y*4.1);

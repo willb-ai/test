@@ -6,15 +6,11 @@ var captive
 var soto
 var clerk
 var cup
-var archive:=Node3D.new()
 var band:=Node3D.new()
 var treasure: Array=[]
 var glint:=OmniLight3D.new()
-var dir:=1.
 var pace:=0.
 var walk_time:=0.
-var target_x:=0.
-var survey:=0.
 var warned:=false
 var handover:=false
 var stolen:=false
@@ -24,8 +20,6 @@ var focus:=0.
 var watched:=false
 var days:=0
 var looking:=false
-var stars
-var ribbons: Array=[]
 var kero
 
 func begin():

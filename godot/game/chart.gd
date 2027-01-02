@@ -55,15 +55,59 @@ static func draw_map(h,g):
 	h.draw_string(h.BOOK,corner+Vector2(22,80),g.places[g.index],HORIZONTAL_ALIGNMENT_LEFT,-1,23,ink)
 	var path: Array = g.trail.duplicate()
 	path.append(Vector2(g.player.position.x,g.player.position.z))
+	var marks=[]
+	var road=[]
+	var note=""
+	if g.index==0:
+		var stage=g.chapter.stage
+		marks=[[Vector2(-10,16),"Camp"],[Vector2(-31,18),"Molina"]]
+		if stage==0:
+			if not g.chapter.rescued:marks.append([Vector2(-14,0),"Flag"])
+			note="Molina is by the last fire."
+		else:
+			marks.append([Vector2(62,90),"Cross"])
+			for pt in g.chapter.path:road.append(Vector2(pt.x,pt.z))
+			note="Follow Ruiz to the cross."
+			if stage in [2,3]:note="Sweep the bay with A and D."
+			if stage>=4:
+				marks.append([Vector2(5,3),"Tafur"])
+				note="Return to the boat."
+			if stage>=8:note="Cut the sand and cross the line."
+			if stage>=12:note="Find Jarén, then the fire."
+	elif g.index==4:
+		marks=[[Vector2(-5,-12),"Candia"],[Vector2(0,32),"Gate"]]
+		if g.chapter.stage<2:note="Stand behind the friar."
+		elif g.chapter.stage==2:note="Candia is waiting for you."
+		else:note="Reach the back of the litter."
+	elif g.index==5:
+		note="Walk left or right with A and D."
 	var box=Rect2(path[0],Vector2.ONE)
+	for mark in marks:box=box.expand(mark[0])
 	for p in path: box=box.expand(p)
 	box=box.grow(8)
-	var k=minf((panel.x-60)/box.size.x,(panel.y-155)/box.size.y)
-	var origin=corner+panel*.5+Vector2(0,34)-box.get_center()*k
+	var k=minf((panel.x-134)/box.size.x,(panel.y-209)/box.size.y)
+	var origin=corner+panel*.5+Vector2(0,12)-box.get_center()*k
+	if g.index==0:
+		var shore_y=origin.y
+		h.draw_line(Vector2(corner.x+21,shore_y),Vector2(corner.x+panel.x-21,shore_y),ocean,1.6,true)
+		for i in 3:h.draw_line(Vector2(corner.x+23+i*5,shore_y-i*4),Vector2(corner.x+panel.x-36-i*18,shore_y-i*4),Color(ocean,.4),1.,true)
+		for i in range(1,road.size()):
+			h.draw_dashed_line(origin+road[i-1]*k,origin+road[i]*k,Color(ink,.63),1.7,5.)
+	if not note.is_empty():h.draw_string(h.BOOK,corner+Vector2(22,panel.y-48),note,HORIZONTAL_ALIGNMENT_LEFT,-1,21,red)
 	prev=origin+path[0]*k
 	for p in path:
 		h.draw_line(prev,origin+p*k,red,2.5,true)
 		prev=origin+p*k
+	for mark in marks:
+		var at=origin+mark[0]*k
+		var inset=Vector2(6,16)
+		if mark[1] in ["Molina","Flag"]:inset.x=-57
+		if mark[1] in ["Tafur","Flag","Candia"]:inset.y=-12
+		if mark[1]=="Cross" or at.x+64>corner.x+panel.x:inset.x=-51
+		at.x=clampf(at.x,corner.x+22,corner.x+panel.x-22)
+		inset.x=maxf(inset.x,corner.x+14-at.x)
+		h.draw_circle(at,4,ink)
+		h.draw_string(h.TYPE,at+inset,mark[1],HORIZONTAL_ALIGNMENT_LEFT,-1,18,ink)
 	h.draw_circle(prev,5,red)
 	h.draw_line(prev,prev+Vector2(sin(g.yaw),cos(g.yaw))*14,red,3,true)
 	h.draw_string(h.BOOK,corner+Vector2(22,panel.y-22),"Your tracks    ·    N ↑",HORIZONTAL_ALIGNMENT_LEFT,-1,20,ink)

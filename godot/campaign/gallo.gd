@@ -20,6 +20,7 @@ var furrow := MultiMesh.new()
 var boarded := {}
 var settling := {}
 var pennon
+var strand
 var rescued:=false
 var hoisted:=false
 var lens:=0.
@@ -75,6 +76,9 @@ func begin():
 	for i in 12:
 		var a=TAU*i/12.
 		ring.append(at(-10+cos(a)*3.05,16+sin(a)*2.63))
+	strand=preload("res://world/strand.gd").new()
+	add_child(strand)
+	strand.setup(self)
 
 func follow_trail(dt):
 	var q:Vector3=path[trail_index]
@@ -111,6 +115,7 @@ func step(dt: float,use: bool):
 		g.player.velocity.z = maxf(0.,g.player.velocity.z)
 	if p.z>121 or absf(p.x)>100: g.spawn_at(at(11,14),.3)
 	drift(dt)
+	if stage in [1,5] and strand.tick(dt,use):return
 	match stage:
 		0:
 			if timer>1.25 and not first:
