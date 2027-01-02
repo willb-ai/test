@@ -20,6 +20,7 @@ varying vec3 point;
 varying vec3 swell_normal;
 varying vec4 breaking; // breaker, wash, shore distance, backwash
 varying vec2 run;
+varying vec2 channels;
 
 float shore(float x) {
 	return -65.0*smoothstep(75.0,115.0,abs(x))+90.*smoothstep(142.,164.,abs(x));
@@ -57,6 +58,7 @@ void vertex(){
 	vec4 f;
 	float y = surface(p,f);
 	breaking = f;
+	channels = UV;
 	float gx = surface(p+vec2(.19,0.0),f)-y;
 	float gz = surface(p+vec2(0.0,.19),f)-y;
 	swell_normal = normalize(vec3(-gx,.19,-gz));
@@ -146,6 +148,17 @@ void fragment(){
 	foam = max(foam,.47*(1.-smoothstep(.0,.41,abs(chafe-1.13))));
 	// White water breaks on the same reefs the helm has to avoid.
 	if (speed>.01) {
+		// A pair of current seams bracket the reefs. Broken glints and strands
+		// of airborne salt travel down each one at the measured running speed.
+		float x = abs(p.x-channels.x)<abs(p.x-channels.y) ? p.x-channels.x : p.x-channels.y;
+		float gate = smoothstep(52.,88.,-p.y)*(1.-smoothstep(236.,267.,-p.y));
+		float drift_speed = p.y+t*9.;
+		vec4 salt = texture(ripples,vec2(x*.109,drift_speed*.017));
+		float off = abs(x+2.91*(salt.a-.5)+1.22*churn);
+		float lift = (1.-smoothstep(1.6,7.5,off))*gate;
+		float streak = smoothstep(.42,.61,salt.a*.72+glint.a*.28);
+		col = mix(col,vec3(.57,.83,.85),lift*(.19+.31*streak));
+		foam = max(foam,lift*.46*streak*(1.-smoothstep(.05,.62,salt.b)));
 		float reefs = max(surge(p,reef_a,churn),max(surge(p,reef_b,churn),surge(p,reef_c,churn)));
 		foam = max(foam,reefs*.95);
 		float wake_length = 2.0+speed*3.5;

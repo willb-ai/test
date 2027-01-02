@@ -48,6 +48,12 @@ var _canvas: ShaderMaterial
 var _warning := 0
 var vessel: Node3D
 var branch := 0
+var rescue_look := 0.
+var current := .0
+var best_run := .0
+var _run := .0
+var _fov := 55.
+var _lens := .0
 var passenger_seats: Array[Node3D] = []
 
 func _ready() -> void:
@@ -66,6 +72,14 @@ func _ready() -> void:
 
 # A fixed grid prevents the waterline from jumping between sets of vertices
 # when the camera pans. Triangles tighten to 37 cm along each active beach.
+# Two seams of fast water split round the black stack. Bake their centres
+# into the ocean grid. Steering and the streaks in the shader use this same
+# curve, so a visible run is always a real one.
+static func seams(d: float) -> Vector2:
+	var west := -14.-14.5*smoothstep(88.,151.,d)+17.*smoothstep(181.,233.,d)
+	var east := 15.+2.*sin(.061*d)-26.*smoothstep(156.,218.,d)
+	return Vector2(west,east)*(1.-smoothstep(232.,288.,d))
+
 func _grid() -> ArrayMesh:
 	var xs := PackedFloat32Array()
 	var zs := PackedFloat32Array()
@@ -78,15 +92,19 @@ func _grid() -> ArrayMesh:
 		var dist := minf(absf(z),absf(z-landing_z))
 		z -= .37+1.55*smoothstep(9.,69.,dist)+maxf(0.,-z-355.)*.12
 	var positions := PackedVector3Array()
+	var channels := PackedVector2Array()
 	var ix := PackedInt32Array()
 	var w := xs.size()
 	positions.resize(w*zs.size())
+	channels.resize(w*zs.size())
 	ix.resize((w-1)*(zs.size()-1)*6)
 	var q := 0
 	for j in zs.size():
+		var course := seams(-zs[j])
 		for i in w:
 			var k := i+j*w
 			positions[k] = Vector3(xs[i],0,zs[j])
+			channels[k] = course
 			if i and j:
 				ix[q] = k-w-1
 				ix[q+1] = k-1
@@ -98,6 +116,7 @@ func _grid() -> ArrayMesh:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = positions
+	arr[Mesh.ARRAY_TEX_UV] = channels
 	arr[Mesh.ARRAY_INDEX] = ix
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
@@ -262,6 +281,7 @@ func start_crossing(camera: Camera3D, captain: Node3D = null) -> void:
 		if is_instance_valid(ship):
 			ship.visible = false
 	_camera = camera
+	_fov = camera.fov
 	_captain = captain
 	vessel = spawn_boat("balsa",Vector3(0,0,START),PI)
 	if captain != null:
@@ -272,13 +292,20 @@ func start_crossing(camera: Camera3D, captain: Node3D = null) -> void:
 			helm.add_child(captain)
 		captain.position = Vector3.ZERO
 		captain.rotation = Vector3.ZERO
-	_escort = spawn_boat("balsa",Vector3(-16.,0.,START-29.),PI)
-	_follower = spawn_boat("balsa",Vector3(24.,0.,START-13.),PI)
+	_escort = spawn_boat("balsa",Vector3(-41.,0.,START-29.),PI)
+	_follower = spawn_boat("balsa",Vector3(40.,0.,START-13.),PI)
 	passenger_seats = [_seat(vessel,-1.43,-2.8),_seat(vessel,1.56,1.82),
 		_seat(_escort,.4,-4.),_seat(_escort,-1.4,1.),_seat(_follower,.4,-4.)]
 	_sailing = true
 	_velocity = 4.4
 	_steer(0.,0.,0.)
+
+func disembark():
+	if _captain:_captain.visible = false
+	for i in [0,1]:passenger_seats[i].visible = false
+
+func clean_passage() -> bool:
+	return best_run>5. and _collisions.is_empty()
 
 func reef_sail(seconds: float):
 	_reef_time = seconds
@@ -289,12 +316,25 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 	var p := vessel.position
 	var ratio := clampf((p.z-START)/(END-START),0.,1.)
 	var bay := smoothstep(.755,.9,ratio)
-	var correction := -smoothstep(26.,48.,absf(p.x))*signf(p.x)
+	var correction := -smoothstep(23.,36.,absf(p.x))*signf(p.x)
 	var pull := lerpf(clampf(helm+correction*1.6,-1.,1.),clampf(-p.x*.13,-1.,1.),bay)
 	_rudder = lerpf(_rudder,pull,1.-exp(-dt*3.5))
 	_heading = lerpf(_heading,_rudder*.77,1.-exp(-dt*3.25))
 	_surge = maxf(0.,_surge-dt)
-	var speed := (6.35+2.4*wind)*(1.-bay*.48)
+	var seams_now := seams(-p.z)
+	var channel := 0 if absf(seams_now.x-p.x)<absf(seams_now.y-p.x) else 1
+	var cross := seams_now[channel]-p.x
+	var gate := smoothstep(52.,88.,-p.z)*(1.-smoothstep(236.,267.,-p.z))
+	var tangent := (seams(-p.z+4.)[channel]-seams_now[channel])*.25
+	current = gate*(1.-smoothstep(1.8,7.5,absf(cross)))
+	var lift := current*smoothstep(-.62,.4,wind)*maxf(0.,cos(_heading-atan(tangent)))
+	p.x += lift*(tangent*1.85+cross*.23)*dt
+	if lift>.45:
+		_run += dt
+		best_run = maxf(best_run,_run)
+	else:
+		_run = 0.
+	var speed := (6.35+2.4*wind+3.51*lift)*(1.-bay*.48)
 	_reef_time = maxf(0.,_reef_time-dt)
 	if _reef_time>0.:
 		speed = 3.
@@ -305,12 +345,12 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 	if _canvas:
 		_canvas.set_shader_parameter("spilling",clampf((6.35-_velocity)*.33,-.55,1.))
 	p += Vector3(sin(_heading),0.,-cos(_heading))*dt*_velocity
-	if _warning==0 and _t>.42:
+	if _warning==0 and _t>.24:
 		_warning = 1
-		callout.emit("A / D   Steer       W   Fill the sail       S   Ease off",4.6)
-	if _warning==1 and p.z< -78.:
+		callout.emit("A / D   Steer     W   Sail     S   Slow",4.6)
+	if _warning==1 and p.z< -66.:
 		_warning = 2
-		callout.emit("Breakers ahead. Take her round either side!",3.)
+		callout.emit("Ride the silver water round the rock!",3.)
 	for i in REEFS.size():
 		var rock: Vector3 = REEFS[i]
 		var delta := Vector2(p.x-rock.x,p.z-rock.y)
@@ -341,14 +381,14 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 		branch = -1 if p.x<0. else 1
 	vessel.position = p
 	# The two pilots know their own channels. They are independent of our helm.
-	var lead := minf(1.,ratio+.115)
-	var trail := minf(.99,ratio+.056)
-	_escort.position.x = -33.-6.*sin(lead*7.)
+	var lead := minf(1.,(_t*6.71+30.)/(START-END))
+	var trail := minf(.99,(_t*6.37+14.)/(START-END))
+	_escort.position.x = -41.-2.1*sin(lead*7.)
 	_escort.position.z = lerpf(START,END-2.,lead)
-	_follower.position.x = 36.+6.*cos(trail*9.)
+	_follower.position.x = 40.+1.9*cos(trail*9.)
 	_follower.position.z = lerpf(START,END,trail)
-	_escort.rotation.y = PI+atan(.1597*cos(lead*7.))
-	_follower.rotation.y = PI+atan(.2053*sin(trail*9.))
+	_escort.rotation.y = PI+atan(.056*cos(lead*7.))
+	_follower.rotation.y = PI+atan(.065*sin(trail*9.))
 	_material.set_shader_parameter("hull",Vector4(p.x,p.z,sin(_heading),-cos(_heading)))
 	_material.set_shader_parameter("speed",_velocity)
 	# Offset the chase camera enough to see the channel past the sail. The
@@ -356,11 +396,15 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 	var ahead := Vector3(sin(_heading*.57),0.,-cos(_heading*.57))
 	var side := Vector3(-ahead.z,0.,ahead.x)
 	var target := Vector3(p.x,.0,p.z)
-	var eye := target-ahead*16.+side*8.+Vector3.UP*(7.8+.12*sin(_t*1.8))
+	_lens = lerpf(_lens,lift,1.-exp(-dt*1.64))
+	_camera.fov = _fov+4.8*_lens
+	var shift := 8.-18.*rescue_look
+	var eye := target-ahead*16.+side*shift+Vector3.UP*(8.2+rescue_look*1.74+.12*sin(_t*1.8))
 	_camera.global_position = eye+Vector3.UP*_surge*.18*sin(_t*27.)
 	_camera.look_at(target+ahead*8.5+Vector3.UP*2.25)
 	crossing_progress.emit(ratio)
 	if ratio>=1.:
 		_sailing = false
+		_camera.fov = _fov
 		_material.set_shader_parameter("speed",.0)
 		crossing_finished.emit()

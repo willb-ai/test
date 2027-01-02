@@ -20,6 +20,9 @@ var road := false
 var care := false
 var timer_hint := 0.
 var sail_count := 0.
+var rescue
+var told := false
+var thanks := false
 
 func begin():
 	g.light("day")
@@ -60,6 +63,9 @@ func begin():
 		sea.passenger_seats[i].add_child(a)
 		a.play("watch")
 		if i==0: hand = a
+	rescue = preload("res://sea/castaway.gd").new()
+	add_child(rescue)
+	rescue.setup(sea,g.person("sailor",false))
 	g.note("The strait of Puná","1532   ·   Five years after Gallo")
 
 func _call(label: String, duration: float):
@@ -71,8 +77,17 @@ func _land():
 	g.flags["channel"] = sea.branch
 	g.trail.clear()
 	g.flags["rig"] = care
+	g.flags["picked_up"] = rescue.aboard
+	g.flags["swift_passage"] = sea.clean_passage()
 	await g.fade(1.,.43)
 	if not is_inside_tree(): return
+	sea.disembark()
+	rescue.visible = false
+	for boat in sea.boats:
+		var p: Vector3 = boat.position
+		var axis: Vector3 = boat.basis.z.normalized()
+		ground_source.block(Vector3(p.x,-1.4,p.z),Vector3(5.2,2.31,11.5),boat.rotation.y)
+		ground_source.block(Vector3(p.x,-1.4,p.z)+axis*6.5,Vector3(2.39,2.31,2.15),boat.rotation.y)
 	g.light("mist")
 	sea.light(g.sky.wind,.74)
 	g.music("lament")
@@ -82,11 +97,17 @@ func _land():
 	g.player.visible = true
 	arrive(0.,-319.,PI)
 	sea.watch_feet(g.player)
+	if rescue.aboard:
+		rescue.sailor.visible = false
+		person("rescued","sailor",1.63,-322.,-2.98,"watch")
 	runner = person("courier","inca",.45,-334.)
 	interpreter = person("Felipillo","interpreter",-1.68,-321.,PI)
 	person("Candia","candia",3.,-320.,-2.75,"watch")
 	person("sailor","sailor",-4.3,-318.,-.43,"kneel")
-	line("Candia","Where’s the garden? There was a garden right here.")
+	if rescue.aboard:
+		line("Sailor","That runner on the beach. That’s the one I saw watching us from the cliffs.")
+	else:
+		line("Candia","Where’s the garden? There was a garden right here.")
 	line("Felipillo","This was my street.")
 	change(2)
 	g.fade(0.,.64)
@@ -209,20 +230,38 @@ func _voyage(dt: float):
 		var next := bark
 		bark = ""
 		line("" if next.begins_with("A /") else "Pilot",next)
-	if z< -86. and not asked:
+	var slow := Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	if z< -87. and not told:
+		told = true
+		line("Candia","Red rag on the left! Slow down and we can get him!")
+	var port := 1.-smoothstep(-13.,-3.,pos.x)
+	sea.rescue_look = port*smoothstep(92.,129.,-z)*(1.-smoothstep(162.,195.,-z))
+	if not rescue.hauling and z< -112. and z> -149. and pos.x< -10. and not asked:
 		asked = true
-		line("Candia","Last time we came this way you could see the silver on the walls from here.")
-	if z< -121. and rig==0:
+		if g.by=="Candia":
+			g.words = ""
+		line("","Hold S by the red cloth to take him aboard")
+	if rescue.advance(dt,slow):
+		g.sfx("splash")
+		g.queue.clear()
+		g.words = ""
+		line("Pizarro","A rope! Pull!")
+		sea.reef_sail(1.8)
+	if rescue.aboard and not thanks:
+		thanks = true
+		line("Sailor","One of your lashings is cut. I’ll bind it.")
+		care = true
+		rig = 2
+	if z< -164. and rig==0:
 		rig = 1
-		asked = false
 		hand.play("kneel")
 		g.sfx("steel")
-		line("Sailor","The lashings are parting! Ease off while I bind them!")
+		line("Sailor","The lashings are parting! Ease off!")
+		line("","Hold S to ease the sail")
 		g.music("drums")
 	if rig==1:
 		sail_count += dt
-		if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			slack += dt
+		if slow:slack += dt
 		if slack>1.2 or sail_count>5.6:
 			care = slack>1.2
 			rig = 2
@@ -230,13 +269,15 @@ func _voyage(dt: float):
 				sea.reef_sail(5.6)
 				g.sfx("splash")
 			line("Sailor","Made fast!" if care else "Lower the sail! We’ve lost a line.")
-		elif sail_count>.31 and sail_count<.31+dt:
-			line("","Hold S to ease the sail")
-	if rig==2 and z< -197.:
+	if rig==2 and z< -211.:
 		hand.play("watch")
+		if rescue.aboard:rescue.sailor.play("watch")
 		rig = 3
 	if z< -246. and rig==3:
 		rig = 4
+		asked = false
+		if sea.clean_passage():
+			line("Pilot","Clean through, Captain. We never touched bottom.")
 		line("Felipillo","No fishing boats. There should be fifty out here.")
 
 

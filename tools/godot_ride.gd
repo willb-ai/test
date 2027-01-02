@@ -1,6 +1,6 @@
 ## Headless route checks. Use an empty temporary HOME to protect your saves.
 ## godot --headless --path godot --fixed-fps 60 --script ../tools/godot_ride.gd -- puna
-## Repeat with 'banos'. Append 'rough' to exercise the alternate outcomes.
+## Repeat with 'banos'. Append 'rough' for alternate outcomes or 'puna rescue' for the port passage.
 extends SceneTree
 var g
 var c
@@ -8,6 +8,7 @@ var down := {}
 var measured := 20.
 var rough := false
 var reached := false
+var rescue := false
 
 func _initialize():
 	run.call_deferred()
@@ -30,11 +31,12 @@ func crossing(frame: int):
 	if c.stage==0:
 		var ship: Node3D = c.sea.vessel
 		var p := ship.position
-		var goal := 13. if p.z> -182. else -8.
+		var goal: float = c.sea.seams(-p.z+6.)[0 if rescue else 1]
+		var slow: bool = c.rig==1 or (rescue and p.z< -128. and not c.rescue.hauling)
 		key(KEY_D,not rough and p.x<goal-2.)
 		key(KEY_A,not rough and p.x>goal+2.)
-		key(KEY_S,not rough and c.rig==1)
-		key(KEY_W,rough or c.rig!=1)
+		key(KEY_S,not rough and slow)
+		key(KEY_W,rough or not slow)
 		for x in [-1.4,1.4]:
 			for z in [-4.,0.,4.]:
 				var deck := ship.to_global(Vector3(x,.83,z))
@@ -66,6 +68,7 @@ func run():
 	var args := OS.get_cmdline_user_args()
 	var boat := "puna" in args
 	rough = "rough" in args
+	rescue = "rescue" in args
 	g = load("res://game/main.tscn").instantiate()
 	root.add_child(g)
 	await process_frame
@@ -86,7 +89,7 @@ func run():
 	var ok := reached
 	if boat:
 		print("minimum deck clearance ",measured," m, reef contacts ",c.sea._collisions.size())
-		ok = ok and measured>.0 and c.care!=rough and c.sea._collisions.is_empty()!=rough
+		ok = ok and measured>.0 and c.care!=rough and c.sea._collisions.is_empty()!=rough and c.rescue.aboard==rescue
 	else:
 		print("predicted stop ",c.shortfall," m")
 		ok = ok and g.flags.get("halt","")==("short" if rough else "fringe")
@@ -94,5 +97,7 @@ func run():
 	# Let the dummy audio thread release outstanding footsteps before shutdown.
 	for player in g.score.get_children():
 		if player is AudioStreamPlayer:player.stop()
-	for i in 10:await process_frame
+	for i in 10:
+		await process_frame
+		OS.delay_msec(10)
 	quit(0 if ok else 1)
