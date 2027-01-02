@@ -35,6 +35,10 @@ var _moment: float
 var _voice: Label
 
 func _exit_tree():
+	# The player persists between chapters, unlike the cast. A mid-fight
+	# restart must remove props that are still in his hand.
+	if is_instance_valid(_blade) and _blade.get_parent() != self:
+		_blade.queue_free()
 	if g and is_instance_valid(g.hero): g.hero.mantle_visible(true)
 
 func begin():
@@ -188,6 +192,7 @@ func step(dt: float,use: bool):
 		PRESS:
 			_defend(dt,use)
 		BREACH:
+			g.player.position = g.player.position.move_toward(STAND,dt*.69)
 			if timer <= dt:
 				g.music("silence")
 				g.hero.play("threshold",.08)
@@ -343,7 +348,6 @@ func _defend(dt: float,use: bool):
 	if _round == 2: line(RADA,"Are we to be here all day? Get him out of that door!")
 	if _round == 3:
 		g.flags["lima_parries"] = _guards
-		g.player.position = STAND
 		cast.rada.position = at(-.46,-.4)
 		change(BREACH)
 	else:
