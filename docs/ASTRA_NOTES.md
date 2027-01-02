@@ -1,12 +1,30 @@
 # 168 · astra-work
 
-Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The game stays private. No public preview, release or deployment has been made.
+Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The owner authorized the source on the public branch and requested that the compiled Mac app stay private.
 
-## Pacific coast revision · private Godot playtest
+## Godot 0.3 · native Mac playtest
 
-Use the **Coast** downloads built from game revision `7b803bc`. The Mac bundle still reports 0.2. The original title vista and lettering are intact. The current campaign has nine connected, compressed chapters. The Three.js version is still at the repository root and has separate saves.
+The Apple Silicon archive is `168-Godot-0.3.zip` (game revision `ba2d1b0`). Extract it and open **168 God Gold and Glory.app**. It includes the engine. A new game begins standing on the beach with Ruiz and a flag caught in the surf. The pilot’s scale appears after the chapter title clears.
 
-For the shortest route into the game, open the new **168.html** in desktop Chrome with WebGL 2 enabled and select **Begin**. The smaller **168-Web.zip** contains the same file. For local browser restrictions, use the loopback instructions below. **168-Mac.zip** contains a universal ad hoc signed development app. The archive passed integrity checks. Apple has not notarized it and macOS may block it. **168-Project.zip** is the Godot project for F5 in Godot 4.7.2. Full development tools and build scripts are on the branch.
+`Play.html` and port 8168 run the earlier Three.js game. Work on that version stopped when the owner selected Godot. Its illustrated portraits, wake-up scene and saves are separate. For source work, import `godot/project.godot` in Godot 4.7.2.
+
+### Inside the Mac build
+
+- A bearing points to the flag, Molina in the yellow coat, the bends in the path and the return to camp. It leaves the search for the sail to the player.
+- The mantle now follows posed shoulders, sleeves, wrists and fingers as well as the legs. The shore shader discards almost invisible fragments before they can hide the spray. Leaves sample a slightly sharper texture mip to retain fine edges. Gallo places vegetation when building the island.
+- Tafur explains the rescue letter directly. The cotton prop is gone. Tap E to draw the line and hear “On that side lies Panama. On this side lies Peru.” Walk across or tap E again. The volunteers move in staggered ranks. The nearby prompt for drawing behind Jarén takes priority over carrying him when the two overlap.
+
+### Verification and remaining work
+
+The build used the matching official macOS template. The private ZIP contains the arm64 executable slice and the intact game pack from the universal export. The ZIP passed a full extraction check. Linux Godot ran the pack extracted from that app with fresh saves. Three scripted keyboard runs reached the fire in 92.8, 102.1 and 105.5 seconds of simulation. They exercised the flag and powder routes, both stepping controls and both assists. These times use scripted steering and short reading pauses. Run `bash tools/godot_playtest.sh /absolute/path/to/game.pck` to include the new tap route.
+
+Additional pack checks passed for 187 menu assertions, a delayed first input, costumes, motion, surf, eight flag approaches, chapter transitions, and six camp obstacles including both fires. Frame inspection covered the start, climb, landing, Tafur and the sword stroke. The first view at the lookout can have trees in the foreground. Sweep right with D to pick out the sail.
+
+The app is ad hoc signed and lacks Apple notarization. Launch, frame pacing on a MacBook Air and downloading through the desktop client still need verification on that machine. Inspect billowing in a full sprint and intersections during other animation blends. Visual testing here uses Mesa software rendering. The remaining chapters are the existing condensed campaign.
+
+## Archive · Pacific coast revision · Godot 0.2
+
+Previous playtest from `7b803bc`. The following notes apply to those older artifacts.
 
 ### Changes since the previous playtest
 
