@@ -19,6 +19,9 @@ export const P = {
   stairFoot: { x: 240, z: 166 }, fortFoot: { x: 300, z: 6 }, court: { x: 300, z: -116 }, post: { x: 306, z: -128 },
   puna: { x: -96, z: 150 }, huaca: { x: -326, z: 17 }, sum2: { x: -290, z: 62 }, herd: { x: -150, z: -20 }, chase: { x: -240, z: -80 }, pass: { x: -335, z: -255 }, sum3: { x: -318, z: -259 }, valley: { x: -300, z: -420 }, down: { x: -352, z: -335 },
 };
+// Finding a walkable summit moves the interaction point. Keep the terrain seeds
+// fixed so replaying a stage never moves a mountain or the search area with it.
+const summits = { sum1: { ...P.sum1 }, sum2: { ...P.sum2 }, sum3: { ...P.sum3 } };
 const EAST = [[-500, 172], [-250, 160], [-60, 126], [30, 118], [110, 100], [160, 64], [210, 38], [250, 20], [300, 14], [380, 5.5], [440, 2.6], [462, 0.4], [500, -7]];
 const WEST = [[-500, 149], [-345, 151], [-300, 206], [-255, 247], [-215, 236], [-150, 203], [250, 199], [330, 168], [420, 8], [462, 0.4], [500, -7]];
 function base(x, z) {
@@ -31,7 +34,7 @@ function base(x, z) {
   h += lerp(105, 150, rk) * rg * up * (1 - .35 * smooth(-300, -450, z)) + ridged(x / 110 + 3, z / 110, 4, 2) * 34 * up * rg; // the snow ridge between the two halves
   const rough = lerp(.25, 1, up); h += fbm(x / 46, z / 46, 4) * 6.5 * rough + fbm(x / 11, z / 11, 3) * 1.1 * rough;
   if (z > 380) h += Math.max(0, noise2(x / 38, z / 24, 4)) * 2.2 * smooth(380, 410, z) * smooth(466, 440, z);                    // dunes
-  h += bump(x, z, P.sum1.x, P.sum1.z, 26, 34) + bump(x, z, P.sum2.x, P.sum2.z, 25, 36) + bump(x, z, P.sum3.x, P.sum3.z, 13, 8);
+  h += bump(x, z, summits.sum1.x, summits.sum1.z, 26, 34) + bump(x, z, summits.sum2.x, summits.sum2.z, 25, 36) + bump(x, z, summits.sum3.x, summits.sum3.z, 13, 8);
   h -= bump(x, z, -190, 40, 46, 3.5) + bump(x, z, -235, -40, 38, 3);                                                          // bofedal hollows under the causeway
   h = flatten(h, x, z, P.camp.x, P.camp.z, 27, 19, 14); h = flatten(h, x, z, P.tambo.x, P.tambo.z, 31, 62.4, 14); h = flatten(h, x, z, P.weavers.x, P.weavers.z, 9, 44, 8);
   h = flatten(h, x, z, -328, 18, 13, 221, 8); h = flatten(h, x, z, P.puna.x, P.puna.z, 24, 200, 14); h = flatten(h, x, z, P.palace.x, P.palace.z, 34, 4.2, 12); h = flatten(h, x, z, P.valley.x, P.valley.z + 10, 120, 150, 70);
@@ -83,7 +86,7 @@ const gy = (x, z) => G.terrain.heightAt(x, z);
 export async function build(L) {
   const W = { roads: {}, P, plan, roadDist }, T = G.terrain, R = rng(168), add = (o, x, z, ry = 0, y) => INCA.put(L, o, x, z, ry, y ?? gy(x, z));
   for (const k in ROADS) W.roads[k] = createRoad(L, { carve: carves[k], style: ROADS[k].style, seed: 5 + k.length, lod: .62, ...(ROADS[k].o || {}) });
-  for (const k in P) P[k].y = gy(P[k].x, P[k].z); for (const k of ['sum1', 'sum2', 'sum3']) Object.assign(P[k], peak(P[k], k === 'sum1' ? 5 : 12));
+  for (const k in P) P[k].y = gy(P[k].x, P[k].z); for (const k of ['sum1', 'sum2', 'sum3']) Object.assign(P[k], peak(summits[k], k === 'sum1' ? 5 : 12));
   const rd = W.roads, clear = (x, z, w, d = w) => T.clearGrass?.(x, z, w, d);
   // ---------------- coast: the painted adobe tambo, ruled road between posts, the sea on the left hand
   const MA = await import('../world/monuments.js').catch(() => null);

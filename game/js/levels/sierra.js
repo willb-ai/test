@@ -32,8 +32,8 @@ const alongRoad = (road, s, side = 0) => { const q = road.at(clamp(s, 0, road.le
 /** a Cross goes up where the player stands; it stays for the rest of the level */
 function summit(L, key, name, line, done) {
   const p = P[key]; if (WD.raised[key]) return; L.interact({ x: p.x, y: p.y, z: p.z }, 'Raise the Cross', async () => {
-    WD.raised[key] = true; const pl = G.player, yaw = { sum1: .12, sum2: 1.9, sum3: Math.atan2(P.valley.x - p.x, P.valley.z - p.z) }[key]; pl.vel.set(0, 0, 0); pl.face(yaw); pl.yaw = yaw; try { pl.play('raise_cross'); } catch (e) { } G.audio.sfx('church_bell', { vol: .7 }); await L.wait(1.2);
-    WD.cross(L, key); G.fx?.burst?.('holy', { x: p.x, y: p.y + 2, z: p.z }, { n: 18 }); emit('vista', { id: 'sierra_' + key, name, x: p.x, z: p.z, r: 190 }); G.progress.add?.({ fe: 20, fama: 15 });
+    WD.raised[key] = true; const pl = G.player, origin = { x: pl.pos.x, z: pl.pos.z }, yaw = { sum1: .12, sum2: 1.9, sum3: Math.atan2(P.valley.x - p.x, P.valley.z - p.z) }[key]; pl.vel.set(0, 0, 0); pl.face(yaw); pl.yaw = yaw; try { pl.play('raise_cross'); } catch (e) { } G.audio.sfx('church_bell', { vol: .7 }); await L.wait(1.2);
+    WD.cross(L, origin, yaw); G.fx?.burst?.('holy', { x: p.x, y: p.y + 2, z: p.z }, { n: 18 }); emit('vista', { id: 'sierra_' + key, name, x: p.x, z: p.z, r: 190 }); G.progress.add?.({ fe: 20, fama: 15 });
     const m = pl.setCameraMode?.('vista', { yaw: yaw - .22, orbit: .8, pitch: .1, dist: 9, fov: 62, hold: 9, height: 2.2, pace: null }); m?.catch?.(() => { }); G.audio.music?.('sierra_explore', { fade: 3 });
     await L.wait(2.5); await walk(L, line); await L.wait(3); done?.();
   }, { r: 3.2, once: true });
@@ -149,17 +149,46 @@ const stages = [
     },
     async run(L) {
       const st = WD.roads.stair, lg = WD.roads.ledge, m = L.actor('zaino'), end = alongRoad(lg, lg.length - 3), pl = G.player; pl.canMount = false;
-      L.objective('Lead the horse up the stair', end, 'Walk. He will not be hurried');
+      const lead = () => L.objective('Lead the horse up the stair', end, 'Walk. He will not be hurried');
+      lead();
       // the horse is on a rein: it keeps to the road, a few steps behind, at its own pace
       const SL = st.length, sOf = q => { const a = lg.nearest(q.x, q.z, 14), b = st.nearest(q.x, q.z, 14); return a && (!b || a.d < b.d) ? SL + a.s : b ? b.s : -5; }, ptAt = S_ => S_ < SL ? alongRoad(st, Math.max(0, S_), -.3) : alongRoad(lg, S_ - SL, -.2);
       let held = false, hs = -4, busy = false; m.follow(null);
-      const balk = async why => { if (held) return; held = true; m._go?.done(false); m.halt?.(); try { m.rear?.(); } catch (e) { } G.audio.sfx('horse_neigh', { pos: m.pos }); if (why) G.ui.bark(pl, why, 4); await L.useOnce(m, 'Steady', { r: 3.2 }); try { pl.play('beckon'); } catch (e) { } G.audio.sfx('horse_snort', { pos: m.pos }); await L.wait(1); held = false; };
-      let far = false; L.tick(() => { if (held || busy) return; const ps = sOf(pp()), gap = ps - hs; if (gap > 19 && hs > 0) { if (!far) { far = true; G.audio.sfx('horse_neigh', { pos: m.pos }); G.ui.bark(pl, S.barks.pizarro[1], 4); } return; } if (far && gap > 9) return; far = false;
-        if (gap > 4.5) { busy = true; const ns = Math.min(hs + 4, SL + lg.length - 6), q = ptAt(ns); m.moveTo(q.x, q.z, { speed: 3.4, stop: 1, timeout: 4 }).then(ok => { busy = false; if (ok) hs = ns; }); } });
+      const balk = async why => {
+        if (held) return;
+        held = true; m.stop(); m.halt(); m.rear();
+        L.objective('Steady the horse', m);
+        G.ui.bark(pl, why, 4);
+        // Keep both of them in frame, looking up the path with the player.
+        pl.setCameraMode?.('vista', { yaw: yawTo(m.pos, pp()), pitch: .26, dist: d2(pp(), m.pos) + 4, fov: 68, ease: 1.2, hold: 2, pace: 1.6 })?.catch?.(() => {});
+        let soothed = false, elapsed = 0;
+        const steady = L.interact(m, 'Steady', () => { soothed = true; }, { r: 3.2 });
+        const timer = L.tick(dt => { elapsed += dt; });
+        // A reassuring hand gets him moving sooner. Otherwise he recovers his nerve.
+        await L.until(() => soothed || elapsed > 9);
+        timer(); steady.remove();
+        if (soothed) { try { pl.play('beckon'); } catch (e) {} }
+        G.audio.sfx('horse_snort', { pos: m.pos }); await L.wait(1); held = false; lead();
+      };
+      const rein = L.tick(() => {
+        const gap = sOf(pp()) - hs;
+        // Take up the slack gradually. The horse always catches up when the player waits.
+        pl.speedCap = gap > 5 ? Math.max(1.6, 4.3 - (gap - 5) * .9) : null;
+        if (held || busy || gap <= 4.5 || hs >= SL + lg.length - 6) return;
+        busy = true;
+        const ns = Math.min(hs + 4, SL + lg.length - 6), q = ptAt(ns);
+        m.moveTo(q.x, q.z, { speed: 3.4, stop: 1, timeout: 4 }).then(ok => { busy = false; if (ok) hs = ns; });
+      });
       near(L, alongRoad(st, 22), 6, () => walk(L, S.valverde_climb).catch(() => { })); near(L, alongRoad(st, 44), 5, () => bark('soto', S.barks.climb, 0));
       near(L, alongRoad(lg, 8), 5, () => { pl.setCameraMode?.('vista', { yaw: lg.at(40, {}).yaw - .5, pitch: .05, dist: 6.5, fov: 64, hold: 7, pace: 2.6 })?.catch?.(() => { }); G.audio.stinger?.('discovery'); L.unlock('condor'); });
-      near(L, alongRoad(lg, 34), 4, () => balk(S.barks.climb[2]).catch(() => { })); near(L, alongRoad(lg, 62), 5, () => bark('soto', S.barks.cold, 1)); near(L, alongRoad(lg, 84), 4, () => balk("Easy. Look at me, not at it.").catch(() => { }));
+      near(L, alongRoad(lg, 34), 4, () => balk(S.barks.climb[2]).catch(() => {}));
+      near(L, alongRoad(lg, 62), 5, () => bark('soto', S.barks.pizarro, 1));
+      near(L, alongRoad(lg, 84), 4, () => {
+        if (d2(pp(), m.pos) > 5) balk("Easy. Look at me, not at it.").catch(() => {});
+        else G.audio.sfx('horse_snort', { pos: m.pos });
+      });
       await L.until(() => d2(pp(), end) < 5 && d2(m.pos, end) < 18 && !held);
+      rein(); pl.speedCap = null;
     },
   },
   // ------------------------------------------------------------------ 4. THE FORT: a stair for an army, and nobody on it. Nobody speaks.
@@ -271,23 +300,39 @@ const stages = [
   {
     id: 'pass',
     enter(L, { fresh }) {
-      if (!fresh) return; sky('sierra_day', { time: 16.8, cloud: .6, wind: 2, sunAz: 268, dust: .2, dustH: 30, dustY: 150 }); G.audio.ambience('puna_wind'); G.audio.music(null, { fade: 2 });
+      if (!fresh) return; sky('sierra_day', { time: 17.3, cloud: .58, wind: 2, sunAz: 268, sunEl: 9, shafts: .52, sunColor: '#ffb564', dust: .22, dustH: 30, dustY: 150 }); G.audio.ambience('puna_wind'); G.audio.music(null, { fade: 2 });
       const rd = WD.roads.pass, a = alongRoad(rd, 186); hero(L, a, a.yaw, { alt: 1, cold: .5 }); crew(L, ['candia', 'hernando', 'valverde', 'soto', 'juan', 'martinillo'], a, a.yaw).forEach((q, i) => q.follow(G.player, { dist: 5 + i * 1.3, side: i % 2 ? 1.5 : -1.5, speed: 4.4 }));
       LIFE.column(L, alongRoad(rd, 170), a.yaw, 14, true); LIFE.valley(L, WD);
     },
     async run(L) {
       const pl = G.player, p3 = P.sum3, V = P.valley, look = Math.atan2(V.x - p3.x, V.z - p3.z); let raised = WD.raised.sum3;
-      L.objective('The last pass', { x: p3.x, y: p3.y, z: p3.z }); summit(L, 'sum3', 'The last pass', S.summit_3, () => { raised = true; }); await L.until(() => raised);
+      // The last summit is off the road. Valverde breaks from the file and walks to it.
+      const friar = L.actor('valverde');
+      if (!raised) {
+        friar.follow(null);
+        friar.moveTo(p3.x - 1.8, p3.z + 1, { speed: 2.6, stop: .6, face: look, timeout: 18 });
+      }
+      L.objective('The last pass', p3);
+      summit(L, 'sum3', 'The last pass', S.summit_3, () => { raised = true; });
+      await L.until(() => raised);
+      friar.follow(pl, { dist: 7.6, side: -1.5, speed: 4.4 });
       // eight seconds: nobody speaks
-      L.objective(''); pl.setCameraMode?.('vista', { yaw: look, pitch: .16, dist: 6, fov: 70, hold: 14, height: 1.9, pace: 2 })?.catch?.(() => { }); G.audio.music(null, { fade: 1 }); G.audio.intensity?.(0);
+      L.objective(''); pl.setCameraMode?.('vista', { yaw: look, pitch: .36, dist: 7.5, fov: 70, hold: 9, pace: 2 })?.catch?.(() => { }); G.audio.music(null, { fade: 1 }); G.audio.intensity?.(0);
       await L.wait(8); G.sky.set({ weather: 'hail' }); G.fx?.weather?.('hail', .7); await L.wait(1.5); await walk(L, S.overlook); await L.wait(3);
-      const at = { x: pp().x, z: pp().z }, mar = L.actor('martinillo'); let t = 0; L.tick(dt => { t += dt; }); L.guard(G.sky.tween({ ...PRESETS.sierra_dusk, weather: 'clear', cloud: .35 }, G.test?.auto ? 6 : 30)).catch(() => { });
-      await L.until(() => t > 7); bark(mar, S.barks.porters, 0); await L.until(() => t > 13); bark(mar, S.barks.porters, 1); G.fx?.weather?.('hail', 0);
-      await L.until(() => t > 20 && (d2(pp(), at) > 5 || t > 32)); await scene(L, S.overlook_after, L.actor('hernando'), pl, { dist: 4.4 });
+      const at = { x: pp().x, z: pp().z }, mar = L.actor('martinillo');
+      await L.wait(4); bark(mar, S.barks.porters, 0);
+      await L.wait(5); bark(mar, S.barks.porters, 1);
+      G.fx?.weather?.('hail', 0);
+      // Moving on or turning away calls Hernando over. Let a still player linger.
+      let t = 0;
+      const clock = L.tick(dt => { t += dt; });
+      await L.until(() => t > 4.5 && (d2(pp(), at) > 5 || Math.cos(pl.yaw - look) < 0 || t > 10));
+      clock();
+      await scene(L, S.overlook_after, L.actor('hernando'), pl, { dist: 4.4 });
       // he stays until dark. Nobody asked him to
       await play_fires(L, { WD, fires: WD.fires, x: p3.x, z: p3.z, land: { x: at.x, z: at.z, yaw: look } }); await L.wait(3);
       const e = echo(S, 'gallo_line', G.progress.choices); if (e.length) await walk(L, e);
-      const dn = P.down; L.objective('Lead them down', { x: dn.x, y: dn.y, z: dn.z }); await L.reach(dn.x, dn.z, 8); await play_down(L, { WD, fires: WD.fires, black: true }); await L.fade(true, .1);
+      const dn = P.down; L.objective('Lead them down', { x: dn.x, y: dn.y, z: dn.z }); await L.reach(dn.x, dn.z, 8); await play_down(L, { WD, fires: WD.fires, black: true });
     },
   },
 ];
@@ -295,7 +340,7 @@ const stages = [
 export default {
   sky: PRESETS.sierra_day, terrain: W.terrain,
   async build(L) {
-    WD = await W.build(L); WD.raised = {}; WD.cross = (L_, key) => { const q = G.player.pos, w = G.player.yaw, x = q.x + Math.sin(w) * 1.25, z = q.z + Math.cos(w) * 1.25; try { const c = PROPS.cross({ h: 3.4 }); c.userData.colliders = []; PROPS.put(L_, c, x, z, w, G.terrain.heightAt(x, z) - .15); L_.group.add(c); } catch (e) { console.warn('cross', e.message); } };
+    WD = await W.build(L); WD.raised = {}; WD.cross = (L_, q, w) => { const x = q.x + Math.sin(w) * 1.25, z = q.z + Math.cos(w) * 1.25; try { const c = PROPS.cross({ h: 3.4 }); c.userData.colliders = []; PROPS.put(L_, c, x, z, w, G.terrain.heightAt(x, z) - .15); L_.group.add(c); } catch (e) { console.warn('cross', e.message); } };
     await LIFE.dress(L, WD); OPT.foldTowns(L, WD); WD.cull = OPT.thrift(L, WD); G.sierra = WD; if (G.test) WD.go = LIFE.testDrive;
   },
   stages: stages.map(wrap),
