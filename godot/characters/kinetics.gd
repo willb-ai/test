@@ -27,6 +27,41 @@ var lift := 0.
 var fall_speed := 0.
 var airborne := 0.
 var joints := {}
+var _cut_target := 0.
+var _cut_start := 0.
+var _turn_time := 0.
+var _brace := 0.
+var _cloth := 0.
+var _cut_phase := -1.
+
+func start_cut(yaw: float,side: float):
+	_cut_target=side*PI*.5
+	_cut_start=yaw
+	_turn_time=0.
+	_brace=0.
+	_cut_phase=-1.
+
+func _pivot(actor,dt: float):
+	_turn_time+=dt
+	var turn := smoothstep(0.,.322,_turn_time)
+	actor.rotation.y=lerp_angle(_cut_start,_cut_target,turn)
+	_brace=move_toward(_brace,1. if actor._velocity<.08 else 0.,dt*7.5)
+	# Hold the stroke without stopping the mixer's transition from running.
+	if actor._velocity<.08:
+		if _cut_phase<0.:_cut_phase=actor.player.current_animation_position
+		else:actor.player.seek(_cut_phase,true)
+	else:_cut_phase=-1.
+	# Sink the blade into the sand during the turn, avoiding a full-length
+	# slash through the actor when approaching from the opposite side.
+	if actor._line_steel:
+		actor._line_steel.visible=turn>.46
+
+func _set_boot(ankle: Transform3D,side: float) -> Transform3D:
+	var planted := Transform3D(Basis(Vector3.UP,.125*side),Vector3(.124*side,.07,.139*side*signf(_cut_target)))
+	var pivot := smoothstep(0.,.322,_turn_time)
+	var lift := sin(PI*clampf(pivot*2.-(.0 if side*_cut_target<0. else 1.),0.,1.))
+	planted.origin.y+=.068*lift*absf(sin(.5*(_cut_target-_cut_start)))
+	return ankle.interpolate_with(planted,smoothstep(0.,1.,_brace))
 
 func joint(id: String) -> int:
 	if not joints.has(id): joints[id]=rig.find_bone(id)
@@ -132,6 +167,12 @@ func posture(actor,delta: float):
 	var pos := rig.get_bone_pose_position(hips)
 	var left := pose("footL")
 	var right := pose("footR")
+	if _brace>0.:
+		left=_set_boot(left,1.)
+		right=_set_boot(right,-1.)
+		moving=_brace<.15
+		pos.y=lerpf(pos.y,.851,_brace)
+		bend("spine",Vector3(.051+.014*sin(actor._clock*2.4),0.,0.)*_brace)
 	# Lower the hips when stepping across or down a grade, or after impact.
 	crouch+=minf(.094,absf(up.x)*.088+absf(up.z)*.138)
 	pos+=Vector3(-pick*.066,-crouch,-.078*pick)
@@ -146,8 +187,8 @@ func posture(actor,delta: float):
 		bend("skirtB",Vector3(-.48*pick,0.,0.))
 		bend("cloak1",Vector3(.18*pick,0.,0.))
 		bend("cloak2",Vector3(-.93*pick,0.,0.))
-	footing(0,moving,left,up,crouch+absf(twist))
-	footing(1,moving,right,up,crouch+absf(twist))
+	footing(0,moving,left,up,crouch+absf(twist)+_brace)
+	footing(1,moving,right,up,crouch+absf(twist)+_brace)
 
 func response(actor,dt: float):
 	var t: float=actor._clock
@@ -183,6 +224,13 @@ func response(actor,dt: float):
 func apply(actor,dt: float):
 	if not actor.player.is_playing() or not actor.is_visible_in_tree():return
 	if not rig:rig=actor.rig
+	if actor.current in ["furrow_l","furrow_r"]:
+		_pivot(actor,dt)
+	else:
+		_brace=0.
+	if actor.cape and _cloth!=_brace:
+		_cloth=move_toward(_cloth,_brace,dt*4.3)
+		actor.cape.set_shader_parameter("braced",_cloth)
 	if actor.current=="ride":
 		bend("spine",Vector3(riding.x,0.,riding.y))
 		bend("neck",Vector3(-riding.x*.66,0.,-riding.y*.64))

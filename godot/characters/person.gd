@@ -104,6 +104,8 @@ static func _gilding() -> ShaderMaterial:
 	if not _fabrics.has("regalia"):
 		var cloth := ShaderMaterial.new()
 		cloth.shader = REGALIA
+		cloth.set_shader_parameter("textile",true)
+		cloth.set_shader_parameter("flax",load("res://city/linen_c.webp"))
 		_fabrics["regalia"] = cloth
 	return _fabrics["regalia"]
 
@@ -317,12 +319,12 @@ func draw_line(side: float, moving: bool):
 		add_child(_line_steel)
 	_grip = mount("L" if side>0 else "R")
 	_line_steel.visible = true
-	rotation.y = side*PI*.5
 	if current != clip:
-		play(clip,.15 if moving else 0.0)
+		movement.start_cut(rotation.y,side)
+		play(clip,.14)
 		player.advance(.001)
 		_guide_point()
-	player.speed_scale = 1.7/height if moving else 0.
+	player.speed_scale = 1.7/height
 	_velocity = 3.6 if moving else 0.
 
 func _guide_point():

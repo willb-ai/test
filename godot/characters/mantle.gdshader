@@ -9,6 +9,7 @@ uniform vec3 heel_l;
 uniform vec3 heel_r;
 uniform vec3 pelvis;
 uniform float air;
+uniform float braced;
 uniform float trail;
 uniform float clock;
 uniform float free_fall = 1.0;
@@ -34,7 +35,7 @@ void vertex() {
     // Running clips lift the mantle at the hips. Use the distance from
     // the shoulder seam to let the lower pleats fall under their own weight.
     float length_along = clamp(UV.y,0.,1.);
-    float tension = smoothstep(.10,.69,length_along)*free_fall*air;
+    float tension = smoothstep(.10,.69,length_along)*free_fall*max(air,braced);
     float rest_y=pelvis.y+.55-length_along*(1.21-.14*air);
     float fold=sin(34.*UV.x+length_along*2.8+clock*.87);
     float stream=pelvis.z-.21-length_along*(.38+.13*air)+.024*fold;
