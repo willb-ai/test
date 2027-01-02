@@ -80,3 +80,9 @@ func _process(dt: float):
 		var x := Vector3.UP.cross(y).normalized()
 		var target := Transform3D(Basis(x,y,x.cross(y)),start)
 		gear[i].transform = _stowed(i).interpolate_with(target,smoothstep(.0,.69,age[i]))
+
+func release(i:int):
+	if not crew.has(i):return
+	crew.erase(i)
+	age[i]=0.
+	create_tween().tween_property(gear[i],"transform",_stowed(i),.57).set_trans(Tween.TRANS_SINE)

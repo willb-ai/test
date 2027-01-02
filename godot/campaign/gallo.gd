@@ -43,6 +43,10 @@ var first := false
 var holds := 0.
 var touched := false
 var coast_clock:=0.
+var beach_near:=false
+var ashore:=false
+var dismounted:={}
+var waiting:={}
 var rolled := false
 var called := false
 
@@ -106,7 +110,8 @@ func drift(dt):
 	coast_clock+=dt
 	ship.position.z=move_toward(ship.position.z,-48.,dt*10.)
 	ship.position.x=lerpf(sail_start,8.,clampf((ship.position.z+236.)/188.,0.,1.))
-	if boat: boat.position.z=move_toward(boat.position.z,-1.8,dt*3.3)
+	if boat: boat.position.z=move_toward(boat.position.z,-1.8,dt*4.1)
+	if stage<=6:_landing(dt)
 
 func step(dt: float,use: bool):
 	var p:Vector3=g.player.position
@@ -194,16 +199,19 @@ func step(dt: float,use: bool):
 			if trail_index>=0:
 				if walk(guide,path[trail_index],6.4,dt,.55): trail_index-=1
 			else: walk(guide,at(1.8,5.4),3.2,dt)
-			if p.z<42 and not captain:
-				_land()
+			if p.z<42 and not beach_near:
+				beach_near=true
 				g.score.mix("air","surf",-17)
 				g.aim(captain.position)
-			if captain and p.z<24:
+			if ashore and p.z<24:
 				g.flags["outran"]=guide.position.z>p.z+2.
 				if g.flags.outran:line("Ruiz","You win, Captain! That’s Tafur by the boat. Why has he brought soldiers?")
 				else:line("Ruiz","That’s Tafur in the shallows. Hear what he has to say.")
 				change(6)
 		6:
+			if trail_index>=0:
+				if walk(guide,path[trail_index],6.4,dt,.55):trail_index-=1
+			elif walk(guide,_rank(0),4.55,dt):face(guide,captain.position,dt)
 			if offer(captain.position,"Juan Tafur  ·  hear the order",use,4.):
 				face(captain,p)
 				g.aim(captain.position+Vector3.UP)
@@ -212,6 +220,7 @@ func step(dt: float,use: bool):
 				g.hero.rotation.y=atan2(captain.position.x-p.x,captain.position.z-p.z)
 				g.player.velocity=Vector3.ZERO
 				return_lens=g.cam.transform
+				cargo.show()
 				captain.play("read")
 				g.talk([["Juan Tafur","I’ve come from Panamá to take your men home."],["Juan Tafur","Someone hid a letter inside the cotton you sent the governor’s wife."],["Juan Tafur","“There goes the drover, here stays the butcher.”  The butcher is you."]])
 				change(7)
@@ -329,7 +338,8 @@ func _sight(dt:float,use:bool):
 				_flare(lookout.position+Vector3.UP)
 			g.sfx("horn")
 			g.hero.play("point")
-			boat=sea.spawn_boat("longboat",Vector3(5,0,-39),.06)
+			boat=sea.spawn_boat("longboat",Vector3(5,0,-32),.06)
+			_land()
 			change(4)
 	else:sight=0.
 
@@ -362,13 +372,46 @@ func _land():
 		knot.material_override=cord
 		cargo.add_child(knot)
 		knot.rotation=Vector3(i*.56,i*.37,.8)
+	# When the signal is sounded the company emerges from the shelters,
+	# while Tafur and the first guard are still out at sea, rowing in.
 	for i in CAST.size():
 		var a=cast.get(CAST[i]) if i<3 else null
-		if not a: a=person("crew"+str(i),CAST[i],_rank(i).x,_rank(i).z,0.,["watch","rest","idle"][i%3] if i!=12 else "kneel")
+		if not a:a=person("crew"+str(i),CAST[i],-23.+(i-3)*1.68,13.8+1.2*sin(i),PI,"watch")
 		people.append(a)
-	people[1].play("watch")
-	people[2].play("rest")
+	var oars=boat.get_node("Oars")
+	oars.man(0,captain)
+	oars.man(1,people[3])
+	cargo.hide()
 	called=false
+
+func _landing(dt:float):
+	var oars=boat.get_node("Oars")
+	for slot in 2:
+		var a=captain if slot==0 else people[3]
+		var time=coast_clock-7.49-slot*.34
+		if time<0.:continue
+		if not slot in dismounted:
+			dismounted[slot]=a.position
+			oars.release(slot)
+			a.motion(1.6)
+		if time<.94:
+			var progress=clampf(time/.94,0.,1.)
+			var sand=at(5.+oars.side(slot)*1.42,-.91-slot*.74)
+			a.position=dismounted[slot].lerp(sand,smoothstep(0.,1.,progress))+Vector3.UP*(.69*sin(PI*progress))
+			a.rotation.y=lerp_angle(a.rotation.y,.86*oars.side(slot),.07)
+		elif slot==0 and not ashore:
+			if walk(captain,at(5.5,3.1),2.06,dt):
+				ashore=true
+				captain.play("watch")
+		elif slot==0:face(captain,g.player.position,dt)
+	for i in range(1,people.size()):
+		if i==3 and coast_clock<8.8:continue
+		if i in waiting or coast_clock<i*.21:continue
+		var a=people[i]
+		if walk(a,_rank(i),1.91+.12*(i%4),dt):
+			face(a,at(.0,CUT))
+			a.play("kneel" if i==12 else ["watch","rest","idle"][i%3])
+			waiting[i]=true
 
 func frame_line(who:String,left:int):
 	if who!="Juan Tafur":return
