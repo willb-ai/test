@@ -8,9 +8,32 @@ float glow(vec2 p){
 	vec3 c = textureLod(frame,p,0.).rgb;
 	return smoothstep(.60,.98,dot(c,vec3(.44,.49,.07)));
 }
+// Choose the side of each edge with the least colour variance. This
+// keeps silhouettes crisp and brings detail in foliage/stone into masses.
+vec3 pigment(vec2 p,vec2 px,vec3 c) {
+	vec3 west=textureLod(frame,p-vec2(px.x,0.),0.).rgb;
+	vec3 east=textureLod(frame,p+vec2(px.x,0.),0.).rgb;
+	vec3 up=textureLod(frame,p-vec2(0.,px.y),0.).rgb;
+	vec3 down=textureLod(frame,p+vec2(0.,px.y),0.).rgb;
+	vec3 sum=vec3(0.); float total=0.;
+	for(int i=0;i<4;i++) {
+		vec2 d=vec2(i<2?1.:-1.,i%2==0?1.:-1.);
+		vec3 a=i<2?east:west;
+		vec3 b=i%2==0?down:up;
+		vec3 corner=textureLod(frame,p+d*px,0.).rgb;
+		vec3 mean=(a+b+c+corner)*.25;
+		vec3 delta=(a*a+b*b+c*c+corner*corner)*.25-mean*mean;
+		float f=1./(1.+700.*max(0.,dot(delta,vec3(.3,.5,.2))));
+		sum+=mean*f*f;
+		total+=f*f;
+	}
+	return mix(c,sum/max(.000001,total),.84);
+}
 void fragment(){
 	vec2 p=SCREEN_UV, delta=p-solar;
 	vec3 c=textureLod(frame,p,0.).rgb;
+	vec2 nib=vec2(1.4,1.)*max(SCREEN_PIXEL_SIZE,vec2(.00065,.00112));
+	c=pigment(p,nib,c);
 	float y=dot(c,vec3(.27,.64,.09));
 	float red=smoothstep(-.04,.1,c.r-c.b);
 	vec2 v=(p-.5)*vec2(1.,.78);
@@ -30,5 +53,5 @@ void fragment(){
 	film+=light*(1.-film*.84);
 	film*=1.-.71*dot(v,v);
 	float grain=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))))-.5;
-	COLOR=vec4(film+grain*.017,1.);
+	COLOR=vec4(film+grain*.022,1.);
 }

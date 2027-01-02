@@ -42,8 +42,8 @@ void sky(){
  vec3 east=normalize(cross(sun,vec3(0.,1.,0.)));
  vec3 north=normalize(cross(east,sun));
  vec2 uv=vec2(.54,.63)+vec2(dot(d,east),-dot(d,north)*1.825)/max(.19,a)*.757;
- float mask=smoothstep(.0,.23,min(uv.x,1.-uv.x))*smoothstep(.0,.10,min(uv.y,1.-uv.y));
- vec3 paint=textureLod(range_art,clamp(uv,vec2(0.),vec2(1.)),0.).rgb;
+ float mask=1.-smoothstep(.24,.61,s);
+ vec3 paint=textureLod(range_art,1.-abs(mod(uv,2.)-1.),0.).rgb;
  base=mix(base,paint*vec3(1.03,1.,1.)+pow(paint.r,10.)*.075,mask*sunset);
  COLOR=base;
 }
