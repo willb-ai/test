@@ -125,26 +125,48 @@ func place(model: String,x: float,z: float,yaw := 0., size := 1., bury := 0.) ->
 	return at
 
 func vegetation():
-	# All plants are present from frame one. The GPU moves the leaves but
-	# neither the position nor the species changes with camera distance.
 	for key in _instances:
 		var mesh: ArrayMesh = MODELS.get_meta(key)
-		var obj := MultiMeshInstance3D.new()
-		obj.name = key
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = mesh
-		var placements: Array = _instances[key]
-		batch.instance_count = placements.size()
-		for i in placements.size():
-			batch.set_instance_transform(i,placements[i])
-		obj.multimesh = batch
-		obj.material_override = _materials[mesh.get_meta("style")]
-		obj.extra_cull_margin = 2.
-		if key.contains("_far") or key.begins_with("ichu") or key.begins_with("fern"):
-			obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(obj)
+		var casts: bool = not (key.contains("_far") or key.begins_with("ichu") or key.begins_with("fern"))
+		_scatter(key,mesh,_instances[key],_materials[mesh.get_meta("style")],casts)
 	_instances.clear()
+
+# A MultiMesh uses one visibility box for the whole batch. Split the
+# heavy, scattered species once at load time. Same mesh and transforms, no
+# distance tests or streaming. Compact groups stay together in a single draw.
+func _scatter(label: String,mesh: ArrayMesh,placements: Array,mat: Material,casts: bool,depth := 0):
+	var n := placements.size()
+	if n==0:return
+	var triangles := n*mesh.surface_get_array_index_len(0)/3.
+	# Thresholds limit extra draw calls on the open ridge while culling the
+	# larger rock outcrops and grass patches on the way up.
+	if depth<5 and n>8 and triangles>43000:
+		var span := AABB(placements[0].origin,Vector3.ZERO)
+		for t in placements:span=span.expand(t.origin)
+		var axis := Vector3.AXIS_X if span.size.x>span.size.z else Vector3.AXIS_Z
+		if span.size[axis]>(14. if triangles>75000 else 28.):
+			var middle := span.get_center()[axis]
+			var lower := []
+			var upper := []
+			for t in placements:
+				if t.origin[axis]<middle:lower.append(t)
+				else:upper.append(t)
+			_scatter(label+"_a",mesh,lower,mat,casts,depth+1)
+			_scatter(label+"_b",mesh,upper,mat,casts,depth+1)
+			return
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = n
+	for i in n:batch.set_instance_transform(i,placements[i])
+	var obj := MultiMeshInstance3D.new()
+	obj.name = label
+	obj.multimesh = batch
+	obj.material_override = mat
+	# Conservative wind allowance around the entire transformed mesh bounds.
+	obj.extra_cull_margin = 2. if mesh.get_meta("style","")=="leaves" else .5
+	if not casts:obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(obj)
 
 func bonfire(x: float,z: float,r: float,kettle := false):
 	var p := place("kettle" if kettle else "fire",x,z,0.,r)
@@ -224,19 +246,9 @@ func blade_field(placements: Array[Transform3D]):
 			st.add_vertex(p)
 		for j in [0,1,2,1,3,2,2,3,4]:
 			st.add_index(i*5+j)
-	var obj := MultiMeshInstance3D.new()
-	var mm := MultiMesh.new()
-	mm.mesh = st.commit()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.instance_count = placements.size()
-	for i in placements.size():
-		mm.set_instance_transform(i,placements[i])
-	obj.multimesh = mm
-	obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://world/field.gdshader")
-	obj.material_override = mat
-	add_child(obj)
+	_scatter("Blades",st.commit(),placements,mat,false)
 
 func tuft(x: float,z: float,s: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP,rand(-PI,PI)).scaled(Vector3.ONE*s),Vector3(x,ground(x,z)-.06,z))
