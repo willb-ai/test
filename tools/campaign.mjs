@@ -2,6 +2,7 @@
 // node tools/campaign.mjs vilcaconga rescate cusco --films --shots=/tmp/shots
 // gallo --walk checks both opening routes and plays through the chapter. Use --shots=/tmp/island to capture the coast.
 // gallo --lookout tests the wait, food and camera branches on the summit.
+// lima --knight tests the optional chessboard encounter.
 // --films runs seven scenes on matching sets and reaches the eighth through
 // actual riding and trumpet inputs. --only=answer,eclipse filters saved stills.
 import fs from 'node:fs';
@@ -71,6 +72,9 @@ try {
       if (level === 'gallo' && id === 'climb' && args.includes('--lookout')) {
         console.log(await (await import('./ascent.mjs')).lookout(p));
         await capture('sail');
+      }
+      if (level === 'lima' && id === 'noon' && args.includes('--knight')) {
+        console.log(await (await import('./knight.mjs')).knight(p, capture));
       }
       if (level === 'cusco' && i === 4) await capture('haukaypata');
       if (films && level === 'vilcaconga' && id === 'trumpet') {
