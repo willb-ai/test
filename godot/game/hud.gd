@@ -120,6 +120,7 @@ func _draw():
 		btn("Back",x,h-66,"back")
 	elif mode=="map":
 		ATLAS.draw_map(self,g)
+		draw_rect(Rect2(w-179,h-92,116,54),Color("2a1814ee"))
 		btn("Return",w-163,h-56,"back")
 	elif mode in ["pause","help","chapters","end"]:
 		draw_rect(Rect2(0,0,w,h),Color("100a14c9"))

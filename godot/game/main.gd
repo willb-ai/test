@@ -195,7 +195,9 @@ func _line():
 	if queue.is_empty():
 		words=""
 		by=""
-		if mode=="talk": mode="play"
+		if mode=="talk":
+			mode="play"
+			if chapter.has_method("end_shot"):chapter.end_shot()
 		return
 	var pair=queue.pop_front()
 	words=pair[1]
@@ -208,6 +210,8 @@ func _line():
 			if is_instance_valid(speaker) and speaker.has_method("speak") and (by.to_lower().ends_with(str(key)) or by.to_lower().ends_with(speaker.role)):
 				speaker.speak(text_time-.5)
 				break
+	if mode=="talk" and chapter.has_method("frame_line"):
+		chapter.frame_line(by,queue.size())
 	ignore_click=.15
 func choice(q: String,options: Array,when: Callable):
 	queue=[]

@@ -36,4 +36,9 @@ void fragment(){
 	// Glancing amber behind thin canvas. The rolled hems remain in shadow.
 	BACKLIGHT = linen*vec3(.49,.26,.12)*(1.-edge*.78);
 	EMISSION = linen*vec3(.18,.089,.05)*(.77+.3*belly);
+	// Pick out the pale linen against the horizon through the evening haze.
+	if (!pennant) {
+		float distant = smoothstep(105.,245.,length(VERTEX));
+		EMISSION += vec3(1.04,1.32,1.58)*distant*smoothstep(.10,.6,cloth.g)*(.75+.25*belly);
+	}
 }

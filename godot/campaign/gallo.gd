@@ -10,6 +10,7 @@ var guide
 var molina
 var lookout
 var captain
+var return_lens:=Transform3D.IDENTITY
 var cargo
 var boat
 var ship
@@ -126,6 +127,8 @@ func step(dt: float,use: bool):
 				rescued=true
 				g.sfx("splash")
 				g.hero.play("point")
+				g.words=""
+				g.queue.clear()
 				_point_out()
 				return
 			if timer>5.2 and not learned:_point_out()
@@ -204,6 +207,10 @@ func step(dt: float,use: bool):
 				face(captain,p)
 				g.aim(captain.position+Vector3.UP)
 				g.music("silence")
+				g.hero.motion(0)
+				g.hero.rotation.y=atan2(captain.position.x-p.x,captain.position.z-p.z)
+				g.player.velocity=Vector3.ZERO
+				return_lens=g.cam.transform
 				captain.play("read")
 				g.talk([["Juan Tafur","I’ve come from Panamá to take your men home."],["Juan Tafur","Someone hid a letter inside the cotton you sent the governor’s wife."],["Juan Tafur","“There goes the drover, here stays the butcher.”  The butcher is you."]])
 				change(7)
@@ -274,9 +281,12 @@ func _standard(dt:float):
 		wet_time+=dt
 		pennon.wet(maxf(0.,1.-wet_time/38.))
 		var grip:Vector3=g.hero.mount("R").global_position
-		var up=(Vector3.UP*1.5-g.hero.global_basis.z*.24).normalized()
-		pennon.position=grip-up*.65
-		pennon.rotation=Vector3(atan2(up.z,up.y),0.,-atan2(up.x,up.y))
+		# The cloth flies along local +X, clear of the bearer on every heading.
+		var out:Vector3=-g.hero.global_basis.x
+		var up:Vector3=(Vector3.UP+out*.21-g.hero.global_basis.z*.16).normalized()
+		var axis=up.cross(out.cross(up)).normalized()
+		pennon.basis=Basis(axis,up,axis.cross(up))
+		pennon.position=grip-up*.68
 	elif stage==0:
 		# Follow the actual wave height and wash back onto the strand between crests.
 		var h=sea.height_at(-14.,-.85)
@@ -379,6 +389,17 @@ func _land():
 	people[2].play("rest")
 	called=false
 
+func frame_line(who:String,left:int):
+	if who!="Juan Tafur":return
+	var v=Vector3(sin(captain.rotation.y),0.,cos(captain.rotation.y))
+	var side_axis=v.cross(Vector3.UP)
+	var focus=captain.position+Vector3.UP*(1.25 if left else 1.49)
+	g.cam.position=focus+v*(2.35 if left else 1.52)+side_axis*1.13+Vector3.UP*.10
+	g.cam.look_at(focus-side_axis*.18)
+	g.cam.fov=38.
+func end_shot():
+	g.cam.transform=return_lens
+	g.cam.fov=55.
 func _speech(which: int):
 	g.flags["speech"]=which
 	line("Pizarro","Panamá is behind you. If you want to see what lies south, cross my line.")

@@ -17,6 +17,12 @@ var beating:=false
 var warned:=false
 var flare:=OmniLight3D.new()
 var smoke:=CPUParticles3D.new()
+const FALCONET=preload("res://city/falconet.gd")
+var barrel=FALCONET.new()
+var book
+var horsemen=[]
+var charge:=0.
+var previous_lens:Transform3D
 var held:=false
 var released:=false
 
@@ -56,6 +62,16 @@ func begin():
 			var a=person("guard"+str(host.size()),"inca",side*(3.5+1.54*i),4.+i*.57,PI)
 			host.append(a)
 	friar=person("valverde","valverde",2.,-4.,.2,"read")
+	book=FALCONET.book()
+	friar.mount("R").add_child(book)
+	for i in 2:
+		var mount=preload("res://characters/horse.gd").new()
+		add_child(mount)
+		mount.position=at((2*i-1)*13.,-25.)
+		var rider=g.person("soto" if i else "guard")
+		mount.saddle().add_child(rider)
+		rider.play("ride",0.)
+		horsemen.append(mount)
 	herald=person("martin","interpreter",3.,-3.,0.)
 	gun=person("candia","candia",-5.,-12.,.4,"kneel")
 	person("soto","soto",-.04,-18.,-.2,"watch")
@@ -101,8 +117,11 @@ func _place(speed:float):
 	for a in wings:a.position.z=(z-6.)*.56
 
 func _powder():
+	add_child(barrel)
+	barrel.position=fuse+Vector3(1.05,0.,.45)
+	ground_source.block(barrel.position,Vector3(1.36,1.06,2.23))
 	add_child(flare)
-	flare.position=fuse+Vector3.UP*2.
+	flare.position=barrel.to_global(FALCONET.MUZZLE)
 	flare.light_color=Color("ffac48")
 	flare.light_energy=0.
 	flare.omni_range=28.
@@ -135,6 +154,18 @@ func _powder():
 
 func step(dt:float,use:bool):
 	var p:Vector3=g.player.position
+	if stage>=3:
+		charge+=dt
+		for i in 2:
+			var h:Node3D=horsemen[i]
+			var t=clampf((charge-.46-i*.38)/5.4,0.,1.)
+			var past=h.position
+			h.position=Vector3((i*2-1)*(13.-9.*sin(t*PI)),0.,-25.+49.*t)
+			var d=h.position-past
+			if d.length()>.001:h.rotation.y=atan2(d.x,d.z)
+			h.motion(d.length()/dt)
+			if t>.01 and t<1. and floori(charge*5)!=floori((charge-dt)*5) and absf(h.position.z-p.z)<11.:
+				g.score.effect("step",-10)
 	if stage<=2:
 		g.player.position.z=minf(g.player.position.z,z-3.2)
 		if p.z>-5.:g.player.position.x=clampf(p.x,-3.55,3.55)
@@ -148,7 +179,10 @@ func step(dt:float,use:bool):
 				walk(friar,at(.6,1.6),1.25,dt)
 				walk(herald,at(2.,1.),1.36,dt)
 			if z==6. and offer(friar.position,"Listen to the exchange",use,5.8):
-				king.speak(2.)
+				previous_lens=g.cam.transform
+				g.player.velocity=Vector3.ZERO
+				g.hero.motion(0.)
+				friar.play("read")
 				g.music("silence")
 				g.aim(chair.position+Vector3.UP)
 				g.talk([["Valverde","I am a priest of God. He speaks to us in this book."],["Atahualpa","Give it here."],["Atahualpa","It says nothing to me. Where are the things you took from my people?"]])
@@ -168,6 +202,7 @@ func step(dt:float,use:bool):
 			if offer(fuse,"Give Candia the signal",use,3.25):
 				g.sfx("thunder")
 				g.music("drums")
+				barrel.shoot()
 				flare.light_energy=24.
 				smoke.restart()
 				g.aim(chair.position)
@@ -228,6 +263,33 @@ func step(dt:float,use:bool):
 				g.choice("A sword comes down over the fallen Inca.",["Put your hand in its way.","Shout to Soto to stop it."],_shield)
 		6:
 			if timer>2.8:g.complete()
+
+func frame_line(who:String,left:int):
+	# Match cuts carry the book from the friar to the raised litter.
+	if who=="Valverde":
+		g.cam.position=friar.position+Vector3(1.33,1.53,1.12)
+		g.cam.look_at(friar.position+Vector3.UP*1.39)
+		g.cam.fov=42.
+	elif who=="Atahualpa":
+		king.speak(2.65)
+		if left==0:book.reparent(king.mount("R"),false)
+		g.cam.position=chair.position+Vector3(-.13,1.14,-2.55)
+		g.cam.look_at(chair.position+Vector3(0.,1.11,0.))
+		g.cam.fov=38.
+func end_shot():
+	g.cam.transform=previous_lens
+	g.cam.fov=55.
+	book.reparent(self,true)
+	var start:Vector3=book.position
+	var finish:Vector3=chair.position+Vector3(-.24,0.,-2.72)
+	finish.y=.049
+	var spin=book.rotation
+	var toss=create_tween()
+	toss.tween_method(func(t:float):
+		book.position=start.lerp(finish,t)+Vector3.UP*(t*(1.-t)*4.1)
+		book.rotation=spin.lerp(Vector3(PI*.5,TAU+.39,0.),t)
+	,0.,1.,.89)
+	toss.tween_callback(func():g.score.effect("step",-16))
 
 func _shield(which:int):
 	g.flags["hand"]=which==0
