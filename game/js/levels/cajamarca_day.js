@@ -228,7 +228,11 @@ export const REST = [
       const Z = L.state.z = { camp: camp(L, { lit: false }) }; G.pipeline.duotone?.(null);
       // what is left on the ground is cloth, feathers and gold. The rest the player does not need to be shown.
       let lit; try { lit = I.litter({ grand: true }); shade(lit); L.addDyn(lit, 1, F + 0.68, 0); lit.rotation.set(0, -PI / 2, -0.98, 'YXZ'); later(() => lit.parent?.remove(lit)); } catch (e) { /* */ }
-      later(aftermath()); try { G.fx.ambient?.('ash', { amount: 0.3 }); G.fx.ambient?.('feathers', { amount: 0.2 }); } catch (e) { /* */ }
+      later(aftermath());
+      // A glancing reflection off the litter, low enough to catch the edge
+      // of the fallen band in the shadow of the poles.
+      light({ x: -5.7, y: F + .62, z: 4.05 }, { color: '#ffc385', intensity: 2.6, range: 2.8 });
+      try { G.fx.ambient?.('ash', { amount: 0.3 }); G.fx.ambient?.('feathers', { amount: 0.2 }); } catch (e) { /* */ }
       { const bk = P.book({ open: true }); bk.rotation.z = PI; dyn(L, bk, -8.6, 5.3, 0.7, F + 0.09); }
       // torches moving slowly
       try { Z.tor = [0, 1, 2].map(i => { const g = G.crowd.add({ kind: 'spaniard', positions: [0, 1, 2].map(k => ({ x: 20 + i * 20, z: -20 + k })), ground: () => F, torches: 1, weapon: 'torch', seed: 40 + i, anim: 'march' }); g.flow([[30 + i * 22, -34 + i * 9], [70 - i * 30, 30 - i * 8], [-30 + i * 26, 40 - i * 30], [30 + i * 22, -34 + i * 9]], 0.7, { width: 3, gap: 2.2, start: 6 + i * 9, onEnd: 'loop' }); return g; }); } catch (e) { console.warn(e.message); }
@@ -244,8 +248,8 @@ export const REST = [
       // Give the wind the first few seconds. Stay on the same side of the axis
       // as the last view of the men at the poles, then show how few remain.
       await scene(L, async () => {
-        shot(L, { from: [-6.38, F + .29, 3.74], to: [-6.61, F + .31, 3.87],
-          look: [-5.39, F + .15, 3.27], fov: 29, dur: 6, handheld: .015 });
+        shot(L, { from: [-6.64, F + .48, 3.56], to: [-6.81, F + .52, 3.63],
+          look: [-5.39, F + .14, 3.30], fov: 32, dur: 6, handheld: .015 });
         await L.wait(4.6);
         shot(L, { from: [19, 3.6, -9], to: [22, 4.4, -10],
           look: [-5.4, 2.8, 3.2], fov: 38, dur: 7, handheld: 0 });
