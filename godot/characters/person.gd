@@ -18,7 +18,9 @@ const ROLES = {
 	"guard": ["soldier", 1.76, "aecbe1"],
 	"inca": ["guard", 1.71, "ffffff"],
 	"interpreter": ["guard", 1.61, "cfa878"],
-	"atahualpa": ["guard", 1.79, "ffeab1"],
+	"atahualpa": ["sapa", 1.74, "ffffff"],
+	"atahualpa_captive": ["sapa", 1.74, "e2c89b"],
+	"atahualpa_last": ["sapa", 1.74, "dfd3bf"],
 }
 const LOOPS = ["idle","rest","watch","throne","walk","run","sprint","kneel","read","point","talk","wounded","sleep","sit","row","ride","limp","shoulder_help","shoulder_lean","fall"]
 static var _library: AnimationLibrary
@@ -39,6 +41,13 @@ var _last_yaw := 0.0
 var _clock := 0.0
 var _upright := 1.0
 var _hands := {}
+var _faces: Array[MeshInstance3D] = []
+var _robe: MeshInstance3D
+var _robe_weight := 0.0
+var _blink := 0.0
+var _brow := 0.0
+var _mouth := 0.0
+var _speaking := 0.0
 
 static func _model(id: String) -> Node3D:
 	if not _models.has(id):
@@ -51,6 +60,12 @@ static func _fabric(id: String, surface: String, tint: String) -> StandardMateri
 		return _fabrics[key]
 	var mat := StandardMaterial3D.new()
 	_fabrics[key] = mat
+	if surface == "reg":
+		mat.vertex_color_use_as_albedo = true
+		mat.metallic = 0.39
+		mat.roughness = 0.38
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return mat
 	if surface == "eyes":
 		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.17
@@ -68,7 +83,7 @@ static func _fabric(id: String, surface: String, tint: String) -> StandardMateri
 	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	mat.metallic_texture = mat.roughness_texture
 	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	mat.metallic = 0.65 if not face else 0.0
+	mat.metallic = 0.0 if face else (0.24 if id == "sapa" else 0.65)
 	mat.rim_enabled = true
 	mat.rim = 0.12 if face else 0.17
 	mat.rim_tint = 0.78
@@ -98,6 +113,12 @@ func setup(who: String, cloak: bool = false) -> void:
 	player.playback_default_blend_time = 0.18
 	for mesh in actor.find_children("*","MeshInstance3D",true,false):
 		mesh.extra_cull_margin = 1.0
+		if mesh.name == &"reg" and who == "atahualpa_last":
+			mesh.visible = false
+		if mesh.find_blend_shape_by_name("blink") != -1:
+			_faces.append(mesh)
+		if mesh.find_blend_shape_by_name("sit") != -1:
+			_robe = mesh
 		if mesh.name == &"cloak0":
 			mesh.visible = cloak
 			if cloak:
@@ -117,7 +138,7 @@ func setup(who: String, cloak: bool = false) -> void:
 	play("idle")
 	if who != "pizarro":
 		player.seek(fmod(_clock,5.5),true)
-	set_process(cape != null)
+	set_process(cape != null or _robe != null or not _faces.is_empty())
 	process_priority = 10
 
 func play(clip: String, blend: float = 0.2) -> void:
@@ -153,10 +174,38 @@ func mount(side: String = "R") -> Node3D:
 func _joint(bone: String) -> Vector3:
 	return rig.get_bone_global_pose(rig.find_bone(bone)).origin
 
+func speak(duration: float) -> void:
+	_speaking = duration
+
 func _process(delta: float) -> void:
+	_clock += delta
+	if _robe:
+		var sitting := current in ["sit","throne","row"]
+		var w := move_toward(_robe_weight,1.0 if sitting else 0.0,delta*4.0)
+		if w != _robe_weight:
+			_robe_weight = w
+			_robe.set_blend_shape_value(0,w)
+	if not _faces.is_empty():
+		_speaking = maxf(0.0,_speaking-delta)
+		var t := fmod(_clock,4.92)
+		var closed := current in ["sleep","drop"]
+		var blink := 1.0 if closed else 1.0-smoothstep(0.0,0.104,absf(t-2.0))
+		var furrow := current in ["wounded","limp","shoulder_lean","run","sprint","threshold","sword"]
+		var brow := move_toward(_brow,0.74 if furrow else 0.06,delta*2.0)
+		var talking := current == "talk" or _speaking > 0.0
+		var mouth := (0.32+0.2*sin(_clock*24.)+0.1*sin(_clock*39.)) if talking else 0.0
+		if blink != _blink or brow != _brow or mouth != _mouth:
+			for mesh in _faces:
+				mesh.set_blend_shape_value(0,blink)
+				var n := mesh.get_blend_shape_count()
+				if n == 3:
+					mesh.set_blend_shape_value(1,mouth)
+				mesh.set_blend_shape_value(n-1,brow)
+			_blink = blink
+			_brow = brow
+			_mouth = mouth
 	if cape == null:
 		return
-	_clock += delta
 	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint"] else 0.0
 	_air = lerpf(_air,flow,1.0-exp(-4.3*delta))
 	var turn := wrapf(rotation.y-_last_yaw,-PI,PI) / maxf(delta,.001)

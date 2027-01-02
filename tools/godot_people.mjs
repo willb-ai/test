@@ -81,7 +81,22 @@ function pack(body) {
       TEXCOORD_0:accessor(tex,'VEC2'),JOINTS_0:accessor(j.array,'VEC4'),WEIGHTS_0:accessor(weights,'VEC4')};
     if(color)attributes.COLOR_0=accessor(color,'VEC3');
     const material=gl.materials.push({name,doubleSided:true})-1;
-    const mesh=gl.meshes.push({name,primitives:[{attributes,indices:accessor(g.index.array,'SCALAR'),material}]})-1;
+    const primitive={attributes,indices:accessor(g.index.array,'SCALAR'),material};
+    const geom={name,primitives:[primitive]};
+    const deltas=g.morphAttributes.position;
+    if(deltas){
+      const groups=[['blink','blinkL','blinkR'],['speak','part'],['brow','browIn'],['sit','sit']];
+      for(const [id,...names] of groups) {
+        const sources=deltas.filter(d=>names.includes(d.name));
+        if(!sources.length)continue;
+        const positions=new Float32Array(count*3);
+        for(const src of sources)for(let i=0;i<positions.length;i++)positions[i]+=src.array[i];
+        (primitive.targets??=[]).push({POSITION:accessor(positions,'VEC3',true)});
+        (geom.extras??={targetNames:[]}).targetNames.push(id);
+        (geom.weights??=[]).push(0);
+      }
+    }
+    const mesh=gl.meshes.push(geom)-1;
     scene.nodes.push(nodes.push({name,skin:0,mesh})-1);
   }
   function clip(name, frames, duration) {
@@ -152,12 +167,35 @@ function bake(data,H) {
   }
 }
 
-if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto','guard','valverde']){
-  const H=await loadHmz('hero/'+id),body=createBody(H,H.joints,1.7),data=pack(body);
+// The Sapa Inca has a separate atlas and hand-built regalia. His scan
+// records sparse blendshape offsets on a different fixed-point scale.
+function sapaMesh(H,name) {
+  const read=id=>H.a[name+'_'+id], g=new THREE.BufferGeometry();
+  const set=(prop,a,n,normalize=false)=>g.setAttribute(prop,new THREE.BufferAttribute(a,n,normalize));
+  set('position',Float32Array.from(read('pos'),c=>c*H.scale),3);
+  set('normal',read('nrm'),3,true);
+  set('uv',read('uv'),2,true);
+  set('skinIndex',read('si'),4);
+  set('skinWeight',read('sw'),4,true);
+  g.setIndex(new THREE.BufferAttribute(read('idx'),1));
+  g.morphAttributes.position=(H.morphs[name]||[]).map(m=>{
+    const a=new THREE.BufferAttribute(new Float32Array(read('pos').length),3);
+    const idx=read('m_'+m+'_id'),values=read('m_'+m+'_d');
+    const factor=m==='sit'?H.sitscale:H.mscale;
+    for(let i=0;i<(idx?.length||0);i++)for(let j=0;j<3;j++)a.array[idx[i]*3+j]=values[i*3+j]*factor;
+    a.name=m;
+    return a;
+  });
+  return g;
+}
+if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto','guard','valverde','sapa']){
+  const sapa=id==='sapa',prefix=sapa?'':'hero/';
+  const H=await loadHmz(prefix+id),body=createBody(H,H.joints,1.7),data=pack(body);
   const hero=id==='pizarro';
-  for(const p of H.parts)if(p.lod===0) {
-    const g=partGeo(id,p.name);
-    data.mesh(p.name,g);
+  for(const p of H.parts)if(!p.lod) {
+    const g=sapa?sapaMesh(H,p.name):partGeo(id,p.name);
+    const color=p.name==='reg'?Float32Array.from(H.a.reg_rgb,c=>c/65535):null;
+    data.mesh(p.name,g,color);
   }
   const eyes=eyeGeo(H,.47,H.bones,24,20);
   const e=eyes.attributes.position, colors=new Float32Array(e.count*3);
@@ -173,7 +211,8 @@ if(!process.argv.includes('--horse')) for(const id of ['pizarro','soldier','soto
   await data.save(id);
   for(const map of H.maps)for(const kind of ['col','nrm','orm']){
     const name=id+'_'+map+'_'+kind+'.webp';
-    await fs.copyFile(new URL('assets/people/hero/'+name,base),new URL(name,out));
+    const dst=name.replace('sapa_face_','sapa_f_').replace('sapa_body_','sapa_b_');
+    await fs.copyFile(new URL('assets/people/'+prefix+name,base),new URL(dst,out));
   }
 }
 
