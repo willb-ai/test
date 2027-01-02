@@ -353,9 +353,9 @@ func _charge(dt: float,forward: bool,rein: bool):
 		early = remaining>1.92
 		close = braking and not early and shortfall> -2.1
 		var p: Vector3 = horse.position
-		g.cam.position = Vector3(3.75,p.y+1.61,p.z-2.)
-		g.cam.look_at(Vector3(0.,p.y+1.69,p.z-1.22))
-		g.cam.fov = 51.
+		g.cam.position = Vector3(2.24,p.y+1.56,p.z-1.41)
+		g.cam.look_at(Vector3(0.,p.y+1.46,p.z-1.28))
+		g.cam.fov = 67.
 		g.words = ""
 		g.queue.clear()
 		change(4)
