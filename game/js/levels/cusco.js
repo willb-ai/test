@@ -1,5 +1,6 @@
 // VIII. THE NAVEL OF THE WORLD. Cusco, 14-15 November 1533 and the weeks after. Saffron sun on black stone. Wonder; rooftops and hush.
 // Set: world/hero_cusco.js (the whole city). Script: data/script/cusco.js. This file: level definition. Stages live in cusco_a..d.js, helpers in cusco_kit.js, extra set in cusco_set.js.
+import { buildHouseholds } from '../world/cusco/haukaypata.js';
 import { walks } from './cusco_walks.js';
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
@@ -22,7 +23,14 @@ export default {
     const N = buildNorth(L); L.state.north = N.group; L.state.flames = N.flames; L.state.walls = N.walls; L.state.camp = buildCamp(L); L.state.life = buildLife(L); L.state.store = buildStore(L); L.state.post = buildPost(L);
     { const d = city.anchors.sunRoom?.door; if (d) G.world.addBox({ x: d.x + 1.5, y: d.y - 1, z: d.z, w: .5, h: 6, d: 8, climb: false, cam: false, tag: 'sill' }); } // nobody goes in to the Sun
     // budget: weld the town, the camp and the market; then one eye decides what is cut stone and what is a plain wall
-    const ring = L.state.ring = buildRing(L), T = L.state.T = thrift(city, { drop: cleared, shade: ring.casters }), old = city.update, flags = new THREE.Group(); flags.name = 'banners'; for (const o of [...city.group.children]) if (o.name === 'bannerColossal') flags.add(o); city.group.add(flags); for (const g of [flags, N.group, L.state.camp, L.state.life, L.state.storeGroup, L.state.post]) if (g) weldStatic(g, { cell: g === N.group ? 120 : g === L.state.life ? 110 : 1e9 });
+    const ring = L.state.ring = buildRing(L), T = L.state.T = thrift(city, { drop: cleared, shade: ring.casters }), old = city.update, flags = new THREE.Group(); flags.name = 'banners'; for (const o of [...city.group.children]) if (o.name === 'bannerColossal') {
+      // The twin standards of the Sun road have to be visible above the palace roofs.
+      const passage = Math.abs(o.position.x - 20) < 10;
+      o.scale.set(passage ? 1.65 : 1.32, passage ? 1.65 : 1.23, 1);
+      flags.add(o);
+    }
+    L.state.households = buildHouseholds(L, T);
+    city.group.add(flags); for (const g of [flags, N.group, L.state.camp, L.state.life, L.state.storeGroup, L.state.post]) if (g) weldStatic(g, { cell: g === N.group ? 120 : g === L.state.life ? 110 : 1e9 });
     for (const [g, c, n] of [[L.state.life, .022, 15000], [L.state.storeGroup, .022, 15000], [L.state.camp, .02, 6000]]) try { if (g) thin(g, c, n); } catch (e) { console.warn("thin", e.message, e.stack); }
     walks(city.root || L.group, [{ x: 21.75, y: 11.47, z0: 65.6, z1: 109.8, side: 1 }, { x: 21.75, y: 7.3, z0: 126.4, z1: 177.8, side: 1 }, { x: 30, y: 7.28, y1: 5.58, z0: 182.6, z1: 209.2, n: 6 }]);
     for (const [z, w] of [[-26, 9], [0, 14], [26, 9], [118, 4]]) { const y = axisY(z), slab = new THREE.Mesh(new THREE.BoxGeometry(2.3, .3, w), mat({ color: '#57504a', surf: 'stone', rough: .8 })); for (const [x, t] of [[-64.3, .085], [-73.8, -.08]]) { const q = slab.clone(); q.position.set(x, y + t - .15, z); q.receiveShadow = true; L.group.add(q); G.world.addBox({ x, y: y + t - .3, z, w: 2.3, h: .3, d: w, tag: 'bridgehead', cam: false }); } } // the bridges over the Saphy, carried to both banks
@@ -39,5 +47,5 @@ export default {
     try { const { mapRoad, mapMark } = await import('../ui/map.js'); mapRoad(city.path.descent); mapRoad(city.path.street); for (const [k, label] of [['plaza', 'Haukaypata'], ['kusipata', 'Kusipata'], ['coricanchaGate', 'Coricancha'], ['summit', 'Sunturwasi'], ['fortress', 'Sacsayhuaman']]) { const a = city.anchors[k]; a && mapMark({ x: a.x, z: a.z, label, kind: 'place' }); } } catch { }
   },
   stages: [mist, terraces, sunrise, entry, ...more],
-  chronicle: { ...S.chronicle, invented: S.chronicle.invented + " The fight above the city is one dawn here; Quisquis held the pass through an afternoon and slipped away in the night. The store of dried birds is Sancho's; that Candia sat in it is ours. The post, the banner and Manco's fringe were three occasions between December 1533 and March 1534. The city is built larger and darker than it stood." },
+  chronicle: { ...S.chronicle, invented: S.chronicle.invented + " The fight above the city is one dawn here; Quisquis held the pass through an afternoon and slipped away in the night. The store of dried birds is Sancho's; that Candia sat in it is ours. The post, the banner and Manco's fringe were three occasions between December 1533 and March 1534. The city is built larger and darker than it stood. The cloth shelters and the stations of the royal households on the sand are imagined." },
 };

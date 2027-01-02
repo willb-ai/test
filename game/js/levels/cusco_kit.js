@@ -1,4 +1,5 @@
 // cusco level: shared staging helpers. Owner: level cusco. (scope, stage cuts, people, watchers, test driver)
+import { receiveHouseholds } from '../world/cusco/haukaypata.js';
 import * as THREE from 'three';
 import { G, clamp, rng } from '../core/ctx.js';
 import { disposeTree } from '../core/level.js';
@@ -37,7 +38,8 @@ export async function begin(L, fresh, o) {
   if (o.grade) G.pipeline?.setGrade?.({ ...(G.pipeline.grades?.cusco || {}), ...o.grade }, 0);
   if (L.state.north) L.state.north.visible = !!o.north; if (L.state.flames) L.state.flames.visible = !!o.flames; if (L.state.walls) L.state.walls.visible = !!o.walls; if (L.state.post) L.state.post.visible = !!o.post; if (L.state.camp) L.state.camp.visible = o.camp !== false;
   const p = createPlayer({ cast: o.cast || 'pizarro', x: o.x, z: o.z, yaw: o.yaw || 0 }); if (o.y != null) p.place(o.x, o.z, o.yaw || 0, o.y);
-  if (o.phase) C.populate(o.phase, o.pop); sc.tick(dt => { C.update(dt); });
+  if (o.phase) { C.populate(o.phase, o.pop); if (!o.shut && !o.veil) receiveHouseholds(C, o.phase); } sc.tick(dt => { C.update(dt); });
+  for (const g of L.state.households) g.visible = !o.veil;
   L.state.T?.hide(!!o.veil); L.state.ring?.hide(!!o.veil); if (L.state.life) L.state.life.visible = !o.veil; C.ignite(o.gold ?? (o.sky === 'dawn' || o.sky === 'burning' ? 0 : o.sky === 'night' ? .08 : 1));
   for (const m of L.state.ground || []) if (o.valley) G.terrain.group.add(m); else m.removeFromParent(); // the valley's own shadow matters on the pass, not on the sand
   shut(L, o.shut);
