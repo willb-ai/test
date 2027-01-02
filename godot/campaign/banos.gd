@@ -20,6 +20,9 @@ var early := false
 var close := false
 var pointed := false
 var wet := false
+var ford_side := 0
+var prompt_after := 10.
+var rode := false
 var shortfall := 0.
 var previous := Vector3.ZERO
 
@@ -62,7 +65,7 @@ func begin():
 		noble.position.y += .39
 	g.player.position = horse.position
 	g.note("The royal baths","Hernando de Soto    ·    15 November 1532")
-	line("Pizarro","Soto. Ask him to come and eat with me. Be civil. Look at everything.")
+	line("Pizarro","Soto, invite him to supper. Count his men.")
 	_lens(0.)
 
 func _lens(dt: float):
@@ -71,7 +74,8 @@ func _lens(dt: float):
 	var side := lerpf(.41,.83,swing)
 	if stage==3:side = .91
 	var bob := .042*minf(speed/4.,1.)*sin(beats*TAU)
-	var eye := Vector3(p.x*.64+side,p.y+3.38+bob,p.z+5.05)
+	var arch := 1.-smoothstep(6.,23.,absf(p.z-BATHS.STREAM))
+	var eye := Vector3(p.x*.74+side,p.y+3.38+bob+arch*.72,p.z+5.05)
 	if dt>0. and previous!=Vector3.ZERO:
 		eye.y = lerpf(previous.y,eye.y,1.-exp(-dt*6.1))
 	previous = eye
@@ -84,10 +88,23 @@ func _move_ride(dt: float, steer: float):
 	var stream := BATHS.STREAM
 	var slope := 1.-smoothstep(-22.,-8.,p.z)
 	var drift := smoothstep(9.,31.,p.z)*(1.-smoothstep(55.,65.,p.z))
-	var lane := 1.95 if stage!=3 else .33
+	var river := 1.-smoothstep(9.,24.,absf(p.z-stream))
+	var lane := 1.95+4.33*river if stage!=3 else .33
 	var offset := .19*sin(elapsed*2.3)*drift
+	var water := 1.-smoothstep(4.,8.5,absf(p.z-stream))
+	if ford_side==1:offset += .51*water
 	lateral = lerpf(lateral,(steer+offset)*minf(3.4,speed*.6),1.-exp(-dt*4.51))
 	var x := clampf(p.x+lateral*dt,-lane,lane)
+	if ford_side==0 and p.z<stream+9.:
+		ford_side = -1 if x<-.61 else 1
+		g.flags["ford"] = "gravel" if ford_side<0 else "channel"
+	if ford_side!=0 and river>0.:
+		# A horse checks its stride at the rock and follows the nearer edge.
+		# The rider is free to angle up- or downstream within that channel.
+		var split := 1.-smoothstep(3.,9.,absf(p.z-stream))
+		x = ford_side*maxf(ford_side*x,split*2.51-.73*(1.-split))
+		if p.z<stream-8.:
+			x = move_toward(x,0.,minf(speed*.39,3.7)*dt)
 	if stage!=3: x *= 1.-slope*minf(1.,dt*2.4)
 	var z := maxf(TARGET,p.z-speed*dt)
 	horse.rotation.y = lerp_angle(horse.rotation.y,PI-atan2(x-p.x,maxf(.01,p.z-z)),1.-exp(-dt*6.63))
@@ -100,10 +117,13 @@ func _move_ride(dt: float, steer: float):
 		var dx := -2.32 if i==0 else 2.45
 		var dz := 6.1 if i==0 else 7.7
 		var zz := maxf(PARLEY+dz,z+dz)
+		dx *= 1.+.67*(1.-smoothstep(4.,17.,absf(zz-stream)))
+		var dxdt: float = dx-h.position.x
+		h.rotation.y = lerp_angle(h.rotation.y,PI-atan2(dxdt,maxf(speed*dt,.01)),1.-exp(-dt*4.5))
 		h.position = at(dx,zz)
 		h.rotation.x = -atan2(ground(dx,zz-1.)-ground(dx,zz+1.),2.)
 		h.motion(speed if z>PARLEY else 0.)
-	var ford := absf(z-stream)<8.
+	var ford: bool = absf(z-stream)<10. and horse.position.y<BATHS.CHANNEL
 	ground_source.ford.set_shader_parameter("rider",Vector3(x,minf(1.,speed*.39),z))
 	if ford and not wet:g.sfx("splash")
 	wet = ford
@@ -160,23 +180,36 @@ func step(dt: float, use: bool):
 			_report()
 		8:
 			if timer>.35:g.complete()
+		9:
+			# A pause during the fade must stay a pause.
+			g.talk([["Pizarro","How many?"],["Soto","Tell the men forty thousand."],["Pizarro","And how many did you count?"],["Soto","Twice that."]])
+			change(8)
 
 func _approach(dt: float,forward: bool,rein: bool,helm: float):
 	var z: float = horse.position.z
 	var rate := 10.85 if Input.is_key_pressed(KEY_SHIFT) else 7.51
 	var wanted := rate if forward else 0.
 	if rein:wanted = 0.
-	if absf(z-BATHS.STREAM)<9.:wanted = minf(wanted,5.1)
-	if event==0 and (timer>3.4 or forward):
+	if absf(z-BATHS.STREAM)<9.:
+		var gravel := ford_side<0 and absf(horse.position.x+4.27)<2.13
+		wanted = minf(wanted,8.2 if gravel else 3.52)
+	if forward:
+		rode = true
+		prompt_after = timer+12.
+	if event==0 and timer>1.2:
 		event = 1
-		line("","W   Ride       A / D   Guide       Shift   Gallop       S   Rein in")
-	if event==1 and z<85.:
+		if not rode:line("","W   Ride      A / D   Guide      Shift   Gallop      S   Rein in")
+	if not forward and timer>prompt_after:
+		prompt_after = timer+21.
+		line("","Hold W to ride. A and D guide the horse.")
+	if event==1 and z<103.:
 		event = 2
-		line("Soto","When we get there, say what I say. Don’t mend it.")
-		line("Martinillo","Some of it has no words, sir.")
+		line("Martinillo","Gravel left of the rock, sir. The current’s strong on the right.")
 	if event==2 and z<55.:
 		event = 3
 		g.music("silence")
+		line("Soto","Tell him what I say. Don’t mend it.")
+		line("Martinillo","Some of it has no words, sir.")
 	if event==3 and z< -18.:
 		event = 4
 		line("Martinillo","Wait until he looks at you.")
@@ -219,14 +252,18 @@ func _charge(dt: float,forward: bool,rein: bool):
 		braking = true
 		shortfall = gap-speed*speed/24.
 		g.score.effect("steel",-19)
+	# A short held beat lets the player read the gold posts before reining in.
+	dt *= .72+.28*smoothstep(9.,18.,gap)
 	var wanted := 0. if braking else (14.15 if forward else 8.9)
 	speed = move_toward(speed,wanted,dt*(12. if braking else 11.6))
 	_move_ride(dt,0.)
 	_lens(dt)
 	var remaining: float = horse.position.z-TARGET
-	if remaining<=12.8 and not pointed:
+	if remaining<=15.8 and not pointed:
 		pointed = true
-		line("","Space    Pull the reins")
+		g.words = ""
+		g.queue.clear()
+		line("","Space    Pull the reins at the gold pillars")
 	if remaining<7.:
 		for i in honor.size():
 			var a = honor[i]
@@ -267,5 +304,4 @@ func _report():
 	g.cam.fov = 48.
 	await g.fade(0.,.46)
 	if not is_inside_tree():return
-	g.talk([["Pizarro","How many?"],["Soto","Tell the men forty thousand."],["Pizarro","And how many did you count?"],["Soto","Twice that."]])
-	change(8)
+	change(9)

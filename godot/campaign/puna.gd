@@ -19,6 +19,7 @@ var found_paint := false
 var road := false
 var care := false
 var timer_hint := 0.
+var saw_road := false
 var sail_count := 0.
 var rescue
 var told := false
@@ -67,6 +68,7 @@ func begin():
 	add_child(rescue)
 	rescue.setup(sea,g.person("sailor",false))
 	g.note("The strait of Puná","1532   ·   Five years after Gallo")
+	line("","W   Fill the sail      A / D   Steer      S   Ease off")
 
 func _call(label: String, duration: float):
 	bark = label
@@ -105,9 +107,9 @@ func _land():
 	person("Candia","candia",3.,-320.,-2.75,"watch")
 	person("sailor","sailor",-4.3,-318.,-.43,"kneel")
 	if rescue.aboard:
-		line("Sailor","That runner on the beach. That’s the one I saw watching us from the cliffs.")
+		line("Sailor","That man watched us from the cliffs.")
 	else:
-		line("Candia","Where’s the garden? There was a garden right here.")
+		line("Candia","There was a garden here. I stood in it.")
 	line("Felipillo","This was my street.")
 	change(2)
 	g.fade(0.,.64)
@@ -115,6 +117,9 @@ func _land():
 func step(dt: float,use: bool):
 	sea.advance(dt)
 	if stage==0:
+		if not sea.helmed and timer>3.5:
+			g.prompt("Take the helm")
+			if use:sea.helmed = true
 		_voyage(dt)
 		return
 	if stage<2: return
@@ -133,10 +138,10 @@ func step(dt: float,use: bool):
 		return
 	match stage:
 		2:
-			if p.z< -325. or timer>6.:
+			if p.z< -326. or timer>5.2:
 				g.aim(runner.position+Vector3.UP)
 				runner.play("point")
-				line("Candia","There! Under the red wall!")
+				if not rescue.aboard:line("Candia","There! Under the red wall!")
 				change(3)
 		3:
 			if timer<.48: return
@@ -171,12 +176,30 @@ func step(dt: float,use: bool):
 				line("Felipillo","Through those two red towers. His road climbs into the mountains.")
 	if stage>=2:
 		_follow(dt)
+		if stage in [3,4,5] and not g.action_text and not g.words and timer>7.:
+			if offer(interpreter.position,"Ask Felipillo for directions",use,4.5):
+				_directions()
+
+func _directions():
+	var p: Vector3 = g.player.position
+	if p.z> -341.:
+		g.aim(at(0.,-341.,1.7))
+		line("Felipillo","Go through the gap beside the painted bird.")
+	elif p.z> -355. and p.x>4.:
+		g.aim(at(-.7,-351.,1.7))
+		line("Felipillo","Stay left of that burnt house. The street opens up beyond it.")
+	elif stage<5:
+		g.aim(runner.position+Vector3.UP)
+		line("Felipillo","There he is. Take me close enough to call to him.")
+	else:
+		g.aim(at(0.,-382.,2.1))
+		line("Felipillo","The road starts just beyond the two red towers.")
 
 func _depart(use: bool) -> bool:
 	var p: Vector3 = g.player.position
 	if absf(p.x)<3. and p.z< -378. and p.z> -382.:
-		if not g.words and not g.flags.get("wide_road",false):
-			g.flags["wide_road"]=true
+		if not g.words and not saw_road:
+			saw_road = true
 			line("Pizarro","The road’s wider than the street I grew up on.")
 	if absf(p.x)<6. and p.z< -382.:
 		g.prompt("Take the high road")
@@ -256,7 +279,7 @@ func _voyage(dt: float):
 		rig = 1
 		hand.play("kneel")
 		g.sfx("steel")
-		line("Sailor","The lashings are parting! Ease off!")
+		line("Sailor","Lashings are parting!")
 		line("","Hold S to ease the sail")
 		g.music("drums")
 	if rig==1:

@@ -37,7 +37,9 @@ func _land(x: float,z: float) -> Vector4:
 	var hill := 1.35+smoothstep(4.,122.,absf(x))*(11.+n*4.6+m*1.19)
 	hill += flank*(3.+n*12.+m)
 	hill += 6.*smoothstep(83.,137.,z)
-	var y := .94+.061*m+bank*hill
+	# A gravel tongue on the west side emerges from darker, faster water.
+	var bar := (1.-smoothstep(1.43,3.16,absf(x+4.27)))*(1.-bank)
+	var y := .69+.061*m+bank*(hill+.25)+bar*.52
 	var lane := 1.-smoothstep(2.1,5.,absf(x)+.44*m)
 	var plaza := (1.-smoothstep(15.,21.,absf(x)))*(1.-smoothstep(-45.,-27.,z))
 	y = lerpf(y,2.29,plaza)
@@ -70,7 +72,7 @@ func _hills():
 			if absf(z-STREAM)<6.: continue
 			tufts.append(tuft(x,z,rand(.38,1.14)))
 		for i in 29:
-			var x := s*rand(5.52,58.)
+			var x := s*rand(9.2,58.)
 			var z := STREAM+rand(-8.,8.)
 			place("rock%d"%(i%2),x,z,rand(-PI,PI),rand(1.24,3.41),.24)
 		for i in 21:
@@ -80,6 +82,16 @@ func _hills():
 				if z< -30. and absf(x)<44.:continue
 				var p := Vector3(x,ground(x,z)+.65,z)
 				placements.append(Transform3D(Basis(Vector3.UP,rand(-.27,.27)),p))
+	# One rock separates two visible crossings. No scattered blockers in
+	# the rideable ford. The high pale gravel strip is the faster line.
+	for i in 7:
+		var x := rand(-.87,.87)
+		var z := STREAM+rand(-1.3,1.3)
+		place("rock%d"%(i%2),x,z,rand(-PI,PI),rand(1.61,2.56),.14)
+	for i in 80:
+		var x := rand(-6.12,-2.31)
+		var z := STREAM+rand(-5.,5.)
+		place("rock%d"%(i%2),x,z,rand(-PI,PI),rand(.14,.29),.05)
 	blade_field(tufts)
 	var tent := PrismMesh.new()
 	tent.size = Vector3(4.45,3.49,4.4)
@@ -136,7 +148,9 @@ func _bath():
 		for i in 5:
 			var p := Vector3(s*5.05,2.28,-71.-3.32*i)
 			brick(p,.76,.88,.76,IRON,.07)
-			brick(p+Vector3.UP*.86,.63,3.31,.64,SHELL,.11)
+			brick(p+Vector3.UP*.86,.63,3.31,.64,SHELL if i else OCHRE,.11)
+			if i==0:
+				brick(p+Vector3.UP*1.76,.63,.28,.68,IRON,.03)
 			brick(p+Vector3.UP*4.17,.62,.15,.62,OCHRE)
 		brick(Vector3(s*5.05,6.61,-77.6),.68,.44,14.23,IRON)
 	# Dais and the low carved seat. Keep the back open to the west.

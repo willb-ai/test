@@ -46,6 +46,7 @@ var _heading := 0.0
 var _t := 0.0
 var _canvas: ShaderMaterial
 var _warning := 0
+var helmed := false
 var vessel: Node3D
 var branch := 0
 var rescue_look := 0.
@@ -263,7 +264,8 @@ func advance(dt: float) -> void:
 	if _sailing:
 		var helm := float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		var wind := float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-		_steer(dt,helm,wind)
+		if absf(helm)+absf(wind)>.0:helmed = true
+		if helmed:_steer(dt,helm,wind)
 	else:
 		_foot_wash(dt)
 	for boat in boats:
@@ -297,7 +299,7 @@ func start_crossing(camera: Camera3D, captain: Node3D = null) -> void:
 	passenger_seats = [_seat(vessel,-1.43,-2.8),_seat(vessel,1.56,1.82),
 		_seat(_escort,.4,-4.),_seat(_escort,-1.4,1.),_seat(_follower,.4,-4.)]
 	_sailing = true
-	_velocity = 4.4
+	_velocity = 0.
 	_steer(0.,0.,0.)
 
 func disembark():
@@ -345,11 +347,8 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 	if _canvas:
 		_canvas.set_shader_parameter("spilling",clampf((6.35-_velocity)*.33,-.55,1.))
 	p += Vector3(sin(_heading),0.,-cos(_heading))*dt*_velocity
-	if _warning==0 and _t>.24:
+	if _warning==0 and p.z< -66.:
 		_warning = 1
-		callout.emit("A / D   Steer     W   Sail     S   Slow",4.6)
-	if _warning==1 and p.z< -66.:
-		_warning = 2
 		callout.emit("Ride the silver water round the rock!",3.)
 	for i in REEFS.size():
 		var rock: Vector3 = REEFS[i]

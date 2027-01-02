@@ -1,7 +1,11 @@
-## Headless route checks. Use an empty temporary HOME to protect your saves.
+## Headless route checks using the actual controller with save writes disabled.
 ## godot --headless --path godot --fixed-fps 60 --script ../tools/godot_ride.gd -- puna
+## Use 'banos ford' for the shallows.
 ## Repeat with 'banos'. Append 'rough' for alternate outcomes or 'puna rescue' for the port passage.
 extends SceneTree
+class Expedition:
+	extends "res://game/main.gd"
+	func _save():pass
 var g
 var c
 var down := {}
@@ -9,6 +13,10 @@ var measured := 20.
 var rough := false
 var reached := false
 var rescue := false
+var gravel := false
+var ford_x := 0.
+var ford_y := 0.
+var passed_water := false
 
 func _initialize():
 	run.call_deferred()
@@ -59,8 +67,17 @@ func crossing(frame: int):
 
 func ride(frame: int):
 	key(KEY_W,true)
-	key(KEY_D,frame>260 and frame<290)
-	key(KEY_A,frame>320 and frame<350)
+	var p: Vector3 = c.horse.position
+	if gravel:
+		key(KEY_A,p.z<103. and p.z>61. and p.x> -3.87)
+		key(KEY_D,p.x< -4.6 and p.z>61.)
+	else:
+		key(KEY_D,frame>260 and frame<290)
+		key(KEY_A,frame>320 and frame<350)
+	if not passed_water and p.z<68.:
+		passed_water = true
+		ford_x = p.x
+		ford_y = p.y
 	if c.stage==3 and c.horse.position.z<c.TARGET+(16. if rough else 9.):
 		key(KEY_SPACE,true)
 
@@ -69,7 +86,8 @@ func run():
 	var boat := "puna" in args
 	rough = "rough" in args
 	rescue = "rescue" in args
-	g = load("res://game/main.tscn").instantiate()
+	gravel = "ford" in args
+	g = Expedition.new()
 	root.add_child(g)
 	await process_frame
 	await g.start_level(1 if boat else 3,true)
@@ -91,7 +109,8 @@ func run():
 		print("minimum deck clearance ",measured," m, reef contacts ",c.sea._collisions.size())
 		ok = ok and measured>.0 and c.care!=rough and c.sea._collisions.is_empty()!=rough and c.rescue.aboard==rescue
 	else:
-		print("predicted stop ",c.shortfall," m")
+		print("ford centre ",ford_x,", ",ford_y," m. Predicted stop ",c.shortfall," m")
+		ok = ok and passed_water and (ford_x< -2.49 and ford_y>1.08 if gravel else ford_x>2.49 and ford_y<.82)
 		ok = ok and g.flags.get("halt","")==("short" if rough else "fringe")
 	print("PASS " if ok else "FAIL ",args," stage ",c.stage," ",g.mode," ",g.flags)
 	# Let the dummy audio thread release outstanding footsteps before shutdown.
