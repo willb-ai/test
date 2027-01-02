@@ -123,15 +123,35 @@ export function mirrorWater(rects, y, { hot = () => 0, res = .5, deep = ['#0c2f3
 }
 /** Running / boiling water sheets, one merged mesh. quads: {p:[4 xyz], hot 0..1, boil 0..1, flow:[x,z] m/s} */
 export function liveWater(quads) {
-  const P = [], K = [], F = [], I = [], N = []; for (const q of quads) { const o = P.length / 3; for (const p of q.p) { P.push(...p); N.push(0, 1, 0); K.push(q.hot ?? 0, q.boil ?? 0); F.push(...(q.flow || [0, 0])); } for (let i = 1; i < q.p.length - 1; i++) I.push(o, o + i, o + i + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 2)); g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 2)); g.setIndex(I); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mat({ unique: true, double: true, surf: 'none', rim: 0, rough: .08, key: 'banosLive', uniforms: { uRip: RIP }, vertexPars: 'attribute vec2 aK, aF; varying vec2 vK, vF;', vertexCode: 'vK = aK; vF = aF;', fragPars: RIPG + 'varying vec2 vK, vF;',
+  const P = [], K = [], F = [], I = [], N = [], hits = new THREE.Vector4(); for (const q of quads) {
+    if (q.hits) { const [a, b] = q.hits; hits.set(a[0], a[2], b[0], b[2]); }
+    const o = P.length / 3; for (const p of q.p) { P.push(...p); N.push(0, 1, 0); K.push(q.hot ?? 0, q.boil ?? 0, q.hits ? 1 : q.jet ? 2 : 0); F.push(...(q.flow || [0, 0])); } for (let i = 1; i < q.p.length - 1; i++) I.push(o, o + i, o + i + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 2)); g.setIndex(I); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, mat({ unique: true, double: true, surf: 'none', rim: 0, rough: .08, key: 'banosLive', uniforms: { uRip: RIP, uHits: { value: hits } }, vertexPars: 'attribute vec3 aK; attribute vec2 aF; varying vec3 vK; varying vec2 vF;', vertexCode: 'vK = aK; vF = aF;', fragPars: RIPG + 'uniform vec4 uHits; varying vec3 vK; varying vec2 vF;',
     lightCode: `{ vec2 p = tWP.xz; vec3 V = normalize(cameraPosition - tWP); vec2 f = vF; float ph = fract(uTime * .5), ph2 = fract(ph + .5); 
       #define WV(q) (vec2(texture2D(uNoise, (q) * .55).r, texture2D(uNoise, (q) * .55 + .37).g) - .5)
       vec2 w = mix(WV(p - f * ph * 2.) , WV(p - f * ph2 * 2. + .5), abs(ph * 2. - 1.)); vec2 n = w * (.16 + .30 * min(length(f), 1.)) + rings(p) * .10;
       float foam = smoothstep(.16, .34, w.x + w.y * .5) * min(length(f), 1.) * .35;
       if (vK.y > .01) { vec2 c = p * 1.15, ic = floor(c); for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) { vec2 g = ic + vec2(float(i), float(j)), h = fract(sin(vec2(dot(g, vec2(127.1, 311.7)), dot(g, vec2(269.5, 183.3)))) * 43758.5); float t = fract(uTime * (.9 + h.x) + h.y); vec2 d = c - g - .2 - .6 * h; float L = length(d), r = t * .75, e = (1. - smoothstep(0., .16, abs(L - r))) * (1. - t); n += d / (L + .02) * e * .9 * vK.y; foam += (e * .55 + (1. - smoothstep(.0, .30, L)) * (1. - t) * .8) * vK.y; } }
-      vec3 Nn = normalize(vec3(n.x, 1., n.y)); float nv = clamp(dot(Nn, V), 0., 1.), fr = .05 + .95 * pow(1. - nv, 4.); vec3 R = reflect(-V, Nn); R.y = abs(R.y); vec3 body = mix(vec3(.010, .045, .075), vec3(.10, .46, .43), vK.x); float am = dot(tAmb, vec3(.33)), sl = clamp(dot(tSunC, vec3(.33)) * tLit, 0., 6.); tOut = body * (am * 1.2 + sl * .5); tOut = mix(tOut, toonSky(R, .08), fr); tOut += uSunColor * tLit * pow(max(dot(R, uSunDir), 0.), 300.) * 5.; tOut = mix(tOut, vec3(.85, .92, .90) * (tAmb + tSunC * tLit * .4), clamp(foam, 0., .9)); tOut += uFireW * vK.x * .3; }`.replace(' tOut += uFireW * vK.x * .3;', '') }));
+      float heat = vK.x;
+      if (vK.z > .5 && vK.z < 1.5) {
+        vec2 d0 = p - uHits.xy, d1 = p - uHits.zw;
+        float seam = .5 * (d0.x + d1.x) + .6 * w.x + .23 * sin(p.y * 2.4 - uTime);
+        heat = mix(.42, 1. - smoothstep(-.48, .48, seam), 1. - smoothstep(1., 8., d0.y));
+        for (int j = 0; j < 2; j++) {
+          vec2 d = j == 0 ? d0 : d1;
+          float r = length(d), ring = sin(17. * r - 8. * uTime + w.y * 3.);
+          n += d / (r + .02) * ring * .27 * (1. - smoothstep(.06, 1.5, r));
+          foam += (1. - smoothstep(.09, .5, r + w.x * .26)) * (.76 + w.y);
+        }
+      }
+      vec3 Nn = normalize(vec3(n.x, 1., n.y));
+      if (vK.z > 1.5) {
+        vec3 side = normalize(cross(dFdx(tWP), dFdy(tWP)));
+        Nn = normalize(side + vec3(n.x, n.y, .13 * w.y));
+        foam += .28;
+      }
+      float nv = clamp(dot(Nn, V), 0., 1.), fr = .05 + .95 * pow(1. - nv, 4.); vec3 R = reflect(-V, Nn); R.y = abs(R.y); vec3 body = mix(vec3(.010, .045, .075), vec3(.10, .46, .43), heat); float am = dot(tAmb, vec3(.33)), sl = clamp(dot(tSunC, vec3(.33)) * tLit, 0., 6.); tOut = body * (am * 1.2 + sl * .5); tOut = mix(tOut, toonSky(R, .08), fr); tOut += uSunColor * tLit * pow(max(dot(R, uSunDir), 0.), 300.) * 5.; tOut = mix(tOut, vec3(.85, .92, .90) * (tAmb + tSunC * tLit * .4), clamp(foam, 0., .9)); tOut += uFireW * vK.x * .3; }`.replace(' tOut += uFireW * vK.x * .3;', '') }));
   m.receiveShadow = true; m.name = 'liveWater'; m.renderOrder = 1; return m;
 }
 // ------------------------------------------------------------------ gauze: lit from behind, it shows the shape of whoever sits behind it

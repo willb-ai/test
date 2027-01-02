@@ -25,17 +25,29 @@ export function buildCourt({ seed = 1532 } = {}) {
   // ---------------------------------------------------------------- the pool where hot and cold meet: three steps down, two spouts out of one black block
   { const [x0, x1, z0, z1] = A.meet, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (let i = 0; i < 4; i++) { const e = i * .55, y1 = -i * .34, y0 = y1 - .34, a = x0 + e, b = x1 - e, c = z0 + e, d = z1 - e, q = mul(bone, .95 - i * .12); k.quad('fine', [a, y0, c], [b, y0, c], [b, y1, c], [a, y1, c], q); k.quad('fine', [b, y0, d], [a, y0, d], [a, y1, d], [b, y1, d], q); k.quad('fine', [a, y0, d], [a, y0, c], [a, y1, c], [a, y1, d], q); k.quad('fine', [b, y0, c], [b, y0, d], [b, y1, d], [b, y1, c], q); const e2 = e + .55; for (const [p0, p1, r0, r1] of [[a, b, c, c + .55], [a, b, d - .55, d], [a, a + .55, c, d], [b - .55, b, c, d]]) k.quad('fine', [p0, y0, r1], [p1, y0, r1], [p1, y0, r0], [p0, y0, r0], mul(q, 1.08)); } k.quad('fine', [x0, -1.5, z1], [x1, -1.5, z1], [x1, -1.5, z0], [x0, -1.5, z0], mul(bone, .5));
     k.slab('rope', x0 - .45, 0, cz, .9, .34, z1 - z0 + 1.8, blk, { bev: .05 }); k.slab('rope', x1 + .45, 0, cz, .9, .34, z1 - z0 + 1.8, blk, { bev: .05 }); k.slab('rope', cx, 0, z1 + .45, x1 - x0, .34, .9, blk, { bev: .05 }); 
-    k.slab('rope', x1 + .7, 0, cz, 1.9, 2.3, 4.4, blk, { bev: .12, b: .05, blocks: false, col: true }); for (const s of [-1, 1]) k.slab('rope', x1 - .5, 1.32, cz + s * 1.1, 1.3, .3, .5, mul(blk, 1.3), { bev: .05 }); k.mark('spoutHot', x1 - 1.1, 1.5, cz - 1.1); k.mark('spoutCold', x1 - 1.1, 1.5, cz + 1.1); k.mark('bath', cx, -.3, cz, { yaw: 0 }); k.mark('bathEdge', cx - 2, 0, z1 + 1.6, { yaw: Math.PI }); }
+    k.slab('rope', x1 + .7, 0, cz, 1.9, 2.3, 4.4, blk, { bev: .12, b: .05, blocks: false, col: true });
+    // The water runs between two low cheeks of black stone. Sinter gathers at
+    // the hot outlet, deepest at the lip, unlike the clean cut of the cold one.
+    for (const s of [-1, 1]) {
+      const z = cz + s * 1.1, hot = s < 0;
+      k.slab('rope', x1 - .5, 1.26, z, 1.3, .23, .54, mul(blk, 1.3), { bev: .034 });
+      for (const side of [-1, 1]) {
+        k.slab('rope', x1 - .5, 1.48, z + side * .221, 1.3, .21, .098, blk, { bev: .016 });
+        if (hot) k.slab('fine', x1 - .86, 1.683, z + side * .221, .56, .02, .086, mul(bone, .67), { bev: .007 });
+      }
+      k.mark(hot ? 'spoutHot' : 'spoutCold', x1 - 1.15, 1.57, z);
+    }
+    k.mark('bath', cx, -.3, cz, { yaw: 0 }); k.mark('bathEdge', cx - 2, 0, z1 + 1.6, { yaw: Math.PI }); }
   // ---------------------------------------------------------------- gallery floor and the steps up to it
   for (let i = 0; i < 4; i++) k.slab('mega', 0, i * .3, -15.2 - i * .35, 76 - i * .8, .3, 17.2 - i * .7, mul(bone, .9 + i * .02), { bev: .05, blocks: false, topKey: 'pave' }); k.col(0, 0, -15.5, 74, 1.2, 16, { climb: false }); k.col(0, 0, -6.9, 24, 1.2, 1.6, { ry: Math.PI, ramp: true, climb: false });
   k.slab('rope', 0, 1.2, -14.2, 9.6, .28, 7.2, blk, { bev: .05 }); k.slab('rope', 0, 1.48, -14.5, 6.2, .28, 5, blk, { bev: .05 }); k.col(0, 1.2, -14.4, 6.2, .56, 5, { climb: false }); k.col(0, 1.2, -10.9, 6, .56, 1.6, { ry: Math.PI, ramp: true, climb: false });
   // ---------------------------------------------------------------- back wall: one plane of wet red, leaning away, with the slot the sun goes down in
   const sl = A.slot, N = []; for (const s of [-1, 1]) for (const x of [9.6, 16.4, 23.2, 30]) N.push({ x: s * x, y: 3.2, w: 2.5, h: 7.6, t: .76, jk: .9 }); const redG = p => mul(mix(red2, red, clamp(p[1] / 15)), 1); const wh = p => p[1] > 14.2 ? white : redG(p);
-  k.at(0, 1.2, -21.4, 0, () => { k.wall({ x0: -36, x1: 36, h: 16.4, th: 3.2, b: .045, bb: .0, jn: 2, jd: .42, jg: .55, key: 'bronze', c: redG, cin: p => mul(red2, .8), blocks: false, doors: [{ x: 0, w: sl.w, h: sl.h, t: sl.t }], niches: N }); k.slab('plaster', 0, .0, .22, 72, .0, .1, white); });
+  k.at(0, 1.2, -21.4, 0, () => { k.wall({ x0: -36, x1: 36, h: 16.4, th: 3.2, b: .045, bb: .0, jn: 2, jd: .42, jg: .55, key: 'bronze', c: redG, cin: p => mul(red2, .8), blocks: false, doors: [{ x: 0, w: sl.w, h: sl.h, t: sl.t }], niches: N }); for (const s of [-1, 1]) k.slab('plaster', s * 20.2, 0, .01, 31.4, .19, .07, white, { bev: .018 }); });
   // white jambs round the slot and a white dado line: lime over red, as Inca plasterers finished it
   for (const s of [-1, 1]) { const w0 = sl.w / 2 + 1.1, w1 = w0 * sl.t + .1; k.face('plaster', s > 0 ? [[w0, 1.2, -21.28], [w0 + .55, 1.2, -21.28], [w1 + .55, 17.0, -22.0], [w1, 17.0, -22.0]] : [[-w0 - .55, 1.2, -21.28], [-w0, 1.2, -21.28], [-w1, 17.0, -22.0], [-w1 - .55, 17.0, -22.0]], white); }
   // ---------------------------------------------------------------- piers: eight leaning monoliths, black to the knee, red above, white capital band
-  for (const s of [-1, 1]) for (const x of [11.5, 20, 28.5, 37]) { const z = -8.6; k.slab('rope', s * x, 1.2, z, 3.5, 1.5, 3.1, blk, { bev: .1, b: .03, blocks: false }); k.slab('bronze', s * x, 2.7, z, 3.3, 11.6, 2.9, p => mul(mix(red2, red, clamp((p[1] - 2) / 11)), 1.05), { bev: .14, b: .036, blocks: false }); k.slab('plaster', s * x, 14.3, z, 2.62, .8, 2.2, white, { bev: .06 }); k.slab('bronze', s * x, 15.1, z, 3.1, 1.0, 2.7, red, { bev: .08 }); k.col(s * x, 1.2, z, 3.2, 14, 2.9); }
+  for (const s of [-1, 1]) for (const x of [11.5, 20, 28.5, 37]) { const z = -8.6; k.slab('rope', s * x, 1.2, z, 3.5, 1.5, 3.1, blk, { bev: .1, b: .03, blocks: false }); k.slab('bronze', s * x, 2.7, z, 3.3, 11.6, 2.9, p => mul(mix(red2, red, clamp((p[1] - 2) / 11)), 1.05), { bev: .14, b: .036, blocks: false, bottom: false }); k.slab('plaster', s * x, 14.3, z, 2.62, .8, 2.2, white, { bev: .06 }); k.slab('bronze', s * x, 15.1, z, 3.1, 1.0, 2.7, red, { bev: .08 }); k.col(s * x, 1.2, z, 3.2, 14, 2.9); }
   // eaves beam, painted to match, with a stepped white meander the length of it
   k.slab('bronze', 0, 16.0, -8.5, 82, 1.5, 3.2, red, { bev: .1, blocks: false }); for (let i = 0; i < 40; i++) { const x = -39 + i * 2; for (const [a, b, w, h] of [[0, 0, .5, .8], [.5, .4, .5, .4], [1, 0, .5, .4]]) k.face('plaster', [[x + a, 16.35 + b, -6.88], [x + a + w, 16.35 + b, -6.88], [x + a + w, 16.35 + b + h, -6.88], [x + a, 16.35 + b + h, -6.88]], white); }
   for (let i = 0; i < 21; i++) k.tube('wood', [[-40 + i * 4, 17.5, -4.2], [-40 + i * 4, 17.1, -23.6]], .24, C('#4a2c1c'), { sides: 7 });

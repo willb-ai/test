@@ -337,13 +337,6 @@ export default {
   sky: BANOS_SKY.day, terrain: banosTerrain(),
   async build(L) {
     const B = L.B = buildBanos(L, {}), an = B.anchors, g = an.townGate;
-    // two faces nobody was meant to see and everybody did: a dado line of no height (hero_banos_court.js:34) and the undersides of the columns where they stand on their plinths (:38). Their normals break the lighting and they burn like lamps
-    B.court?.traverse?.(o => {
-      const pl = /plaster$/.test(o.name), cl = /bronze$/.test(o.name); if (!o.isMesh || !(pl || cl)) return; const P = o.geometry.attributes.position, I = o.geometry.index, N = I ? I.count : P.count, at = i => I ? I.getX(i) : i;
-      const bad = pl ? i => Math.abs(P.getY(i) - 1.2) < .03 && Math.abs(P.getZ(i) + 21.18) < .25 : i => Math.abs(P.getY(i) - 2.7) < .16 && P.getZ(i) > -11 && P.getZ(i) < -6; let n = 0;
-      for (let i = 0; i < N; i += 3) if (bad(at(i)) && bad(at(i + 1)) && bad(at(i + 2))) { if (I) for (const k of [1, 2]) I.setX(i + k, I.getX(i)); else for (const k of [0, 1, 2]) P.setXYZ(i + k, 0, -2, 0); n++; }
-      if (n) (I || P).needsUpdate = true;
-    });
     // the town end: the last wall of Cajamarca, a gate, a cross and a banner. Small, patched, human.
     await opt(async () => { const I = await import('../world/inca.js'), P = await import('../world/props.js'); I.put(L, I.wall({ len: 34, h: 4.2, style: 'fieldstone', doors: [{ at: 0, w: 4.6, h: 3.6 }] }), g.x + 2, g.z, EAST); P.put(L, P.cross({ h: 3.4 }), g.x + 6, g.z - 6, EAST); P.put(L, P.banner({ kind: 'castile', h: 5 }), g.x + 6, g.z + 6, EAST); P.put(L, P.hitching_post({}), g.x + 10, g.z + 7, 0); P.put(L, P.campfire({}), g.x + 1, g.z + 4, 0); });
     // beside the lane, set down and left: a royal litter. By the gate of the baths: a house of women's work.

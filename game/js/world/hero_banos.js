@@ -2,6 +2,7 @@
 // Map (world metres, +X east, -Z north; the sun goes down in the west, -X):
 //   town ... causeway over the marsh, due east ... royal road through the army, swinging north ... the ford ... the mineral terraces, inside the steam ... the gate ... the court, due WEST into the sun.
 // So the ride begins with the light at your back and ends with it in your eyes. Facts kept: research 03 s.4, 11, 12 s.5, 13 (earth-and-stone causeway broken up at the swamp behind them).
+import { feedBath } from './banos_water.js';
 import * as THREE from 'three';
 import { G, clamp, lerp, smooth, rng } from '../core/ctx.js';
 import { fbm, noise2 } from '../core/noise.js';
@@ -91,8 +92,7 @@ export function buildBanos(L, { night = false } = {}) {
   const wr = ([x0, x1, z0, z1]) => [CX + z0, CX + z1, CZ - x1, CZ - x0], hotAt = (x, z) => clamp(.5 + (CZ - z) * .5); const mir = mirrorWater(COURT.pool.map(wr), CY + COURT.waterY, { hot: hotAt, res: Q > 1 ? .75 : .5 }); add(mir); B.mirror = mir; mir.userData.reflect(court);
   const W = [], lq = (x0, x1, z0, z1, y, o) => { const p = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]].map(([a, b]) => { const w = toWorld(a, b, y); return [w.x, w.y, w.z]; }); W.push({ p, ...o }); };
   for (let z = 9; z < 62.5; z += 4) { lq(1.37, 1.83, z, Math.min(63, z + 4), -.03, { hot: 1, flow: [-1.3, 0] }); lq(-1.83, -1.37, z, Math.min(63, z + 4), -.03, { hot: 0, flow: [-1.3, 0] }); }
-  { const [x0, x1, z0, z1] = COURT.meet, n = 8; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = lerp(x0, x1, i / n), b = lerp(x0, x1, (i + 1) / n), d = lerp(z0, z1, j / n), e = lerp(z0, z1, (j + 1) / n); lq(a, b, d, e, -.24, { hot: smooth(.72, .28, (j + .5) / n + Math.sin(i * 1.3) * .09), boil: i > 5 && j < 4 ? .25 : 0, flow: [0, .25] }); }
-    for (const [nm, hot] of [['spoutHot', 1], ['spoutCold', 0]]) { const s = A(nm); for (let i = 0; i < 6; i++) { const t0 = i / 6, t1 = (i + 1) / 6, f = t => [1.0 * t, -1.72 * t * t], a = f(t0), b = f(t1), w = .17; for (const o of [0, 1]) { const P = (q, k, d) => { const x = s.x + (o ? 0 : k * w), z = s.z + q[0] + (o ? 0 : 0) + (o ? k * .0 : 0); return o ? [s.x, s.y + q[1] + k * .09, z] : [x, s.y + q[1], z]; }; W.push({ p: [P(a, -1), P(a, 1), P(b, 1), P(b, -1)], hot, flow: [0, 3] }); } } } }
+  feedBath(W, COURT, toWorld);
   // springs: a lip of sinter and water that heaves
   const ks = new K(9); for (const s of SPR) { const y = T.heightAt(s.x, s.z); s.top = y + .7; ks.at(s.x, 0, s.z, 0, () => { const n = 40; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, rr = q => 1 + .10 * Math.sin(q * 3 + s.x) + .06 * Math.sin(q * 7), ring = [[2.1, -.5], [1.55, .2], [1.16, .74], [1.02, .86], [.94, .74], [.90, .1]]; for (let j = 0; j < 5; j++) { const p = (q, [r, h]) => [Math.sin(q) * r * s.r * rr(q), y + h, Math.cos(q) * r * s.r * rr(q)], cc = [C('#9a5a24'), C('#caa23a'), C('#efe2c4'), C('#f4ecd8'), C('#7fb8a6'), C('#3a9a94')]; ks.face('fine', [p(a, ring[j]), p(b, ring[j]), p(b, ring[j + 1]), p(a, ring[j + 1])], mul(cc[j], .8 + .25 * ks.r())); } } }); const m = 18; for (let i = 0; i < m; i++) { const a = i / m * 6.2832, b = (i + 1) / m * 6.2832; W.push({ p: [[s.x, s.top, s.z], [s.x + Math.sin(a) * s.r * 1.05, s.top, s.z + Math.cos(a) * s.r * 1.05], [s.x + Math.sin(b) * s.r * 1.05, s.top, s.z + Math.cos(b) * s.r * 1.05]], hot: 1, boil: 1 }); } }
   add(ks.build('springs')); const live = add(liveWater(W)); mir.userData.reflect(live);
