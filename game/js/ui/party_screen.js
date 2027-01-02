@@ -1,6 +1,7 @@
 // The Company, and What You Have Learned. Two full-bleed screens: buildPartyScreen(el, done) and buildSkillsScreen(el, done).
 // el is an empty overlay; done() closes it (the caller removes el). Both clean up after themselves however they are closed.
 // Keys: arrows / WASD move, Enter or E acts, Q / Tab swaps screens when the caller allows it, Esc or Backspace leaves. Pad, mouse and touch too.
+import { gamepads } from '../core/input.js';
 import { G, clamp } from '../core/ctx.js';
 import { h, partyCss } from './party_dom.js';
 import { figure, prepare, MOOD } from './party_studio.js';
@@ -16,7 +17,7 @@ function controls(el, act) {
   const MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'ok', KeyE: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'back', KeyO: 'back' };
   const born = performance.now(), kd = e => { const a = MAP[e.code]; if (!a) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && /ok|back/.test(a) || performance.now() - born < 180) return; act(a); };
   addEventListener('keydown', kd, true); let prev = {}, t0 = 0, raf = 0, dead = false; const poll = now => {
-    if (dead) return; if (!el.isConnected && now - born > 1500) return stop(); raf = requestAnimationFrame(poll); const g = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!g) return; const B = i => !!g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0, s = { up: B(12) || y < -0.55, down: B(13) || y > 0.55, left: B(14) || x < -0.55, right: B(15) || x > 0.55, ok: B(0), back: B(1) || B(8) };
+    if (dead) return; if (!el.isConnected && now - born > 1500) return stop(); raf = requestAnimationFrame(poll); const g = gamepads().find(Boolean); if (!g) return; const B = i => !!g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0, s = { up: B(12) || y < -0.55, down: B(13) || y > 0.55, left: B(14) || x < -0.55, right: B(15) || x > 0.55, ok: B(0), back: B(1) || B(8) };
     for (const k in s) { if (s[k] && (!prev[k] || !/ok|back/.test(k) && now - t0 > 260)) { if (prev.init) { t0 = now + (prev[k] ? -110 : 120); act(k); } } } prev = { ...s, init: 1 };
   }; raf = requestAnimationFrame(poll); const stop = () => { dead = true; cancelAnimationFrame(raf); removeEventListener('keydown', kd, true); }; return stop;
 }

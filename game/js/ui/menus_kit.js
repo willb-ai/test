@@ -1,4 +1,5 @@
 // Shared bones of every menu: stylesheet, element helper, one focus manager for keyboard / mouse / pad / touch, and small controls.
+import { gamepads } from '../core/input.js';
 import { G, on, clamp } from '../core/ctx.js';
 let sheet = null;
 /** css/menus.css, once. Resolves when applied. */
@@ -54,7 +55,7 @@ addEventListener('keydown', e => {
   const t = top(); if (!t) return; if (e.target?.matches?.('input[type=text]')) return; let k = KEYS[e.code]; if (!k || e.ctrlKey || e.metaKey || e.altKey) return; if (k === 'tab') k = e.shiftKey ? 'up' : 'down'; if (e.repeat && !['up', 'down', 'left', 'right'].includes(k)) return; document.documentElement.dataset.dev = 'key'; if (t.act(k, e)) { e.preventDefault(); if (k === 'back' || k === 'ok') G.input?.clear?.(); }
 });
 addEventListener('pointerdown', e => { document.documentElement.dataset.dev = e.pointerType === 'touch' ? 'touch' : 'mouse'; }, true);
-const getPads = () => { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch { return []; } };
+const getPads = () => gamepads().filter(Boolean);
 const axes = g => [(g.axes[1] < -0.55 && 'up') || (g.axes[1] > 0.55 && 'down'), (g.axes[0] < -0.55 && 'left') || (g.axes[0] > 0.55 && 'right')].filter(Boolean);
 function held() { const s = new Set(); for (const g of getPads()) { for (const b in PADB) if (g.buttons[b]?.pressed) s.add(PADB[b]); axes(g).forEach(a => s.add(a)); } return s; }
 // whatever is down when a menu opens belongs to the game, not to the menu
