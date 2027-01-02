@@ -57,9 +57,14 @@ export const play_procession = scene({
     crowd.walk(262.5, 0, 1.1); crowd.only('front'); C.shot({ from: [32, 5.6, 0.6], to: [23, 5.0, 0.4], look: [-127, 13, 0], lens: 32, dur: 12, ease: 'settle', free: true, tag: 'the stop' });
     await C.wait(5); C.sfx('drum', { vol: 0.9 }); C.silence(0.5); crowd.hush(); await C.wait(5.5);
     // 9. Nobody breathes. Held far longer than is comfortable. The shadow of the gate has reached him.
-    crowd.stand(); C.skyTo({ sunEl: 15 }, 12); await C.take({ from: [-103, 27, 0], to: [-102, 25.5, 0], look: [40, 0, 2], lens: 26, dur: 9, free: true, tag: 'the lock is full' });
+    crowd.stand(); C.skyTo({ sunEl: 15, ambI: 1.35 }, 12); await C.take({ from: [-103, 27, 0], to: [-102, 25.5, 0], look: [40, 0, 2], lens: 26, dur: 9, free: true, tag: 'the lock is full' });
     // 10. From the ground. There is a black sky, and there is him, with the light going off his face. Then, for the first time, he looks at something: the dark doorways. At us.
-    if (C.a.lines) { C.skyTo({ sunEl: 11 }, 9); C.shot({ from: [-9.4, 0.9, 3.2], to: [-8.6, 0.85, 2.8], look: rides([0, 3.1, 0]), lens: 40, dur: 18, dof: ata, free: true, tag: 'from the ground' }); await C.wait(3); await C.say(S.empty_square, { own: true }); await C.wait(0.6); C.look(ata, new THREE.Vector3(-114, 1.6, -31));
+    if (C.a.lines) {
+      // The gate shades the whole court. Let reflected light from the paving
+      // rake across the front rank, just below the poles.
+      C.light({ x: -6.7, y: 1.15, z: 2.4 }, { color: '#ecefff', intensity: 10, range: 7.2 });
+      C.skyTo({ sunEl: 11, ambI: 1.5 }, 9);
+      C.shot({ from: [-12.6, 1.05, 3.2], to: [-11.6, .98, 2.8], look: rides([0, 3.84, 0]), lens: 32, dur: 18, dof: ata, free: true, tag: 'from the ground' }); await C.wait(3); await C.say(S.empty_square, { own: true }); await C.wait(0.6); C.look(ata, new THREE.Vector3(-114, 1.6, -31));
       await C.take({ from: [-6.2, 2.7, -3.6], to: [-5.6, 2.8, -3.2], look: ata, lens: 85, dur: 6, dof: ata, frame: [0.06, 0.05], free: true, tag: 'the look' }); }
   },
   end(C) { (C.Q || C.a.sq)?.crowd.stand(); C.a.onEnd?.(C); C.music(null, 0.5); },
