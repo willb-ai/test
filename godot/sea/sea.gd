@@ -37,6 +37,7 @@ var _collisions := {}
 var _cloths := {}
 var _surge := 0.0
 var _velocity := 0.0
+var _reef_time := 0.
 var _sailing := false
 var _rudder := 0.0
 var _heading := 0.0
@@ -251,6 +252,10 @@ func start_crossing(camera: Camera3D, captain: Node3D = null) -> void:
 	_velocity = 4.4
 	_steer(0.,0.,0.)
 
+func reef_sail(seconds: float):
+	_reef_time = seconds
+	_surge = 1.
+
 func _steer(dt: float,helm: float,wind: float) -> void:
 	_t += dt
 	var p := vessel.position
@@ -262,6 +267,9 @@ func _steer(dt: float,helm: float,wind: float) -> void:
 	_heading = lerpf(_heading,_rudder*.77,1.-exp(-dt*3.25))
 	_surge = maxf(0.,_surge-dt)
 	var speed := (6.35+2.4*wind)*(1.-bay*.48)
+	_reef_time = maxf(0.,_reef_time-dt)
+	if _reef_time>0.:
+		speed = 3.
 	_velocity = lerpf(_velocity,speed,1.-exp(-dt*1.38))
 	vessel.rotation.y = PI-_heading
 	if _captain:
