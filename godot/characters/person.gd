@@ -1,0 +1,174 @@
+extends Node3D
+## All performers share a 1.70 metre rig and face local +Z. The actor owns
+## the world transform; animations stay in place so the ground stays fixed.
+
+const MANTLE = preload("res://characters/mantle.gdshader")
+const ROLES = {
+	"pizarro": ["pizarro", 1.79, "ffffff"],
+	"molina": ["soldier", 1.72, "ffdf9d"],
+	"soto": ["soto", 1.77, "ffffff"],
+	"valverde": ["valverde", 1.68, "ffffff"],
+	"friar": ["valverde", 1.66, "f6dcb6"],
+	"soldier": ["soldier", 1.75, "cfb8a7"],
+	"ruiz": ["pizarro", 1.68, "b9c7d8"],
+	"tafur": ["soto", 1.76, "fff3d9"],
+	"candia": ["soto", 1.86, "f0ab74"],
+	"sailor": ["soto", 1.69, "a8bede"],
+	"jaren": ["soldier", 1.71, "bc8766"],
+	"guard": ["soldier", 1.76, "aecbe1"],
+	"inca": ["guard", 1.71, "ffffff"],
+	"interpreter": ["guard", 1.61, "cfa878"],
+	"atahualpa": ["guard", 1.79, "ffeab1"],
+}
+const LOOPS = ["idle","rest","watch","throne","walk","run","sprint","kneel","read","point","talk","wounded","sleep","sit","row","ride","limp","shoulder_help","shoulder_lean","fall"]
+static var _library: AnimationLibrary
+static var _fabrics: Dictionary = {}
+static var _models: Dictionary = {}
+var role: String
+var rig: Skeleton3D
+var actor: Node3D
+var player: AnimationPlayer
+var cape: ShaderMaterial
+var height: float
+var current := ""
+var _idle_name := "idle"
+var _velocity := 0.0
+var _air := 0.0
+var _trail := 0.0
+var _last_yaw := 0.0
+var _clock := 0.0
+var _upright := 1.0
+var _hands := {}
+
+static func _model(id: String) -> Node3D:
+	if not _models.has(id):
+		_models[id] = load("res://characters/%s.glb" % id)
+	return _models[id].instantiate()
+
+static func _fabric(id: String, surface: String, tint: String) -> StandardMaterial3D:
+	var key := id + surface + tint
+	if _fabrics.has(key):
+		return _fabrics[key]
+	var mat := StandardMaterial3D.new()
+	_fabrics[key] = mat
+	if surface == "eyes":
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.17
+		return mat
+	var face := surface in ["face", "teeth"]
+	var path := "res://characters/" + id + ("_f_" if face else "_b_")
+	mat.albedo_texture = load(path + "col.webp")
+	mat.albedo_color = Color("fff7f1" if face else tint)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.normal_enabled = true
+	mat.normal_texture = load(path + "nrm.webp")
+	mat.normal_scale = 0.63 if face else 0.84
+	mat.roughness_texture = load(path + "orm.webp")
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	mat.metallic_texture = mat.roughness_texture
+	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	mat.metallic = 0.65 if not face else 0.0
+	mat.rim_enabled = true
+	mat.rim = 0.12 if face else 0.17
+	mat.rim_tint = 0.78
+	return mat
+
+func setup(who: String, cloak: bool = false) -> void:
+	role = who
+	var data: Array = ROLES.get(role, ROLES.sailor)
+	height = data[1]
+	var id: String = data[0]
+	actor = _model(id)
+	add_child(actor)
+	actor.scale = Vector3.ONE * height / 1.70
+	rig = actor.get_node("Skeleton3D")
+	player = actor.get_node_or_null("AnimationPlayer")
+	if not _library:
+		var source := actor if player else _model("pizarro")
+		_library = source.get_node("AnimationPlayer").get_animation_library("")
+		for clip in LOOPS:
+			_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		if source != actor:
+			source.free()
+	if not player:
+		player = AnimationPlayer.new()
+		actor.add_child(player)
+		player.add_animation_library("", _library)
+	player.playback_default_blend_time = 0.18
+	for mesh in actor.find_children("*","MeshInstance3D",true,false):
+		mesh.extra_cull_margin = 1.0
+		if mesh.name == &"cloak0":
+			mesh.visible = cloak
+			if cloak:
+				cape = ShaderMaterial.new()
+				cape.shader = MANTLE
+				cape.set_shader_parameter("wool",load("res://characters/pizarro_c_col.webp"))
+				cape.set_shader_parameter("weave",load("res://characters/pizarro_c_nrm.webp"))
+				mesh.material_override = cape
+		else:
+			mesh.material_override = _fabric(id, str(mesh.name),data[2])
+			if mesh.name in [&"rim",&"eyes",&"teeth"]:
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mesh.visibility_range_end = 19.0
+	_clock = float(get_instance_id() % 103) / 17.0
+	if who != "pizarro":
+		_idle_name = ["idle","watch","rest"][absi(get_instance_id()) % 3]
+	play("idle")
+	if who != "pizarro":
+		player.seek(fmod(_clock,5.5),true)
+	set_process(cape != null)
+	process_priority = 10
+
+func play(clip: String, blend: float = 0.2) -> void:
+	if current == clip and player.is_playing():
+		return
+	if not player.has_animation(clip):
+		clip = "idle"
+	player.speed_scale = 1.0
+	player.play(_idle_name if clip == "idle" else clip, blend if not current.is_empty() else 0.0)
+	current = clip
+
+func motion(speed: float, sprint: bool = false) -> void:
+	_velocity = absf(speed)
+	var clip := "idle"
+	if _velocity > 0.1:
+		clip = "walk" if _velocity < 2.65 else ("sprint" if sprint or _velocity >= 6.1 else "run")
+	play(clip)
+	if clip != "idle":
+		var stride := 1.55 if clip == "walk" else (7.1 if clip == "sprint" else 4.75)
+		player.speed_scale = clampf(_velocity * 1.7 / (height * stride), 0.48, 1.55)
+
+func mount(side: String = "R") -> Node3D:
+	if not _hands.has(side):
+		var attachment := BoneAttachment3D.new()
+		rig.add_child(attachment)
+		attachment.bone_name = "hand" + side
+		var grip := Node3D.new()
+		attachment.add_child(grip)
+		grip.position = Vector3(0.024 if side == "R" else -0.024,-0.083,0.004)
+		_hands[side] = grip
+	return _hands[side]
+
+func _joint(bone: String) -> Vector3:
+	return rig.get_bone_global_pose(rig.find_bone(bone)).origin
+
+func _process(delta: float) -> void:
+	if cape == null:
+		return
+	_clock += delta
+	var flow := clampf(_velocity / 6.0, 0.0, 1.0) if current in ["walk","run","sprint"] else 0.0
+	_air = lerpf(_air,flow,1.0-exp(-4.3*delta))
+	var turn := wrapf(rotation.y-_last_yaw,-PI,PI) / maxf(delta,.001)
+	_last_yaw = rotation.y
+	_trail = lerpf(_trail,clampf(turn*.035,-.16,.16),1.0-exp(-5.0*delta))
+	_upright = smoothstep(0.24,0.78,_joint("hips").y)
+	cape.set_shader_parameter("clock",_clock)
+	cape.set_shader_parameter("air",_air)
+	cape.set_shader_parameter("trail",_trail)
+	cape.set_shader_parameter("free_fall",_upright)
+	cape.set_shader_parameter("pelvis",_joint("hips"))
+	cape.set_shader_parameter("knee_l",_joint("shinL"))
+	cape.set_shader_parameter("knee_r",_joint("shinR"))
+	cape.set_shader_parameter("heel_l",_joint("footL"))
+	cape.set_shader_parameter("heel_r",_joint("footR"))
