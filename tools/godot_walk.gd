@@ -1,5 +1,6 @@
 ## godot --headless --path godot --fixed-fps 60 --script ../tools/godot_walk.gd
 ## Add -- spring (or -- spring powder) to take the bypass both ways.
+## Add tap to step by key and cut a new line behind Jarén.
 ## Run with HOME pointing at a temporary directory. No teleporting between tasks.
 extends SceneTree
 var g
@@ -124,24 +125,37 @@ func run():
 		tap(KEY_E)
 		await advance(25)
 	check(g.mode=="choice","Tafur")
-	tap(KEY_2)
+	var tap_route = "tap" in OS.get_cmdline_user_args()
+	tap(KEY_1 if tap_route else KEY_2)
 	await advance(15)
-	await walk(2,9)
+	await walk(-1. if tap_route else 2.,9)
 	await advance(24)
 	tap(KEY_E)
 	await advance(125)
 	check(island.stage==10,"Sword")
-	key(KEY_E,true)
-	await advance(240)
-	key(KEY_E,false)
-	check(island.stage==11,"Cut")
-	await walk(0,11.3)
-	await advance(650)
-	await walk(3.3,8.,1.)
-	await advance(10)
-	tap(KEY_E)
-	await advance(320)
-	check(island.stage==14,"Jarén")
+	check(g.words=="On that side lies Panama. On this side lies Peru.","speech")
+	for i in 260:
+		if island.stage==11:break
+		await advance(1)
+	check(island.stage==11,"Cut on tap")
+	if tap_route:
+		tap(KEY_E)
+		await advance(90)
+		check(island.stage==12,"Step E")
+		await advance(160)
+		await walk(3.3,5.1,.75)
+		await advance(8)
+		tap(KEY_E)
+		await advance(12)
+		check(island.stage==14 and g.flags.get("jaren","")=="line","Jarén re-cut")
+	else:
+		await walk(0,11.3)
+		await advance(250)
+		await walk(3.3,8.,1.)
+		await advance(10)
+		tap(KEY_E)
+		await advance(320)
+		check(island.stage==14,"Jarén")
 	await walk(-9.,14.,2.0)
 	await advance(220)
 	tap(KEY_E)

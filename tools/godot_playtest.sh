@@ -39,6 +39,7 @@ check_route first_steps
 check_route transitions
 check_route camp
 check_route walk spring
+check_route walk spring tap
 check_route walk powder
 check_route ride puna
 check_route ride puna rescue
