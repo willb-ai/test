@@ -16,7 +16,9 @@ var ship
 var people: Array = []
 var trail_index := 0
 var path := []
-var ash := []
+var furrow := MultiMesh.new()
+var boarded := {}
+var settling := {}
 var drawing := false
 var side := 1.
 var lead_x := 0.
@@ -68,7 +70,7 @@ func follow_trail(dt):
 	var q:Vector3=path[trail_index]
 	var h:float=g.player.position.distance_to(guide.position)
 	if h<16 or g.player.position.z>guide.position.z:
-		if walk(guide,q,5.8,dt,.55):
+		if guide.position.distance_to(q)<.6 or walk(guide,q,5.8,dt,.55):
 			if trail_index<path.size()-1: trail_index+=1
 			else: guide.play("point")
 	elif h>16:
@@ -88,6 +90,7 @@ func drift(dt):
 
 func step(dt: float,use: bool):
 	var p:Vector3=g.player.position
+	if elapsed>3.:g.follow_dist=move_toward(g.follow_dist,5.4,dt*.81)
 	var dist=minf(p.distance_to(at(-29,16)),p.distance_to(at(-10,16)))
 	if g.score.active.has("fire"):
 		g.score.active.fire.volume_db=clampf(-9.-dist*2.5,-65.,-10.)
@@ -203,12 +206,13 @@ func step(dt: float,use: bool):
 			face(g.hero,edge-g.player.position,dt)
 			g.player.position=g.player.position.move_toward(edge,dt*3.85)
 			if g.player.position.distance_to(edge)<.06:
-				g.hero.play("blade")
+				g.hero.draw_line(side,false)
 				g.hero.rotation.y=side*PI*.5
 				g.custom_camera=true
 				change(10)
 		10: _cut(dt,use)
 		11:
+			if timer>4.5:g.prompt("Walk across your line  ·  W")
 			if p.z>CUT+1.85:
 				g.aim(at(0,4))
 				g.music("shore")
@@ -271,33 +275,37 @@ func _speech(which: int):
 	g.flags["speech"]=which
 	line("Pizarro","Panamá is behind you. If you want to see what lies south, cross my line.")
 	g.aim(at(0,CUT))
-	g.hero.play("blade")
 	touched=false
 	change(8)
 
 func _cut(dt:float,use:bool):
-	var target=at(0,CUT)
-	g.cam.position=g.cam.position.lerp(target+Vector3(0,10,8.4),1.-exp(-dt*5.))
+	# Frame the entire company over his shoulder. The cut follows the steel.
+	var target=at((lead_x+side*swath)*.62,CUT-1.,1.05)
+	g.cam.position=g.cam.position.lerp(target+Vector3(3.65,1.07,8.2),1.-exp(-dt*5.))
 	g.cam.look_at(target)
-	g.prompt("Hold to cut the sand   ·   A / D")
-	var axis=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
-	if timer<.56:return
-	if absf(axis)>.1 or use or Input.is_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not furrow.mesh:
+		var b=BoxMesh.new()
+		b.size=Vector3(.12,.025,.079)
+		var mat=StandardMaterial3D.new()
+		mat.albedo_color=Color("442719")
+		b.material=mat
+		furrow.transform_format=MultiMesh.TRANSFORM_3D
+		furrow.mesh=b
+		furrow.instance_count=111
+		furrow.visible_instance_count=0
+		for i in 111:
+			furrow.set_instance_transform(i,Transform3D(Basis.IDENTITY,at(lead_x+side*i*.1,CUT+.018*sin(.5*i),.011)))
+		var mark=MultiMeshInstance3D.new()
+		mark.multimesh=furrow
+		add_child(mark)
+	g.prompt("Hold to cut the sand")
+	var moving=timer>.36 and (use or Input.is_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D))
+	g.hero.draw_line(side,moving)
+	if moving:
 		var old=swath
 		swath=minf(11.,swath+dt*3.6)
 		g.player.position=at(lead_x+side*swath,CUT+.6)
-		g.hero.play("blade")
-		if ash.size() < int(swath/.10)+1:
-			var n=MeshInstance3D.new()
-			var b=BoxMesh.new()
-			b.size=Vector3(.16,.016,.058)
-			n.mesh=b
-			var mat=StandardMaterial3D.new()
-			mat.albedo_color=Color("442719")
-			n.material_override=mat
-			add_child(n)
-			n.position=at(lead_x+side*swath,CUT+sin(swath*5.)*.021,.012)
-			ash.append(n)
+		furrow.visible_instance_count=1+floori(swath*10.)
 		if floori(old)!=floori(swath): g.score.effect("step",-17)
 	if swath>=10.99:
 		g.locked=false
@@ -318,7 +326,7 @@ func _cross(dt:float,use:bool):
 				face(a,at(x,CUT),dt)
 	if timer<3.6: return
 	var q=at(3.3,8.)
-	if not walk(jar,q,1.03,dt): return
+	if not holds and not walk(jar,q,1.03,dt):return
 	jar.play("wounded")
 	if not holds:
 		g.aim(jar.position)
@@ -331,7 +339,7 @@ func _cross(dt:float,use:bool):
 		g.player.velocity=Vector3.ZERO
 		g.hero.motion(1.6)
 		change(13)
-	elif offer(at(q.x,6.55),"Draw the line behind him",use,1.25):
+	elif offer(at(q.x,5.1),"Draw the line behind him",use,1.25):
 		var extra=MeshInstance3D.new()
 		var groove=BoxMesh.new()
 		groove.size=Vector3(3.,.028,.082)
@@ -340,7 +348,7 @@ func _cross(dt:float,use:bool):
 		dirt.albedo_color=Color("532919")
 		extra.material_override=dirt
 		add_child(extra)
-		extra.position=at(q.x,6.55,.018)
+		extra.position=at(q.x,5.1,.018)
 		g.sfx("steel")
 		g.flags["jaren"]="line"
 		_leave()
@@ -374,19 +382,21 @@ func _leave():
 	change(14)
 
 func _depart(dt:float,use:bool):
-	walk(captain,at(4,.4),2.,dt)
-	walk(guide,at(5,.25),2.3,dt)
-	if timer>4.:
+	for a in [captain,guide]:
+		var seat:Vector3=boat.position+Vector3(0,.45,.85 if a==captain else -.52)
+		if not a in boarded:
+			if walk(a,seat,2.7,dt,.51):boarded[a]=true
+		if a in boarded:
+			a.position=a.position.move_toward(seat,dt*3.3)
+			a.play("kneel")
+	if boarded.size()==2:
 		boat.position.z-=dt*2.3
 		ship.position.z-=dt*4.
-		for a in [captain,guide]:
-			a.position.z=boat.position.z
-			a.position.y=boat.position.y+.16
-			a.play("kneel")
 	for i in range(1,13):
 		if timer>i*.23:
 			var a=people[i]
-			if walk(a,ring[(i+9)%12],1.28 if i==12 else 2.1+sin(i)*.24,dt):
+			if i in settling or walk(a,ring[(i+9)%12],1.28 if i==12 else 2.1+sin(i)*.24,dt):
+				settling[i]=true
 				face(a,at(-10,16),dt)
 				if i%3==1: a.play("kneel")
 			elif i==12: a.play("limp")

@@ -199,7 +199,7 @@ func reset_controls():
 	hero.visible=true
 	hero.position=Vector3.ZERO
 	hero.rotation=Vector3.ZERO
-	hero.play("idle")
+	hero.motion(0.)
 	player.velocity=Vector3.ZERO
 	cam.fov=55
 	cam.near=.065

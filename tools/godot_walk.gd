@@ -94,4 +94,7 @@ func run():
 	await advance(10)
 	check(island.stage==15,"Fire")
 	print("Gallo walked from landing to fire, ",frames/60.0," s")
+	for player in g.score.get_children():
+		if player is AudioStreamPlayer:player.stop()
+	for i in 10:await process_frame
 	quit(1 if failed else 0)
