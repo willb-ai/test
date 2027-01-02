@@ -14,6 +14,7 @@ void main(){
 }`;
 
 const fragmentShader = `
+uniform float opacity;
 varying vec3 vN, vRadial;
 varying vec2 vInlay;
 float fill(float d, float aa) { return 1.-smoothstep(-aa,aa,d); }
@@ -56,7 +57,7 @@ void main(){
     enamel = mix(enamel,eye,fill(lid-.485,aa));
     c = mix(gold,enamel,fill(a.y-.69,aa));
   }
-  gl_FragColor = vec4(c,1.);
+  gl_FragColor = vec4(c,opacity);
   #include <colorspace_fragment>
 }`;
 
@@ -106,7 +107,15 @@ function hoop(radius, width, count) {
 export function createOphanim() {
   const group = new THREE.Group();
   group.name = 'Ophanim';
-  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader });
+  const material = new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, transparent: true, uniforms: { opacity: { value: 1 } },
+  });
+  // Share the standard material fade control with the rest of the shot.
+  Object.defineProperty(material, 'opacity', {
+    enumerable: true, configurable: true,
+    get() { return this.uniforms.opacity.value; },
+    set(value) { this.uniforms.opacity.value = value; },
+  });
   const outer = new THREE.Mesh(hoop(.929,.072,12),material);
   const inner = new THREE.Mesh(hoop(.757,.066,10),material);
   group.add(outer,inner);
