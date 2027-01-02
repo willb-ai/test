@@ -95,6 +95,19 @@ void main(){
   dep = dep * 2. + .6;
 #endif
   float a = mix(.42, .97, smoothstep(.0, 2.6, dep)) * wP.z; a = max(a, fr * .95); a = max(a, foam); a *= smoothstep(.0, .05, dep + foam);
+#ifndef RIVER
+  if (uIllustration > .5) {
+    // Three broad washes, built from the moving wavefield so they stay on the sea.
+    vec3 wash = mix(vec3(.052,.58,.49), vec3(.014,.285,.36), smoothstep(.55, 1.8, dn));
+    wash = mix(wash, vec3(.013,.112,.246), smoothstep(3., 6., dn));
+    wash *= L + .19;
+    wash += sky * (.08 + .42 * fr);
+    float glint = smoothstep(.65, .73, tw + .21 * sp0) * smoothstep(.48, .98, sp0);
+    wash += uSunColor * glint * .8;
+    float white = smoothstep(.11,.32,foam) + .45 * smoothstep(.42,.58,vH) * near_;
+    c = mix(c, mix(wash, fc, min(1.,white)), .86 * (1. - uNight));
+  }
+#endif
   c = toonFog(c, vW); gl_FragColor = vec4(c, clamp(a, 0., 1.));
   #include <colorspace_fragment>
 }`;

@@ -1,7 +1,7 @@
 // Sky: scattering-style dome, sun, moon, Milky Way, cirrus, dust bands, storm decks, weather, fog, the sky cube everything reflects, and the two-cascade shadow rig.
 import * as THREE from 'three';
 import { G, clamp, lerp, smooth, rng } from '../core/ctx.js';
-import { U, GLSL, tex, toonUniforms } from './materials.js';
+import { U, GLSL, tex, toonUniforms, updateIllustration } from './materials.js';
 const C = h => new THREE.Color(h);
 // ---------------------------------------------------------------- time of day keys (sRGB hex; interpolated in linear light)
 //  t     zenith     mid        horizon    glow       sun        I     hemiSky    hemiGround  A     cloudLit   cloudMid   cloudShade star aerial
@@ -251,6 +251,7 @@ export function createSky() {
     /** Lightning: double flash + a bolt ahead of the camera */
     lightning() { flashT = 0; strike(); G.audio?.sfx?.('thunder'); },
     update(dt) {
+      updateIllustration();
       frame++; U.time.value += dt; if (tw) { tw.t += dt; const f = clamp(tw.t / tw.dur), e = f * f * (3 - 2 * f), F = tw.from; for (const k in n) n[k] = lerp(F.n[k], tgt.n[k], e);
         for (const k of new Set([...Object.keys(F.ov), ...Object.keys(tgt.ov)])) { const a = F.ov[k], b = tgt.ov[k]; if (a && b != null) ov[k] = b.isColor ? { v: a.v.clone().lerp(b, e), w: lerp(a.w, 1, e) } : { v: lerp(a.v, b, e), w: lerp(a.w, 1, e) }; else if (b != null) ov[k] = { v: b.isColor ? b.clone() : b, w: e }; else if (a) { if (e >= 1) { delete ov[k]; delete tgt.ov[k]; } else ov[k] = { v: a.v, w: a.w * (1 - e) }; } }
         for (const k of new Set([...Object.keys(F.wx), tgt.wx])) { const w = lerp(F.wx[k] || 0, k === tgt.wx ? 1 : 0, e); if (w > 0.0001) wx[k] = w; else delete wx[k]; } if (f >= 1) { const r = tw.res; tw = null; tgt.n.time = n.time = ((n.time % 24) + 24) % 24; r(); } resolve(); }
