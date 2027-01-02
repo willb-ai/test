@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline' blob:; font-src blob: data:; img-src blob: data:; media-src blob: data:; connect-src blob: data:; form-action 'none'; base-uri 'none'">
+<title>168 · God, Gold &amp; Glory</title>
+<link rel="icon" href="data:,">
+<style>
+#gate {position:fixed;inset:0;z-index:9999;overflow:auto;display:grid;place-items:center;text-align:center;color:#fcf2da;background:radial-gradient(ellipse at top,#503322,#24191a 54%,#100d11);font:18px/1.48 Georgia,serif}
+#gate main{padding:2em 1em;max-width:24em}
+#gate h1{margin:0;color:#edd197;font:normal clamp(84px,16vh,160px)/1 Georgia,serif}
+#gate h2{font:normal 15px/2 Georgia,serif;letter-spacing:.17em;text-transform:uppercase;margin:.5em auto 2em}
+#gate button{font:inherit;background:#e8ce95;color:#24191a;padding:.55em 1.7em;border:1px solid #ffecbb;cursor:pointer;margin:.6em 0}
+#gate button:hover{background:#ffecbb}
+#gate small{display:block;opacity:.8;font:14px/1.5 system-ui,sans-serif;margin:1em auto;max-width:28em}
+</style>
+</head>
+<body style="background:#100d11">
+<section id="gate"><main>
+<h1>168</h1><h2>God, Gold &amp; Glory</h2>
+<p id="message" role="status">Choose the <b>game</b> folder beside Play.html in the unzipped download.</p>
+<button id="choose">Choose game folder</button>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<small>Chrome may call this an upload. The game reads the folder here on your computer. No files are sent anywhere.</small>
+</main></section>
+<canvas id="view"></canvas><div id="ui"></div>
+<div id="boot"><div class="boot-in"><b>168</b><p id="boot-msg">Raising the sails…</p><div class="boot-bar"><i id="boot-bar"></i></div></div></div>
+<script>
+'use strict';
+// Double-click launcher for the GitHub archive. Keep module identities stable
+// across cycles with an import map. Worker modules have a separate loader.
+const choose = document.getElementById('choose'), folder = document.getElementById('folder');
+const message = document.getElementById('message');
+choose.onclick = () => folder.click();
+folder.onchange = async () => {
+  if (!folder.files.length) return;
+  const files = new Map();
+  for (const file of folder.files) {
+    const path = file.webkitRelativePath.split('/').slice(1).join('/');
+    if (/^(assets|css|fonts|js|vendor)\//.test(path)) files.set(path, file);
+  }
+  folder.value = '';
+  if (!files.has('js/main.js') || !files.has('vendor/three.module.min.js') || !files.has('assets/tex/flora_atlas.webp')) {
+    message.textContent = 'Open the unzipped folder and select the folder named game inside it.';
+    return;
+  }
+  choose.disabled = true;
+  message.textContent = 'Raising the sails…';
+  try {
+    await launch(files);
+    document.getElementById('gate').remove();
+  } catch (error) {
+    console.error(error);
+    message.textContent = 'Could not load the game. ' + error.message;
+    choose.textContent = 'Try again';
+    choose.disabled = false;
+    choose.onclick = () => location.reload();
+  }
+};
+async function launch(files) {
+  const sources = new Map(), urls = new Map();
+  const local = path => 'file:///' + path;
+  const resolve = (ref, base) => new URL(ref, local(base)).pathname.slice(1);
+  const blob = (data, type) => URL.createObjectURL(new Blob([data], {type}));
+  const script = code => blob(code, 'text/javascript');
+  await Promise.all([...files].map(async ([path, file]) => {
+    if (path.endsWith('.js') || path.endsWith('.css')) sources.set(path, await file.text());
+  }));
+  window.gameURL = (ref, base) => {
+    const url = new URL(ref, base);
+    if (url.pathname.endsWith('/')) return url;
+    const path = decodeURIComponent(url.pathname.slice(1));
+    if (!urls.has(path)) {
+      if (!files.has(path)) throw Error('Missing ' + path);
+      urls.set(path, URL.createObjectURL(files.get(path)));
+    }
+    return new URL(urls.get(path));
+  };
+  for (const [path, css] of [...sources].sort(([a],[b]) => a.localeCompare(b))) if (path.endsWith('.css')) {
+    const text = css.replace(/url\((\.\.\/fonts\/[^)]+)\)/g, (_, name) => 'url(' + gameURL(name,local(path)) + ')');
+    if (['css/base.css','css/ui.css','css/touch.css'].includes(path)) {
+      const style = document.createElement('style');
+      style.textContent = text;
+      document.head.append(style);
+    } else urls.set(path, blob(text, 'text/css'));
+  }
+  const relative = /(\b(?:from|import)\s*(?:\(\s*)?['"])(\.\.?\/[^'"]+)(['"])/g;
+  // The audio worker's imports are acyclic. Workers do not use import maps.
+  function workerURL(path) {
+    if (!urls.has(path)) {
+      const code = sources.get(path).replace(relative, (_, a, ref, b) => a + workerURL(resolve(ref, path)) + b);
+      urls.set(path, script(code));
+    }
+    return urls.get(path);
+  }
+  workerURL('js/audio/worker.js');
+  const imports = {};
+  for (const [path, source] of sources) {
+    if (!path.endsWith('.js')) continue;
+    let code = source.replace(relative, (_, a, ref, b) => a + 'game/' + resolve(ref, path) + b);
+    if (code.includes('import.meta.url')) {
+      code = code.replaceAll('new URL(', 'gameURL(').replaceAll('import.meta.url', JSON.stringify(local(path)));
+    }
+    const url = script(code);
+    imports['game/' + path] = url;
+    if (path.startsWith('vendor/jsm/')) imports['three/addons/' + path.slice(11)] = url;
+  }
+  imports.three = imports['game/vendor/three.module.min.js'];
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({imports});
+  document.head.append(map);
+  document.body.style.background = '';
+  await import('game/js/main.js');
+}
+</script>
+</body>
+</html>

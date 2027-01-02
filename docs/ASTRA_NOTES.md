@@ -2,6 +2,12 @@
 
 Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The game stays private. No public preview, release or deployment has been made.
 
+## Download fallback
+
+If the chat app cannot save the playtest, [download the astra-work archive from GitHub](https://github.com/willb-ai/test/archive/refs/heads/astra-work.zip) while signed in. Extract the whole ZIP. Open the top-level `Play.html` in desktop Chrome and choose the adjacent `game` folder. Chrome may describe picking a folder as uploading. The launcher reads the files locally and restricts connections to blob and data URLs. Keep the game folder in place while playing. The normal Node workflow below is unchanged.
+
+The original ZIP passed its integrity check. The app’s save dialog and opening a local file in Finder remain untested here. The launcher was tested from an isolated loopback page with the game directory supplied through the folder picker.
+
 ## Private playtest · start on the island
 
 Run `node tools/serve.mjs` and open `http://localhost:8168`. Choose Begin. Press E to stand, use WASD to walk, move the mouse to look and press E to interact. Esc pauses. Leave Guidance off on a first visit.
