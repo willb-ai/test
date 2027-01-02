@@ -166,7 +166,11 @@ export const REST = [
       let want = 0, rate = 3; tick(L, dt => { if (Z.over) return false; Z.crowd.lean += (want + 0.02 * Math.sin(G.time * 1.9) - Z.crowd.lean) * Math.min(1, dt * rate); });
       for (let r = 0; r < 3; r++) {
         goal(L, 'Pull the litter down', pole, [], ['', 'Again', 'Again'][r]);
-        const h = hold(L, pole, 'Heave', 2.2, { r: 3 }); let k = 0; const un = tick(L, dt => { if (G.input.down('interact') && L.near) { k = Math.min(1, k + dt / 2.2); want = -(0.1 + 0.18 * k + r * 0.04); if (R() < dt * 2) L.cam.shake(0.08); } }); await h; un();
+        // Take up the weight quickly, then strain against it. Letting go gives the lords ground.
+        await hold(L, pole, 'Heave', 2.2, { r: 3, onPull(u) {
+          want = -(0.10 * Math.min(1, u * 6) + (0.18 + r * 0.04) * u);
+        } });
+        L.cam.shake(0.10 + r * 0.03);
         if (r < 2) { lit.relieve(5 + r * 3); G.audio.sfx('hit_shield', { vol: 0.5 }); await L.wait(1.1); want = 0; rate = 1.4; if (r === 1) bark(Z.foot[0], S.barks.storm[2], 2.8); G.ui.setObjective(''); await L.wait(3); rate = 3; }
       }
       // over it goes, and the Kyrie comes back with it

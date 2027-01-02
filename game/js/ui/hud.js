@@ -35,7 +35,16 @@ export function createHud(root) {
     el: H, get inFight() { return fight; },
     setObjective(text, sub = '') { goal = text ? plain(text) : ''; raw = [text, sub]; stuckT = 0; bestD = 1e9; help = 0; if (text && !guide()) { if (/\{\w+\}/.test(sub || '')) api.hint(sub, 6); text = ''; } objCancel?.(); obj.classList.remove('in', 'rest', 'done'); if (!text) { if (obj.firstChild) { obj.classList.add('done'); objCancel = clock.after(.7, () => obj.replaceChildren()); } return; } obj.replaceChildren(svg('0 0 16 74', `<polygon points="${stave(74, 4.6, 4, true, .6)}" fill="#c8102e"/>`, 'obj-stave'), el('div', el('h4', ...fmt(text)), sub ? el('p', ...fmt(sub)) : null)); void obj.offsetWidth; obj.classList.add('in'); objCancel = clock.after(7, () => obj.classList.add('rest')); },
     marker(t) { target = t || null; stuckT = 0; bestD = 1e9; help = 0; },
-    prompt(label) { if (label === prLabel && prDev === device()) return; prLabel = label; prDev = device(); pr.classList.toggle('on', !!label); if (label) pr.replaceChildren(cap('interact'), el('span', ...fmt(label))); },
+    prompt(label) {
+      const progress = G.L?.near?.holdProgress;
+      if (label && progress != null) pr.style.setProperty('--held', progress.toFixed(3));
+      if (label === prLabel && prDev === device()) return;
+      prLabel = label; prDev = device(); pr.classList.toggle('on', !!label);
+      if (label) {
+        pr.classList.toggle('hold', progress != null);
+        pr.replaceChildren(cap('interact'), el('span', ...fmt(label)));
+      }
+    },
     toast(text, { icon: ic = null, kind = '', dur = 3.6 } = {}) { const t = el('div.toast' + (kind ? '.' + kind : ''), ic ? icon(ic) : icon('dot'), el('span', ...fmt(text))); toasts.append(t); while (toasts.children.length > 3) toasts.firstChild.remove(); requestAnimationFrame(() => t.classList.add('on')); clock.after(dur, () => { t.classList.remove('on'); clock.after(.5, () => t.remove()); }); return t; },
     counter(id, o) { let c = cnt.get(id); if (!o) { if (c) { cnt.delete(id); c.classList.remove('on'); clock.after(.4, () => c.remove()); } return; } if (!c) { c = el('div.counter', el('small'), el('b'), el('div.c-bar', el('i'))); cnt.set(id, c); counters.append(c); requestAnimationFrame(() => c.classList.add('on')); } const [l, b, r] = c.children, num = typeof o.value === 'number', m = o.max; put(l, o.label || ''); put(b, o.bar && m ? '' : m != null && num ? `${fmtN(o.value)} / ${fmtN(m)}` : fmtN(o.value ?? '')); r.hidden = !(m > 0 && num); if (!r.hidden) r.firstChild.style.transform = `scaleX(${clamp(o.value / m).toFixed(3)})`; c.classList.toggle('bar-only', !!(o.bar && m)); },
     bossBar(a) { bossA = a || null; boss.classList.toggle('on', !!a); if (a) { const w = whois(a); put(boss.children[0], w.name); put(boss.children[1], a.title || w.title || ''); bossG = clamp(a.hp / a.maxHp); } },

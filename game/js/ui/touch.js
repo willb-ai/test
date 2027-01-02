@@ -6,7 +6,7 @@ export function createTouch(root, ui) {
   const use = () => { if (on_) return; on_ = true; G.input.device = 'touch'; document.documentElement.classList.add('is-touch'); ui.onDevice?.('touch'); ui.resize?.(); }, drop = () => { if (!on_) return; on_ = false; release(); document.documentElement.classList.remove('is-touch'); ui.onDevice?.('kbm'); ui.resize?.(); };
   addEventListener('touchstart', e => { G.input.device = 'touch'; use(); if (e.target.closest?.('.touch,canvas')) e.preventDefault(); }, { passive: false, capture: true }); addEventListener('touchmove', e => { if (!e.target.closest?.('.scrolls,.ch-scroll,[data-scroll]')) { if (e.target.closest?.('.touch,canvas')) e.preventDefault(); } }, { passive: false }); addEventListener('keydown', drop, true); addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) drop(); });
   const setRun = v => { if (v !== run) { run = v; G.input.setVirtual('sprint', v); base.classList.toggle('run', v); } };
-  function release() { stick = look = null; G.input.setAxis(0, 0); setRun(false); base.classList.remove('on'); for (const a in B) { G.input.setVirtual(a, false); B[a].classList.remove('down'); } }
+  function release() { endHold(); stick = look = null; G.input.setAxis(0, 0); setRun(false); base.classList.remove('on'); for (const a in B) { G.input.setVirtual(a, false); B[a].classList.remove('down'); } }
   const grab = (e, t) => { try { t.setPointerCapture(e.pointerId); } catch { } e.preventDefault(); };
   zone.addEventListener('pointerdown', e => { if (stick) return; grab(e, zone); const r = base.offsetWidth / 2, x = Math.max(r + 6, e.clientX), y = Math.min(innerHeight - r - 6, e.clientY); stick = { id: e.pointerId, x, y }; base.style.left = x + 'px'; base.style.top = y + 'px'; base.classList.add('on'); drag(e); });
   function drag(e) { const R = base.offsetWidth / 2 || 60; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy); setRun(d > R * 1.45); if (d > R) { dx *= R / d; dy *= R / d; } knob.style.transform = `translate(${dx}px,${dy}px)`; const k = Math.min(1, d / R), m = k < .14 ? 0 : (k - .14) / .86; G.input.setAxis(d ? dx / Math.min(d, R) * m : 0, d ? -dy / Math.min(d, R) * m : 0); }
@@ -16,7 +16,24 @@ export function createTouch(root, ui) {
   button('light', 'sword', 'Strike'); button('jump', 'jump', 'Jump or climb'); button('dodge', 'dodge', 'Dodge'); button('heavy', 'heavy', 'Heavy blow'); button('block', 'block', 'Guard and parry'); button('aim', 'aim', 'Aim'); button('lock', 'lock', 'Lock on', { hold: false }); button('mount', 'horse', 'Horse', { hold: false }); button('santiago', 'cross', 'Santiago', { fn: () => G.combat?.santiago?.() }); button('pause', 'pause', 'Pause', { fn: () => ui.pause() }); button('codex', 'book', 'Codex', { fn: () => ui.screen('codex') });
   // the prompt is a button; so are the men at the edge of the picture
   const pulse = a => { G.input.setVirtual(a, true); setTimeout(() => G.input.setVirtual(a, false), 90); };
-  document.addEventListener('pointerdown', e => { if (!on_) return; if (e.target.closest?.('.prompt')) { e.preventDefault(); pulse('interact'); } else { const r = e.target.closest?.('.pt-row'); if (r) { e.preventDefault(); pulse('ally' + ([...r.parentNode.children].indexOf(r) + 1)); } } });
+  let heldPointer = null;
+  function endHold(e) {
+    if (heldPointer === null || (e && heldPointer !== e.pointerId)) return;
+    heldPointer = null; G.input.setVirtual('interact', false);
+  }
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(event, endHold);
+  document.addEventListener('pointerdown', e => {
+    if (!on_) return;
+    const prompt = e.target.closest?.('.prompt.on');
+    if (prompt) {
+      if (heldPointer !== null) return;
+      if (!prompt.classList.contains('hold')) { e.preventDefault(); pulse('interact'); return; }
+      grab(e, prompt); heldPointer = e.pointerId; G.input.setVirtual('interact', true);
+    } else {
+      const r = e.target.closest?.('.pt-row');
+      if (r) { e.preventDefault(); pulse('ally' + ([...r.parentNode.children].indexOf(r) + 1)); }
+    }
+  });
   let fight = false; on('combat-start', () => { fight = true; }); on('combat-end', () => { fight = false; });
   return {
     get on() { return on_; }, use, release, reset() { fight = false; if (on_) release(); },
