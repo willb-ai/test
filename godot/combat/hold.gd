@@ -20,6 +20,7 @@ class Raider:
 	var exchanges:=0
 
 var drill:=false
+var intercept:=false
 var g
 var chapter
 var sword
@@ -64,7 +65,7 @@ func begin(c,attackers: Array,area: Rect2,support: bool):
 	bounds=area
 	home=g.player.position
 	g.note_time=0.
-	required=1 if drill else (3 if support else 4)
+	required=1 if drill or intercept else (3 if support else 4)
 	sword=WEAPON.new()
 	add_child(sword)
 	sword.equip(g.hero,true,drill)
@@ -113,6 +114,7 @@ func _ready_line():
 	focus=foes.front()
 	_lens(0.,true)
 	if drill:_tell("First touch",1.65)
+	elif intercept:_tell("Clear a path",1.65)
 	else:_tell("Hold Soto’s line" if attempts==0 else "Watch the raised mace. Parry as it falls.",2.65)
 
 func _input(event):
@@ -208,7 +210,7 @@ func _player(dt: float):
 				if evade==Vector3.ZERO:
 					evade=Vector3(toward.z,0.,-toward.x).normalized()
 					if p.x>home.x:evade=-evade
-					if drill:evade*=.7
+					if drill or intercept:evade*=.7
 				g.score.step_sound("sand" if drill else "paving",-13.)
 	var old:=time
 	time+=dt
@@ -255,7 +257,7 @@ func _hit(enemy: Raider):
 	enemy.person.play("hit",.065)
 	g.score.effect("step",-7.)
 	kick=.12
-	enemy.phase="away" if drill or enemy.blows>=2 else "reel"
+	enemy.phase="away" if drill or intercept or enemy.blows>=2 else "reel"
 	enemy.left=.56
 	_tell("One falls back" if enemy.phase=="away" else "He gives ground",.98)
 
@@ -295,7 +297,7 @@ func _strike(enemy: Raider):
 	action="hurt"
 	time=0.
 	g.hero.play("hit" if resolve else "drop",.073)
-	if drill:_tell("Wait for the downswing",1.34)
+	if drill or intercept:_tell("Wait for the downswing",1.34)
 	else:_tell("Parry at the fall of the mace" if resolve else "The line breaks",1.34)
 
 func _advance(enemy: Raider,dt: float):
@@ -372,10 +374,10 @@ func tick(dt: float) -> bool:
 	focus=_choose()
 	if not focus or parries>=required:
 		won="relief" if parries>=required else "routed"
-		if drill:won="parry" if parries else "cut"
+		if drill or intercept:won="parry" if parries else "cut"
 		ribbon.hide()
 		for enemy in foes:enemy.hand.pose("")
-		if not drill:g.sfx("horn")
+		if not drill and not intercept:g.sfx("horn")
 		return false
 	_player(dt)
 	for enemy in foes:_advance(enemy,dt)
@@ -403,11 +405,11 @@ func _lens(dt: float,snap:=false):
 func _setup_light():
 	add_child(light)
 	light.light_color=Color("ffb267")
-	light.light_energy=0. if drill else 4.28
+	light.light_energy=0. if drill or intercept else 4.28
 	light.omni_range=9.
 	add_child(rim)
 	rim.light_color=Color("b4d5ff")
-	rim.light_energy=0. if drill else 6.35
+	rim.light_energy=0. if drill or intercept else 6.35
 	rim.omni_range=11.
 	add_child(glint)
 	glint.light_color=Color("ffdb9e")

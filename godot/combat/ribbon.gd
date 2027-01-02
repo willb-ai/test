@@ -19,6 +19,7 @@ func _draw():
 	var h:=size.y
 	var cx:=size.x*.5
 	var g=fight.g
+	draw_texture_rect(g.hud.top_shade,Rect2(0,0,size.x,143),false,Color(1.,1.,1.,.88))
 	draw_texture_rect(g.hud.bottom_shade,Rect2(0,h-157,size.x,157),false,Color(1.,1.,1.,.82))
 	if fight.flash>0.:
 		draw_rect(Rect2(0,0,size.x,size.y),Color(.62,.055,.018,fight.flash*.34))
@@ -38,6 +39,7 @@ func _draw():
 		_center("WASD   Move       J   Cut       K   Parry       Space   Sidestep",BOOK,23,PAPER,Vector2(cx,h-33))
 		var goal:="Hold for relief    ·    %d / %d parries    or    drive both men back"%[fight.parries,fight.required]
 		if fight.drill:goal="Parry as the blade falls, or sidestep and cut"
+		if fight.intercept:goal="Parry the mace or sidestep and cut"
 		_center(goal,BOOK,22,PAPER,Vector2(cx,48.))
 		for i in 3:
 			var p:=Vector2(cx+(i-1)*22.,72.)

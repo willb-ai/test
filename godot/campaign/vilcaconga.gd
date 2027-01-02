@@ -233,7 +233,7 @@ func _hold():
 	g.fade(0.,.41)
 	fight=HOLD.new()
 	add_child(fight)
-	fight.begin(self,[cast.sentry7,cast.sentry6],Rect2(-4.8,163.,9.6,11.),picked)
+	fight.begin(self,[cast.sentry7,cast.sentry8],Rect2(-4.8,163.,9.6,11.),picked)
 	change(8)
 
 func _nightfall(dt: float):
