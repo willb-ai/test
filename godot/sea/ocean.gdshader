@@ -17,6 +17,8 @@ uniform float skiff_speed;
 uniform vec4 port = vec4(0.,-4000.,0.,1.);
 uniform vec4 starboard = vec4(0.,-4000.,0.,1.);
 uniform vec4 feet = vec4(0.0, 500.0, 0.0, 0.0);
+uniform vec4 blade_a = vec4(0.,500.,0.,0.);
+uniform vec4 blade_b = vec4(0.,500.,0.,0.);
 uniform vec3 reef_a;
 uniform vec3 reef_b;
 uniform vec3 reef_c;
@@ -98,6 +100,15 @@ float hull_contact(vec3 local) {
 	return max(y0-local.y,abs(local.x)-beam*sqrt(section));
 }
 
+float disturbance(vec2 p, vec4 ring, inout vec2 slope) {
+	vec2 radial = p-ring.xy;
+	float d = length(radial);
+	float shift = d-ring.z;
+	float power = ring.w*(1.-smoothstep(.02,.23,abs(shift)));
+	slope += radial/max(.08,d)*power*sin(shift*26.)*.17;
+	return power;
+}
+
 void fragment(){
 	float t = clock;
 	vec2 p = point.xz;
@@ -134,11 +145,11 @@ void fragment(){
 	vec2 g = (a.rg-.5)*.31 + (b.rg-.5)*.19 + (c.rg-.5)*.21;
 	g *= mix(.13,.65,near_view)*mix(.32,1.0,smoothstep(.0,1.6,depth));
 	g += (glint.rg-.5)*mix(.015,.072,near_view);
-	vec2 step_v = p-feet.xy;
-	float d = length(step_v);
-	float ring = d-feet.z;
-	float heel = feet.w*(1.-smoothstep(.02,.23,abs(ring)));
-	g += step_v/max(.08,d)*heel*sin(ring*26.)*.16;
+	float heel = disturbance(p,feet,g);
+	if (abs(skiff.y)<7.) {
+		heel = max(heel,disturbance(p,blade_a,g));
+		heel = max(heel,disturbance(p,blade_b,g));
+	}
 	g += (salt.rg-.5)*.15*near_view*max(breaking.x,.6*(1.-smoothstep(.0,.21,depth)));
 	vec3 n = normalize(swell_normal+vec3(g.x,.0,g.y));
 	vec3 ref = reflect(-v,n);
@@ -228,6 +239,13 @@ void fragment(){
 		foam = max(foam,max(wings,boil)*stern*smoothstep(.0,4.,speed));
 		float traces = max(escort_wake(p,port,churn),escort_wake(p,starboard,churn));
 		foam = max(foam,traces*.81);
+	}
+	// Two pockets of wash around the basalt saddle that snags the flag.
+	if (abs(p.x+15.)<3. && abs(p.y)<3.) {
+		float rocks = min(length(p-vec2(-14.67,.46))-.47,length(p-vec2(-16.46,-1.13))-.46);
+		float wrack = 1.-smoothstep(.0,.59,rocks+.42*flecks);
+		foam = max(foam,wrack*(.34+.59*smoothstep(.0,.26,point.y)));
+		col *= 1.-wrack*.32;
 	}
 	foam = max(foam,heel*.76);
 	foam *= density*mix(.3,1.,near_view);

@@ -24,6 +24,7 @@ var landing_z := -8000.0
 var manual := false
 var boats: Array[Node3D] = []
 var _material := ShaderMaterial.new()
+var _spray := ShaderMaterial.new()
 var _mesh := MeshInstance3D.new()
 var _walker: Node3D
 var _last_step := Vector3.ZERO
@@ -32,6 +33,8 @@ var _wet := false
 var _skiff_speed := 0.
 var _skiff_pos := Vector2.ZERO
 var _water_ring := Vector4(0,500,0,0)
+var _strokes := [Vector4(0,500,0,0),Vector4(0,500,0,0)]
+var _oars
 var _camera: Camera3D
 var _captain: Node3D
 var _escort: Node3D
@@ -72,6 +75,38 @@ func _ready() -> void:
 	_material.set_shader_parameter("reef_c",REEFS[2])
 	_mesh.material_override = _material
 	add_child(_mesh)
+	_spray.shader = preload("res://sea/spindrift.gdshader")
+	_spray.render_priority = 1
+	_spray.set_shader_parameter("bubbles",RIPPLE)
+	_spill(0.)
+	if landing_z> -1000.:
+		_spill(landing_z)
+
+# Static seeds, two draw calls per shore. Vertex motion comes from the
+# same travelling phase as the water. No per-frame allocations or emitters.
+func _spill(coast: float):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1527
+	for spray in [false,true]:
+		var count := 2592 if spray else 432
+		var strip := PlaneMesh.new()
+		strip.subdivide_depth = 0 if spray else 6
+		strip.subdivide_width = 0 if spray else 1
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.use_custom_data = true
+		batch.mesh = strip
+		batch.instance_count = count
+		for i in count:
+			var x := 147.*(float(i)+rng.randf()*.71)/count-73.5
+			batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(x,0,coast)))
+			batch.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),1. if spray else 0.))
+		var spray_mesh := MultiMeshInstance3D.new()
+		spray_mesh.multimesh = batch
+		spray_mesh.material_override = _spray
+		spray_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spray_mesh.custom_aabb = AABB(Vector3(-76.,-2.,coast-22.),Vector3(152.,5.,44.))
+		add_child(spray_mesh)
 
 # A fixed grid prevents the waterline from jumping between sets of vertices
 # when the camera pans. Triangles tighten to 21 cm along each active beach.
@@ -187,6 +222,7 @@ func spawn_boat(kind: String, at: Vector3, yaw: float = 0.) -> Node3D:
 		var crew := preload("res://sea/oars.gd").new()
 		crew.name = "Oars"
 		boat.add_child(crew)
+		_oars = crew
 	# Reuse one material per type of sail across the flotilla.
 	for node in model.find_children("*","MeshInstance3D",true,false):
 		var part: MeshInstance3D = node
@@ -247,26 +283,66 @@ func _float_hull(boat: Node3D,dt: float) -> void:
 	if boat==_escort:_material.set_shader_parameter("port",envelope)
 	if boat==_follower:_material.set_shader_parameter("starboard",envelope)
 	var rest := ((bow+aft)*.48+(right+left)*.52+center)/3.
-	if not ship:
-		rest = maxf(rest,maxf(center-.23,maxf(bow,aft)-.43) if boat_small else maxf(center-.14,maxf(bow,aft)-.31))
-		if boat_small:
-			rest = maxf(rest,.29+.08*(p.z-shore_z(p.x)))
 	var rate := 1.-exp(-dt*(3.5 if ship else 13.))
 	var sway := .67 if ship else .9
 	var heel := _rudder*.031+_surge*.005 if boat==vessel else 0.
-	boat.position.y = lerpf(p.y,rest+(.06 if not ship else 0.),rate)
-	boat.rotation.x = lerpf(boat.rotation.x,atan2(aft-bow,length*2.)*sway,rate)
-	boat.rotation.z = lerpf(boat.rotation.z,atan2(right-left,half_width*2.)*sway+heel,rate)
-
+	var pitch := atan2(aft-bow,length*2.)*sway
+	var roll := atan2(right-left,half_width*2.)*sway+heel
 	if boat_small:
+		# Settle onto the actual beach grade as the supporting water
+		# drains away. Blend back to free pitch when the next bore lifts us.
+		rest = maxf(rest,maxf(center-.23,maxf(bow,aft)-.43))+.06
+		var seat := .305+.08*(p.z-shore_z(p.x))
+		var weight := 1.-smoothstep(seat-.08,seat+.21,rest)
+		pitch = lerpf(pitch,-atan(.08*fz),weight)
+		roll = lerpf(roll,-atan(.08*fx),weight)
+		rest = maxf(rest,seat)
+	elif not ship:
+		rest = maxf(rest,maxf(center-.14,maxf(bow,aft)-.31))+.06
+	boat.rotation.x = lerpf(boat.rotation.x,pitch,rate)
+	boat.rotation.z = lerpf(boat.rotation.z,roll,rate)
+	boat.position.y = lerpf(p.y,rest,rate)
+	if boat_small:
+		# A crest at the stern can drive just the bow into the sand.
+		# Constrain the keel at several stations rather than only amidships.
+		if p.z> -8.:
+			for i in range(-5,6):
+				var z := i*.5
+				var offset := boat.basis*Vector3(0.,-.32+.75*pow(absf(z/3.2),5.),z)
+				var bottom := .08*(p.z+offset.z-shore_z(p.x+offset.x))
+				boat.position.y = maxf(boat.position.y,bottom-offset.y-.015)
 		var pos := Vector2(p.x,p.z)
 		var speed := (pos-_skiff_pos).dot(Vector2(fx,fz))/maxf(.001,dt)
 		_skiff_speed = lerpf(_skiff_speed,clampf(speed,-4.,4.),rate)
 		_skiff_pos = pos
 		_material.set_shader_parameter("skiff_frame",boat.global_transform.affine_inverse())
 		_material.set_shader_parameter("skiff_speed",_skiff_speed)
+		_spray.set_shader_parameter("dinghy",envelope)
+
+func _oar_wash(dt: float) -> void:
+	if not is_instance_valid(_oars):
+		return
+	for i in 2:
+		var ring: Vector4 = _strokes[i]
+		if ring.w>0.:
+			ring.z += dt*1.14
+			ring.w = maxf(.0,ring.w-dt*1.17)
+		if _oars.crew.has(i) and _oars.age[i]>.49:
+			var blade: Vector3 = _oars.gear[i].to_global(Vector3(0.,3.19,0.))
+			var h := height_at(blade.x,blade.z)
+			if h>blade.y and h>.08*(blade.z-shore_z(blade.x)):
+				# Keep the disturbed patch under the submerged blade. It
+				# separates into a vortex once the rower clears the water.
+				var amount := minf(1.,(h-blade.y)*5.+.37)
+				ring = Vector4(blade.x,blade.z,.14,maxf(ring.w,amount))
+		_strokes[i] = ring
+		_material.set_shader_parameter("blade_a" if not i else "blade_b",ring)
 
 func _foot_wash(dt: float) -> void:
+	if _water_ring.w>0.:
+		_water_ring.z += dt*1.4
+		_water_ring.w = maxf(.0,_water_ring.w-dt*1.27)
+		_material.set_shader_parameter("feet",_water_ring)
 	if not is_instance_valid(_walker) or not _walker.visible:
 		return
 	var pos := _walker.global_position
@@ -278,10 +354,6 @@ func _foot_wash(dt: float) -> void:
 		_last_step = pos
 		wave_impact.emit()
 	_wet = wet
-	if _water_ring.w>0.:
-		_water_ring.z += dt*1.4
-		_water_ring.w = maxf(.0,_water_ring.w-dt*1.27)
-		_material.set_shader_parameter("feet",_water_ring)
 
 func _process(dt: float) -> void:
 	if not manual:
@@ -290,6 +362,7 @@ func _process(dt: float) -> void:
 func advance(dt: float) -> void:
 	clock += dt
 	_material.set_shader_parameter("clock",clock)
+	_spray.set_shader_parameter("clock",clock)
 	if _sailing:
 		var helm := float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		var wind := float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
@@ -297,6 +370,7 @@ func advance(dt: float) -> void:
 		if helmed:_steer(dt,helm,wind)
 	else:
 		_foot_wash(dt)
+		_oar_wash(dt)
 	for boat in boats:
 		if is_instance_valid(boat) and boat.visible:
 			_float_hull(boat,dt)
