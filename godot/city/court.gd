@@ -31,6 +31,7 @@ func plaza():
 	vegetation()
 
 func chamber():
+	add_child(preload("res://city/window.gd").new())
 	city.pave(Vector3.ZERO,48,56)
 	# The near wall is cut away. Actors traverse the visible stage and the
 	# listener sees the range through three steeply battered embrasures.
