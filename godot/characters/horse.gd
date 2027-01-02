@@ -10,16 +10,9 @@ func _init() -> void:
 	var model: Node3D = load("res://characters/horse.glb").instantiate()
 	add_child(model)
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
-		var fabric := StandardMaterial3D.new()
-		fabric.vertex_color_use_as_albedo = true
-		fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if mesh.name == &"coat":
-			fabric.roughness = 0.71
-			fabric.rim_enabled = true
-			fabric.rim = 0.16
-		else:
-			fabric.metallic = 0.72
-			fabric.roughness = 0.33
+		var fabric := ShaderMaterial.new()
+		fabric.shader=preload("res://characters/regalia.gdshader")
+		fabric.set_shader_parameter("metal",.0 if mesh.name==&"coat" else .62)
 		mesh.material_override = fabric
 	var attach := BoneAttachment3D.new()
 	model.get_node("Skeleton3D").add_child(attach)

@@ -58,6 +58,11 @@ var grade := ShaderMaterial.new()
 var vista := ShaderMaterial.new()
 var contrast := true
 var title_view := true
+var quality := 1
+var perf_tick:=0.
+var perf_frames:=0
+var target_px:=1600
+var deferred_capture:=false
 
 func _ready():
 	var save = ConfigFile.new()
@@ -66,6 +71,12 @@ func _ready():
 		furthest=clampi(save.get_value("play","furthest",0),0,8)
 		flags=save.get_value("play","flags",{})
 	add_child(sky)
+	quality=clampi(save.get_value("settings","quality",1),0,2)
+	contrast=save.get_value("settings","film",true)
+	sky.sun.shadow_enabled=save.get_value("settings","shadows",true)
+	if save.get_value("settings","mute",false): score.quiet()
+	get_viewport().size_changed.connect(_resolution)
+	_resolution()
 	add_child(score)
 	add_child(player)
 	player.floor_snap_length=.48
@@ -102,6 +113,17 @@ func _ready():
 	layer.add_child(hud)
 	show_title()
 
+func _resolution():
+	# Keep text, flags and menus sharp on Retina. Only the 3D buffer scales.
+	var window=get_viewport()
+	var width=maxf(1.,window.get_visible_rect().size.x)
+	var actual=DisplayServer.window_get_size().x
+	if actual>0:width=actual
+	target_px=[1152,1600,2240][quality]
+	if OS.has_feature("web") and quality==1:target_px=1344
+	if "swiftshader" in RenderingServer.get_video_adapter_name().to_lower():target_px=640
+	window.scaling_3d_scale=clampf(target_px/width,.41,1.)
+	window.msaa_3d=Viewport.MSAA_DISABLED if OS.has_feature("web") or quality==0 else Viewport.MSAA_2X
 func show_title():
 	if chapter: chapter.free()
 	chapter=Node3D.new()
@@ -117,6 +139,18 @@ func show_title():
 	fade(0,.65)
 
 func _process(dt):
+	if quality==1 and not title_view and mode=="play":
+		perf_tick+=dt
+		perf_frames+=1
+		if perf_tick>2.:
+			var rate=perf_frames/perf_tick
+			perf_tick=0.
+			perf_frames=0
+			var width=maxi(1,DisplayServer.window_get_size().x)
+			var window=get_viewport()
+			var target=clampf(float(target_px)/width,.41,1.)
+			if rate<36.:window.scaling_3d_scale=maxf(target*.72,window.scaling_3d_scale-.085)
+			elif rate>55.:window.scaling_3d_scale=minf(target,window.scaling_3d_scale+.04)
 	var aspect=hud.size.x/maxf(hud.size.y,1.)
 	backdrop.visible=title_view
 	film.visible=not title_view and contrast
@@ -203,6 +237,7 @@ func reset_controls():
 	player.velocity=Vector3.ZERO
 	cam.fov=55
 	cam.near=.065
+	cam.far=2350.
 	follow_dist=4.25
 	focus_time=0
 	use=false
@@ -214,17 +249,20 @@ func reset_controls():
 	trail.clear()
 	callback=Callable()
 	score.mix("fire","",-24)
-	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	if not deferred_capture:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func start_level(i: int, fresh:=false):
 	if scene_busy: return
 	scene_busy=true
+	deferred_capture=OS.has_feature("web") and mode in ["title","pause","chapters"]
+	if deferred_capture:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	if fresh: flags.clear()
 	mode="loading"
 	await fade(1,.31)
 	if chapter: chapter.free()
 	reset_controls()
 	title_view=false
+	deferred_capture=false
 	index=i
 	if i>=paths.size():
 		saved=-1
@@ -255,6 +293,10 @@ func _save():
 	save.set_value("play","index",saved)
 	save.set_value("play","furthest",furthest)
 	save.set_value("play","flags",flags)
+	save.set_value("settings","quality",quality)
+	save.set_value("settings","film",contrast)
+	save.set_value("settings","shadows",sky.sun.shadow_enabled)
+	save.set_value("settings","mute",score.mute)
 	save.save(STORE)
 
 func complete():
@@ -315,6 +357,9 @@ func activate(id):
 		"continue": start_level(saved)
 		"begin": start_level(0,true)
 		"restart":start_level(index)
+		"quality":
+			quality=posmod(quality+1,3)
+			_resolution()
 		"contrast":contrast=not contrast
 		"sound":score.quiet()
 		"shadows":sky.sun.shadow_enabled=not sky.sun.shadow_enabled
@@ -324,6 +369,7 @@ func activate(id):
 			origin=mode
 			set_mode(id)
 		"back":set_mode(origin)
+	if id in ["sound","quality","contrast","shadows"]:_save()
 
 func _input(e):
 	if mode=="loading":return
@@ -341,13 +387,15 @@ func _input(e):
 	if key==KEY_ESCAPE:
 		match mode:
 			"play":set_mode("pause")
-			"pause","map":set_mode("play")
+			"pause":set_mode("play")
+			"map":set_mode(origin)
 			"settings","codex","credits","help","chapters":set_mode(origin)
 		return
 	if key==KEY_M and mode in ["play","map"]:
-		set_mode("map" if mode=="play" else "play")
+		if mode=="play":origin="play"
+		set_mode("map" if mode=="play" else origin)
 		return
-	if mode in ["title","pause","end","choice","chapters","help","map"]:
+	if mode in ["title","pause","end","choice","chapters","help","map","settings","codex","credits"]:
 		if click: hud.mouse(e.position,true)
 		elif key in [KEY_LEFT,KEY_UP]: hud.move_focus(-1)
 		elif key in [KEY_RIGHT,KEY_DOWN]: hud.move_focus(1)
@@ -366,6 +414,13 @@ func _physics_process(dt):
 	if mode=="title":
 		return
 	if mode!="play" or not chapter:return
+	if not custom_camera:
+		var pan=float(Input.is_key_pressed(KEY_LEFT))-float(Input.is_key_pressed(KEY_RIGHT))
+		var tilt=float(Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_UP))
+		if pan or tilt:
+			focus_time=0.
+			yaw+=pan*dt*2.05
+			pitch=clampf(pitch+tilt*dt*1.66,-.69,1.02)
 	if words:
 		text_time-=dt
 		if text_time<=0:_line()

@@ -54,13 +54,17 @@ void vertex() {
     hem = (1.-smoothstep(.32,.63,p.y))*free_fall;
 }
 void fragment() {
-    vec3 original = texture(wool, UV).rgb;
-    vec3 dye = vec3(.36,.019,.015) * (.55 + dot(original,vec3(.45,.4,.15))*1.65);
-    ALBEDO = mix(original, dye, .75) * (1. - .24*hem);
-    ROUGHNESS = .86 - .1*hem;
-    NORMAL_MAP = texture(weave,UV).rgb;
-    NORMAL_MAP_DEPTH = .68;
-
+    float trim=smoothstep(.23,.68,COLOR.r);
+    vec3 original=texture(wool,UV,1.28).rgb;
+    vec3 n=texture(weave,UV,.85).rgb;
+    float brush=dot(original,vec3(.56,.34,.10))+.17*(n.y-.5);
+    vec3 crimson=mix(vec3(.155,.017,.036),vec3(.44,.036,.026),smoothstep(.17,.34,brush));
+    crimson=mix(crimson,vec3(.62,.09,.048),smoothstep(.39,.51,brush));
+    vec3 base=mix(crimson,vec3(.92,.517,.175),trim);
+    ALBEDO=base*(1.-.29*hem)*(.61+.39*smoothstep(.05,.34,abs(dot(NORMAL,VIEW))));
+    ROUGHNESS=.86-.43*trim;
+    METALLIC=.48*trim;
+    NORMAL_MAP=n;
+    NORMAL_MAP_DEPTH=.33;
 }
-
 #include "res://characters/gilt.gdshaderinc"

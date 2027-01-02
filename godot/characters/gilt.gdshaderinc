@@ -1,16 +1,23 @@
-// Thick, separate pools of sun, soft reflected light and the narrow hot
-// edge on the shadow side. Attenuation includes the scene's actual shadows.
+// A cut light breaks the silhouette into distinct ink, umber, ochre and
+// leaf-gold planes. All four respond to cast shadows and local firelight.
 void light() {
-	float key = dot(NORMAL,LIGHT);
-	float grazing = 1. - max(0.,dot(VIEW,NORMAL));
-	float warmth = smoothstep(-.11,.29,key);
-	float facing = mix(.07,.47,warmth)+.53*smoothstep(.23,.94,key);
-	float aureole = smoothstep(.48,.96,grazing)*smoothstep(-.48,.15,key);
-	float halo = aureole * (.4 + .6*max(0.,dot(-VIEW,LIGHT)));
-	vec3 fill = mix(vec3(.51,.37,.53),vec3(1.04,.965,.91),warmth);
-	vec3 energy = LIGHT_COLOR*ATTENUATION*.31831;
-	DIFFUSE_LIGHT += energy * fill * facing;
-	float spec = pow(max(.0001,dot(NORMAL,normalize(VIEW+LIGHT))),mix(108.,14.,ROUGHNESS));
-	SPECULAR_LIGHT += energy*(vec3(.92,.61,.31)*halo*.54 +
-		mix(vec3(.07),vec3(.67,.49,.32),METALLIC)*spec*(1.-.61*ROUGHNESS));
+	float key=dot(NORMAL,LIGHT);
+	float face=clamp(dot(NORMAL,VIEW),0.,1.);
+	float lit=smoothstep(.025,.105,key);
+	float rake=smoothstep(.53,.62,key);
+	float crest=smoothstep(.84,.94,key);
+	float reflected=smoothstep(-.58,-.20,key);
+	vec3 value=vec3(.026,.014,.039);
+	value+=vec3(.148,.091,.134)*reflected;
+	value+=vec3(.54,.46,.36)*lit;
+	value+=vec3(.46,.41,.34)*rake;
+	value+=vec3(.20,.19,.155)*crest;
+	vec3 sun=LIGHT_COLOR*ATTENUATION*.31831;
+	float back=clamp(dot(-VIEW,LIGHT),0.,1.);
+	float lip=(1.-smoothstep(.075,.24,face))*smoothstep(-.45,.02,key);
+	float halo=lip*(.19+back*.99);
+	float glint=dot(NORMAL,normalize(VIEW+LIGHT));
+	float steel=smoothstep(.926,.954,glint)*.28+smoothstep(.983,.992,glint)*.76;
+	DIFFUSE_LIGHT+=sun*value;
+	SPECULAR_LIGHT+=sun*(vec3(1.,.71,.34)*halo+mix(vec3(.08,.05,.03),vec3(1.,.88,.63),METALLIC)*steel*(1.-.7*ROUGHNESS));
 }

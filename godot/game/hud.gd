@@ -108,6 +108,7 @@ func _draw():
 			btn("Sound     " + ("Off" if g.score.mute else "On"),x,246,"sound")
 			btn("Shadows     " + ("On" if g.sky.sun.shadow_enabled else "Off"),x,310,"shadows")
 			btn("Film lighting     " + ("On" if g.contrast else "Off"),x,374,"contrast")
+			btn("Rendering     " + ["Economy","Adaptive","High"][g.quality],x,438,"quality")
 		elif mode=="credits":
 			text(FACE,"God, Gold & Glory",x,163,72)
 			for i in 6:
@@ -119,14 +120,14 @@ func _draw():
 		btn("Back",x,h-66,"back")
 	elif mode=="map":
 		ATLAS.draw_map(self,g)
-		btn("Return",w-163,h-56,"resume")
+		btn("Return",w-163,h-56,"back")
 	elif mode in ["pause","help","chapters","end"]:
 		draw_rect(Rect2(0,0,w,h),Color("100a14c9"))
 		var x=w*.12
 		if mode=="help":
 			text(FACE,"Controls",x,158,72)
 			for i in 7:
-				text(TYPE,["W A S D","Mouse","E   /   click","Shift","Space","M","Esc"][i],x,242+55*i,30,GOLD)
+				text(TYPE,["W A S D","Mouse   /   arrows","E   /   click","Shift","Space","M","Esc"][i],x,242+55*i,30,GOLD)
 				text(BOOK,["Move / steer","Look around","Act · speak · advance","Run","Jump","Pilot’s chart","Pause · return"][i],x+265,242+55*i,28)
 			btn("Back",x,h-90,"back")
 		elif mode=="chapters":

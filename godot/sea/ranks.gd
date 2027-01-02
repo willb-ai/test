@@ -17,11 +17,10 @@ func soldier(foot: Vector3, yaw: float, scale_factor := 1., tint := Color.WHITE)
 	tints.append(tint)
 
 func finish():
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.roughness = .81
+	var material := ShaderMaterial.new()
+	material.shader=preload("res://characters/regalia.gdshader")
+	material.set_shader_parameter("metal",.125)
+	material.set_shader_parameter("srgb",true)
 	material_override = material
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
