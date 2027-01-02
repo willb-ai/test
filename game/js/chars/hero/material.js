@@ -68,6 +68,18 @@ hCl = clamp(1. - hSk - hHr - hMe, 0., 1.);
   #ifdef HERO_BODY
   float hk = hHr * (1. - smoothstep(.9, 3.2, length(vViewPosition))); if (hk > .01) { float st = hStr(vHP); w = w * mix(1., .5 + st, hk * .85) + hk * .03 * st * st; } // the scan paints locks, not hairs: draw the hairs
   #endif
+  #ifdef HERO_MANTLE
+  { // Worn madder edging and a double line of ochre braid. Filter both
+    // threads to a single muted band as the camera draws back.
+    vec2 seam = vec2(.65 * min(vMapUv.x, 1. - vMapUv.x), 1.14 * (1. - vMapUv.y));
+    float d = min(seam.x, seam.y), aa = max(.001, .55 * fwidth(d));
+    float braid = 1. - smoothstep(.0035 - aa, .0035 + aa, abs(d - .017));
+    braid += .75 * (1. - smoothstep(.0015 - aa, .0015 + aa, abs(d - .029)));
+    float dye = .74 + .26 * hN(vec3(vMapUv * vec2(73., 185.), 1.));
+    w *= mix(.48, 1., smoothstep(.032 - aa, .032 + aa, d));
+    w = mix(w, vec3(.38, .175, .046) * dye, min(1., braid) * .82 * (1. - smoothstep(.005, .021, aa)));
+  }
+  #endif
   diffuseColor.rgb = w * (1. - .9 * vMat.a);
 }
 tSkinW = hSk; tSheenW = .45 * hCl + .25 * hHr; tDetK = 0.;
@@ -105,9 +117,10 @@ if (uHero > 0.) { const vec3 LW = vec3(.2126, .7152, .0722); float hk = uHero * 
 export function heroMaterial(o) {
   const t = k => heroTex(mapName(o.model, o.map, k)), m = o.vc ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, metalness: 0 }) : new THREE.MeshStandardMaterial({ map: t('col'), normalMap: t('nrm'), roughnessMap: t('orm'), metalnessMap: t('orm'), roughness: 1, metalness: 1, side: o.double ? THREE.DoubleSide : THREE.FrontSide }); if (o.map !== 'f') m.defines = { ...m.defines, HERO_BODY: '' };
   if (o.double && o.map === 'b' && !o.vc) m.shadowSide = THREE.BackSide; // both sides drawn: a pinhole in a scan shows dark cloth, never the sky
+  if (o.model === 'pizarro' && o.map === 'c') m.defines = { ...m.defines, HERO_MANTLE: '' };
   if (o.model === 'guard' && o.map === 'b') m.defines = { ...m.defines, HERO_CHECK: '' };
   if (o.still) m.defines = { ...m.defines, HERO_INST: '' };
   const u = m.userData.u = { uFlash: V(new THREE.Color(0, 0, 0)), uSkinT: V(new THREE.Color(1, 1, 1)), uHairT: V(new THREE.Vector3(-1, -1, -1)), uDye: V(new THREE.Vector4(1, 1, 1, 0)), uWear: V(0), uPlain: V(0), uHero: V(o.still ? 0 : .75), uAge: V(0), uOldN: V(null), uOldC: V(null), uOldM: V(new THREE.Vector4(0, 0, 1, 1)), uNose: V(new THREE.Vector4()), uTrim: V(new THREE.Color('#c9a24a')) };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GRAIN); }; m.customProgramCacheKey = () => 'heroGrain4';
-  return patchCinematic(m, { skinned: !o.still, surf: 'cloth', fine: !o.still, sheen: .4, rough: .6, paint: 0, rim: .22, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'hero13' + (m.defines?.HERO_CHECK === '' ? 'c' : '') + (o.map === 'f' ? 'f' : '') + (o.vc ? 'v' : ''), colorCode: COLOR, lightCode: HERO_LIGHT + 'tOut *= 1. - .85 * smoothstep(.45, .9, vMat.a); tOut += uFlash;\n' });
+  return patchCinematic(m, { skinned: !o.still, surf: 'cloth', fine: !o.still, sheen: .4, rough: .6, paint: 0, rim: .22, vertexPars: VP, vertexCode: VC, fragPars: FP, uniforms: u, key: 'hero13' + (m.defines?.HERO_MANTLE === '' ? 'm' : '') + (m.defines?.HERO_CHECK === '' ? 'c' : '') + (o.map === 'f' ? 'f' : '') + (o.vc ? 'v' : ''), colorCode: COLOR, lightCode: HERO_LIGHT + 'tOut *= 1. - .85 * smoothstep(.45, .9, vMat.a); tOut += uFlash;\n' });
 }

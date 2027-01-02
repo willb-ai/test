@@ -103,10 +103,10 @@ export function locomotion(P, ph, o) {
   P[9] = 0.05 * run * dz; P[10] = fwd * lerp(0.1, 0.2, run) * walk * dz - hy * 0.5; P[11] = -sup * 0.02;
   const lx = P[3] + P[6] + P[9]; P[12] = -lx * 0.85 + 0.02; P[13] = -fwd * 0.06 * walk; P[14] = o.bank * 0.5;
   // arms: opposite the legs, a touch late
-  const sw = Math.cos(a - 0.35), A = lerp(0.42, lerp(0.78, 1.05, sprint), run) * walk, E0 = lerp(0.22, 1.5, run);
+  const sw = Math.cos(a - lerp(0.29, 0.17, run)), A = lerp(0.36, lerp(0.66, 0.86, sprint), run) * walk, E0 = lerp(0.28, 1.34, run);
   for (let s = 0; s < 2; s++) {
     const i = s ? I.L : I.R, q = (s ? -sw : sw) * (Math.abs(dz) * 0.8 + 0.2), armed = s ? o.armedL : o.armedR, sc = armed ? 0.5 : 1, an = A * sc * q + lerp(0.03, -0.12, run), el = Math.max(0.1, E0 + lerp(0.22, 0.28, run) * q), ue = 0.27, fe = 0.25;
-    const y = -Math.cos(an) * ue - Math.cos(an + el) * fe, z = Math.sin(an) * ue + Math.sin(an + el) * fe; P[i] = 0.25 - 0.09 * Math.max(0, q) * run + 0.02 * run; P[i + 1] = 1.39 + y; P[i + 2] = z; P[i + 9] = 0.25 + 0.15 * run; P[i + 10] = -0.35; P[i + 11] = -0.9; P[i + 12] = 0;
+    const y = -Math.cos(an) * ue - Math.cos(an + el) * fe, z = Math.sin(an) * ue + Math.sin(an + el) * fe; P[i] = 0.25 - 0.09 * Math.max(0, q) * run + 0.02 * run + 0.035 * Math.max(0, -q) * walk; P[i + 1] = 1.39 + y; P[i + 2] = z; P[i + 9] = 0.25 + 0.15 * run; P[i + 10] = -0.35; P[i + 11] = -0.9; P[i + 12] = 0;
     for (let j = 3; j < 9; j++) P[i + j] = 0; if (armed === 'pole') { P[i] = 0.29; P[i + 1] = 0.98 + 0.03 * q; P[i + 2] = 0.05 + 0.06 * q; P[i + 3] = 0.04; P[i + 4] = 0.16; P[i + 5] = 0.98; } else if (armed === 'item') { P[i] = 0.24; P[i + 1] = 1.14 + 0.02 * bob; P[i + 2] = 0.3 + 0.03 * q; P[i + 4] = 1; } else if (armed === 'shield') { P[i] = 0.2; P[i + 1] = 1.12 + 0.03 * q; P[i + 2] = 0.24 + 0.05 * q; P[i + 3] = 0.05; P[i + 4] = 0.95; P[i + 5] = 0.25; } else if (armed === 'sling') { P[i + 7] = -1; } else if (armed) { P[i] = 0.31; P[i + 3] = 0.24; P[i + 4] = lerp(-0.6, 0.12, run) + 0.15 * q; P[i + 5] = lerp(0.72, 0.9, run); }
   }
   P[I.g] = 0; P[I.go] = 0.35; P[I.lie] = 0; P[I.sh] = 0.03 * run; if (o.gun) { P[I.R] = 0.15; P[I.R + 1] = 1.06 + 0.015 * bob; P[I.R + 2] = 0.22; P[I.Rd] = -0.66; P[I.Rd + 1] = 0.66; P[I.Rd + 2] = 0.2; P[I.g] = 1; P[I.go] = 0.34; }
