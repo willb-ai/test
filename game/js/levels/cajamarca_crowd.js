@@ -10,7 +10,9 @@ export { createPlazaCrowd };
 export function makeSquare(L) {
   const lit = I.litter({ grand: true }), seat = lit.userData.seat; lit.position.set(1, F, 0); lit.rotation.set(0, -Math.PI / 2, 0, 'YXZ'); L.addDyn(lit, 1, F, 0, -Math.PI / 2); later(() => lit.parent?.remove(lit)); shade(lit);
   const ata = L.ensure('atahualpa', { cast: 'atahualpa_litter', x: 1, z: 0, y: F }); ata.anchor = seat; ata.nonCombat = true; ata.ghost = true; ata.anim?.setStance?.('sit'); import('../chars/sapa.js').then(S => { if (!ata.removed) S.presence(ata); }).catch(() => { });
-  const crowd = createPlazaCrowd({ litter: lit }); later(() => crowd.dispose());
+  // The foot soldiers can arrive well before the player. Let the strikes
+  // at each pull dislodge the bearers, and reserve the fall for the third.
+  const crowd = createPlazaCrowd({ litter: lit, bearerGrit: Infinity, minCarriers: 0 }); later(() => crowd.dispose());
   return { g: lit, lit, seat, ata, lord: ata, crowd, relieve(n) { crowd.strike(n, 1); } };
 }
 /** his litter is a hundred and fifty thousand triangles of chased gold. Its shadow does not need them: the next level of detail casts it */

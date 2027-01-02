@@ -122,7 +122,19 @@ export function createCore(o = {}) {
   C.aftermath = ({ clear = false } = {}) => { C.phase = 'after'; for (let i = 0; i < n; i++) { const s = st[i]; if (clear && s !== ST.DEAD && s !== ST.PARK && s !== ST.CARRY) { if (s === ST.FALLEN) { st[i] = ST.DEAD; continue; } st[i] = ST.PARK; x[i] = 400; dirty[i] = 1; C.counts.escaped++; } else if (s === ST.STAND || s === ST.HOLD || s === ST.TOSLOT || s === ST.HELP) { st[i] = ST.PANIC; goal[i] = 0; } } if (C.riders) for (const r of C.riders) r.leave = true; emit('aftermath', {}); return C; };
   /** nobody comes near this place from now on (plaza frame); who is there now is put outside it at once: call it on a cut. null lifts it */
   C.keep = null; C.clear = (cx, cz, r = 9) => { if (cx == null) { C.keep = null; return; } C.keep = { x: cx, z: cz, r }; for (let i = 0; i < n; i++) { const s = st[i]; if (s === ST.PARK || s === ST.CARRY || s === ST.STAND) continue; const dx = x[i] - cx, dz = z[i] - cz, d = hyp(dx, dz); if (d >= r || (s === ST.DEAD || s === ST.FALLEN) && d > 2.4) continue; const a = d > .05 ? Math.atan2(dz, dx) : hash(i, 31) * PI2, q = s === ST.DEAD || s === ST.FALLEN ? 2.6 + 3 * hash(i, 32) : r + .5 + 5 * hash(i, 32); const nx = cx + Math.cos(a) * q, nz = cz + Math.sin(a) * q; if (isB(nx, nz)) continue; x[i] = nx; z[i] = nz; dirty[i] = 1; } if (C.riders) for (const q of C.riders) { const dx = q.x - cx, dz = q.z - cz, d = hyp(dx, dz); if (d < r + 7) { q.x = cx + dx / (d || 1) * (r + 9); q.z = cz + dz / (d || 1) * (r + 9); } } };
-  C.topple = () => { if (LM.down) return; LM.down = true; LM.upright = false; for (const s of LM.slots) if (s.a >= 0 && st[s.a] === ST.CARRY) { st[s.a] = ST.HOLD; slotOf[s.a] = -1; s.a = -1; } emit('litter-down', { carriers: LM.carriers }); };
+  C.topple = () => {
+    if (LM.down) return;
+    LM.down = true; LM.upright = false;
+    // Release replacements still running to the poles as well. Otherwise
+    // they reach the empty slots and start carrying the fallen litter again.
+    for (const s of LM.slots) {
+      const i = s.a;
+      if (i < 0) continue;
+      if (st[i] === ST.CARRY || st[i] === ST.TOSLOT) st[i] = ST.HOLD;
+      slotOf[i] = litOf[i] = s.a = -1;
+    }
+    emit('litter-down', { carriers: LM.carriers });
+  };
   function breach() { if (C.breaching || C.breached) return; C.breaching = true; emit('wall-strain', { strain: C.strain }); C.tBreach = C.t + (o.breachDelay ?? 3.5); }
   C.forceBreach = breach;
   /** k of the men under the poles go down (the level's Spaniards reached them) */
