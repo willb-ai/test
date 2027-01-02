@@ -95,6 +95,31 @@ function house() {
   // window lattices of turned cedar in the two slots; frames in the inner doorway
   for (const x of [-5.9, 5.9]) for (let i = 1; i < 4; i++) k.tube('wood', [[x - .475 + i * .2375, F1 + 1.1, -2.3], [x - .475 + i * .2375, F1 + 5.1, -2.3]], t => .022 + .008 * Math.sin(t * 60), WOOD, { sides: 6 });
   for (const s of [-1, 1]) k.slab('wood', s * 1.1, F2, -18.62, .16, 5.3, .22, WOOD, { bev: .03 }); k.slab('wood', 0, F2 + 5.2, -18.62, 2.7, .26, .3, WOOD, { bev: .04 });
+  // Cedar trim, set against the plaster. Keep the original openings clear.
+  const rail = (x, y, z, w, h, d, colour = WOOD) =>
+    k.slab('wood', x, F1 + y, z, w, h, d, colour, { bev: .012 });
+  for (const side of [-1, 1]) {
+    const x = 9 * side, z = side < 0 ? -9.5 : -6.4, gap = side < 0 ? .65 : .7;
+    for (const end of [-1, 1]) {
+      const jamb = z + end * (gap + .105);
+      rail(x, 0, jamb, .24, 3.1, .2);
+      rail(x - .11 * side, 0, jamb, .055, 3.1, .09, DARK);
+      rail(x, 0, jamb, .33, .26, .26, DARK);
+      rail(x, 2.96, jamb, .32, .14, .27, DARK);
+    }
+    rail(x, 3.1, z, .28, .23, gap * 2 + .62);
+    rail(x, 3.33, z, .38, .075, gap * 2 + .73, DARK);
+    for (const [a, b] of [[-18.5, z - gap - .2], [z + gap + .2, -3.4]]) {
+      rail(x, 0, (a + b) / 2, .18, .2, b - a, DARK);
+      rail(x, .21, (a + b) / 2, .14, .035, b - a);
+    }
+  }
+  // A narrow shelf with two corbels on the far side of the bedroom door.
+  rail(-8.81, 1.02, -13.65, .53, .085, 3.05);
+  for (const z of [-14.8, -12.5]) {
+    rail(-8.97, .59, z, .22, .45, .13, DARK);
+    rail(-8.84, .89, z, .43, .15, .14);
+  }
   const g = k.build('limaHouse'); repaint(g, (x, y, z) => y >= F2 - .05 && Math.abs(x) < 8.3 && z < -20 ? F2 : y >= F1 - .05 && z < 2.7 ? F1 : 0); return g;
 }
 const MAP = { lime, wood: () => mats.w ||= M('wood', { vertexColors: true, norm: .9 }), plaster: () => mats.f ||= M('plaster', { vertexColors: true, norm: 1, bump: .35, rough: -.38, scale: 1.6 }), pave: () => mats.p ||= M('flagstone', { vertexColors: true, norm: 1, bump: .5, rough: -.12, scale: .6 }), cloth: () => mats.c ||= M('linen', { vertexColors: true, norm: 1, double: true, wind: .1 }), adobe: () => mats.a ||= M('adobe', { vertexColors: true, norm: 1 }), earth: () => mats.e ||= M('dirt', { vertexColors: true, norm: 1 }), poly: () => mats.s ||= M('sand_fine', { vertexColors: true, norm: 1, bump: .6 }), grass: () => mats.g ||= M('grass_lush', { vertexColors: true, norm: 1 }), rock: () => mats.r ||= mat({ vertexColors: true, rough: .04, surf: 'none' }), flat: () => mats.k ||= mat({ vertexColors: true, rough: .9 }) };
@@ -158,8 +183,39 @@ function furnish(L) {
   const p = (o, a, ry = 0, s = 1) => { o.scale.setScalar(s); P.put(fake, o, a[0], a[2], ry, a[1]); return o; };
   // bedroom: a soldier's bed, a chest, the fur Cortes sent thrown over a chair
   room('bedroom', () => { p(P.bed({ kind: 'cot' }), [-17.6, F1, -10.8], 0, 1.15); p(P.chest({}), [-19.2, F1, -5.4], E); W.chair = p(P.chair({}), [-12.3, F1, -11.6], -.7); p(P.table({ w: 1.1, d: .6 }), [-19.1, F1, -8.2], E); p(P.prie_dieu(), [-12.2, F1, -5.2], -E); });
-  // sala: a long table, chairs, the board; nothing on the walls
-  room('sala', () => { W.table = p(P.table({ w: 7.2, d: 1.25, cloth: true }), [4.9, F1, -11.2], E); W.table.traverse(m => { if (m.isMesh && m.material.side === THREE.DoubleSide) m.material = M('linen', { vertexColors: true, norm: 1, double: true, scale: 1.2, tint: '#f2ead8' }); }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) p(P.chair({}), [4.9 + s * 1.2, F1, -14 + i * 1.4], s > 0 ? -E : E); p(P.table({ w: .95, d: .95, h: .74 }), [A.board.x, F1, A.board.z]); for (const s of [-1, 1]) p(P.chair({ kind: 'arm' }), [A.board.x, F1, A.board.z + s * 1.0], s > 0 ? PI : 0); });
+  // Sala. Keep the lime bright around one hanging with Pizarro’s arms.
+  room('sala', () => {
+    W.table = p(P.table({ w: 7.2, d: 1.25, cloth: true, set: true }), [4.9, F1, -11.2], E);
+    W.table.traverse(m => { if (m.isMesh && m.material.side === THREE.DoubleSide) m.material = M('linen', { vertexColors: true, norm: 1, double: true, scale: 1.2, tint: '#f2ead8' }); });
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) p(P.chair({}), [4.9 + s * 1.2, F1, -14 + i * 1.4], s > 0 ? -E : E);
+    p(P.rug({ w: 3.95, d: 2.75 }), [A.board.x, F1, A.board.z], E);
+    p(P.tapestry({ w: 4.35, h: 2.24, y: 1.18 }), [-8.91, F1, -6.08], E);
+    p(P.table({ w: .95, d: .95, h: .74 }), [A.board.x, F1, A.board.z]);
+    for (const s of [-1, 1]) p(P.chair({ kind: 'arm' }), [A.board.x, F1, A.board.z + s * 1.0], s > 0 ? PI : 0);
+    const y = F1 + 1.105;
+    p(P.candle({ n: 3, lit: false }), [-8.76, y, -14.65], E);
+    p(P.book({ open: true }), [-8.8, y, -13.7], E + .09);
+    p(P.candle({ h: .11, lit: false }), [-8.73, y, -12.63]);
+    p(P.candle({ h: .26, lit: false }), [-8.82, y, -12.84]);
+  });
+  // Soft contact under the furniture. One vertex-coloured mesh, no shadow map.
+  const shade = new THREE.BufferGeometry(), points = [], rgba = [];
+  function shadow(x, z, w, d, h, opacity) {
+    const point = (a, r) => {
+      points.push(x + Math.cos(a) * w * r, F1 + h, z + Math.sin(a) * d * r);
+      rgba.push(.05, .023, .015, opacity * (1 - r));
+    };
+    for (let i = 0; i < 24; i++) { point(0, 0); point((i + 1) * PI / 12, 1); point(i * PI / 12, 1); }
+  }
+  shadow(A.board.x, A.board.z, 1.15, 1.85, .04, .6);
+  shadow(4.9, -11.2, 2.35, 5.1, .014, .5);
+  for (const side of [-1, 1]) {
+    shadow(A.board.x, A.board.z + side, .61, .64, .04, .55);
+    for (let i = 0; i < 5; i++) shadow(4.9 + side * 1.2, -14 + 1.4 * i, .7, .67, .014, .43);
+  }
+  shade.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  shade.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4));
+  L.add(new THREE.Mesh(shade, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true })));
   // chamber: a chest, a bare wall
   room('chamber', () => { p(P.chest({ open: true }), [-3.2, F2, -31.4], .1); p(P.chair({}), [4.9, F2, -30.4], -2.4); p(P.bench({ w: 2.2 }), [6.2, F2, -25], E); });
   P.put(L, P.sheep_carcass(), -14.6, 15.4, .5, 0);

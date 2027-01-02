@@ -63,6 +63,9 @@ export const noon = [
       [['g1', 'settler', 2.9, -11.7, E], ['g2', 'settler_f', 6.9, -12.6, -E], ['g3', 'settler', -2.6, -13.6, 2], ['g4', 'settler', -3.6, -14.3, .8], ['g5', 'friar', 6.9, -8.3, -E]].forEach(([id, c, x, z, y], i) => N(L, id, c, [x, F1, z, y], { weapon: '', human: { seed: 11 + i } })); cook(L, [A.board.x - 1, F1, A.board.z - .65, 1], { weapon: '', offhand: '' });
       const K = new THREE.Group(), pl = new THREE.Mesh(new THREE.CylinderGeometry(.15, .1, .02, 28), mat({ color: '#c9c6bd', rough: .25, metal: .8 })), kn = new THREE.Mesh(new THREE.BoxGeometry(.022, .008, .26), mat({ color: '#9a9aa0', rough: .2, metal: 1 })); kn.position.set(.02, .018, .01); kn.rotation.y = .7; K.add(pl, kn); L.addDyn(K, 4.5, F1 + .79, -9.1); st().knife = { x: 4.5, y: F1, z: -9.1, pos: null };
       keep(G.fx.ambient('motes', { amount: .5 })); beam(.5); bounce(1, .8);
+      // Diffuse June daylight from the narrow window overlooking the square.
+      keep(G.fx.light(new V3(-5.9, F1 + 3.1, -4.4), { color: '#fff4e3', intensity: 12, range: 9 }));
+      keep(G.fx.shaft({ pos: new V3(-5.9, F1 + 3.7, -3.5), dir: new V3(-.12, -.61, -1).normalize(), w: .82, h: 2.35, len: 7, k: .45, soft: .55, dust: .35 }));
     },
     async run(L) {
       const p = G.player, v = L.actor('velazquez'), ch = L.actor('chaves'), al = L.actor('alcantara'), pg = L.actor('page'), gs = ['g1', 'g2', 'g3', 'g4', 'g5'].map(i => L.actor(i)); await L.wait(1); L.objective('The judge has something to say', v); await L.until(() => near(p, v, 2.6)); noGoal(); v.face(p); p.face(v); anim(v, 'raise_sword', { upper: true });
