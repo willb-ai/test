@@ -12,6 +12,8 @@ uniform vec4 hull = vec4(0.0, -2000.0, 0.0, -1.0); // xz, direction
 uniform float speed;
 uniform vec4 caravel = vec4(0.,-4000.,0.,1.);
 uniform vec4 dinghy = vec4(0.,-4000.,0.,1.);
+uniform mat4 skiff_frame;
+uniform float skiff_speed;
 uniform vec4 port = vec4(0.,-4000.,0.,1.);
 uniform vec4 starboard = vec4(0.,-4000.,0.,1.);
 uniform vec4 feet = vec4(0.0, 500.0, 0.0, 0.0);
@@ -20,7 +22,7 @@ uniform vec3 reef_b;
 uniform vec3 reef_c;
 varying vec3 point;
 varying vec3 swell_normal;
-varying vec4 breaking; // breaker, wash, shore distance, backwash
+varying vec4 breaking; // lip, runup, distance offshore, aerated tail
 varying vec2 run;
 varying vec2 channels;
 
@@ -48,7 +50,7 @@ float surface(vec2 p, out vec4 f) {
 	float bore = bore_height(p.x,s,t,surf);
 	f.x = surf.x;
 	f.w = surf.y;
-	f.y = .5+.5*cos(swell_phase(p.x,t));
+	f.y = runup_at(p.x,t);
 	return mix(bore,offshore,smoothstep(12.,31.,s));
 }
 
@@ -85,6 +87,17 @@ float escort_wake(vec2 p,vec4 boat,float offset) {
 	return tail*(1.-smoothstep(.18,1.65,line));
 }
 
+// Invert the longboat loft from props_ships.js in her pitching local
+// frame. A screen-space ellipse cuts through the sea beside a lifted bow.
+float hull_contact(vec3 local) {
+	float u = abs(local.z)/3.2;
+	float y0 = -.32+.75*pow(u,5.);
+	float freeboard = .55+.32*pow(u,2.5);
+	float beam = .98*pow(max(.0,1.-(local.z>.0 ? 1. : .62)*pow(u,2.4)),.8);
+	float section = clamp((local.y-y0)/(freeboard-y0),.0,1.);
+	return max(y0-local.y,abs(local.x)-beam*sqrt(section));
+}
+
 void fragment(){
 	float t = clock;
 	vec2 p = point.xz;
@@ -92,9 +105,11 @@ void fragment(){
 	float depth = point.y+.08*s;
 	vec2 skiff = alongside(p,dinghy);
 	vec2 bark = alongside(p,caravel);
-	// Keep the bottom boards dry when the crest engulfs the keel.
-	float trim = skiff.y/2.82;
-	if(dot(skiff,skiff*vec2(3.32,.0))+trim*trim<.97) discard;
+	float contact = 50.;
+	if (abs(skiff.y)<3.36 && abs(skiff.x)<2.) {
+		contact = hull_contact((skiff_frame*vec4(point,1.)).xyz);
+		if (contact<-.024) discard;
+	}
 	vec3 eye = CAMERA_POSITION_WORLD-point;
 	float distance_m = length(eye);
 	vec3 v = normalize(eye);
@@ -104,47 +119,92 @@ void fragment(){
 	vec4 a = texture(ripples,(p+drift*vec2(-.6,-1.0))/17.0);
 	vec4 b = texture(ripples,(p*mat2(vec2(.82,.57),vec2(-.57,.82))+drift*.71)/6.6);
 	vec4 c = texture(ripples,(p-drift*.26)/41.0);
+	// The small bubbles travel with a bore at 0.85/0.35 m/s. On the
+	// strand they reverse with the actual returning sheet of water.
+	vec2 swept = vec2(p.x-.11*t,s+2.43*t);
+	vec2 strand = vec2(p.x-.057*t,s+.88*breaking.y);
+	vec2 twist = (a.rg-.5)*.19 + (b.rg-.5)*.084;
+	vec4 scud = texture(ripples,swept*vec2(.17,.31)+twist*.52);
+	vec4 sand = texture(ripples,strand*vec2(.35,.32)+twist*.26);
+	vec4 salt = mix(sand,scud,smoothstep(.4,5.,s));
 	// Long reflected bands stretch across the wave rather than shimmering
 	// at the pixel scale. Down-weight the smallest highlights at distance.
 	vec2 bands = vec2(dot(p,vec2(.93,-.37)),dot(p,vec2(.37,.93)));
 	vec4 glint = texture(ripples,(bands-drift)*vec2(.028,.204));
 	vec2 g = (a.rg-.5)*.31 + (b.rg-.5)*.19 + (c.rg-.5)*.21;
 	g *= mix(.13,.65,near_view)*mix(.32,1.0,smoothstep(.0,1.6,depth));
-	g += (glint.rg-.5)*mix(.017,.086,near_view);
+	g += (glint.rg-.5)*mix(.015,.072,near_view);
+	vec2 step_v = p-feet.xy;
+	float d = length(step_v);
+	float ring = d-feet.z;
+	float heel = feet.w*(1.-smoothstep(.02,.23,abs(ring)));
+	g += step_v/max(.08,d)*heel*sin(ring*26.)*.16;
+	g += (salt.rg-.5)*.15*near_view*max(breaking.x,.6*(1.-smoothstep(.0,.21,depth)));
 	vec3 n = normalize(swell_normal+vec3(g.x,.0,g.y));
 	vec3 ref = reflect(-v,n);
 	float fresnel = .036+.89*pow(1.0-clamp(dot(v,n),0.0,1.0),4.5);
 	float sky_elev = max(.0,ref.y);
 	float sunward = max(.0,dot(normalize(sun),ref));
 	float glow = pow(sunward,9.0);
-	vec3 horizon = mix(vec3(.62,.68,.73),vec3(1.,.69,.39),.17+.8*glow);
+	vec3 horizon = mix(vec3(.67,.74,.76),vec3(1.,.79,.49),.14+.8*glow);
 	horizon = mix(horizon,vec3(.69,.78,.86)+.14*glow,silver);
 	vec3 sky = mix(horizon,vec3(.32,.43,.56),smoothstep(.0,.39,sky_elev));
-	vec3 water = mix(vec3(.31,.57,.53),vec3(.069,.235,.269),smoothstep(.2,3.1,depth));
-	water = mix(water,vec3(.037,.139,.198),smoothstep(3.0,10.0,depth));
+	vec3 water = mix(vec3(.23,.49,.434),vec3(.084,.287,.304),smoothstep(.095,2.34,depth));
+	water = mix(water,vec3(.042,.142,.208),smoothstep(1.3,7.0,depth));
 	water *= .7+.46*max(0.0,dot(n,sun))+.26*c.a;
-	float translucency = smoothstep(.0,.62,point.y)*(.54+.46*glint.a);
-	water += vec3(.087,.25,.203)*breaking.x+vec3(.037,.126,.116)*translucency;
+	// Light through the narrowing green face, with a darker band
+	// beneath the spilling edge. Let the offshore troughs stay indigo.
+	float sheet = smoothstep(.01,.71,point.y)*(.58+.42*glint.a);
+	float facet = smoothstep(.0,.26,abs(n.z));
+	water += vec3(.089,.26,.197)*sheet*(.71+facet);
+	water *= 1.-.35*facet*(1.-sheet)*smoothstep(.05,.65,depth);
+	water += vec3(.09,.133,.12)*breaking.w;
 	float hull_shadow = 1.-smoothstep(.23,1.6,length(skiff/vec2(1.06,3.2)));
 	hull_shadow = max(hull_shadow,1.-smoothstep(.68,1.65,length(bark/vec2(3.1,10.1))));
 	hull_shadow = max(hull_shadow,1.-smoothstep(.36,1.59,length(run/vec2(2.56,6.1))));
 	water *= 1.-.34*hull_shadow;
 	// Warmth comes from the sky and a narrow path of glints. The body stays blue.
-	vec3 col = mix(water,sky,fresnel*.77);
+	vec3 col = mix(water,sky,fresnel*.73);
 	col = mix(col,horizon,.59*smoothstep(30.,180.,distance_m));
-	float gloss = pow(sunward,64.0)*.38+smoothstep(.985,.9997,sunward)*1.13;
+	float gloss = pow(sunward,79.0)*.31+smoothstep(.99,.99991,sunward)*.97;
+	gloss += .36*smoothstep(.999,.9998,sunward);
 	gloss *= (.61+.82*glint.a)*(1.-.9*hull_shadow);
 	col += mix(vec3(1.,.665,.32),vec3(.92,.96,1.),silver)*(gloss+.052*glow);
-	float churn = (a.a*.4+b.a*.22+c.a*.38)-.5;
-	float lace = 1.0-smoothstep(.015,.37,min(a.b,b.b*1.5)+.53*churn);
-	float front = smoothstep(.32,.82,breaking.x+churn*.84);
-	float wash = 1.0-smoothstep(.015,.185,depth+churn*.31);
-	float trail = breaking.w;
-	trail *= smoothstep(0.,3.,s)*(1.-smoothstep(11.,19.,s));
-	float caps = smoothstep(.36,.58,point.y+churn*.63)*smoothstep(20.,40.,s);
-	float foam = max(max(front,wash),max(trail*.78,caps*.8));
-	float chafe = length(skiff/vec2(.59,2.76))-.12*churn;
-	foam = max(foam,.47*(1.-smoothstep(.0,.41,abs(chafe-1.13))));
+	// Reflect the ship's timber and her great sail, broken by the same
+	// normals that catch the sun. Occlusion is strongest near the keel.
+	vec2 axis = normalize(ref.xz+vec2(.0001));
+	vec2 bearing = caravel.xy-p;
+	float ray = dot(bearing,axis);
+	if (ray>.0 && ray<66.) {
+		float breadth = length(bearing-ray*axis);
+		float span = 3.2+6.8*abs(dot(axis,vec2(-caravel.w,caravel.z)));
+		float altitude = max(.0,point.y+ray*ref.y);
+		float reflection = (1.-smoothstep(.6*span,span,breadth))*(1.-smoothstep(2.1,5.,altitude));
+		float square_sail = (1.-smoothstep(2.91,5.14,breadth))*smoothstep(5.,7.,altitude)*(1.-smoothstep(12.,15.,altitude));
+		float scatter = smoothstep(.0,2.4,ray)*(1.-smoothstep(22.,66.,ray))*smoothstep(-.14,.025,ref.y);
+		col = mix(col,vec3(.088,.114,.11),reflection*.65*scatter);
+		col = mix(col,vec3(.64,.47,.31),square_sail*.33*scatter);
+	}
+
+	// Torn crests, fingers of foam in the wash, then loose concentrations
+	// of bubbles trailing seawards. No wrapping phase is interpolated.
+	float churn = (.31*a.a+.28*b.a+.16*c.a+.25*salt.a)-.5;
+	float flecks = (salt.a-.5)+.46*(scud.a-.5)+.62*churn;
+	float lace = 1.-smoothstep(.055,.48,salt.b+.48*b.b-.76*churn);
+	float aerated = smoothstep(-.13,.34,flecks);
+	float density = .17+.44*lace+.58*aerated;
+	float front = smoothstep(.39,.91,breaking.x+.39*flecks);
+	float wash = 1.-smoothstep(.014,.126,depth+.11*flecks);
+	float edge = 1.-smoothstep(.006,.038,abs(depth-.035-.026*churn));
+	float trail = breaking.w*(.41+.59*aerated);
+	float caps = smoothstep(.38,.62,point.y+churn*.63)*smoothstep(20.,40.,s);
+	float foam = max(max(front,wash),max(trail*.73,caps*.81));
+	float chafe = 1.-smoothstep(.03,.34,contact+.51*churn);
+	float speed_fold = smoothstep(.16,2.5,abs(skiff_speed));
+	float ahead = sign(skiff_speed)*skiff.y;
+	float eddy = abs(abs(skiff.x)-.69+.22*ahead+.74*churn);
+	float bow = (1.-smoothstep(.04,.56,eddy))*smoothstep(-10.,.0,ahead)*(1.-smoothstep(.2,2.72,ahead));
+	foam = max(foam,max((.45+.53*speed_fold)*chafe,.85*speed_fold*bow));
 	// White water breaks on the same reefs the helm has to avoid.
 	if (speed>.01) {
 		// A pair of current seams bracket the reefs. Broken glints and strands
@@ -152,12 +212,12 @@ void fragment(){
 		float x = abs(p.x-channels.x)<abs(p.x-channels.y) ? p.x-channels.x : p.x-channels.y;
 		float gate = smoothstep(52.,88.,-p.y)*(1.-smoothstep(236.,267.,-p.y));
 		float drift_speed = p.y+t*9.;
-		vec4 salt = texture(ripples,vec2(x*.109,drift_speed*.017));
-		float off = abs(x+2.91*(salt.a-.5)+1.22*churn);
+		vec4 seam = texture(ripples,vec2(x*.109,drift_speed*.017));
+		float off = abs(x+2.91*(seam.a-.5)+1.22*churn);
 		float lift = (1.-smoothstep(1.6,7.5,off))*gate;
-		float streak = smoothstep(.42,.61,salt.a*.72+glint.a*.28);
+		float streak = smoothstep(.42,.61,seam.a*.72+glint.a*.28);
 		col = mix(col,vec3(.57,.83,.85),lift*(.19+.31*streak));
-		foam = max(foam,lift*.46*streak*(1.-smoothstep(.05,.62,salt.b)));
+		foam = max(foam,lift*.46*streak*(1.-smoothstep(.05,.62,seam.b)));
 		float reefs = max(surge(p,reef_a,churn),max(surge(p,reef_b,churn),surge(p,reef_c,churn)));
 		foam = max(foam,reefs*.95);
 		float wake_length = 2.0+speed*3.5;
@@ -169,15 +229,15 @@ void fragment(){
 		float traces = max(escort_wake(p,port,churn),escort_wake(p,starboard,churn));
 		foam = max(foam,traces*.81);
 	}
-	float d = length(p-feet.xy);
-	float ripple = (1.0-smoothstep(.01,.105,abs(d-feet.z)))*feet.w;
-	foam = max(foam,ripple*.84);
-	foam *= (.49+.38*lace+.33*smoothstep(-.1,.21,churn))*mix(.35,1.,near_view);
-	vec3 pearl = mix(vec3(.67,.80,.79),vec3(1.0,.92,.76),.27+glow*.57);
+	foam = max(foam,heel*.76);
+	foam *= density*mix(.3,1.,near_view);
+	foam = max(foam,.55*max(front,edge)*(.52+aerated));
+	vec3 pearl = mix(vec3(.68,.78,.79),vec3(1.0,.936,.778),.26+glow*.53);
+	pearl += vec3(.13,.13,.14)*max(front,edge)+.11*(b.a-.5);
 	col = mix(col,pearl,clamp(foam,.0,1.));
 	col *= 1.-.26*hull_shadow;
 	// Atmospheric perspective across the strait.
 	col = mix(col,horizon,smoothstep(56.,660.,distance_m)*.84);
 	ALBEDO = OUTPUT_IS_SRGB ? col : pow(max(col,vec3(.0)),vec3(2.2));
-	ALPHA = smoothstep(-.014,.047,depth)*clamp(.16+.8*smoothstep(.0,1.4,depth)+.62*fresnel+foam,.0,1.);
+	ALPHA = smoothstep(-.002,.024,depth)*clamp(.08+.82*smoothstep(.0,.92,depth)+.72*fresnel+foam,.0,1.);
 }

@@ -29,6 +29,8 @@ var _walker: Node3D
 var _last_step := Vector3.ZERO
 var _step_time := 0.0
 var _wet := false
+var _skiff_speed := 0.
+var _skiff_pos := Vector2.ZERO
 var _water_ring := Vector4(0,500,0,0)
 var _camera: Camera3D
 var _captain: Node3D
@@ -181,6 +183,7 @@ func spawn_boat(kind: String, at: Vector3, yaw: float = 0.) -> Node3D:
 	boat.add_child(model)
 	boat.set_meta("kind",kind)
 	if kind=="longboat":
+		_skiff_pos = Vector2(at.x,at.z)
 		var crew := preload("res://sea/oars.gd").new()
 		crew.name = "Oars"
 		boat.add_child(crew)
@@ -245,7 +248,7 @@ func _float_hull(boat: Node3D,dt: float) -> void:
 	if boat==_follower:_material.set_shader_parameter("starboard",envelope)
 	var rest := ((bow+aft)*.48+(right+left)*.52+center)/3.
 	if not ship:
-		rest = maxf(rest,maxf(center-.14,maxf(bow,aft)-.31))
+		rest = maxf(rest,maxf(center-.23,maxf(bow,aft)-.43) if boat_small else maxf(center-.14,maxf(bow,aft)-.31))
 		if boat_small:
 			rest = maxf(rest,.29+.08*(p.z-shore_z(p.x)))
 	var rate := 1.-exp(-dt*(3.5 if ship else 13.))
@@ -254,6 +257,14 @@ func _float_hull(boat: Node3D,dt: float) -> void:
 	boat.position.y = lerpf(p.y,rest+(.06 if not ship else 0.),rate)
 	boat.rotation.x = lerpf(boat.rotation.x,atan2(aft-bow,length*2.)*sway,rate)
 	boat.rotation.z = lerpf(boat.rotation.z,atan2(right-left,half_width*2.)*sway+heel,rate)
+
+	if boat_small:
+		var pos := Vector2(p.x,p.z)
+		var speed := (pos-_skiff_pos).dot(Vector2(fx,fz))/maxf(.001,dt)
+		_skiff_speed = lerpf(_skiff_speed,clampf(speed,-4.,4.),rate)
+		_skiff_pos = pos
+		_material.set_shader_parameter("skiff_frame",boat.global_transform.affine_inverse())
+		_material.set_shader_parameter("skiff_speed",_skiff_speed)
 
 func _foot_wash(dt: float) -> void:
 	if not is_instance_valid(_walker) or not _walker.visible:
