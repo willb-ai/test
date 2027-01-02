@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { G, clamp, lerp, smooth } from '../core/ctx.js';
 import { PRESETS } from '../render/sky.js';
 import { scene, at } from '../game/cinema.js';
+import { veilCity } from '../levels/cusco_kit.js';
 import { SCRIPT } from '../data/script/index.js';
 import { CUSCO_SKY, groundH } from '../world/hero_cusco.js';
 const S = SCRIPT.cusco, PI = Math.PI, EAST = PI / 2, city = C => C.a.city || C.L.state?.C || G.cusco, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -32,7 +33,7 @@ export const play_manco = scene({
 });
 // ================================================================ the navel of the world
 export const play_sunrise = scene({
-  id: 'sunrise', level: 'cusco', len: 58, demo: { stage: 'sunrise' }, defaults: { x: -63.5, z: -389, say: true },
+  id: 'sunrise', level: 'cusco', len: 29, demo: { stage: 'sunrise' }, defaults: { x: -63.5, z: -389, say: true },
   setup(C) {
     C.sky({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.dawn }); C.silence(1.5); C.amb('puna_wind'); clearOf(C, /^(manco|martinillo|juan|soto|candia)$/); const { x, z } = C.a; C.set = city(C);
     C.h = C.hero(x, z, 0.1); C.p = [['manco', 3.0, -0.9, 0.12], ['juan', -2.6, -0.6, 0.2], ['soto', -4.5, -1.5, 0.1], ['martinillo', 4.5, -1.8, 0.05], ['candia', -0.9, -2.9, 0.1]].map(([c, a, b, w]) => C.cast(c, c, x + a, z + b, w, { hold: null, off: null })); [C.h, ...C.p].forEach(a => C.look(a, V(5, 4, 60)));
@@ -40,21 +41,50 @@ export const play_sunrise = scene({
   },
   async run(C) {
     const { x, z } = C.a, [manco, juan] = C.p, y = groundH(x, z);
-    // 1. Before the light: two faces, one who has seen it and one who has not.
-    await C.take({ from: at(juan, 0.7, 1.7, 1.5), to: at(juan, 0.55, 1.45, 1.54), look: juan, lens: 75, dur: 6, dof: juan, frame: [-0.28, 0.08], tag: 'juan' });
-    C.look(manco, C.h); await C.take({ from: at(manco, -0.8, 1.55, 1.5), to: at(manco, -0.7, 1.4, 1.5), look: manco, lens: 80, dur: 4.5, dof: manco, frame: [0.26, 0.08], tag: 'manco watches them' });
-    // 2. Up and over them. The sun and the city arrive together.
-    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise }, 13); C.look(manco, V(5, 4, 60)); C.shot({ path: [[x + 0.8, y + 0.9, z - 8.5], [x + 0.6, y + 2.1, z - 7.2], [x + 1.5, y + 6, z - 3], [x + 5, y + 11, z + 12]], look: [[x + 2, y + 6, z + 60], [x + 8, y - 4, z + 90], [x + 34, y - 34, z + 170], [x + 60, 4, z + 330]], lens: 27, dur: 17, ease: 'heavy', free: true, tag: 'the city' }); await C.wait(8); C.music('cusco_glory', 7); await C.wait(9);
-    // 3. Water in every street, and the sun in the water.
-    await C.take({ from: [22, 27, -18], to: [21, 22, 34], look: [20, -4, 178], lens: 46, dur: 8, free: true, tag: 'silver' });
-    // 4. One band of gold on one dark wall.
-    C.sky({ ambI: 1.7, exposure: 1.25 }); { const q = C.set?.anchors?.coricanchaGate || { x: 20, y: -7, z: 206 }; await C.take({ from: [q.x - 30, q.y + 2.2, q.z - 13], to: [q.x - 24, q.y + 2.4, q.z - 14], look: [q.x + 4, q.y + 4.6, q.z + 1], lens: 40, dur: 6, tag: 'the band' }); }
-    C.sky({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise, fogFar: 2200 });
-    // 5. Eight backs, and all of it. Nobody has said anything.
-    C.shot({ from: [x + 0.4, y + 3.9, z - 12.5], to: [x + 0.4, y + 4.3, z - 11.2], look: [x + 24, y - 27, z + 150], lens: 33, free: true, dur: 16, tag: 'nobody' }); await C.wait(9); if (C.a.say !== false) await C.say(S.sunrise, { hold: 2.5 }); else await C.wait(2); await C.wait(2);
+    // Stay on their side of the pass. The reverse angles let the cloud
+    // clear behind the camera. No cut to a street the player hasn't entered.
+    await C.take({ from: at(juan,.7,1.7,1.5), to: at(juan,.55,1.45,1.54), look: juan, lens: 75, dur: 3.4, dof: juan, frame: [-.28,.08], tag: 'juan' });
+    C.look(manco,C.h);
+    unveil(C);
+    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise, sunEl: 6.3 }, 3);
+    await C.take({ from: at(manco,-.8,1.55,1.5), to: at(manco,-.7,1.4,1.5), look: manco, lens: 80, dur: 3.2, dof: manco, frame: [.26,.08], tag: 'manco watches them' });
+
+    // The real ridge pillars bracket the sunrise at Carmenca. Hold a long
+    // lens above the roofs until the disc clears the saddle between them.
+    const [left,right] = C.set.anchors.pillars.slice(1,3);
+    const mid = (left.x + right.x)/2;
+    C.look(manco, V(5,4,60));
+    C.skyTo({ ...PRESETS.cusco, ...CUSCO_SKY.sunrise }, 10);
+    await C.take({ from: [x,y+2.3,z+1], look: [mid,(left.y+right.y)/2-12,left.z], lens: 145, dur: 4, hand: 0, free: true, tag: 'between the stones' });
+
+    // Rise with the light, from just behind the men. Each camera point is
+    // above the actual sloping road, even if the player took the outer bend.
+    C.set.ignite(1, 6);
+    C.shot({ path: [g(x+.8,z-8.5,1.6),g(x+.6,z-7,2.4),g(x+1.5,z-3,6),g(x+5,z+12,15)],
+      look: [[x+7,y+2,z+60],[x+12,y-4,z+90],[x+34,y-24,z+170],[4,14,-6]],
+      lens: 30, lensTo: 25, dur: 14, ease: 'heavy', free: true, tag: 'the city' });
+    await C.wait(2); C.music('cusco_glory',7); await C.wait(10);
+    if (C.a.say !== false) await C.say(S.sunrise, { hold: 2.5 }); else await C.wait(2);
+    await C.wait(2);
   },
-  end(C) { G.sky.set({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise }); C.set?.smoke?.(0.42); G.audio.music('cusco_glory', { fade: 6 }); C.a.onEnd?.(C); },
+  end(C) {
+    if (C.torn) return;
+    unveil(C);
+    C.set.ignite(1);
+    C.set.smoke(.42);
+    G.sky.set({ reset: true, ...PRESETS.cusco, ...CUSCO_SKY.sunrise });
+    G.audio.music('cusco_glory', { fade: 6 });
+    C.a.onEnd?.(C);
+  },
 });
+// Also runs when jumping over the film, including before its setup.
+function unveil(C) {
+  if (C.revealed) return;
+  C.revealed = true;
+  C.set ||= city(C);
+  veilCity(C.L,false);
+  C.set.populate('sunrise');
+}
 // ================================================================ the household of the dead
 export const play_hall = scene({
   id: 'hall', level: 'cusco', len: 50, demo: { stage: 'huayna', args: { land: { x: 92, z: 0, yaw: EAST, y: 0.05 } } },
