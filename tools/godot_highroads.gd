@@ -91,6 +91,21 @@ func cusco(i: int,p: Vector3):
 	else:key(KEY_W,false)
 	if i%10==0 and c.stage<5:tap(KEY_E)
 
+# Distant ranges have no collision. Check their rendered mesh bounds,
+# including the full camera orbit. A walk test alone missed the old wall.
+func clear_road() -> bool:
+	var corridor:=AABB(Vector3(-40.,-8.,-31.),Vector3(58.,68.,177.))
+	var layers:=0
+	for node in c.ground_source.get_children():
+		if not node is MeshInstance3D:continue
+		var mat=node.material_override
+		if not mat is ShaderMaterial or mat.shader!=load("res://world/cordillera.gdshader"):continue
+		layers+=1
+		if (node.global_transform*node.get_aabb()).intersects(corridor):
+			print("FAIL ridge crosses the route ",node.get_aabb())
+			return false
+	return layers>=8
+
 func run():
 	scenario=OS.get_cmdline_user_args()[0]
 	g=load("res://game/main.tscn").instantiate()
@@ -99,6 +114,9 @@ func run():
 	await g.start_level(indexed[scenario],true)
 	c=g.chapter
 	var reached := false
+	if indexed[scenario] in [2,6] and not clear_road():
+		quit(1)
+		return
 	for i in (4400 if scenario=="escape" else 3800):
 		await physics_frame
 		if g.mode=="loading":

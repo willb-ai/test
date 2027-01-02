@@ -172,6 +172,11 @@ func run():
 	tap(KEY_E)
 	await advance(10)
 	check(island.stage==15,"Fire")
+	await advance(352)
+	check(island.banked and g.custom_camera,"Night watch")
+	tap(KEY_E)
+	await advance(3)
+	check(g.scene_busy,"Depart Gallo")
 	print("Gallo walked from landing to fire, ",frames/60.0," s")
 	for player in g.score.get_children():
 		if player is AudioStreamPlayer:

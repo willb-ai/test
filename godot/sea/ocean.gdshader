@@ -6,6 +6,7 @@ render_mode unshaded, cull_disabled, depth_draw_always, fog_disabled;
 uniform sampler2D ripples : repeat_enable, filter_linear_mipmap;
 uniform float clock;
 uniform float silver = .0;
+uniform float night = .0;
 uniform float landing_z = -8000.;
 uniform vec3 sun = vec3(-0.85, 0.17, -0.49);
 uniform vec4 hull = vec4(0.0, -2000.0, 0.0, -1.0); // xz, direction
@@ -256,6 +257,7 @@ void fragment(){
 	col *= 1.-.26*hull_shadow;
 	// Atmospheric perspective across the strait.
 	col = mix(col,horizon,smoothstep(56.,660.,distance_m)*.84);
+	col *= mix(vec3(1.),vec3(.17,.227,.362),night);
 	ALBEDO = OUTPUT_IS_SRGB ? col : pow(max(col,vec3(.0)),vec3(2.2));
 	ALPHA = smoothstep(-.002,.024,depth)*clamp(.08+.82*smoothstep(.0,.92,depth)+.72*fresnel+foam,.0,1.);
 	// Transparent shallows must not write depth over the spray and the flag.

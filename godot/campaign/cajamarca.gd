@@ -217,7 +217,10 @@ func step(dt:float,use:bool):
 				barrel.shoot()
 				flare.light_energy=24.
 				smoke.restart()
-				g.aim(chair.position)
+				# Look over the gunner while the carriage recoils.
+				g.focus_time=0.
+				g.yaw=atan2(-p.x,z-p.z)
+				g.pitch=.31
 				g.queue.clear()
 				g.words=""
 				g.say("Soto","Take him alive! Break through the middle or follow the horses round!")

@@ -53,6 +53,8 @@ var rolled := false
 var called := false
 var drill
 var practised := false
+var invited:=false
+var banked:=false
 var lead := 0
 var crossing_order := []
 var across := {}
@@ -89,7 +91,7 @@ func begin():
 	recovery.setup(self)
 	pennon.wet(1.)
 	g.note("Isla del Gallo","August 1527     ·     Thirteen months from home")
-	g.say("Ruiz","A gun, out at sea! Get the flag. We can signal from the headland.")
+	g.say("Candia","One pass, Captain? First touch.")
 	for pt in Island.ROUTE: path.append(at(pt.x,pt.y))
 	for i in 12:
 		var a=TAU*i/12.
@@ -142,12 +144,11 @@ func _lesson(dt:float,p:Vector3) -> bool:
 			g.hero.motion(0.)
 			g.cam.fov=55.
 			cast.candia.play("rest")
-			g.aim(recovery.grip())
-			line("Candia","Good. Now look out to sea, past the flag.")
+			_alarm()
 		return true
-	if rescued or practised or not YARD.has_point(Vector2(p.x,p.z)):return false
+	if first or rescued or practised or not YARD.has_point(Vector2(p.x,p.z)):return false
 	if not near(cast.candia.position,4.45):return false
-	if not Input.is_physical_key_pressed(KEY_J):
+	if not invited and not Input.is_physical_key_pressed(KEY_J):
 		g.prompt("Spar with Candia", "J")
 		return false
 	g.locked=true
@@ -162,6 +163,18 @@ func _lesson(dt:float,p:Vector3) -> bool:
 	add_child(drill)
 	drill.begin(self,[cast.candia],YARD,false)
 	return true
+
+func _input(event):
+	if g.mode=="play" and stage==0 and not drill and not first and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_J:
+		invited=true
+
+func _alarm():
+	first=true
+	g.sfx("thunder")
+	g.queue.clear()
+	g.words=""
+	line("Ruiz","A gun, out at sea! Get the flag. We can signal from the headland.")
+	g.aim(recovery.grip()+Vector3.UP*.36)
 
 func step(dt: float,use: bool):
 	var p:Vector3=g.player.position
@@ -180,10 +193,9 @@ func step(dt: float,use: bool):
 	if stage in [1,5] and strand.tick(dt,use):return
 	match stage:
 		0:
-			if timer>1.25 and not first:
-				first=true
-				g.sfx("thunder")
-				if not rescued:g.aim(recovery.grip()+Vector3.UP*.36)
+			if not first and (timer>8. or p.z<8.1 or p.z>12.6 or p.x< -12.5):
+				if not rescued:_alarm()
+				else:first=true
 			if not rescued and offer(recovery.grip(),"Pull the standard free",use,2.55):
 				rescued=true
 				recovery.start()
@@ -191,7 +203,7 @@ func step(dt: float,use: bool):
 			# The player may still be looking for the cloth or lining up a
 			# pickup. Don't turn a held forward key back toward camp on a timer.
 			if timer>5.2 and not learned and p.z>11. and p.x< -11.:_point_out()
-			if timer>2.: walk(guide,at(-27,13.8),2.6,dt)
+			if first:walk(guide,at(-27,13.8),2.6,dt)
 			if offer(molina.position,"Alonso de Molina  ·  listen",use,3.7):
 				face(molina,p)
 				molina.play("point")
@@ -333,7 +345,8 @@ func step(dt: float,use: bool):
 		13: _lift(dt)
 		14: _depart(dt,use)
 		15:
-			if timer>1.8: g.complete()
+			_depart(dt,false)
+			_watch_fire(use)
 
 func _ration(share:int):
 	first=false
@@ -675,11 +688,16 @@ func _depart(dt:float,use:bool):
 	# directly from the wrong side of the line to the fire.
 	if across.size()==12 and not parting:
 		parting=true
+		g.note_time=0.
 		line("Ruiz","Thirteen. I’ll take that number back to Panamá.")
 		g.music("lament")
 		g.score.effect("horn",-17)
 		timer=0.
-	if not parting:return
+	if not parting:
+		if near(at(-10,16),4.8) and not g.words and g.note_time<=0.:
+			g.note("The line","Wait for the last men to cross.")
+			g.aim(people[crossing_order.back()].position+Vector3.UP)
+		return
 	var oars=boat.get_node("Oars")
 	for a in [captain,guide]:
 		var slot:=0 if a==captain else 1
@@ -702,17 +720,41 @@ func _depart(dt:float,use:bool):
 		boat.position.z-=dt*2.3
 		ship.position.z-=dt*4.
 	for i in range(1,13):
-		if timer>i*.22:
+		if stage==15 or timer>i*.22:
 			var a=people[i]
 			if i in settling or walk(a,ring[(i+9)%12],1.28 if i==12 else 2.1+sin(i)*.24,dt):
 				settling[i]=true
 				face(a,at(-10,16),dt)
 				if i%3==1: a.play("kneel")
 			elif i==12: a.play("limp")
-	if timer>1. and offer(at(-10,16),"Keep watch by the fire",use,4.8):
+	if stage==14 and timer>1. and offer(at(-10,16),"Keep watch by the fire",use,4.8):
 		g.locked=true
+		g.custom_camera=true
+		g.note_time=0.
+		g.player.velocity=Vector3.ZERO
+		face(g.hero,at(-10,16)-g.player.position)
 		g.hero.play("kneel")
+		g.score.mix("air","surf",-24.)
+		g.score.mix("fire","embers",-13.)
 		change(15)
+
+func _watch_fire(use:bool):
+	# Keep the company walking in the same world while the boat recedes.
+	# A blue watch against the fire, then the open strait years later.
+	var t:=smoothstep(0.,8.,timer)
+	var dusk:=smoothstep(0.,5.,timer)
+	var dir:=Vector3(-.85,0.,-.49)
+	preload("res://world/watch.gd").between(g.sky,"pacific","night",dusk,dir)
+	g.sky.current="night"
+	sea.light(g.sky.wind,.52+.46*dusk)
+	sea._material.set_shader_parameter("night",dusk)
+	g.cam.position=at(-12.6-t*2.,21.8+t*2.,2.46+t*3.)
+	g.cam.look_at(at(-10.,16.,1.21+1.24*t))
+	g.cam.fov=56.+6.*t
+	if timer>2.4 and not banked:
+		banked=true
+		line("Jarén","D’you suppose they can still see our fire?")
+	if timer>8.6 or (timer>1.4 and use):g.complete()
 
 func _flare(pos:Vector3):
 	var flash=OmniLight3D.new()
