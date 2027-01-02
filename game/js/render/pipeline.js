@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G, clamp, lerp, on } from '../core/ctx.js';
 import { U } from './materials.js';
 import { packTick } from './texpack.js';
+import { trimBatch } from './batches.js';
 import { frameBudget, pixelRatio } from './quality.js';
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const DEPTH = 'uniform sampler2D tDepth; uniform vec2 uNF; float rawZ(vec2 uv){ return texture2D(tDepth, uv).r; } float linZ(float d){ return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }\n';
@@ -230,5 +231,13 @@ export function createPipeline() {
       cu.tA.value = main.texture; px(cu.uPx, main); cu.uShTint.value.copy(gr.sh); cu.uHiTint.value.copy(gr.hi); cu.uDs.value.copy(gr.ds); cu.uDm.value.copy(gr.dm); cu.uDh.value.copy(gr.dh); cu.uDrown.value = gr.drown; U.person.value = (gTo?.fill || 1) + 1.5 * Math.max(0, gr.drown - .1) + gr.duo; cu.uGrade.value.set(gr.con, gr.sat, gr.gam, 0); cu.uExp.value = gr.exp * (sky?.state?.exposure ?? 1); cu.uLift.value = gr.lift; cu.uDuo.value = Math.max(ease.duo, gr.duo); cu.uDesat.value = ease.des; pass(HQ ? comp.hq : comp.lq, ldr);
       fu.tA.value = ldr.texture; px(fu.uPx, ldr); fu.uVig.value = clamp(gr.vig + ease.vig); fu.uGrain.value = gr.grain * (G.noGrain ? 0 : 1); fu.uLines.value = ease.lin; fu.uT.value = clock; fu.uAsp.value = cam.aspect; const fk = fl.t < fl.d ? 1 - fl.t / fl.d : 0; tmpS.copy(fl.c).convertLinearToSRGB(); fu.uFlashC.value.set(tmpS.r, tmpS.g, tmpS.b, fk * fk); pass(fin, null);
     },
-  }; const tmpS = C('#fff'); on('stage', P.resetFx); return P;
+  }; const tmpS = C('#fff'); on('stage', P.resetFx);
+  on('level-loaded', () => {
+    // Roads and terrain add chunks as the player moves.
+    G.L.group.traverse(o => {
+      trimBatch(o);
+      if (o === G.terrain?.group || o.name?.startsWith('road:')) o.addEventListener('childadded', e => trimBatch(e.child));
+    });
+  });
+  return P;
 }
