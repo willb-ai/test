@@ -2,7 +2,7 @@ extends WorldEnvironment
 const WEST = Vector3(-0.85,0,-0.49)
 const MOODS = {
 # Altitude, disc size, high sky, low sky, horizon, sunlight, ambient, haze, strength, cloud
-"sunset":[.18,.081,"39233d","d95e35","ffc279","ffd19b","ae95ac","d68b6b",2.2,.05],
+"sunset":[.18,.081,"422035","b64829","ffbf74","ffd19b","b3919b","d3724c",2.2,.05],
 "dawn":[.13,.044,"28374f","b8634c","ffd192","ffd5a7","90a1ba","d6ae91",2.24,.20],
 "day":[.63,.023,"134169","64a2b8","fce4bf","fff1cb","a3b6ce","bdcdd3",1.95,.01],
 "gold":[.255,.055,"433852","df8951","ffe0a0","ffdea4","baa5af","d9ac85",2.45,.09],
@@ -22,6 +22,7 @@ func _ready():
 	environment.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	sky_mat.shader = preload("res://art/firmament.gdshader")
+	sky_mat.set_shader_parameter("range_art",preload("res://art/andes.webp"))
 	sky_mat.set_shader_parameter("cloud",preload("res://art/cirrus.webp"))
 	environment.sky.sky_material = sky_mat
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -46,6 +47,7 @@ func _ready():
 func set_mood(key: String):
 	if not MOODS.has(key): key="gold"
 	current = key
+	sky_mat.set_shader_parameter("sunset",{"sunset":1.0,"dawn":.69,"gold":.55}.get(key,0.0))
 	var m:Array = MOODS[key]
 	wind = (WEST + Vector3.UP * float(m[0])).normalized()
 	sun.look_at(-wind)

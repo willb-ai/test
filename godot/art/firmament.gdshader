@@ -1,4 +1,6 @@
 shader_type sky;
+uniform sampler2D range_art : source_color, filter_linear_mipmap;
+uniform float sunset;
 uniform sampler2D cloud : repeat_enable, filter_linear_mipmap;
 uniform vec3 sun = vec3(-0.85,0.18,-0.49);
 uniform float disc = 0.077;
@@ -36,5 +38,12 @@ void sky(){
  base+=beam*(corona+core*2.9)*(1.-.84*body)*(1.-.83*overcast);
  base+=moon*stars(d)*smoothstep(.0,.14,y);
  base=mix(base,horizon*.56,smoothstep(.005,.32,-d.y));
+ // Project the ridge and corona into the same world-space direction as the key.
+ vec3 east=normalize(cross(sun,vec3(0.,1.,0.)));
+ vec3 north=normalize(cross(east,sun));
+ vec2 uv=vec2(.54,.63)+vec2(dot(d,east),-dot(d,north)*1.825)/max(.19,a)*.757;
+ float mask=smoothstep(.0,.105,min(uv.x,1.-uv.x))*smoothstep(.0,.10,min(uv.y,1.-uv.y));
+ vec3 paint=textureLod(range_art,clamp(uv,vec2(0.),vec2(1.)),0.).rgb;
+ base=mix(base,paint*vec3(1.03,1.,1.)+pow(paint.r,10.)*.075,mask*sunset);
  COLOR=base;
 }

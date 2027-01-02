@@ -1,4 +1,7 @@
 extends Control
+const LOGO=preload("res://art/logo.ttf")
+const SMALL=preload("res://art/smallcaps.ttf")
+const MENU=preload("res://art/menu.ttf")
 const FACE = preload("res://art/display.ttf")
 const TYPE = preload("res://art/fell.ttf")
 const BOOK = preload("res://art/body.ttf")
@@ -73,17 +76,47 @@ func _draw():
 		focus=0
 		last_mode=mode
 	if mode=="title":
-		draw_texture_rect(side_shade,Rect2(0,0,w*.55,h),false,Color(1,1,1,.64))
-		draw_texture_rect(bottom_shade,Rect2(0,h*.56,w,h*.44),false)
-		var x=w*.061
-		text(FACE,"168",x,h*.303,clampi(int(h*.35),232,330),Color("fff1d1"))
-		text(FACE,"God, Gold & Glory",x+4,h*.393,54)
+		var x=w*.0505
+		var px=mini(int(h*.303),int(w*.33))
+		var y=h*.252
+		var start=x
+		for i in 3:
+			var digit="168"[i]
+			var alpha=smoothstep(.08+i*.13,.68+i*.13,g.clock)
+			var tint=Color("fff6de")
+			tint.a=alpha
+			draw_string(LOGO,Vector2(start,y+(1.-alpha)*px*.05),digit,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+			start+=LOGO.get_string_size(digit,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x-px*.015
+		draw_string(SMALL,Vector2(x,h*.338),"God, Gold & Glory",HORIZONTAL_ALIGNMENT_LEFT,-1,int(px*.165),Color(Color("ffd48a"),smoothstep(.56,1.23,g.clock)))
 		var row=x
-		if g.saved>=0: row+=btn("Continue",row,h-76,"continue")
-		row+=btn("Begin",row,h-76,"begin")
-		row+=btn("Chapters",row,h-76,"chapters")
-		row+=btn("Controls",row,h-76,"help")
-		btn("Sound off" if g.score.mute else "Sound on",row,h-76,"sound")
+		var col=h*.933
+		var nav=[["Begin","begin"],["Chapters","chapters"],["The Codex","codex"],["Settings","settings"],["Controls","help"],["Credits","credits"]]
+		if g.saved>=0:nav.push_front(["Continue","continue"])
+		var fs=mini(int(h*.0255),int(w*.021))
+		for pair in nav:
+			var span=MENU.get_string_size(pair[0],HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+			var hot=focus==buttons.size()
+			buttons.append([Rect2(row-11,col-fs-11,span+22,fs+26),pair[1]])
+			draw_string(MENU,Vector2(row,col),pair[0],HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color.WHITE if hot else Color("fff6e4d1"))
+			if hot:draw_line(Vector2(row,col+fs*.53),Vector2(row+span,col+fs*.53),Color("ffc86a"),2,true)
+			row+=span+minf(.033*w,.055*h)
+	elif mode in ["settings","credits","codex"]:
+		draw_rect(Rect2(0,0,w,h),Color("100a14df"))
+		var x=w*.115
+		if mode=="settings":
+			text(FACE,"Settings",x,158,72)
+			btn("Sound     " + ("Off" if g.score.mute else "On"),x,246,"sound")
+			btn("Shadows     " + ("On" if g.sky.sun.shadow_enabled else "Off"),x,310,"shadows")
+			btn("Film lighting     " + ("On" if g.contrast else "Off"),x,374,"contrast")
+		elif mode=="credits":
+			text(FACE,"God, Gold & Glory",x,163,72)
+			for i in 6:
+				text(BOOK,["168    ·    An expedition in nine chapters","Built in Godot Engine    ·    godotengine.org/license","Lettering    ·    Grenze Gotisch, Alegreya Sans, IM Fell DW Pica","Original score    ·    Vihuela, wind, bells and drum","Accounts    ·    Francisco de Xerez, Pedro Pizarro,","Pedro Cieza de León and Inca Garcilaso de la Vega"][i],x,248+i*53,28)
+		else:
+			text(FACE,"The Codex",x,118,66)
+			var pages=["Gallo     ·     Off the coast of present-day Colombia. The expedition waits here for supplies.","Balsa     ·     A sailing raft of light logs, steered by boards lowered between them.","Chasqui     ·     A runner who carried messages in relays along the Andean roads.","Baños     ·     Hot springs east of the town, where the Inca keeps his camp.","Sapa Inca     ·     The sovereign. His litter keeps his feet from touching the earth.","Marca     ·     The line on a wall, a measure of a king’s liberty.","Vilcaconga     ·     A high pass on the northern approach to Cuzco.","Qorikancha     ·     The enclosure of gold, sacred to the Sun.","Los Reyes     ·     The Spanish name for the new city in the Rímac valley."]
+			for i in range(g.furthest+1):text(BOOK,pages[i],x,192+i*53,25)
+		btn("Back",x,h-66,"back")
 	elif mode=="map":
 		ATLAS.draw_map(self,g)
 		btn("Return",w-163,h-56,"resume")

@@ -47,7 +47,10 @@ func begin():
 	g.light("sunset")
 	g.music("shore")
 	g.score.mix("fire","embers",-46.)
-	arrive(-11,8.5,-1.19)
+	g.follow_dist=7.6
+	arrive(-8.3,10.9,-1.93)
+	g.pitch=.005
+	g._lens(.016,true)
 	molina=person("molina","molina",-31.4,18.25,2.39,"kneel")
 	guide=person("ruiz","ruiz",-15,10,1.8,"watch")
 	person("candia","candia",-17,17,2.34,"rest")
@@ -56,7 +59,6 @@ func begin():
 	lookout=person("watch","sailor",63.5,86.8,-2.8,"watch")
 	g.note("Isla del Gallo","August 1527     ·     Thirteen months from home")
 	g.say("Ruiz","Captain!  Molina heard a gun out at sea.  He’s in yellow, by the last fire.")
-	g.aim(molina.position+Vector3.UP)
 	for pt in Island.ROUTE: path.append(at(pt.x,pt.y))
 	for i in 12:
 		var a=TAU*i/12.
@@ -96,6 +98,9 @@ func step(dt: float,use: bool):
 	drift(dt)
 	match stage:
 		0:
+			if timer>3.7 and not first:
+				first=true
+				if p.z<13:g.aim(molina.position+Vector3.UP)
 			if timer>2: walk(guide,at(-27,13.8),2.6,dt)
 			if offer(molina.position,"Alonso de Molina  ·  listen",use,3.7):
 				face(molina,p)
@@ -215,6 +220,7 @@ func step(dt: float,use: bool):
 			if timer>1.8: g.complete()
 
 func _ration(share:int):
+	first=false
 	meal=share==0
 	molina.play("rest")
 	line("Molina","Ruiz knows the path. If you see a sail, signal before she rounds the point.")

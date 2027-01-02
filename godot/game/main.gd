@@ -52,7 +52,12 @@ var ignore_click := 0.0
 var scene_busy := false
 var smooth_y := 0.
 var boom := 4.2
-var temp := Vector3.ZERO
+var backdrop := TextureRect.new()
+var film := ColorRect.new()
+var grade := ShaderMaterial.new()
+var vista := ShaderMaterial.new()
+var contrast := true
+var title_view := true
 
 func _ready():
 	var save = ConfigFile.new()
@@ -83,6 +88,16 @@ func _ready():
 	add_child(cam)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	grade.shader=preload("res://art/halation.gdshader")
+	film.material=grade
+	vista.shader=preload("res://art/vista.gdshader")
+	backdrop.texture=preload("res://art/title.webp")
+	backdrop.material=vista
+	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	for panel in [backdrop,film]:
+		layer.add_child(panel)
+		panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.g=self
 	layer.add_child(hud)
 	show_title()
@@ -96,29 +111,29 @@ func show_title():
 	light("sunset")
 	music("shore")
 	score.mix("air","surf",-21)
-	var land=Island.new()
-	chapter.add_child(land)
-	var sea=Sea.new()
-	chapter.add_child(sea)
-	player.position=Vector3(62,land.ground(62,90),90)
-	var horse=preload("res://characters/horse.gd").new()
-	chapter.add_child(horse)
-	horse.position=Vector3(61,land.ground(61,93.65),93.65)
-	horse.rotation.y=-3.55
-	horse.motion(0.)
-	hero.rotation.y=-2.06
-	hero.play("idle")
+	title_view=true
+	player.hide()
 	clock=0
-	_title_lens()
-	fade(0,1.1)
+	fade(0,.65)
 
-func _title_lens():
-	var dir := Vector3(-.85,0,-.49).normalized()
-	var right := dir.cross(Vector3.UP)
-	var base := player.position
-	cam.position = base-dir*(10.+cos(clock*.09)*.55)+right*(.63+.45*sin(.095*clock))+Vector3.UP*2.65
-	cam.look_at(cam.position+dir+Vector3.UP*.013-right*.09)
-	cam.fov=47
+func _process(dt):
+	var aspect=hud.size.x/maxf(hud.size.y,1.)
+	backdrop.visible=title_view
+	film.visible=not title_view and contrast
+	if title_view:
+		clock+=dt
+		var ratio=aspect/1.8253
+		var cover=Vector2(minf(ratio,1.),minf(1.,1./ratio))*(.938+.031*exp(-clock*.45))
+		vista.set_shader_parameter("cover",cover)
+		vista.set_shader_parameter("drift",Vector2(.08+.075*sin(.16*clock),.392)*(Vector2.ONE-cover))
+	elif contrast:
+		var weight={"sunset":1.,"gold":.7,"dawn":.65,"day":.31}.get(sky.current,.04)
+		var d=sky.wind
+		var front=-cam.global_basis.z.dot(d)
+		var solar=cam.unproject_position(cam.position+d*50.)/hud.size if front>.22 else Vector2(-1.,-1.)
+		grade.set_shader_parameter("weight",weight)
+		grade.set_shader_parameter("solar",solar)
+		grade.set_shader_parameter("aspect",aspect)
 
 func person(model: String,cloak := false):
 	var a = Person.new()
@@ -152,6 +167,13 @@ func _line():
 	words=pair[1]
 	by=pair[0]
 	text_time=clampf(1.25+words.length()*.041,2.4,7.)
+	if by.ends_with("Pizarro"): hero.speak(text_time-.5)
+	elif is_instance_valid(chapter) and "cast" in chapter:
+		for key in chapter.cast:
+			var speaker=chapter.cast[key]
+			if is_instance_valid(speaker) and speaker.has_method("speak") and (by.to_lower().ends_with(str(key)) or by.to_lower().ends_with(speaker.role)):
+				speaker.speak(text_time-.5)
+				break
 	ignore_click=.15
 func choice(q: String,options: Array,when: Callable):
 	queue=[]
@@ -202,6 +224,7 @@ func start_level(i: int, fresh:=false):
 	await fade(1,.31)
 	if chapter: chapter.free()
 	reset_controls()
+	title_view=false
 	index=i
 	if i>=paths.size():
 		saved=-1
@@ -272,6 +295,8 @@ func _lens(dt: float,snap:=false):
 	hero.visible=boom>.65
 
 func set_mode(to: String):
+	if is_instance_valid(chapter):
+		chapter.process_mode=Node.PROCESS_MODE_DISABLED if to in ["pause","help","map"] else Node.PROCESS_MODE_INHERIT
 	mode=to
 	use=false
 	jump=false
@@ -290,11 +315,12 @@ func activate(id):
 		"continue": start_level(saved)
 		"begin": start_level(0,true)
 		"restart":start_level(index)
+		"contrast":contrast=not contrast
 		"sound":score.quiet()
 		"shadows":sky.sun.shadow_enabled=not sky.sun.shadow_enabled
 		"resume":set_mode("play")
 		"title":show_title()
-		"help","chapters","map":
+		"settings","codex","credits","help","chapters","map":
 			origin=mode
 			set_mode(id)
 		"back":set_mode(origin)
@@ -316,7 +342,7 @@ func _input(e):
 		match mode:
 			"play":set_mode("pause")
 			"pause","map":set_mode("play")
-			"help","chapters":set_mode(origin)
+			"settings","codex","credits","help","chapters":set_mode(origin)
 		return
 	if key==KEY_M and mode in ["play","map"]:
 		set_mode("map" if mode=="play" else "play")
@@ -338,8 +364,6 @@ func _input(e):
 func _physics_process(dt):
 	ignore_click-=dt
 	if mode=="title":
-		clock+=dt
-		_title_lens()
 		return
 	if mode!="play" or not chapter:return
 	if words:
@@ -376,6 +400,15 @@ func _move(dt):
 		retry=player.position
 	else:v.y=maxf(v.y-dt*18,-38)
 	player.velocity=v
+	# Slide past people instead of passing through them.
+	for a in chapter.cast.values():
+		if not is_instance_valid(a) or not a.visible or absf(a.global_position.y-player.position.y)>1.35:continue
+		var off:Vector3=player.position-a.global_position
+		off.y=0
+		if off.length_squared()>.59:continue
+		var n=off.normalized()
+		var push=clampf((.54-off.length())/dt,-8.,2.)
+		player.velocity+=n*maxf(0,push-player.velocity.dot(n))
 	var ground_node=chapter.ground_source
 	if ground_node and ground_node.has_method("heat") and ground_node.heat(player,dt):
 		sfx("fire")
