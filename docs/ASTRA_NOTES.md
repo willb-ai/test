@@ -2,6 +2,41 @@
 
 Based on `b4abbba` from `claude/vibrant-darwin-uyimij`. The owner expanded the scope after the initial Cajamarca review. Push only to `astra-work`. The game stays private. No public preview, release or deployment has been made.
 
+## Godot 0.2 · private playtest
+
+Start here for the rebuild. The original JavaScript and Three.js game is still in this branch. The root `Play.html` and port 8168 launch that earlier version. Saves are separate.
+
+- **Mac** — Extract `168-Mac.zip` and open the app. It contains Apple silicon and Intel executables. This is an ad hoc signed development build. Apple has not notarized it and macOS may block it. The game data ran here in Godot on Linux. The Mac executable has not been launched here.
+- **Browser** — The new `168.html` embeds the Godot engine, game and audio. Try a recent desktop browser with WebGL 2. If local files are restricted, put just this HTML file in its own directory and run `python3 -m http.server 8183 --bind 127.0.0.1` there. Open `http://127.0.0.1:8183/168.html`. Moving between origins may change which saves are available.
+- **Project** — In Godot 4.7.2 import `godot/project.godot` from the branch or the extracted `168-Project.zip`. Let the imports finish and press F5. This version uses the full source meshes. The smaller distribution meshes are made in a separate temporary directory.
+
+Choose **Begin**. Walk with WASD, look with the mouse or arrows, run with Shift, jump with Space, and interact with E or a click. Hold E when the prompt asks. M opens the pilot’s chart. Esc pauses during free play. On the water use A and D to steer and S to slow. On horseback use Space to brake. In the cutaway chamber move with A and D. Continue resumes at chapter entry. The chart fills in as you travel.
+
+### What’s playable
+
+The nine chapters form a short connected campaign. Geography, conversations and years of events are compressed. Some optional scenes and systems in the earlier game have no Godot equivalent yet.
+
+- Gallo opens in control, with the standard washing away. Recover it or carry a powder charge. Molina wears yellow and waves by the fire. You can take food to the lookout, follow Ruiz, try the spring route, find a moving sail and race back down. Tafur holds the yarn. Cut the sand with the blade, step over it and choose whether to help a straggler. Camp props have collision and the fire reacts to approach.
+- On the crossing the swell drives both the waves and the hull. Currents, a rescue and the landing lead to a footrace. The high road and mounted approach have alternate paths. At Cajamarca the book, procession, gun crew, recoil and riders move through the square. The player runs between the exchange, cannon and litter.
+- The ransom chamber uses a lateral camera and separate foreground, walking, architectural and mountain layers. The clerk’s gaze matters. The later chapters include a night ride, a pursuit in Cuzco, a vision over the city and the playable final chapter.
+- The title uses a render of the original vista and the original typefaces. Its camera drifts, but the horse and flag in the title plate do not animate independently. The worlds use real-time geometry, painted distant ranges, directional brushwork, soft highlights and different weather and palettes. The cast has fitted garments, changed proportions, animated faces, hands and head turns, and a mantle that follows the legs. The wool has a separate lighting model so a lifted fold no longer flashes like gilded metal. The Godot build has its own score and effects.
+- Adaptive rendering scales the world separately from the menus. Economy and High are also available. Across nine fixed scenery views, clustering reduced visible primitive counts by 18.5% and shadow primitives by 26.1% on average. Draw calls went from 100 to 113. These are geometry counts on Linux. We have no Mac frame-rate measurements.
+
+### Verification and remaining work
+
+Use `bash tools/godot_playtest.sh` for the project or pass an exported PCK as the first argument. The script uses separate temporary save locations and keeps the logs outside the repository. It exercises menu navigation and reload, costume clearance, all chapter entries, map and pause, and individual chapter routes with alternate outcomes. These tests use fixed time steps and scripted inputs. The driver can aim the camera and advance dialogue. They do not measure how long an unfamiliar player will take or how easy the path is to find.
+
+- Both shore routes, the two passages and rescue at sea, the mountain and city paths, mounted stops, the plaza and chamber choices and both final timings reached their test targets. A separate collision test held forward against both fires, a barrel, the crate, a weapons rack and a shelter. All six blocked passage and only the fires produced recoil. The menu test ran 187 checks. The costume test sampled 1,056 poses. Neither checks every possible camera angle or intersection.
+- A repeated Linux headless test in chapter IX once crashed in Godot with a thread notification error. Four consecutive source reruns passed, followed by five passes with the final game pack. A separate shutdown warning led to a change in the test to let audio finish before exiting. The cause of the crash remains unconfirmed.
+- The two distributions use identical PCK data at game revision `bfdd71b`. Checked the Mac ZIP and its architectures and rendered scenes from the extracted game pack on Linux. Chromium loaded the single file on loopback, captured the pointer and reached the flag interaction prompt using W. Rendering through software WebGL was very slow. Direct opening in Safari, macOS launch and performance on the target Air still need testing.
+- Remaining art work includes more distinct supporting faces, transitions between poses, folds near bent knees, close combat contact and crowd spacing. Review camera obstruction, terrain shortcuts and collisions outside the tested paths. A fresh player should try the initial climb and the ford without coaching. Timing, difficulty, audio balance and the late chapters still need human playtesting.
+
+To build locally, install matching Godot 4.7.2 export templates for macOS and non-threaded Web, Node 22+, Python 3.10+ and meshoptimizer 1.3.0. Run `bash tools/godot_export.sh /absolute/output/directory`. If meshoptimizer is installed elsewhere, set `MESHOPT` to its index.js path. This generates local artifacts only.
+
+---
+
+# Earlier Three.js playtests
+
 ## Download fallback
 
 If the chat app cannot save the playtest, [download the astra-work archive from GitHub](https://github.com/willb-ai/test/archive/refs/heads/astra-work.zip) while signed in. Extract the whole ZIP. Open the top-level `Play.html` in desktop Chrome and choose the adjacent `game` folder. Chrome may describe picking a folder as uploading. The launcher reads the files locally and restricts connections to blob and data URLs. Keep the game folder in place while playing. The normal Node workflow below is unchanged.
