@@ -1,0 +1,328 @@
+extends Node3D
+## Pacific swell. One simulation clock drives displacement, wave run-up,
+## disturbed water, boats and the passengers fixed to their decks.
+signal crossing_finished
+signal crossing_progress(ratio: float)
+signal callout(text: String, seconds: float)
+signal wave_impact
+
+const SHIPS := {
+	"balsa": preload("res://sea/balsa.glb"),
+	"longboat": preload("res://sea/longboat.glb"),
+	"caravel": preload("res://sea/caravel.glb")
+}
+const CLOTH := preload("res://sea/sail.gdshader")
+const OCEAN := preload("res://sea/ocean.gdshader")
+const RIPPLE := preload("res://sea/wash.png")
+const REEFS := [Vector3(0,-113,5.8),Vector3(-13,-175,8.4),Vector3(13,-229,7.1)]
+const START := -43.0
+const END := -306.0
+
+var clock := 0.0
+var landing_z := -8000.0
+var manual := false
+var boats: Array[Node3D] = []
+var _material := ShaderMaterial.new()
+var _mesh := MeshInstance3D.new()
+var _walker: Node3D
+var _last_step := Vector3.ZERO
+var _step_time := 0.0
+var _wet := false
+var _water_ring := Vector4(0,500,0,0)
+var _camera: Camera3D
+var _captain: Node3D
+var _escort: Node3D
+var _follower: Node3D
+var _collisions := {}
+var _cloths := {}
+var _surge := 0.0
+var _velocity := 0.0
+var _sailing := false
+var _rudder := 0.0
+var _heading := 0.0
+var _t := 0.0
+var _canvas: ShaderMaterial
+var _warning := 0
+var vessel: Node3D
+var branch := 0
+var passenger_seats: Array[Node3D] = []
+
+func _ready() -> void:
+	_mesh.name = "Pacific"
+	_mesh.mesh = _grid()
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh.extra_cull_margin = 4.0
+	_material.shader = OCEAN
+	_material.set_shader_parameter("ripples",RIPPLE)
+	_material.set_shader_parameter("landing_z",landing_z)
+	_material.set_shader_parameter("reef_a",REEFS[0])
+	_material.set_shader_parameter("reef_b",REEFS[1])
+	_material.set_shader_parameter("reef_c",REEFS[2])
+	_mesh.material_override = _material
+	add_child(_mesh)
+
+# A fixed grid prevents the waterline from jumping between sets of vertices
+# when the camera pans. Triangles tighten to 37 cm along each active beach.
+func _grid() -> ArrayMesh:
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	for i in range(-106,107):
+		var t := float(i)/106.0
+		xs.append(81.0*t+signf(t)*(135.0*pow(absf(t),6.0)+1740.0*pow(absf(t),21.0)))
+	var z := 14.0
+	while z > -2000.0:
+		zs.append(z)
+		var dist := minf(absf(z),absf(z-landing_z))
+		z -= .37+1.55*smoothstep(9.,69.,dist)+maxf(0.,-z-355.)*.12
+	var positions := PackedVector3Array()
+	var ix := PackedInt32Array()
+	var w := xs.size()
+	positions.resize(w*zs.size())
+	ix.resize((w-1)*(zs.size()-1)*6)
+	var q := 0
+	for j in zs.size():
+		for i in w:
+			var k := i+j*w
+			positions[k] = Vector3(xs[i],0,zs[j])
+			if i and j:
+				ix[q] = k-w-1
+				ix[q+1] = k-1
+				ix[q+2] = k-w
+				ix[q+3] = k-1
+				ix[q+4] = k
+				ix[q+5] = k-w
+				q += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = positions
+	arr[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	return mesh
+
+func shore_z(x: float) -> float:
+	return -65.0*smoothstep(75.,115.,absf(x))+90.*smoothstep(142.,164.,absf(x))
+
+func height_at(x: float,z: float) -> float:
+	# Mirrors surface() in ocean.gdshader, including the travelling lip.
+	var s := minf(shore_z(x)-z,z-landing_z)
+	var t := clock
+	var phase := .137*t+.058*s+.078*sin(.064*x+.23*t)+.038*sin(.16*x-.04*s)
+	var lip := phase-floorf(phase+.5)
+	var width := lerpf(.081,.162,smoothstep(-.04,.06,lip))
+	var front := exp(-lip*lip/(width*width))
+	var energy := .88+.12*sin(.207*t+.043*x)
+	var breaker := front*smoothstep(-.8,7.0,s)*(1.-smoothstep(13.,29.,s))
+	var swash := .5+.5*cos(TAU*(phase-.12))
+	var lapping := -.048+.385*swash*swash*energy
+	var deep := smoothstep(5.,26.,s)
+	var offshore := (.33*sin(.143*z+.054*x-1.24*t)
+		+.135*sin(.214*z-.106*x-1.52*t+.7)
+		+.078*sin(.29*x+.119*z-1.75*t)
+		+.037*sin(.34*z-.27*x-2.1*t))
+	return (.69*energy*breaker+lapping*(1.-smoothstep(.3,6.,s))+deep*offshore)*(1.-smoothstep(340.,600.,s))
+
+func watch_feet(player: Node3D) -> void:
+	_walker = player
+	_last_step = _walker.global_position
+
+func spawn_boat(kind: String, at: Vector3, yaw: float = 0.) -> Node3D:
+	var boat := Node3D.new()
+	boat.name = kind.capitalize()
+	add_child(boat)
+	boat.position = at
+	boat.rotation.y = yaw
+	var model: Node3D = SHIPS[kind].instantiate()
+	boat.add_child(model)
+	boat.set_meta("kind",kind)
+	# Reuse one material per type of sail across the flotilla.
+	for node in model.find_children("*","MeshInstance3D",true,false):
+		var part: MeshInstance3D = node
+		if part.name.begins_with("flames"):
+			part.visible = false
+		var paint: StandardMaterial3D = part.mesh.surface_get_material(0)
+		paint.vertex_color_use_as_albedo = true
+		var is_flag := part.name.begins_with("flag")
+		if not is_flag and not part.name.begins_with("sail"):
+			continue
+		if not _cloths.has(paint):
+			var shader := ShaderMaterial.new()
+			shader.shader = CLOTH
+			shader.set_shader_parameter("weave",paint.albedo_texture)
+			shader.set_shader_parameter("pennant",is_flag)
+			_cloths[paint] = shader
+		part.material_override = _cloths[paint]
+		if not is_flag and kind == "balsa" and not _canvas:
+			_canvas = part.material_override.duplicate()
+			part.material_override = _canvas
+	boats.append(boat)
+	_float_hull(boat,1.)
+	return boat
+
+func _float_hull(boat: Node3D,dt: float) -> void:
+	# Average the waterplane at bow, stern, both beams and keel. Limit the
+	# response of a heavy caravel and beach the smaller boats on falling water.
+	var kind: String = boat.get_meta("kind")
+	var ship := kind=="caravel"
+	var boat_small := kind=="longboat"
+	var y := boat.rotation.y
+	var fx := sin(y)
+	var fz := cos(y)
+	var p := boat.position
+	var length := 7.3 if ship else (2.45 if boat_small else 4.5)
+	var half_width := 2.5 if ship else (.9 if boat_small else 2.05)
+	var bow := height_at(p.x+length*fx,p.z+length*fz)
+	var aft := height_at(p.x-length*fx,p.z-length*fz)
+	var right := height_at(p.x+half_width*fz,p.z-half_width*fx)
+	var left := height_at(p.x-half_width*fz,p.z+half_width*fx)
+	var center := height_at(p.x,p.z)
+	var rest := ((bow+aft)*.48+(right+left)*.52+center)/3.
+	if not ship:
+		rest = maxf(rest,maxf(center-.14,maxf(bow,aft)-.31))
+		if boat_small:
+			rest = maxf(rest,.19+.08*(p.z-shore_z(p.x)))
+	var rate := 1.-exp(-dt*(3.5 if ship else 13.))
+	var sway := .67 if ship else .9
+	var heel := _rudder*.031+_surge*.005 if boat==vessel else 0.
+	boat.position.y = lerpf(p.y,rest+(.06 if not ship else 0.),rate)
+	boat.rotation.x = lerpf(boat.rotation.x,atan2(aft-bow,length*2.)*sway,rate)
+	boat.rotation.z = lerpf(boat.rotation.z,atan2(right-left,half_width*2.)*sway+heel,rate)
+
+func _foot_wash(dt: float) -> void:
+	if not is_instance_valid(_walker) or not _walker.visible:
+		return
+	var pos := _walker.global_position
+	_step_time -= dt
+	var wet := height_at(pos.x,pos.z)>pos.y+.027
+	if wet and (not _wet or (_step_time<0. and pos.distance_to(_last_step)>.49)):
+		_water_ring = Vector4(pos.x,pos.z,.14,1.0)
+		_step_time = .27
+		_last_step = pos
+		wave_impact.emit()
+	_wet = wet
+	if _water_ring.w>0.:
+		_water_ring.z += dt*1.4
+		_water_ring.w = maxf(.0,_water_ring.w-dt*1.27)
+		_material.set_shader_parameter("feet",_water_ring)
+
+func _process(dt: float) -> void:
+	if not manual:
+		advance(dt)
+
+func advance(dt: float) -> void:
+	clock += dt
+	_material.set_shader_parameter("clock",clock)
+	if _sailing:
+		var helm := float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+		var wind := float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))-float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+		_steer(dt,helm,wind)
+	else:
+		_foot_wash(dt)
+	for boat in boats:
+		if is_instance_valid(boat) and boat.visible:
+			_float_hull(boat,dt)
+
+func _seat(boat: Node3D, x: float, z: float) -> Node3D:
+	var pivot := Node3D.new()
+	boat.add_child(pivot)
+	pivot.position = Vector3(x,.83,z)
+	return pivot
+
+func start_crossing(camera: Camera3D, captain: Node3D = null) -> void:
+	for ship in boats:
+		if is_instance_valid(ship):
+			ship.visible = false
+	_camera = camera
+	_captain = captain
+	vessel = spawn_boat("balsa",Vector3(0,0,START),PI)
+	if captain != null:
+		var helm := _seat(vessel,.39,-4.06)
+		if captain.get_parent():
+			captain.reparent(helm,false)
+		else:
+			helm.add_child(captain)
+		captain.position = Vector3.ZERO
+		captain.rotation = Vector3.ZERO
+	_escort = spawn_boat("balsa",Vector3(-16.,0.,START-29.),PI)
+	_follower = spawn_boat("balsa",Vector3(24.,0.,START-13.),PI)
+	passenger_seats = [_seat(vessel,-1.43,-2.8),_seat(vessel,1.56,1.82),
+		_seat(_escort,.4,-4.),_seat(_escort,-1.4,1.),_seat(_follower,.4,-4.)]
+	_sailing = true
+	_velocity = 4.4
+	_steer(0.,0.,0.)
+
+func _steer(dt: float,helm: float,wind: float) -> void:
+	_t += dt
+	var p := vessel.position
+	var ratio := clampf((p.z-START)/(END-START),0.,1.)
+	var bay := smoothstep(.755,.9,ratio)
+	var correction := -smoothstep(26.,48.,absf(p.x))*signf(p.x)
+	var pull := lerpf(clampf(helm+correction*1.6,-1.,1.),clampf(-p.x*.13,-1.,1.),bay)
+	_rudder = lerpf(_rudder,pull,1.-exp(-dt*3.5))
+	_heading = lerpf(_heading,_rudder*.77,1.-exp(-dt*3.25))
+	_surge = maxf(0.,_surge-dt)
+	var speed := (6.35+2.4*wind)*(1.-bay*.48)
+	_velocity = lerpf(_velocity,speed,1.-exp(-dt*1.38))
+	vessel.rotation.y = PI-_heading
+	if _captain:
+		_captain.rotation.y = -_rudder*.48
+	if _canvas:
+		_canvas.set_shader_parameter("spilling",clampf((6.35-_velocity)*.33,-.55,1.))
+	p += Vector3(sin(_heading),0.,-cos(_heading))*dt*_velocity
+	if _warning==0 and _t>.42:
+		_warning = 1
+		callout.emit("A / D   Steer       W   Fill the sail       S   Ease off",4.6)
+	if _warning==1 and p.z< -78.:
+		_warning = 2
+		callout.emit("Breakers ahead. Take her round either side!",3.)
+	for i in REEFS.size():
+		var rock: Vector3 = REEFS[i]
+		var delta := Vector2(p.x-rock.x,p.z-rock.y)
+		var prior := vessel.position.x-rock.x
+		var limit := rock.z+3.5
+		if delta.length() >= limit:
+			continue
+		var side := signf(delta.x)
+		if absf(prior)<.22 and absf(delta.x)<.37 and _collisions.has(i):
+			side = _collisions[i]
+		if is_zero_approx(side):
+			side = -1.
+		if not _collisions.has(i):
+			_collisions[i] = side
+			wave_impact.emit()
+			_surge = 1.
+			_velocity = 1.5
+			callout.emit("Hands to the poles! Push her clear!",2.)
+		# A glancing strike loses way. The crew poles us along the edge,
+		# never through the reef. No invisible walls and no restart cut.
+		p.x = rock.x+side*maxf(absf(prior)+dt*3.6,absf(p.x-rock.x))
+		if delta.y>0.:
+			p.z = maxf(p.z,rock.y+sqrt(maxf(0.,limit*limit-pow(p.x-rock.x,2.))))
+		else:
+			p.x = rock.x+side*maxf(absf(p.x-rock.x),sqrt(maxf(0.,limit*limit-delta.y*delta.y)))
+		_heading = lerpf(_heading,side*.72,minf(1.,dt*6.))
+	if branch==0 and p.z< -120.:
+		branch = -1 if p.x<0. else 1
+	vessel.position = p
+	# The two pilots know their own channels. They are independent of our helm.
+	var lead := minf(1.,ratio+.115)
+	var trail := minf(.99,ratio+.056)
+	_escort.position.x = -33.-6.*sin(lead*7.)
+	_escort.position.z = lerpf(START,END-2.,lead)
+	_follower.position.x = 36.+6.*cos(trail*9.)
+	_follower.position.z = lerpf(START,END,trail)
+	_material.set_shader_parameter("hull",Vector4(p.x,p.z,sin(_heading),-cos(_heading)))
+	_material.set_shader_parameter("speed",_velocity)
+	# Offset the chase camera enough to see the channel past the sail. The
+	# horizon stays level even while the deck pitches in the cross swell.
+	var ahead := Vector3(sin(_heading*.57),0.,-cos(_heading*.57))
+	var side := Vector3(-ahead.z,0.,ahead.x)
+	var target := Vector3(p.x,.0,p.z)
+	var eye := target-ahead*16.+side*8.+Vector3.UP*(7.8+.12*sin(_t*1.8))
+	_camera.global_position = eye+Vector3.UP*_surge*.18*sin(_t*27.)
+	_camera.look_at(target+ahead*8.5+Vector3.UP*2.25)
+	crossing_progress.emit(ratio)
+	if ratio>=1.:
+		_sailing = false
+		_material.set_shader_parameter("speed",.0)
+		crossing_finished.emit()
