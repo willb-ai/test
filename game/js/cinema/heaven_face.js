@@ -82,6 +82,10 @@ void main(){
     m += dot(m,m.yzx+19.19);
     col *= .94+.12*fract((m.x+m.y)*m.z);
   #endif
+  #ifndef EYES
+    // Seen against the sun, only the profile and light under the brow remain.
+    col *= .15 + .68*pow(1.-sat(n.z),2.);
+  #endif
   gl_FragColor = vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

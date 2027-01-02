@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { G, clamp, lerp, smooth } from '../core/ctx.js';
 import { scene, at } from '../game/cinema.js';
 import { W, VAULT, STAKE, FL } from '../levels/rescate_world.js';
+import { watch } from './heavens.js';
 import { SK } from '../levels/rescate_kit.js';
 const PI = Math.PI, E = PI / 2, VX = VAULT.x, VZ = VAULT.z, V = (x, y, z) => new THREE.Vector3(x, y, z), room = (x, y, z) => [VX + x, FL + y, VZ + z];
 const nobody = C => { C.hide(G.actors.filter(a => a !== G.player)); if (G.player) C.hide(G.player); };
@@ -62,7 +63,7 @@ export const play_gold = scene({
 });
 // ================================================================ the moon
 export const play_eclipse = scene({
-  id: 'eclipse', level: 'rescate', len: 48, demo: { stage: 'eclipse' }, defaults: { x: -92, z: 10.5, yaw: -E + 0.5 },
+  id: 'eclipse', level: 'rescate', len: 62, demo: { stage: 'eclipse' }, defaults: { x: -92, z: 10.5, yaw: -E + 0.5 },
   async setup(C) {
     nobody(C); C.silence(0.5); C.amb('night_camp'); C.sky({ reset: true, ...SK.eclipse, ambI: 1.05 }); C.m = moon(C, 270, 47, 5.2, '#f4f0e2'); const { x, z, yaw } = C.a; C.ata = await C.sapa('ata', 'atahualpa_captive', x, z, yaw, { y: FL });
     if (!C.L.state?.town) C.crowd({ kind: 'commoner', count: 340, area: { x0: -78, z0: -34, x1: -14, z1: 40 }, yaw: -E, anim: 'wave', torches: 0.3, jitter: 0.5, seed: 21, ground: () => FL });
@@ -86,7 +87,11 @@ export const play_eclipse = scene({
     C.sfx('crowd_roar', { vol: 0.35, rate: 1.2 }); C.sfx('drum', { vol: 0.5 }); await C.take({ from: [x + 19, FL + 2.6, z - 12], to: [x + 21, FL + 3.0, z - 8], look: [x + 50, FL + 1.1, z + 2], lens: 42, dur: 8, tag: 'everyone' });
     await C.take({ from: at(C.w, 0.9, 1.25, 1.2), to: at(C.w, 0.8, 1.1, 1.25), look: C.w, lens: 70, dur: 5, dof: C.w, frame: [-0.2, 0.06], fill: 1.7, fillColor: '#ffab74', tag: 'a woman' });
     // 3. And there is an emptiness in the crowd, and he is standing in it, and the moon is over him, and he is looking at the ground.
-    C.amb(null); C.m.move?.(252, 36); C.sky({ ambI: 2.6, exposure: 1.5 }); const red = C.light({ x: x + 1.2, y: FL + 2.4, z: z + 2.2 }, { color: '#d8502a', intensity: 26, range: 9 }); await C.take({ from: [x + 3.1, FL + 0.28, z + 1.0], to: [x + 2.4, FL + 0.3, z + 0.75], look: [x - 40, FL + 25, z - 13], lens: 24, dur: 12, ease: 'heavy', free: true, tag: 'an emptiness' });
+    C.amb(null); C.m.move?.(252, 36); C.sky({ ambI: 2.6, exposure: 1.5 }); const red = C.light({ x: x + 1.2, y: FL + 2.4, z: z + 2.2 }, { color: '#d8502a', intensity: 26, range: 9 }); await C.take({ from: [x + 3.1, FL + 0.28, z + 1.0], to: [x + 2.4, FL + 0.3, z + 0.75], look: [x - 40, FL + 25, z - 13], lens: 24, dur: 8, ease: 'heavy', free: true, tag: 'an emptiness' });
+    // The watchers see both parties. No voice interprets what they have seen.
+    C.sky({ exposure: 1.35 });
+    red?.set?.({ intensity: 5.5, color: '#f49255' });
+    await watch(C, x, z, FL);
     // 4. He knows what it means. He does not say so until he is asked.
     C.m.move?.(270, 47); C.sky({ ambI: 1.5, exposure: 1.2 }); red?.set?.({ intensity: 6 });
     C.look(a, V(x - 4, FL + 0.6, z + 2)); C.shot({ from: at(a, 0.55, 1.5, 1.25), to: at(a, 0.45, 1.2, 1.32), look: a, lens: 78, dur: 12, ease: 'settle', free: true, dof: a, frame: [0.18, 0.08], fill: 0.8, fillColor: '#ff8a5a', tag: 'he knows' }); await C.wait(6.5); C.look(a, V(x - 300, 320, z)); await C.wait(5);

@@ -78,12 +78,30 @@ try {
         m['play_' + name](L, { ...opts, force: true }).then(v => window.filmResult = v);
       }, [level, name, opts]);
       if (at && shots) { await p.evaluate(async t => __t.run(t, .05), at); await capture(name); }
+      if (name === 'eclipse' && shots) {
+        await p.evaluate(() => __t.run(11.5, .05));
+        await capture('watchers');
+        await p.evaluate(() => __t.run(7, .05));
+        await capture('descent');
+      }
       const status = await p.evaluate(async () => {
         for (let n = 0; n < 75 && !window.filmResult; n++) await __t.run(1, .05);
         return __G.lastError || window.filmResult;
       });
       if (status !== 'watched') fail(name, status); else console.log(name, status);
       if (name === 'eclipse') {
+        const cleanup = await p.evaluate(async () => {
+          const { play_eclipse } = await import('/js/cinema/rescate.js');
+          const { skipScene } = await import('/js/game/cinema.js');
+          const film = play_eclipse(__G.L, { force: true, moon: __G.L.state.moon });
+          await __t.run(35, .05);
+          if (!__G.scene.getObjectByName('Above Cajamarca')) return false;
+          skipScene();
+          await __t.run(1, .05);
+          return await film === 'skipped' && !__G.scene.getObjectByName('Above Cajamarca') && __G.mode === 'play';
+        });
+        console.log('Clean exit from the heavens', cleanup);
+        if (!cleanup) fail('Skip did not release the heavens');
         const visible = await p.evaluate(async () => {
           const { SCRIPT } = await import('/js/data/script/index.js');
           const lines = SCRIPT.rescate.eclipse, G = __G, before = G.mode;

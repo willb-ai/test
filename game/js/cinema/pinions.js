@@ -61,6 +61,14 @@ void main(){
   #endif
   float depth = smoothstep(.08,.7,t);
   c *= (.2+.8*depth)*(.74+.26*light);
+  // Nearly all the light comes through from behind. Keep the roots in
+  // silhouette, catching thin lines of fire down the primary quills.
+  float edge = smoothstep(.35,1.04,vPos.y+.064*vPos.x);
+  float back = smoothstep(2.,4.,vPos.x);
+  float strength = .038+.26*edge*edge+.36*back*back;
+  c = mix(c,vec3(dot(c,vec3(.23,.62,.15))),.16)*strength;
+  c += vec3(1.,.57,.22)*leaf*pow(edge,5.)*.52;
+  c += vec3(.004,.006,.009)*depth;
   gl_FragColor = vec4(c,1.);
   #include <colorspace_fragment>
 }`;
