@@ -111,6 +111,7 @@ func _city():
 	wall(-7.,-350.94,1.8,2.44,1.36,ASH)
 	for p in [Vector2(-6.9,-348.6),Vector2(7.8,-351.5),Vector2(13.,-364.),Vector2(-14.,-368.),Vector2(18.,-339.)]:
 		bonfire(p.x,p.y,rand(.91,1.43))
+		vapour(Vector3(p.x,ground(p.x,p.y),p.y),rand(6.,9.),rand(9.,16.),Color("4a3139"),.68)
 		for i in 4:
 			var x: float = p.x+rand(-1.31,1.31)
 			var z: float = p.y+rand(-.96,.96)
@@ -121,6 +122,7 @@ func _city():
 		post(place("sack",p.x+.59,p.y,.93,.8),.21,.52)
 
 func _copse():
+	var tufts: Array[Transform3D] = []
 	for s in [-1,1]:
 		for i in 54:
 			var x := float(s)*rand(38.,145.)
@@ -139,8 +141,9 @@ func _copse():
 		for i in 380:
 			var x := float(s)*rand(5.,53.)
 			var z := rand(-411.,-321.)
-			place("ichu%d"%(i%2),x,z,rand(-PI,PI),rand(.35,1.34),.04)
+			tufts.append(tuft(x,z,rand(.38,1.14)))
 		for i in 26:
 			var x := float(s)*rand(12.,51.)
 			var z := rand(-410.,-338.)
 			place("bush%d"%(i%2),x,z,rand(-PI,PI),rand(.61,1.55),.13)
+	blade_field(tufts)

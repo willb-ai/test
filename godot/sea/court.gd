@@ -76,3 +76,19 @@ func wall(x: float,z: float,w: float,h: float,d: float,tint: Color,ornament := f
 		brick(center,.86,1.07,.19,OCHRE,.13)
 		brick(center+Vector3(0,.09,.09),.64,.88,.035,SUNK,.12)
 		brick(center+Vector3(0,.09,.10),.60,.74,.041,ASH,.115)
+
+func vapour(p: Vector3,w: float,h: float,tint: Color,density: float):
+	var smoke := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(w,h)
+	smoke.mesh = quad
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shader := ShaderMaterial.new()
+	shader.shader = preload("res://sea/vapour.gdshader")
+	shader.set_shader_parameter("air",preload("res://sea/wash.png"))
+	shader.set_shader_parameter("tint",tint)
+	shader.set_shader_parameter("density",density)
+	smoke.material_override = shader
+	add_child(smoke)
+	smoke.position = p+Vector3.UP*(h*.47)
+	smoke.rotation.y = rand(-.51,.51)
