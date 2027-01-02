@@ -101,7 +101,7 @@ export function dress(L) {
   for (const [x, d, ry] of [...S.shelters, ...S.sick, [S.molina[0], S.molina[1], S.molina[2]]]) { put(P.palm_shelter(), x, d, ry); put(P.bed({ kind: 'mat' }), x - 0.5, d + 0.1, ry + 0.1); }
   // what a company of eighty owns after a year
   put(P.barrel({ lying: true, open: true }), -25, 19, 0.8); put(P.barrel({ open: true }), -31.5, 20.3, 0); put(P.crate({ open: true }), -19, 19.6, 0.4); put(P.rope_coil(), -26.5, 19.6, 0); put(P.basket({ fill: 'maize' }), -30.6, 20.9, 0); put(P.sack(), -33, 20.2, 1); put(P.sack(), -18, 20.8, 2);
-  put(P.weapon_rack(), -38.5, 19.2, 2.6); put(P.campfire({ lit: false }), -26, 17.5, 0); P.put(L, P.campfire({ lit: true, size: 0.7 }), S.molina[0] + 1.4, Z(S.molina[0] + 1.4, S.molina[1] - 1.8), 0);
+  put(P.weapon_rack(), -50.5, 18.2, 2.6); put(P.campfire({ lit: false }), -26, 17.5, 0); P.put(L, P.campfire({ lit: true, size: 0.7 }), S.molina[0] + 1.4, Z(S.molina[0] + 1.4, S.molina[1] - 1.8), 0);
   P.put(L, P.campfire({ lit: true, size: 1.2 }), S.fire[0], Z(S.fire[0], S.fire[1]), 0); for (const [dx, dd, ry] of [[-2.2, 0.6, 1.2], [1.8, 1.6, -0.5], [0.4, -2.3, 1.7]]) { const l = G.flora.place('log', S.fire[0] + dx, Z(S.fire[0] + dx, S.fire[1] + dd), { scale: 0.8, ry, collide: true }); void l; }
   // the two from the night, and the ones before them
   put(P.corpse_cover({ c: '#5b4a3a', cross: false }), S.dead[0], S.dead[1], 0.3); put(P.corpse_cover({ c: '#6d5b47', cross: false }), S.dead[0] + 1.5, S.dead[1] + 0.2, 0.42);

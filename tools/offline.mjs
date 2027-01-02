@@ -59,7 +59,7 @@ function offlineURL(ref, base) {
   return new URL(cache.get(key));
 }
 
-const types = { '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.css':'text/css',
+const types = { '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.mp3':'audio/mpeg', '.css':'text/css',
   '.js':'text/javascript', '.glb':'model/gltf-binary', '.json':'application/json' };
 const worker = await bundle('js/audio/worker.js');
 const app = await bundle('js/main.js');

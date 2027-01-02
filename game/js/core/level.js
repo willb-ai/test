@@ -148,6 +148,8 @@ const frame = () => G.test ? Promise.resolve() : new Promise(r => requestAnimati
 // ---- the next chapter comes down the line while this one is played: one file at a time, quietly, into the browser's own cache
 let aheadOf = -1;
 async function ahead(i) {
+  // The portable build embeds every asset and has no separate modules to preload.
+  if (import.meta.url.startsWith('file:')) return;
   if (aheadOf === i || navigator.connection?.saveData) return; aheadOf = i; const have = new Set(FILES[LEVELS[i].id] || []), next = (FILES[LEVELS[i + 1]?.id] || []).filter(f => !have.has(f)), base = new URL('../../', import.meta.url), pause = ms => new Promise(r => setTimeout(r, ms));
   await pause(15000); for (const f of next) { if (aheadOf !== i) return; while (RUN.busy || document.visibilityState !== 'visible') await pause(2000); const href = new URL(f, base).href;
     if (f.endsWith('.js')) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.fetchPriority = 'low'; document.head.append(l); await pause(60); } else { try { await (await fetch(href, { priority: 'low' })).blob(); } catch { return; } await pause(120); } }
