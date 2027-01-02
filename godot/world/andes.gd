@@ -1,13 +1,12 @@
 extends "res://world/land.gd"
 ## A forked section of Qhapaq Ñan and, further south, the gorge at night.
-const PIRCA := preload("res://world/tex/pirca_c.webp")
-const REED := preload("res://world/tex/thatch_c.webp")
+const TAMBO := preload("res://world/tambo.gd")
+var builders=TAMBO.new(self)
 const SPAN := 38.
 const BANK := 10.
 const PASS := 128.
 var gorge := false
 var watch := ShaderMaterial.new()
-var dress := {}
 var _braid := SurfaceTool.new()
 
 func _ready():
@@ -19,21 +18,12 @@ func _ready():
 	turf.set_shader_parameter("scree",preload("res://world/tex/pebbles_c.webp"))
 	turf.set_shader_parameter("strata",preload("res://world/tex/cliff_c.webp"))
 	field(Rect2i(-132,-48,264,348),_terrain,turf)
-	for row in [["masonry",PIRCA,"ad9481",.31],["sun",PIRCA,"a64b32",.33],
-				["roof",REED,"be9250",.29],["beam",WOOD,"825434",.7]]:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = row[1]
-		mat.albedo_color = Color(row[2])
-		mat.uv1_triplanar = true
-		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3.ONE*row[3]
-		mat.roughness = .89
-		dress[row[0]] = mat
 	if gorge:
 		_crossing()
 		_pursuit()
 	else:
 		_fort()
+	builders.finish()
 	_highlands()
 	vegetation()
 	_host()
@@ -43,6 +33,7 @@ func _ready():
 	ridge(Vector2(0,361),.08,325.,85.,56.,39)
 	ridge(Vector2(0,492),.04,580.,149.,115.,698)
 	ridge(Vector2(34,-100),.2,383.,95.,122.,461)
+	if not gorge:TAMBO.foothills(self,false)
 
 func road(z: float,shortcut := false) -> float:
 	if gorge:
@@ -123,42 +114,31 @@ func _highlands():
 		var r := rand(.3,1.2)
 		post(place("rock"+str(i%2),x,z,rand(0.,TAU),r,r*.1),r*.42,r*.4)
 
-func component(pos: Vector3, size: Vector3, style: String, collides := true, tilt := 0.):
+func threshold(pos: Vector3, size: Vector3, tilt: float):
 	var m := BoxMesh.new()
 	m.size = size
 	var part := MeshInstance3D.new()
 	part.mesh = m
 	part.position = pos
 	part.rotation.x = tilt
-	part.material_override = dress[style]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture=WOOD
+	mat.albedo_color=Color("825434")
+	mat.roughness=.89
+	part.material_override=mat
 	add_child(part)
-	if collides: block(pos-Vector3.UP*size.y*.5,size)
 
-func hut(x: float,z: float):
-	var base := Vector3(x,ground(x,z),z)
-	component(base+Vector3.UP*.3,Vector3(4.5,4.6,4.),"masonry")
-	component(base+Vector3.UP*2.23,Vector3(4.61,.38,4.12),"sun",false)
-	component(base+Vector3(0,1.,-2.01),Vector3(1.14,2.1,.16),"beam",false)
-	for side in [-1.,1.]:
-		component(base+Vector3(0,3.26,1.27*side),Vector3(5.7,.45,3.47),"roof",false,.71*side)
+func hut(x: float,z: float,yaw := .0):
+	builders.lodge(Vector3(x,ground(x,z),z),yaw)
 
 func _fort():
-	hut(-39.,55.)
-	hut(-39.,61.)
+	hut(-39.,55.,-.91)
+	hut(-39.,61.,-1.46)
 	bonfire(-36.7,51.,.81,true)
+	builders.gateway(Vector3(0.,ground(0,109),108))
 	for side in [-1.,1.]:
-		var x: float = side*9.
-		var base := Vector3(x,ground(0,109),109)
-		for tier in 3:
-			component(base+Vector3(2*side*tier,1.+3.*tier,0),Vector3(14,4.7,11.-tier*2.),"masonry")
-			component(base+Vector3(2*side*tier,3.+3.*tier,0),Vector3(14.2,.68,11.1-tier*2.),"sun",false)
 		for i in 3:
-			hut(side*(12.+5.*i),115.)
-		component(base+Vector3(-6.4*side,3.6,-1.),Vector3(1.6,7.25,3.),"masonry")
-		for i in 5:
-			component(base+Vector3((i*2.7-1.)*side,8.,-3.54),Vector3(1.16,1.94,.15),"beam",false)
-	component(Vector3(0,ground(0,109)+6.1,108),Vector3(11.8,1.35,3.7),"masonry",false)
-	component(Vector3(0,ground(0,109)+6.98,108),Vector3(11.9,.42,3.76),"sun",false)
+			hut(side*(12.+5.56*i),116.+i*1.13,side*.22)
 	# Two rockfalls across the steeper shortcut. A running jump clears either.
 	for z in [46.,69.]:
 		for n in 5:
@@ -180,14 +160,9 @@ func _host():
 			var pos := Vector3(x,ground(x,z),z)
 			tents.append(Transform3D(Basis(Vector3.UP,rand(-.34,.34)),pos+Vector3.UP*.48))
 			lights.append(Transform3D(Basis(),pos+Vector3(1.75,1.85 if gorge else .83,-.76)))
-	var tent := PrismMesh.new()
-	tent.left_to_right = .67
-	tent.size = Vector3(3.6,2.91,3.4)
-	var cotton := StandardMaterial3D.new()
-	cotton.albedo_color = Color("94826f")
-	cotton.metallic_specular = .04
-	cotton.roughness = 1.
-	if not gorge: batch_mesh(tents,tent,cotton)
+	if not gorge:
+		var tent := TAMBO.shelters(tents,3.6,2.91)
+		batch_mesh(tents,tent,TAMBO.cotton())
 	var flash := QuadMesh.new()
 	flash.size = Vector2(1.92,1.92) if gorge else Vector2(2.4,2.4)
 	watch.shader = preload("res://world/nightwatch.gdshader")
@@ -243,13 +218,12 @@ func _crossing():
 		var toe: Vector3 = lip + Vector3.FORWARD * (-side) * 1.56
 		toe.y = ground(toe.x,toe.z)-.08
 		var slope: float = atan2(lip.y-toe.y,1.56)*side
-		component(toe.lerp(lip,.5)-Vector3.UP*.096,Vector3(1.94,.22,1.65),"beam",false,slope)
+		threshold(toe.lerp(lip,.5)-Vector3.UP*.096,Vector3(1.94,.22,1.65),slope)
 		_bridge_collision(toe,lip,1.94,.22,-.094)
 	for z in [BANK-.22,BANK+SPAN+.22]:
 		for side in [-1.,1.]:
-			component(Vector3(1.54*side,-1.4,z),Vector3(.91,6.52,1.58),"masonry")
-			component(Vector3(1.54*side,1.72,z),Vector3(1.02,.41,1.74),"sun",false)
-	hut(-8.,5.)
+			builders.pier(Vector3(1.54*side,0.,z))
+	hut(-8.,5.,-1.27)
 	bonfire(-3.76,6.8,.75,true)
 	bonfire(3.65,50.,1.02)
 	_braid.begin(Mesh.PRIMITIVE_TRIANGLES)

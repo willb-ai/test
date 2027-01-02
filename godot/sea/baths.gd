@@ -28,6 +28,7 @@ func _ready():
 	ridge(Vector2(-352,-354),.18,350.,120.,53.,123)
 	ridge(Vector2(-226,58.),1.38,233.,97.,65.,477)
 	ridge(Vector2(231,75.),-1.41,292.,99.,43.,327)
+	preload("res://world/tambo.gd").foothills(self,true)
 
 func _land(x: float,z: float) -> Vector4:
 	var n := noise.get_noise_2d(x*.033,z*.031)
@@ -93,12 +94,9 @@ func _hills():
 		var z := STREAM+rand(-5.,5.)
 		place("rock%d"%(i%2),x,z,rand(-PI,PI),rand(.14,.29),.05)
 	blade_field(tufts)
-	var tent := PrismMesh.new()
-	tent.size = Vector3(4.45,3.49,4.4)
-	var cotton := StandardMaterial3D.new()
-	cotton.albedo_color = Color("c0aa90")
-	cotton.albedo_texture = preload("res://world/tex/thatch_c.webp")
-	cotton.roughness = .93
+	var shelters := preload("res://world/tambo.gd")
+	var tent := shelters.shelters(placements,4.45,3.49)
+	var cotton := shelters.cotton()
 	var group := MultiMeshInstance3D.new()
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
